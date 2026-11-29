@@ -145,7 +145,7 @@ FROM "Mandant" m WHERE EXISTS (SELECT 1 FROM "Mitgliedschaft" x WHERE x."mandant
 INSERT INTO "Gruppenmitglied" ("id", "mandantId", "gruppeId", "mitgliedschaftId")
 SELECT gen_random_uuid()::text, x."mandantId", g."id", x."id" FROM "Mitgliedschaft" x JOIN "Benutzergruppe" g ON g."mandantId" = x."mandantId" AND g."name" = 'Hausverwaltung' WHERE x."rolle" = 'HAUSVERWALTUNG'::"Rolle";
 INSERT INTO "Benutzergruppe" ("id", "mandantId", "name", "beschreibung", "vorlage", "alleDaten", "bereiche", "reiterAus", "hausverwaltungsdetails", "dokumenttypen", "erstelltAm", "geaendertAm")
-SELECT gen_random_uuid()::text, m."id", 'Investoren', 'Aus der bisherigen Rolle übernommen', 'INVESTOR'::"GruppenVorlage", false, '{"uebersicht":"lesen","gesellschaften":"lesen","haeuser":"lesen","dokumente":"lesen","szenarien":"lesen","berichte":"lesen","kiAssistent":"lesen","suche":"lesen","investorenportal":"lesen"}'::jsonb, '[]'::jsonb, false, NULL, NOW(), NOW()
+SELECT gen_random_uuid()::text, m."id", 'Investoren', 'Aus der bisherigen Rolle übernommen', 'INVESTOR'::"GruppenVorlage", false, '{"uebersicht":"lesen","gesellschaften":"lesen","haeuser":"lesen","mieter":"lesen","dokumente":"lesen","szenarien":"lesen","berichte":"lesen","kiAssistent":"lesen","suche":"lesen","investorenportal":"lesen"}'::jsonb, '[]'::jsonb, true, NULL, NOW(), NOW()
 FROM "Mandant" m WHERE EXISTS (SELECT 1 FROM "Mitgliedschaft" x WHERE x."mandantId" = m."id" AND x."rolle" = 'INVESTOR'::"Rolle");
 INSERT INTO "Gruppenmitglied" ("id", "mandantId", "gruppeId", "mitgliedschaftId")
 SELECT gen_random_uuid()::text, x."mandantId", g."id", x."id" FROM "Mitgliedschaft" x JOIN "Benutzergruppe" g ON g."mandantId" = x."mandantId" AND g."name" = 'Investoren' WHERE x."rolle" = 'INVESTOR'::"Rolle";

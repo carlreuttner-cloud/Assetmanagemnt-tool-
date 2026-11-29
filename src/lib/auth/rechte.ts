@@ -86,7 +86,7 @@ export const BANK_DOKUMENTTYPEN = [
 
 /**
  * Vorlagen zum schnellen Anlegen von Gruppen; die Vorlagen ADMIN, MITARBEITER, HAUSVERWALTUNG
- * und INVESTOR entsprechen den bisherigen Rollen (Investor jetzt ohne Hausverwaltungsdetails).
+ * und INVESTOR entsprechen den bisherigen Rollen.
  */
 export const VORLAGE_RECHTE: Record<Vorlage, GruppenRechte> = {
   ADMIN: { bereiche: alle("schreiben"), reiterAus: [], hausverwaltungsdetails: true, dokumenttypen: null, alleDaten: true },
@@ -99,11 +99,11 @@ export const VORLAGE_RECHTE: Record<Vorlage, GruppenRechte> = {
   },
   // Darf ausschließlich Mieterlisten für die freigegebenen Häuser hochladen.
   HAUSVERWALTUNG: { bereiche: { import: "schreiben" }, reiterAus: [], hausverwaltungsdetails: true, dokumenttypen: null, alleDaten: false },
-  // Liest Kennzahlen, Kredite und Berichte der freigegebenen Gesellschaften, aber keine Einheiten und Mieter.
+  // Liest alles der freigegebenen Gesellschaften, auch Einheiten und Mieter (Carl, 29.11.).
   INVESTOR: {
-    bereiche: alle("lesen", ["mieter", "import", "benutzerverwaltung"]),
+    bereiche: alle("lesen", ["import", "benutzerverwaltung"]),
     reiterAus: [],
-    hausverwaltungsdetails: false,
+    hausverwaltungsdetails: true,
     dokumenttypen: null,
     alleDaten: false,
   },

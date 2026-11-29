@@ -4,6 +4,7 @@ import { VORLAGE_RECHTE, darf, dokumenttypErlaubt, loeseRechte, rollenRechte, ty
 import { berechneUmfang } from "@/lib/auth/umfang";
 import { reiterErlaubt, reiterSichtbar } from "@/lib/navigation";
 
+const OHNE_DETAILS: GruppenRechte = { ...VORLAGE_RECHTE.INVESTOR, hausverwaltungsdetails: false };
 const gruppe = (r: Partial<GruppenRechte>): GruppenRechte => ({ bereiche: {}, reiterAus: [], hausverwaltungsdetails: true, dokumenttypen: null, alleDaten: false, ...r });
 
 describe("Rechte aus Gruppen und Einzelrechten", () => {
@@ -27,12 +28,13 @@ describe("Rechte aus Gruppen und Einzelrechten", () => {
   });
 
   it("ohne Hausverwaltungsdetails ist der Bereich Mieter gesperrt, auch bei Einzelfreigabe", () => {
-    const r = loeseRechte({ rolle: "INVESTOR", gruppen: [VORLAGE_RECHTE.INVESTOR], einzel: { bereiche: { mieter: "lesen" } } });
+    expect(darf(loeseRechte({ rolle: "INVESTOR", gruppen: [VORLAGE_RECHTE.INVESTOR], einzel: null }), "mieter")).toBe(true);
+    const r = loeseRechte({ rolle: "INVESTOR", gruppen: [OHNE_DETAILS], einzel: { bereiche: { mieter: "lesen" } } });
     expect(r.hausverwaltungsdetails).toBe(false);
     expect(darf(r, "mieter")).toBe(false);
     expect(darf(r, "gesellschaften")).toBe(true);
     expect(darf(r, "gesellschaften", "schreiben")).toBe(false);
-    const mit = loeseRechte({ rolle: "INVESTOR", gruppen: [VORLAGE_RECHTE.INVESTOR], einzel: { hausverwaltungsdetails: true, bereiche: { mieter: "lesen" } } });
+    const mit = loeseRechte({ rolle: "INVESTOR", gruppen: [OHNE_DETAILS], einzel: { hausverwaltungsdetails: true, bereiche: { mieter: "lesen" } } });
     expect(darf(mit, "mieter")).toBe(true);
   });
 
@@ -47,7 +49,8 @@ describe("Rechte aus Gruppen und Einzelrechten", () => {
   });
 
   it("Detail-Reiter (Einheiten, Mieter …) sind ohne Hausverwaltungsdetails gesperrt", () => {
-    const r = loeseRechte({ rolle: "INVESTOR", gruppen: [VORLAGE_RECHTE.INVESTOR], einzel: null });
+    const r = loeseRechte({ rolle: "INVESTOR", gruppen: [OHNE_DETAILS], einzel: null });
+    expect(reiterSichtbar(loeseRechte({ rolle: "INVESTOR", gruppen: [VORLAGE_RECHTE.INVESTOR], einzel: null }), "/einheiten")).toBe(true);
     expect(reiterSichtbar(r, "/einheiten")).toBe(false);
     expect(reiterErlaubt(r, "/haeuser/einheiten/x")).toBe(false);
     expect(reiterErlaubt(r, "/mieter/personen/x")).toBe(false);

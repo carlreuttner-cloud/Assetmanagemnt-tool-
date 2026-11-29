@@ -17,8 +17,9 @@ export async function baueRechte(
     { name: "Admin", beschreibung: "Volle Rechte", vorlage: "ADMIN", mitglieder: [m.admin] },
     { name: "Mitarbeiter", beschreibung: "Alle Daten, alle Bereiche außer Benutzer und Rechte", vorlage: "MITARBEITER", mitglieder: [m.mitarbeiter] },
     { name: "Hausverwaltung Schmidt", beschreibung: "Nur Mieterlisten hochladen, nur zugewiesene Häuser", vorlage: "HAUSVERWALTUNG", mitglieder: [m.verwaltung] },
+    { name: "Investoren", beschreibung: "Alles lesen, auch Einheiten und Mieter, nur Lindenhof Wohnen", vorlage: "INVESTOR", mitglieder: [m.investor], gesellschaften: ["G1"] },
     {
-      name: "Investoren Lindenhof",
+      name: "Investoren Lindenhof (eingeschränkt)",
       beschreibung: "Nur Kennzahlen und Kredite der Lindenhof Wohnen, keine Einheiten und Mieter",
       vorlage: "INVESTOR",
       rechte: {
@@ -26,7 +27,7 @@ export async function baueRechte(
         reiterAus: ["/kapitalabrufe", "/plan-ist", "/sicherheiten", "/beleihungsreserve", "/ausschuettungen", "/liquiditaet", "/investitionen", "/energie", "/instandhaltung", "/hausverwaltungen"],
         hausverwaltungsdetails: false,
       },
-      mitglieder: [m.investor, m.partner],
+      mitglieder: [m.partner],
       gesellschaften: ["G1"],
     },
     { name: "Bank Testbank Nord", beschreibung: "Finanzierende Bank der Elbufer Grundbesitz", vorlage: "BANK", mitglieder: [m.bank], gesellschaften: ["G3"] },

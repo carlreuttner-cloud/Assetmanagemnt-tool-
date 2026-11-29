@@ -61,8 +61,8 @@ Passwort für alle: der Wert von `SEED_PASSWORT` aus deiner `.env`.
 | admin@demo.local | Admin | alles; gehört zusätzlich zum Mandanten „Zweite Kunde AG“ (Wechsel unten in der Seitenleiste) |
 | mitarbeiter@demo.local | Mitarbeiter | alles außer Benutzerverwaltung |
 | hausverwaltung@demo.local | Hausverwaltung | nur Import, nur für die Häuser Lindenhofstraße 12 (Berlin) und Rheinuferweg 18 (Köln) |
-| investor@demo.local | Investor (Gruppe „Investoren Lindenhof“) | nur lesen, nur Kennzahlen und Kredite der „Lindenhof Wohnen GmbH & Co. KG“, keine Einheiten und Mieter |
-| partner@demo.local | Investor (Gruppe „Investoren Lindenhof“ + Sonderfreigabe) | wie oben, zusätzlich Jahresabschlüsse und die „Rheinblick Immobilien GmbH“ |
+| investor@demo.local | Investor (Gruppe „Investoren“) | nur lesen, alles der „Lindenhof Wohnen GmbH & Co. KG“ einschließlich Einheiten und Mieter |
+| partner@demo.local | Investor (Gruppe „Investoren Lindenhof (eingeschränkt)“ + Sonderfreigabe) | nur Kennzahlen und Kredite der „Lindenhof Wohnen GmbH & Co. KG“, keine Einheiten und Mieter; zusätzlich Jahresabschlüsse und die „Rheinblick Immobilien GmbH“ |
 | bank@demo.local | Extern (Gruppe „Bank Testbank Nord“) | nur „Elbufer Grundbesitz GmbH & Co. KG“: Kennzahlen, Kredite, bankrelevante Dokumente |
 
 Rechte stellt der Admin unter „Verwaltung → Benutzer und Rechte“ ein; dort gibt es auch „Ansicht als …“.
