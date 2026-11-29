@@ -54,6 +54,7 @@ model Mandant {
   gesellschaften            Gesellschaft[]
   haeuser                   Haus[]
   verkehrswerte             Verkehrswert[]
+  marktdaten                Marktdatum[]
   gutachten                 Gutachten[]
   fotos                     Foto[]
   einheiten                 Einheit[]
@@ -308,6 +309,7 @@ model Haus {
   mandant            Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   gesellschaft       Gesellschaft              @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
   verkehrswerte      Verkehrswert[]
+  marktdaten         Marktdatum[]
   gutachten          Gutachten[]
   budgets            Hausbudget[]
   fotos              Foto[]
@@ -2474,6 +2476,42 @@ model Datenfreigabe {
   @@index([mandantId])
   @@index([gruppeId])
   @@index([mitgliedschaftId])
+}
+
+enum MarktArt {
+  /// Marktmiete Wohnen, Euro je m² und Monat (Nettokaltmiete)
+  MIETE_WOHNEN
+  /// Marktmiete Gewerbe, Euro je m² und Monat (Nettokaltmiete)
+  MIETE_GEWERBE
+  /// Bruttoanfangsrendite am Markt in Prozent (Jahresnettokaltmiete ÷ Kaufpreis)
+  RENDITE
+  /// Bauzins bzw. Darlehenszins am Markt in Prozent, je Zinsbindung
+  ZINS
+}
+
+/// Marktwert zum Vergleich (Mietspiegel, Marktbericht, Bankkondition) mit Quelle und Stichtag.
+/// Gilt für ein Haus, einen Ort oder (ohne beides) allgemein.
+model Marktdatum {
+  id               String   @id @default(cuid())
+  mandantId        String
+  art              MarktArt
+  hausId           String?
+  /// Ort wie beim Haus (Vergleich ohne Groß-/Kleinschreibung)
+  ort              String?
+  wert             Decimal  @db.Decimal(12, 4)
+  stichtag         DateTime @db.Date
+  quelle           String
+  /// nur bei ZINS: Zinsbindung in Jahren; null = variabel
+  zinsbindungJahre Int?
+  notiz            String?
+  erstelltVon      String?
+  erstelltAm       DateTime @default(now())
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus?   @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([hausId])
 }
 
 /// Werte einer Preisindexreihe je Monat, z. B. Verbraucherpreisindex für Deutschland (VPI, Statistisches
