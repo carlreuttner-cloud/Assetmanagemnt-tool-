@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient, type Prisma } from "../src/generated/prisma/client";
 import { BANKEN, erzeugePortfolio, PORTFOLIOS, type TestPortfolio } from "./testdaten/portfolio";
 import { baueFinanzen } from "./testdaten/finanzen";
+import { GEBUEHRENREGELN } from "./testdaten/gebuehren";
 import { baueWaterfall } from "./testdaten/waterfall";
 import { baueNachweise, TEST_VORGABEN } from "./testdaten/dokumente";
 import { euribor, monatsanfang, monatsNummer } from "./testdaten/hilfen";
@@ -324,6 +325,12 @@ async function legePortfolioAn(mandantId: string, p: TestPortfolio) {
     data: waterfall.vertraege.map((v) => ({
       mandantId, gesellschaftId: gesellschaft.get(v.gesellschaft)!, vorzugsrenditeProzent: v.vorzugsrenditeProzent.toFixed(6),
       verzinsung: v.verzinsung, ausschuettungenAnrechnen: v.ausschuettungenAnrechnen, quelle: v.quelle,
+    })),
+  });
+  await db.gebuehrenregel.createMany({
+    data: GEBUEHRENREGELN.map((r) => ({
+      mandantId, gesellschaftId: gesellschaft.get(r.gesellschaft)!, bezeichnung: r.bezeichnung, art: r.art, bemessung: r.bemessung,
+      satzProzent: r.satzProzent, festbetragJahr: r.festbetragJahr, gueltigAb: tag(r.gueltigAb), abrechnung: r.abrechnung, empfaenger: r.empfaenger, quelle: r.quelle,
     })),
   });
 
