@@ -48,76 +48,77 @@ model Mandant {
   erstelltAm  DateTime @default(now())
   geaendertAm DateTime @updatedAt
 
-  mitgliedschaften        Mitgliedschaft[]
-  hausZuweisungen         HausZuweisung[]
-  gesellschaftZuweisungen GesellschaftZuweisung[]
-  gesellschaften          Gesellschaft[]
-  haeuser                 Haus[]
-  verkehrswerte           Verkehrswert[]
-  gutachten               Gutachten[]
-  fotos                   Foto[]
-  einheiten               Einheit[]
-  mieter                  Mieter[]
-  mietverhaeltnisse       Mietverhaeltnis[]
-  kredite                 Kredit[]
-  covenants               Covenant[]
-  kreditHaeuser           KreditHaus[]
-  kreditbuchungen         Kreditbuchung[]
-  kreditsalden            Kreditsaldo[]
-  tilgungsplaene          Tilgungsplan[]
-  tilgungsplanZeilen      TilgungsplanZeile[]
-  referenzzinssaetze      Referenzzinssatz[]
-  investitionen           Investition[]
-  massnahmen              Massnahme[]
-  bankkontostaende        Bankkontostand[]
-  zinssicherungen         Zinssicherung[]
-  exitrechnungen          Exitrechnung[]
-  planpositionen          Planposition[]
-  dokumente               Dokument[]
-  eingaenge               Eingang[]
-  zuordnungsregeln        Zuordnungsregel[]
-  uploadLinks             UploadLink[]
-  mailPostfach            MailPostfach?
-  mailAbsender            MailAbsender[]
-  eingangMails            EingangMail[]
-  bankangebote            Bankangebot[]
-  sicherheiten            Sicherheit[]
-  covenantNachweise       CovenantNachweis[]
-  quartalsberichte        Quartalsbericht[]
-  sicherheitHaeuser       SicherheitHaus[]
-  sicherheitKredite       SicherheitKredit[]
-  aenderungsprotokoll     Aenderungsprotokoll[]
-  importvorgaenge         Importvorgang[]
-  szenarien               Szenario[]
-  geschaeftsjahre         Geschaeftsjahr[]
-  dokumentvorgaben        Dokumentvorgabe[]
-  gesellschafter          Gesellschafter[]
-  kapitalbewegungen       Kapitalbewegung[]
-  waterfallvertraege      Waterfallvertrag[]
-  dokumentnachweise       Dokumentnachweis[]
-  kiAnalysen              KiAnalyse[]
-  kiFragen                KiFrage[]
-  kiVorschlaege           KiVorschlag[]
-  benutzergruppen         Benutzergruppe[]
-  gruppenmitglieder       Gruppenmitglied[]
-  einzelrechte            Einzelrecht[]
-  datenfreigaben          Datenfreigabe[]
-  portfolios              Portfolio[]
-  lesezeichen             Lesezeichen[]
-  dokumentSeiten          DokumentSeite[]
-  kapitalabrufe           Kapitalabruf[]
-  kapitalabrufPositionen  KapitalabrufPosition[]
-  planjahre               Planjahr[]
-  planerklaerungen        Planerklaerung[]
-  energieausweise         Energieausweis[]
-  energieverbraeuche      Energieverbrauch[]
-  bauteile                Bauteil[]
-  mieterstaende           Mieterstand[]
-  hausverwaltungen        Hausverwaltung[]
+  mitgliedschaften          Mitgliedschaft[]
+  hausZuweisungen           HausZuweisung[]
+  gesellschaftZuweisungen   GesellschaftZuweisung[]
+  gesellschaften            Gesellschaft[]
+  haeuser                   Haus[]
+  verkehrswerte             Verkehrswert[]
+  gutachten                 Gutachten[]
+  fotos                     Foto[]
+  einheiten                 Einheit[]
+  mieter                    Mieter[]
+  mietverhaeltnisse         Mietverhaeltnis[]
+  kredite                   Kredit[]
+  covenants                 Covenant[]
+  kreditHaeuser             KreditHaus[]
+  kreditbuchungen           Kreditbuchung[]
+  kreditsalden              Kreditsaldo[]
+  tilgungsplaene            Tilgungsplan[]
+  tilgungsplanZeilen        TilgungsplanZeile[]
+  referenzzinssaetze        Referenzzinssatz[]
+  investitionen             Investition[]
+  massnahmen                Massnahme[]
+  bankkontostaende          Bankkontostand[]
+  zinssicherungen           Zinssicherung[]
+  exitrechnungen            Exitrechnung[]
+  dcfRechnungen             DcfRechnung[]
+  planpositionen            Planposition[]
+  dokumente                 Dokument[]
+  eingaenge                 Eingang[]
+  zuordnungsregeln          Zuordnungsregel[]
+  uploadLinks               UploadLink[]
+  mailPostfach              MailPostfach?
+  mailAbsender              MailAbsender[]
+  eingangMails              EingangMail[]
+  bankangebote              Bankangebot[]
+  sicherheiten              Sicherheit[]
+  covenantNachweise         CovenantNachweis[]
+  quartalsberichte          Quartalsbericht[]
+  sicherheitHaeuser         SicherheitHaus[]
+  sicherheitKredite         SicherheitKredit[]
+  aenderungsprotokoll       Aenderungsprotokoll[]
+  importvorgaenge           Importvorgang[]
+  szenarien                 Szenario[]
+  geschaeftsjahre           Geschaeftsjahr[]
+  dokumentvorgaben          Dokumentvorgabe[]
+  gesellschafter            Gesellschafter[]
+  kapitalbewegungen         Kapitalbewegung[]
+  waterfallvertraege        Waterfallvertrag[]
+  dokumentnachweise         Dokumentnachweis[]
+  kiAnalysen                KiAnalyse[]
+  kiFragen                  KiFrage[]
+  kiVorschlaege             KiVorschlag[]
+  benutzergruppen           Benutzergruppe[]
+  gruppenmitglieder         Gruppenmitglied[]
+  einzelrechte              Einzelrecht[]
+  datenfreigaben            Datenfreigabe[]
+  portfolios                Portfolio[]
+  lesezeichen               Lesezeichen[]
+  dokumentSeiten            DokumentSeite[]
+  kapitalabrufe             Kapitalabruf[]
+  kapitalabrufPositionen    KapitalabrufPosition[]
+  planjahre                 Planjahr[]
+  planerklaerungen          Planerklaerung[]
+  energieausweise           Energieausweis[]
+  energieverbraeuche        Energieverbrauch[]
+  bauteile                  Bauteil[]
+  mieterstaende             Mieterstand[]
+  hausverwaltungen          Hausverwaltung[]
   hausverwaltungZuordnungen HausverwaltungZuordnung[]
-  mieterstandZeilen       MieterstandZeile[]
-  briefvorlagen           Briefvorlage[]
-  briefserien             Briefserie[]
+  mieterstandZeilen         MieterstandZeile[]
+  briefvorlagen             Briefvorlage[]
+  briefserien               Briefserie[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -271,8 +272,8 @@ model Haus {
   erstelltAm     DateTime  @default(now())
   geaendertAm    DateTime  @updatedAt
 
-  mandant            Mandant            @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  gesellschaft       Gesellschaft       @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
+  mandant            Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft       Gesellschaft              @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
   verkehrswerte      Verkehrswert[]
   gutachten          Gutachten[]
   fotos              Foto[]
@@ -281,6 +282,7 @@ model Haus {
   investitionen      Investition[]
   massnahmen         Massnahme[]
   exitrechnungen     Exitrechnung[]
+  dcfRechnungen      DcfRechnung[]
   kiVorschlaege      KiVorschlag[]
   dokumente          Dokument[]
   zuordnungsregeln   Zuordnungsregel[]
@@ -435,8 +437,8 @@ model Einheit {
   erstelltAm     DateTime   @default(now())
   geaendertAm    DateTime   @updatedAt
 
-  mandant           Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  haus              Haus              @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  mandant           Mandant            @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus              Haus               @relation(fields: [hausId], references: [id], onDelete: Cascade)
   mietverhaeltnisse Mietverhaeltnis[]
   investitionen     Investition[]
   massnahmen        Massnahme[]
@@ -1042,10 +1044,10 @@ model Importvorgang {
   ergebnis   Json
   erstelltAm DateTime  @default(now())
 
-  mandant  Mandant   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  benutzer Benutzer? @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
-  haus     Haus?     @relation(fields: [hausId], references: [id], onDelete: SetNull)
-  kredit   Kredit?   @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  mandant  Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  benutzer Benutzer?     @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
+  haus     Haus?         @relation(fields: [hausId], references: [id], onDelete: SetNull)
+  kredit   Kredit?       @relation(fields: [kreditId], references: [id], onDelete: SetNull)
   staende  Mieterstand[]
 
   @@index([mandantId, erstelltAm])
@@ -1437,6 +1439,36 @@ model Exitrechnung {
   notiz           String?
   erstelltAm      DateTime @default(now())
   geaendertAm     DateTime @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([hausId])
+}
+
+/// Gespeicherte DCF-Bewertung eines Hauses: nur die Annahmen; gerechnet wird beim Anzeigen
+/// mit den aktuellen Mieten. Prozentwerte als Prozent (2 = 2 %).
+model DcfRechnung {
+  id                  String   @id @default(cuid())
+  mandantId           String
+  hausId              String
+  name                String
+  haltedauer          Int
+  mietsteigerung      Decimal  @db.Decimal(9, 4)
+  mietausfall         Decimal  @db.Decimal(9, 4)
+  bewirtschaftung     Decimal  @db.Decimal(9, 4)
+  /// Euro je m² und Jahr
+  instandhaltungQm    Decimal  @db.Decimal(9, 2)
+  kostensteigerung    Decimal  @db.Decimal(9, 4)
+  diskontzins         Decimal  @db.Decimal(9, 4)
+  exitRendite         Decimal  @db.Decimal(9, 4)
+  verkaufskosten      Decimal  @db.Decimal(9, 4)
+  leerstandEinrechnen Boolean  @default(true)
+  /// Begründung bzw. Quellen der Annahmen
+  notiz               String?
+  erstelltAm          DateTime @default(now())
+  geaendertAm         DateTime @updatedAt
 
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
@@ -2029,29 +2061,29 @@ enum BauteilArt {
 /// Bauteil eines Hauses im Instandhaltungsplan: nächste Erneuerung = letzte Erneuerung + Zyklus.
 /// Fehlen Jahr oder Zyklus, ist die Fälligkeit unbekannt (keine Annahme).
 model Bauteil {
-  id                String     @id @default(cuid())
-  mandantId         String
-  hausId            String
-  art               BauteilArt
-  bezeichnung       String
+  id               String     @id @default(cuid())
+  mandantId        String
+  hausId           String
+  art              BauteilArt
+  bezeichnung      String
   /// Erneuerungszyklus in Jahren; null = unbekannt
-  zyklusJahre       Int?
+  zyklusJahre      Int?
   /// Jahr der letzten Erneuerung (oder Baujahr); null = unbekannt
-  letzteErneuerung  Int?
+  letzteErneuerung Int?
   /// geplante Kosten der nächsten Erneuerung; null = unbekannt
-  geplanteKosten    Decimal?   @db.Decimal(14, 2)
+  geplanteKosten   Decimal?   @db.Decimal(14, 2)
   /// Herkunft der Kosten, z. B. "Angebot Dachdecker Müller"
-  kostenQuelle      String?
+  kostenQuelle     String?
   /// Stand der Kostenangabe
-  kostenStand       DateTime?  @db.Date
-  notiz             String?
-  erstelltVon       String?
-  erstelltAm        DateTime   @default(now())
-  geaendertAm       DateTime   @updatedAt
+  kostenStand      DateTime?  @db.Date
+  notiz            String?
+  erstelltVon      String?
+  erstelltAm       DateTime   @default(now())
+  geaendertAm      DateTime   @updatedAt
 
-  mandant         Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  haus            Haus           @relation(fields: [hausId], references: [id], onDelete: Cascade)
-  planpositionen  Planposition[]
+  mandant        Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus           Haus           @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  planpositionen Planposition[]
 
   @@index([mandantId])
   @@index([hausId])
@@ -2074,8 +2106,8 @@ model Briefvorlage {
   erstelltAm  DateTime        @default(now())
   geaendertAm DateTime        @updatedAt
 
-  mandant  Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  serien   Briefserie[]
+  mandant Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  serien  Briefserie[]
 
   @@index([mandantId])
 }
