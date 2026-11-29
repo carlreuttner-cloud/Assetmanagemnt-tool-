@@ -63,6 +63,8 @@ describe.skipIf(!mitDb)("Rechte: keine gesperrten Daten über Suche, KI und Doku
     ids.mietvertrag = (await dok("Mietvertrag WE 1", "Mietvertrag", { hausId: h1.id, einheitId: e.id, mietverhaeltnisId: mv.id })).id;
     ids.abschluss = (await dok("Jahresabschluss 2024", "Jahresabschluss", { gesellschaftId: g1.id })).id;
     ids.abschlussG2 = (await dok("Jahresabschluss Gesperrt", "Jahresabschluss", { gesellschaftId: g2.id })).id;
+    await basisDb.vertragsauslese.create({ data: { mandantId: m.id, dokumentId: ids.mietvertrag, art: "MIETVERTRAG", mietverhaeltnisId: mv.id, modell: "test", status: "ERFOLGREICH", ergebnis: { zitat: GEHEIM } } });
+    await basisDb.vertragsangabe.create({ data: { mandantId: m.id, mietverhaeltnisId: mv.id, feld: "optionen", wert: `Option für ${GEHEIM}`, zitat: GEHEIM } });
 
     const benutzer = await basisDb.benutzer.create({ data: { email: `${kennung}@test.local`, name: "Ines Test", passwortHash: "x" } });
     ids.benutzer = benutzer.id;
@@ -134,7 +136,12 @@ describe.skipIf(!mitDb)("Rechte: keine gesperrten Daten über Suche, KI und Doku
     expect(dokumente).not.toContain(ids.mietvertrag);
     expect(await k.db.dokument.findUnique({ where: { id: ids.mietvertrag } })).toBeNull();
 
+    // Vertragsauslesen zu Mietverträgen enthalten Zitate mit Mieterdaten
+    expect(await k.db.vertragsauslese.findMany()).toEqual([]);
+    expect(await k.db.vertragsangabe.findMany()).toEqual([]);
+
     const ma = await kontextFuer(ids.mitarbeiter, "MITARBEITER");
+    expect(await ma.db.vertragsangabe.count()).toBe(1);
     expect((await ma.db.dokument.findMany({ select: { id: true } })).map((d) => d.id)).toContain(ids.mietvertrag);
   });
 

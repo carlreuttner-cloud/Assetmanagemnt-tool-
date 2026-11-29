@@ -161,7 +161,7 @@ export async function EinheitenListe({
           );
         })}
         {!festeArt && sichtbareArten.length > 1 && (
-          <Kachel titel={tn.leerstandJeArt} wert={<LeerstandKreis nachArt={nachArt} t={t} f={f} groesse={44} />} unter={<span>{tn.kreisTitel}</span>} />
+          <Kachel titel={tn.leerstandJeArt} wert={<LeerstandKreis nachArt={nachArt} t={t} f={f} groesse={56} legende />} unter={<span>{tn.ringTitel}</span>} />
         )}
       </Kacheln>
 

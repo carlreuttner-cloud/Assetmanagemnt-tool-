@@ -84,6 +84,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
           <>
             <Merken kontext={kontext} t={t} art="gesellschaft" pfad={`/gesellschaften/${id}`} titel={g.name} />
             <KnopfLink href={`/gesellschaften/${id}/waterfall`}>{t.waterfall.titel}</KnopfLink>
+            <KnopfLink href={`/gesellschaften/${id}/gebuehren`}>{t.gebuehren.link}</KnopfLink>
             <KnopfLink href={`/gesellschaften/${id}/gesellschafter`}>{t.waterfall.gesellschafterVerwalten}</KnopfLink>
             {schreiben && (
               <>

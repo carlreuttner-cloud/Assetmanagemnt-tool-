@@ -94,7 +94,7 @@ export function Regler({ objekt, objektName, regler, texte, sprache, waehrung }:
       {ergebnis === null && <p className="text-sm text-amber-800">{texte.fehler}</p>}
       {ergebnis && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-regler-ergebnis>
+          <table className="tabelle" data-regler-ergebnis>
             <thead>
               <tr className="text-left text-xs text-slate-500">
                 <th className="py-1 pr-3 font-medium">{texte.jahr}</th>
