@@ -19,6 +19,8 @@ import { DokumenteKarte } from "@/components/dokumente";
 import { ladeCheckliste } from "@/lib/daten/dokumente";
 import { sondertilgungAusDb } from "@/lib/daten/sondertilgung";
 import { SondertilgungKarte } from "./sondertilgung-karte";
+import { VertragsangabenKarte } from "@/components/vertragsangaben";
+import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
 import { covenantKennzahlen } from "@/lib/kennzahlen";
 import {
   gesicherterSatz,
@@ -663,6 +665,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
         </Karte>
       )}
 
+      <VertragsangabenKarte art="KREDITVERTRAG" zielId={kredit.id} daten={await ladeVertragsangaben(kontext, { art: "KREDITVERTRAG", id: kredit.id })} auslesen={darfAuslesen(kontext, "KREDITVERTRAG")} t={t} f={f} />
       <SondertilgungKarte kreditId={kredit.id} eingabe={sondertilgungAusDb(kredit)} stichtag={stichtag} schreiben={schreiben} t={t} f={f} />
 
       <Karte titel={tk.buchungen}>

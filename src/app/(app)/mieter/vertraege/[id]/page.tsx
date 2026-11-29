@@ -14,6 +14,8 @@ import { mietStatus, monateSeitErhoehung } from "@/lib/mietverhaeltnis";
 import { IndexRegelFormular, IndexStatus, NeueMiete } from "@/components/indexmiete";
 import { indexRegelAus, ladeIndexwerte } from "@/lib/daten/indexmieten";
 import { indexAnpassung } from "@/lib/indexmiete";
+import { VertragsangabenKarte } from "@/components/vertragsangaben";
+import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
 import { mieterhoehungErfassen, mietverhaeltnisBeenden } from "../../aktionen";
 
 /** Felder, die im Änderungsverlauf angezeigt werden, und wie. */
@@ -44,6 +46,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
   });
   const indexRegel = indexRegelAus(mv, mv.einheit.art);
   const indexErgebnis = mv.indexmiete ? indexAnpassung(indexRegel, await ladeIndexwerte(kontext), stichtag) : null;
+  const vertragsangaben = await ladeVertragsangaben(kontext, { art: "MIETVERTRAG", id });
 
   const beginn = isoDatum(mv.beginn);
   const ende = isoDatum(mv.ende);
@@ -181,6 +184,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
           <p className="text-sm">{mv.indexmiete ? t.indexmieten.istIndexmiete : "–"}</p>
         )}
       </Karte>
+      <VertragsangabenKarte art="MIETVERTRAG" zielId={id} daten={vertragsangaben} auslesen={darfAuslesen(kontext, "MIETVERTRAG")} t={t} f={f} />
 
       <Karte titel={tm.verlauf}>
         {verlauf.length === 0 ? (
