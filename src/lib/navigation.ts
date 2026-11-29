@@ -63,6 +63,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "szenarien", pfad: "/szenarien", textSchluessel: "szenarien" },
       { bereich: "szenarien", pfad: "/ankauf", textSchluessel: "ankauf" },
       { bereich: "szenarien", pfad: "/exit", textSchluessel: "exit" },
+      { bereich: "szenarien", pfad: "/dcf", textSchluessel: "dcf" },
       { bereich: "szenarien", pfad: "/ki-vorschlag", textSchluessel: "kiVorschlag" },
     ],
   },

@@ -72,6 +72,7 @@ model Mandant {
   bankkontostaende          Bankkontostand[]
   zinssicherungen           Zinssicherung[]
   exitrechnungen            Exitrechnung[]
+  dcfRechnungen             DcfRechnung[]
   planpositionen            Planposition[]
   dokumente                 Dokument[]
   eingaenge                 Eingang[]
@@ -313,6 +314,7 @@ model Haus {
   investitionen      Investition[]
   massnahmen         Massnahme[]
   exitrechnungen     Exitrechnung[]
+  dcfRechnungen      DcfRechnung[]
   kiVorschlaege      KiVorschlag[]
   dokumente          Dokument[]
   zuordnungsregeln   Zuordnungsregel[]
@@ -1549,6 +1551,36 @@ model Exitrechnung {
   notiz           String?
   erstelltAm      DateTime @default(now())
   geaendertAm     DateTime @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([hausId])
+}
+
+/// Gespeicherte DCF-Bewertung eines Hauses: nur die Annahmen; gerechnet wird beim Anzeigen
+/// mit den aktuellen Mieten. Prozentwerte als Prozent (2 = 2 %).
+model DcfRechnung {
+  id                  String   @id @default(cuid())
+  mandantId           String
+  hausId              String
+  name                String
+  haltedauer          Int
+  mietsteigerung      Decimal  @db.Decimal(9, 4)
+  mietausfall         Decimal  @db.Decimal(9, 4)
+  bewirtschaftung     Decimal  @db.Decimal(9, 4)
+  /// Euro je m² und Jahr
+  instandhaltungQm    Decimal  @db.Decimal(9, 2)
+  kostensteigerung    Decimal  @db.Decimal(9, 4)
+  diskontzins         Decimal  @db.Decimal(9, 4)
+  exitRendite         Decimal  @db.Decimal(9, 4)
+  verkaufskosten      Decimal  @db.Decimal(9, 4)
+  leerstandEinrechnen Boolean  @default(true)
+  /// Begründung bzw. Quellen der Annahmen
+  notiz               String?
+  erstelltAm          DateTime @default(now())
+  geaendertAm         DateTime @updatedAt
 
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
