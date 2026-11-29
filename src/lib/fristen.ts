@@ -12,7 +12,7 @@ import { plusMonate, type IsoDatum } from "./datum";
 import { DRINGEND_MONATE, refinanzierungsEreignis, vorbereitungAb } from "./refinanzierung";
 import type { Nutzungsart } from "./nutzungsart";
 
-export const FRIST_ARTEN = ["refinanzierung", "kapitalabruf", "sondertilgung", "zinsbindung", "kreditende", "sicherungsende", "covenanttest", "mietende", "mieterhoehung", "energieausweis"] as const;
+export const FRIST_ARTEN = ["refinanzierung", "kapitalabruf", "sondertilgung", "zinsbindung", "kreditende", "sicherungsende", "covenanttest", "mietende", "mieterhoehung", "indexanpassung", "energieausweis"] as const;
 
 /** Ohne Zeitraumgrenze werden Covenant-Tests so weit im Voraus gezeigt. */
 export const COVENANT_VORLAUF_MONATE = 24;
@@ -51,6 +51,8 @@ export type FristTexte = {
   grundSicherungsende?: string;
   grundMietende: string;
   grundMieterhoehung: string;
+  /** mit {aenderung}, {neu}, {wirksam} */
+  grundIndexanpassung?: string;
   /** mit {kennzahl}, {vergleich}, {schwelle}, {monate}, {erster} */
   grundCovenanttest?: string;
   /** mit {kennzahl} */
@@ -93,6 +95,8 @@ export type FristEingabe = {
     beginn: IsoDatum;
     ende: IsoDatum | null;
     letzteMieterhoehung: IsoDatum | null;
+    /** Indexmiete (§ 557b BGB): statt § 558 gilt die Indexregel; null = keine Indexmiete */
+    index?: { art: "berechnet"; schwelleErreicht: boolean; fruehestens: IsoDatum; wirksamAb: IsoDatum; neueMiete: string; aenderung: string } | { art: "unbekannt"; grund: string } | null;
   }>;
 };
 
@@ -201,6 +205,26 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
     const titel = `${m.einheit} · ${m.haus}`;
     if (m.ende && imRahmen(m.ende)) {
       fristen.push({ art: "mietende", datum: m.ende, titel, unter: m.mieter, href, gesellschaftId: m.gesellschaftId, grundlage: t.grundMietende });
+    }
+    if (m.index) {
+      // Indexmiete: keine Erhöhung nach § 558 BGB, sondern Anpassung nach dem Index.
+      const ix = m.index;
+      if (ix.art === "unbekannt") luecken.push({ art: "indexanpassung", titel, unter: m.mieter, href: `${href}#indexmiete`, grund: ix.grund });
+      else if (ix.schwelleErreicht) {
+        const d = ix.fruehestens > stichtag ? ix.fruehestens : stichtag;
+        if (imRahmen(d) && (!m.ende || ix.wirksamAb <= m.ende)) {
+          fristen.push({
+            art: "indexanpassung",
+            datum: d,
+            titel,
+            unter: m.mieter,
+            href: `${href}#indexmiete`,
+            gesellschaftId: m.gesellschaftId,
+            grundlage: fuelle(t.grundIndexanpassung ?? "", { aenderung: ix.aenderung, neu: ix.neueMiete, wirksam: datum(ix.wirksamAb) }),
+          });
+        }
+      }
+      continue;
     }
     const erh = naechsteMieterhoehung(m);
     if (erh.art === "unbekannt") {

@@ -14,6 +14,7 @@ import { baueWaterfall } from "./testdaten/waterfall";
 import { baueNachweise, TEST_VORGABEN } from "./testdaten/dokumente";
 import { euribor, monatsanfang, monatsNummer } from "./testdaten/hilfen";
 import { legeTestdokumenteAn } from "./testdaten/dateien";
+import { baueIndexmieten } from "./testdaten/indexmieten";
 import { legeVertragsdokumenteAn } from "./testdaten/vertraege";
 import { baueBankangebote } from "./testdaten/bankangebote";
 import { baueSicherheiten } from "./testdaten/sicherheiten";
@@ -93,6 +94,7 @@ async function main() {
   );
 
   await legeTestdokumenteAn(db, mandantId, admin.id);
+  await baueIndexmieten(db, mandantId);
   await legeVertragsdokumenteAn(db, mandantId, admin.id);
 
   await baueBankangebote(db, mandantId, admin.id);
