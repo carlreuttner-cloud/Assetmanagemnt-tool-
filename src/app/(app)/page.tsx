@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Balkendiagramm, Liniendiagramm } from "@/components/diagramme";
 import { Begriff, Glossar, Kennzahl } from "@/components/herleitung";
-import { Kachel, Kacheln, Karte, Leer, Marke, Reiter, Seitenkopf, Tabelle, rechts, MieteZelle } from "@/components/ui";
+import { Kachel, Kacheln, Karte, Gekuerzt, Leer, Marke, Reiter, Seitenkopf, Tabelle, rechts, MieteZelle } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -197,7 +197,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
               {`${gesamt.leereEinheiten} / ${gesamt.einheiten} ${tk.einheiten} · ${tk.erwartetLeer}: `}
               <Kennzahl art="erwartetLeerMonat" {...p} /> ({t.allgemein.jahr} {f.jahresmiete(gesamt.erwartetLeerMonat)})
               <div className="mt-2">
-                <LeerstandKreis nachArt={gesamt.nachArt} t={t} f={f} groesse={40} legende />
+                <LeerstandKreis nachArt={gesamt.nachArt} t={t} f={f} groesse={64} legende />
               </div>
             </>
           }
@@ -250,17 +250,25 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
               {sichtbar.map((w, i) => {
                 const ziel = link(w);
                 return (
-                  <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-sm">
-                    <Marke ton={w.stufe === "hoch" ? "schlecht" : "warnung"}>{tu.stufen[w.stufe]}</Marke>
-                    <span className="w-24 shrink-0 text-xs font-medium uppercase tracking-wide text-slate-500">{tu.arten[w.art]}</span>
-                    {ziel.href ? (
-                      <Link href={ziel.href} className="font-medium hover:underline">
-                        {ziel.name}
-                      </Link>
-                    ) : (
-                      <span className="font-medium">{ziel.name}</span>
-                    )}
-                    <span className="text-slate-600">{text(w)}</span>
+                  <li
+                    key={i}
+                    className="grid grid-cols-[6rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 py-2 text-sm lg:grid-cols-[6rem_11rem_minmax(0,16rem)_minmax(0,1fr)]"
+                    data-warnung
+                  >
+                    <span>
+                      <Marke ton={w.stufe === "hoch" ? "schlecht" : "warnung"}>{tu.stufen[w.stufe]}</Marke>
+                    </span>
+                    <Gekuerzt text={tu.arten[w.art]} className="text-xs font-medium uppercase tracking-wide text-slate-500" />
+                    <span className="col-start-2 min-w-0 break-words lg:col-start-auto">
+                      {ziel.href ? (
+                        <Link href={ziel.href} className="font-medium hover:underline">
+                          {ziel.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{ziel.name}</span>
+                      )}
+                    </span>
+                    <span className="col-start-2 min-w-0 text-slate-600 lg:col-start-auto">{text(w)}</span>
                   </li>
                 );
               })}

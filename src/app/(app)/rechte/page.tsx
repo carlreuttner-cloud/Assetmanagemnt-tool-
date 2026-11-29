@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Formular } from "@/components/formular";
-import { Auswahl, Feld, Felder, Karte, Leer, Seitenkopf, Tabelle } from "@/components/ui";
+import { Auswahl, Feld, Felder, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { BEREICHE, VORLAGEN, type Bereich } from "@/lib/auth/rechte";
@@ -44,7 +44,15 @@ export default async function RechtePage() {
 
   return (
     <div className="space-y-6">
-      <Seitenkopf titel={tr.titel} beschreibung={tr.beschreibung} />
+      <Seitenkopf
+        titel={tr.titel}
+        beschreibung={tr.beschreibung}
+        aktionen={
+          <Link href="/rechte/api-schluessel" className={knopfKlasse("sekundaer")}>
+            {t.apiSchluessel.link}
+          </Link>
+        }
+      />
       <p className="text-xs text-slate-500">
         {tr.klickHinweis} {tr.legende}
       </p>
