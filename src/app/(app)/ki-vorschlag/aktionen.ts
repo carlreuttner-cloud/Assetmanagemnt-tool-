@@ -21,7 +21,7 @@ export async function vorschlagGenerieren(_v: AktionsErgebnis, fd: FormData): Pr
   const ergebnis = await fuehreAus(async () => {
     const kontext = await pruefeZugriff("szenarien", "schreiben");
     const t = texte(kontext.mandant.sprache);
-    if (!darf(kontext.rolle, "kiAssistent", "schreiben")) notFound();
+    if (!darf(kontext.rechte, "kiAssistent", "schreiben")) notFound();
     const modus = kiModus();
     if (modus === "aus") throw new EingabeFehler(t.kiVorschlag.nichtKonfiguriert);
     const hausId = formularLeser(fd, kontext.mandant.sprache).pflicht("hausId", t.kiVorschlag.haus);

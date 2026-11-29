@@ -18,8 +18,8 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const sicht = await sichtbarkeit(kontext);
-  const schreiben = darf(kontext.rolle, "import", "schreiben");
-  const kreditImport = schreiben && darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "import", "schreiben");
+  const kreditImport = schreiben && darf(kontext.rechte, "gesellschaften", "schreiben");
   const reiter = kreditImport && sp.art === "kredite" ? "kredite" : sp.art === "leerstand" ? "leerstand" : "mieter";
   const hausVorwahl = typeof sp.haus === "string" ? sp.haus : null;
 

@@ -57,7 +57,7 @@ export default async function PlanjahrSeite({
   const t = texte(kontext.mandant.sprache);
   const tp = t.planIst;
   const f = formatierer(kontext.mandant);
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const [p] = await ladePlanjahre(kontext, { id });
   if (!p) notFound();
   const [alle, abschluesse] = await Promise.all([

@@ -26,7 +26,7 @@ export default async function FinanzenSeite({ params }: PageProps<"/gesellschaft
   const grundlage = await ladeRechengrundlage(kontext, { gesellschaftId: id });
   const g = await kontext.db.gesellschaft.findFirst({ where: { id: erlaubt(grundlage.sicht.gesellschaftIds, id) }, select: { id: true, name: true } });
   if (!g) notFound();
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const verlauf = finanzVerlauf(await ladeGeschaeftsjahre(kontext, id));
   const kredite = grundlage.kredite.filter((k) => k.gesellschaftId === id);
 

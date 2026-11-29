@@ -79,7 +79,7 @@ export async function inLiquiditaetUebernehmen(hausId: string, bauteilId: string
   return fuehreAus(async () => {
     const { kontext, db, t, haus } = await hausKontext(hausId);
     const ti = t.instandhaltung;
-    if (!darf(kontext.rolle, "gesellschaften", "schreiben")) throw new EingabeFehler(ti.keinRechtLiquiditaet);
+    if (!darf(kontext.rechte, "gesellschaften", "schreiben")) throw new EingabeFehler(ti.keinRechtLiquiditaet);
     const sicht = await sichtbarkeit(kontext);
     if (sicht.gesellschaftIds !== "alle" && !sicht.gesellschaftIds.includes(haus.gesellschaftId)) throw new EingabeFehler(ti.keinRechtLiquiditaet);
     const b = await db.bauteil.findFirst({ where: { id: bauteilId, hausId }, include: { planpositionen: { select: { monat: true } } } });

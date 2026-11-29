@@ -24,7 +24,7 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
   const tm = t.massnahmen;
   const filter = { g: einParam(sp.g), h: einParam(sp.h), kat: einParam(sp.kat) };
   const sicht = await bereichsSicht(kontext);
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const hausWhere = { hausId: erlaubt(sicht.hausIds, filter.h), haus: filter.g ? { gesellschaftId: filter.g } : undefined };
 
   const [haeuser, massnahmenRoh, freie] = await Promise.all([

@@ -16,7 +16,7 @@ export default async function KiFragenSeite({ searchParams }: PageProps<"/ki-fra
   const sp = await searchParams;
   const t = texte(kontext.mandant.sprache);
   const tf = t.kiFragen;
-  const schreiben = darf(kontext.rolle, "kiAssistent", "schreiben");
+  const schreiben = darf(kontext.rechte, "kiAssistent", "schreiben");
   const modus = kiModus();
   const vorgabe = typeof sp.frage === "string" ? sp.frage.slice(0, KI_FRAGE_MAX) : "";
 

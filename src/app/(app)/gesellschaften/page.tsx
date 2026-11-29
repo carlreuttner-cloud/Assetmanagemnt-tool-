@@ -12,7 +12,7 @@ export default async function GesellschaftenSeite() {
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const { stichtag, gruppen, gesamt, gesamtZeilen } = await ladePortfolioGruppen(kontext, { bereich: true });
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   // Leere Gruppen nur zeigen, wenn es sonst nichts gibt; "Ohne Portfolio" nur, wenn belegt.
   const belegt = gruppen.filter((g) => g.zeilen.length > 0);
   const mitPortfolios = belegt.some((g) => g.portfolio !== null);

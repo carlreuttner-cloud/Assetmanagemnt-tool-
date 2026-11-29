@@ -20,8 +20,8 @@ export default async function InstandhaltungHausSeite({ params }: PageProps<"/in
   const t = texte(kontext.mandant.sprache);
   const ti = t.instandhaltung;
   const f = formatierer(kontext.mandant);
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
-  const planen = schreiben && darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
+  const planen = schreiben && darf(kontext.rechte, "gesellschaften", "schreiben");
   const { jahr, haeuser } = await ladeInstandhaltung(kontext, { hausId: id });
   const h = haeuser[0];
   if (!h) notFound();

@@ -26,7 +26,7 @@ export default async function RefinanzierungSeite() {
   const wand = maturityWall(grundlage.kredite, stichtag);
   const [kredite, checkliste] = await Promise.all([
     kontext.db.kredit.findMany({ where: { id: { in: grundlage.kredite.map((k) => k.id) } }, select: { id: true, bezeichnung: true, bank: true, gesellschaft: { select: { name: true } } } }),
-    darf(kontext.rolle, "dokumente") ? ladeCheckliste(kontext) : null,
+    darf(kontext.rechte, "dokumente") ? ladeCheckliste(kontext) : null,
   ]);
   const kredit = new Map(kredite.map((k) => [k.id, k]));
   const daten = new Map(grundlage.kredite.map((k) => [k.id, k]));

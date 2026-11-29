@@ -21,7 +21,7 @@ export default async function BerichteSeite() {
   const t = texte(kontext.mandant.sprache);
   const tq = t.quartalsbericht;
   const f = formatierer(kontext.mandant);
-  const schreiben = darf(kontext.rolle, "berichte", "schreiben");
+  const schreiben = darf(kontext.rechte, "berichte", "schreiben");
   const [berichte, gesellschaften] = await Promise.all([
     kontext.db.quartalsbericht.findMany({
       where: berichtFilter(kontext.rolle, sicht.gesellschaftIds),

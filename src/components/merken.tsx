@@ -10,7 +10,7 @@ import { FavoritKnopf } from "./lesezeichen";
  * Erst einbinden, nachdem die Seite Rechte und Sichtbarkeit geprüft hat.
  */
 export async function Merken({ kontext, t, art, pfad, titel }: { kontext: Kontext; t: Texte; art: LesezeichenArt; pfad: string; titel: string }) {
-  if (!darf(kontext.rolle, "suche")) return null;
+  if (!darf(kontext.rechte, "suche")) return null;
   const favorit = await merkeAufruf(kontext, { art, pfad, titel });
   return <FavoritKnopf art={art} pfad={pfad} titel={titel} istFavorit={favorit} texte={{ merken: t.lesezeichen.merken, entfernen: t.lesezeichen.entfernen }} />;
 }

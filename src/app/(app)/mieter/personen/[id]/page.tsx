@@ -34,7 +34,7 @@ export default async function MieterPersonSeite({ params }: PageProps<"/mieter/p
     },
   });
   if (!mieter) notFound();
-  const schreiben = darf(kontext.rolle, "mieter", "schreiben");
+  const schreiben = darf(kontext.rechte, "mieter", "schreiben");
 
   return (
     <div className="max-w-5xl space-y-6">

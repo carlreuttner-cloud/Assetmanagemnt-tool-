@@ -5,7 +5,7 @@ import { darf } from "@/lib/auth/rechte";
 
 /** Reiterzeile im Bereich „Dateien und Importe“: Mieterliste, Kreditbuchungen, Dokumente (je nach Recht). */
 export function ImportReiter({ kontext, t, aktiv }: { kontext: Kontext; t: Texte; aktiv: "mieter" | "kredite" | "leerstand" | "dokumente" }) {
-  const r = kontext.rolle;
+  const r = kontext.rechte;
   const eintraege = [
     ...(darf(r, "import", "schreiben") ? [{ href: "/import", text: t.importe.mieterliste, aktiv: aktiv === "mieter" }] : []),
     ...(darf(r, "import", "schreiben") ? [{ href: "/import?art=leerstand", text: t.leerstandImport.reiter, aktiv: aktiv === "leerstand" }] : []),

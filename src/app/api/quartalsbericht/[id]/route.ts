@@ -11,7 +11,7 @@ import type { QuartalsberichtInhalt } from "@/lib/quartalsbericht";
 export async function GET(_anfrage: Request, { params }: RouteContext<"/api/quartalsbericht/[id]">) {
   const { id } = await params;
   // Mitarbeiter über die Berichte, Investoren über das Investorenportal (nur freigegebene, siehe berichtFilter)
-  const kontext = await pruefeZugriff(darf((await getKontext()).rolle, "berichte") ? "berichte" : "investorenportal");
+  const kontext = await pruefeZugriff(darf((await getKontext()).rechte, "berichte") ? "berichte" : "investorenportal");
   const sicht = await sichtbarkeit(kontext);
   const b = await kontext.db.quartalsbericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) }, select: { inhalt: true, status: true, kommentar: true, freigegebenVonName: true, freigegebenAm: true } });
   if (!b) return new Response(null, { status: 404 });

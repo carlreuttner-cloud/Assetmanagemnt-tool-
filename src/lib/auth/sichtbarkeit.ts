@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import type { Kontext } from "./kontext";
+import { berechneUmfang, type Umfang } from "./umfang";
 
 /**
  * Welchen Ausschnitt des Mandanten der Benutzer sehen darf.
@@ -7,38 +9,24 @@ import type { Kontext } from "./kontext";
  *
  * Fachseiten müssen diese Listen beim Laden von Gesellschaften, Häusern,
  * Krediten und Mietern als Filter verwenden.
+ *
+ * Grundlage: „Alle Daten“ der Gruppen, Datenfreigaben und -sperren (Gruppen und Benutzer)
+ * sowie die bisherigen Zuweisungen je Benutzer (Hausverwaltung: Häuser, Investor: Gesellschaften).
  */
-export type Sichtbarkeit = {
-  gesellschaftIds: string[] | "alle";
-  hausIds: string[] | "alle";
-};
+export type Sichtbarkeit = Umfang;
 
-export async function sichtbarkeit(kontext: Kontext): Promise<Sichtbarkeit> {
-  const { db, rolle, mitgliedschaftId } = kontext;
-
-  if (rolle === "INVESTOR") {
-    const zuweisungen = await db.gesellschaftZuweisung.findMany({
-      where: { mitgliedschaftId },
-      select: { gesellschaftId: true },
-    });
-    const gesellschaftIds = zuweisungen.map((z) => z.gesellschaftId);
-    const haeuser = await db.haus.findMany({
-      where: { gesellschaftId: { in: gesellschaftIds } },
-      select: { id: true },
-    });
-    return { gesellschaftIds, hausIds: haeuser.map((h) => h.id) };
-  }
-
-  if (rolle === "HAUSVERWALTUNG") {
-    const zuweisungen = await db.hausZuweisung.findMany({
-      where: { mitgliedschaftId },
-      select: { hausId: true },
-    });
-    return { gesellschaftIds: [], hausIds: zuweisungen.map((z) => z.hausId) };
-  }
-
-  return { gesellschaftIds: "alle", hausIds: "alle" };
-}
+/** Einmal je Anfrage berechnet (der Kontext ist je Anfrage dasselbe Objekt). */
+export const sichtbarkeit = cache(async function sichtbarkeit(kontext: Kontext): Promise<Sichtbarkeit> {
+  const { db, rechte, umfang } = kontext;
+  if (rechte.admin) return { gesellschaftIds: "alle", hausIds: "alle" };
+  const sperren = umfang.freigaben.some((f) => !f.freigabe);
+  if (rechte.alleDaten && !sperren) return { gesellschaftIds: "alle", hausIds: "alle" };
+  const [gesellschaften, haeuser] = await Promise.all([
+    db.gesellschaft.findMany({ select: { id: true, portfolioId: true } }),
+    db.haus.findMany({ select: { id: true, gesellschaftId: true } }),
+  ]);
+  return berechneUmfang({ alleDaten: rechte.alleDaten, freigaben: umfang.freigaben }, { gesellschaften, haeuser });
+});
 
 /** Hilfsfunktion für Prisma-Bedingungen: `where: { id: idFilter(s.hausIds) }` */
 export function idFilter(ids: string[] | "alle") {

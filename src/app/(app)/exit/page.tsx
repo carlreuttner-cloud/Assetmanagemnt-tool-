@@ -111,7 +111,7 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
   const investitionen = haus.investitionen.reduce((s, i) => s.plus(i.betrag), dezimal(0));
   const e = rechneExit(hausId, preis, p, kredite, referenzwerte, stichtag, { kaufpreis: d(haus.kaufpreis), investitionen });
   const kreditName = new Map(kredite.map((k) => [k.id, k.bezeichnung]));
-  const schreiben = darf(kontext.rolle, "szenarien", "schreiben");
+  const schreiben = darf(kontext.rechte, "szenarien", "schreiben");
   const zeige = (w: Decimal | null, grund?: string) => (w === null ? <Unbekannt t={t} grund={grund} /> : f.betragGanz(w));
   const eingabe = (w: Decimal | null, stellen = 2) => (w === null ? "" : f.eingabe(w, stellen));
 

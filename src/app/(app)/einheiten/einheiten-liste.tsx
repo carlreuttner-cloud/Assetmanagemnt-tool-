@@ -49,7 +49,7 @@ export async function EinheitenListe({
   const art = festeArt ?? nutzungsartAus(sp.art);
   const filter = { g: einParam(sp.g), h: einParam(sp.h), status: einParam(sp.status), art: festeArt ? undefined : art, hv: einParam(sp.hv), sort: sp.sort === "hv" ? "hv" : undefined };
   const sicht = await bereichsSicht(kontext);
-  const darfMieter = darf(kontext.rolle, "mieter");
+  const darfMieter = darf(kontext.rechte, "mieter");
 
   const [haeuser, einheiten, staende, zuordnungen, verwaltungen] = await Promise.all([
     kontext.db.haus.findMany({

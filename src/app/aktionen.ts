@@ -4,7 +4,7 @@ import { AuthError } from "next-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
-import { getKontext, MANDANT_COOKIE, pruefeZugriff } from "@/lib/auth/kontext";
+import { ANSICHT_COOKIE, getKontext, MANDANT_COOKIE, pruefeZugriff } from "@/lib/auth/kontext";
 import { startseite } from "@/lib/auth/rechte";
 import { AUSWAHL_OHNE, PORTFOLIO_COOKIE } from "@/lib/auth/auswahl";
 import { texte } from "@/i18n";
@@ -29,6 +29,7 @@ export async function anmelden(_vorher: AnmeldeStatus, formular: FormData): Prom
 
 export async function abmelden() {
   (await cookies()).delete(MANDANT_COOKIE);
+  (await cookies()).delete(ANSICHT_COOKIE);
   await signOut({ redirectTo: "/login" });
 }
 
@@ -38,6 +39,7 @@ export async function mandantWechseln(formular: FormData) {
   const ziel = kontext.mandanten.find((m) => m.id === mandantId);
   if (!ziel) throw new Error("Kein Zugriff auf diesen Mandanten");
 
+  (await cookies()).delete(ANSICHT_COOKIE);
   (await cookies()).set(MANDANT_COOKIE, mandantId, {
     httpOnly: true,
     sameSite: "lax",

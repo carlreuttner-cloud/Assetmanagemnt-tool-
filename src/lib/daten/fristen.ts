@@ -28,9 +28,9 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const stichtag = heute();
-  const mitKrediten = darf(kontext.rolle, "gesellschaften");
-  const mitMietern = darf(kontext.rolle, "mieter");
-  const mitHaeusern = darf(kontext.rolle, "haeuser");
+  const mitKrediten = darf(kontext.rechte, "gesellschaften");
+  const mitMietern = darf(kontext.rechte, "mieter");
+  const mitHaeusern = darf(kontext.rechte, "haeuser");
   const [gesellschaften, kredite, mvs, abrufe, ausweise] = await Promise.all([
     kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     mitKrediten

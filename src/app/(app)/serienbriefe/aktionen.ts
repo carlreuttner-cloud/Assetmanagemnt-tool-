@@ -59,7 +59,7 @@ export async function serieErstellen(_v: AktionsErgebnis, fd: FormData): Promise
     const kontext = await pruefeZugriff("mieter", "schreiben");
     const t = texte(kontext.mandant.sprache);
     const ts = t.serienbriefe;
-    if (!darf(kontext.rolle, "dokumente", "schreiben")) throw new EingabeFehler(ts.keinRechtDokumente);
+    if (!darf(kontext.rechte, "dokumente", "schreiben")) throw new EingabeFehler(ts.keinRechtDokumente);
     const f = formularLeser(fd, kontext.mandant.sprache);
     const fmt = formatierer(kontext.mandant);
     const { fehler, vorlage, parameter } = await leseSerie(kontext, { vorlage: f.text("vorlage"), haus: f.text("haus"), gesellschaft: f.text("gesellschaft"), prozent: f.text("prozent"), betrag: f.text("betrag"), datum: f.text("datum") }, heute());

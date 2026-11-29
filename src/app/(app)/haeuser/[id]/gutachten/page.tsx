@@ -34,7 +34,7 @@ export default async function GutachtenSeite({ params }: PageProps<"/haeuser/[id
     },
   });
   if (!haus) notFound();
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
 
   const liste = haus.gutachten.map((g) => ({
     ...g,

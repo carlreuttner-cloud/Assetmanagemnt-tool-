@@ -33,7 +33,7 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
     select: { id: true },
   });
   const alle = await ladeLiquiditaet(kontext, basis, sichtbar.map((g) => g.id), stichtag);
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
 
   if (alle.length === 0) {
     return (
@@ -71,7 +71,7 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
   }
   const plan = g.plan;
   const planEndeJahr = Number(plan.ende.slice(0, 4));
-  const offeneInstandhaltung = darf(kontext.rolle, "haeuser")
+  const offeneInstandhaltung = darf(kontext.rechte, "haeuser")
     ? (await ladeInstandhaltung(kontext, { gesellschaftId: g.id })).haeuser.flatMap((h) => h.bauteile).filter((b) => !b.uebernommen && (planjahr(b, Number(stichtag.slice(0, 4))) ?? Infinity) <= planEndeJahr)
     : [];
   const kreditName = new Map(basis.kredite.map((k) => [k.id, k.bezeichnung]));

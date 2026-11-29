@@ -25,6 +25,16 @@ enum Rolle {
   MITARBEITER
   HAUSVERWALTUNG // darf nur Mieterlisten für zugewiesene Häuser hochladen
   INVESTOR // nur Lesezugriff auf zugewiesene Gesellschaften
+  EXTERN // z. B. Bank: Rechte ausschließlich über Benutzergruppen
+}
+
+/// Vorlage, aus der eine Benutzergruppe angelegt wurde (danach frei anpassbar)
+enum GruppenVorlage {
+  INVESTOR
+  BANK
+  HAUSVERWALTUNG
+  MITARBEITER
+  ADMIN
 }
 
 model Mandant {
@@ -88,6 +98,10 @@ model Mandant {
   kiAnalysen              KiAnalyse[]
   kiFragen                KiFrage[]
   kiVorschlaege           KiVorschlag[]
+  benutzergruppen         Benutzergruppe[]
+  gruppenmitglieder       Gruppenmitglied[]
+  einzelrechte            Einzelrecht[]
+  datenfreigaben          Datenfreigabe[]
   portfolios              Portfolio[]
   lesezeichen             Lesezeichen[]
   dokumentSeiten          DokumentSeite[]
@@ -141,6 +155,9 @@ model Mitgliedschaft {
   hausZuweisungen         HausZuweisung[]
   gesellschaftZuweisungen GesellschaftZuweisung[]
   gesellschafter          Gesellschafter[]
+  gruppen                 Gruppenmitglied[]
+  einzelrecht             Einzelrecht?
+  datenfreigaben          Datenfreigabe[]
 
   @@unique([mandantId, benutzerId])
   @@index([benutzerId])
@@ -190,8 +207,9 @@ model Portfolio {
   erstelltAm   DateTime @default(now())
   geaendertAm  DateTime @updatedAt
 
-  mandant        Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mandant        Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   gesellschaften Gesellschaft[]
+  datenfreigaben Datenfreigabe[]
 
   @@unique([mandantId, name])
   @@index([mandantId])
@@ -232,6 +250,7 @@ model Gesellschaft {
   quartalsberichte  Quartalsbericht[]
   kapitalabrufe     Kapitalabruf[]
   planjahre         Planjahr[]
+  datenfreigaben    Datenfreigabe[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -274,6 +293,7 @@ model Haus {
   bauteile           Bauteil[]
   mieterstaende      Mieterstand[]
   verwaltungen       HausverwaltungZuordnung[]
+  datenfreigaben     Datenfreigabe[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -2180,4 +2200,98 @@ model HausverwaltungZuordnung {
 
   @@index([mandantId, hausId])
   @@index([hausverwaltungId])
+}
+
+// ---------------------------------------------------------------------------
+// Rechteverwaltung: Benutzergruppen, Einzelrechte, Datenfreigaben (Phase 57)
+// ---------------------------------------------------------------------------
+
+/// Benutzergruppe mit Rechten, z. B. „Investoren Lindenhof“, „Bank“, „Hausverwaltung X“.
+/// Ein Benutzer kann in mehreren Gruppen sein; es gilt jeweils das weitestgehende Recht.
+model Benutzergruppe {
+  id                     String          @id @default(cuid())
+  mandantId              String
+  name                   String
+  beschreibung           String?
+  vorlage                GruppenVorlage?
+  /// Alle Portfolios, Gesellschaften und Häuser des Mandanten sichtbar (sonst nur Datenfreigaben)
+  alleDaten              Boolean         @default(false)
+  /// Lesen/Bearbeiten je Bereich: { "<bereich>": "lesen" | "schreiben" }; fehlend = kein Zugriff
+  bereiche               Json
+  /// Ausgeblendete Reiter der Seitenleiste (Pfade, z. B. ["/exit", "/szenarien"])
+  reiterAus              Json
+  /// Einzelne Einheiten, Mieter, Mieternamen und Rückstände sichtbar
+  hausverwaltungsdetails Boolean         @default(true)
+  /// Sichtbare Dokumenttypen (Kategorien); null = alle
+  dokumenttypen          Json?
+  erstelltAm             DateTime        @default(now())
+  geaendertAm            DateTime        @updatedAt
+
+  mandant        Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mitglieder     Gruppenmitglied[]
+  datenfreigaben Datenfreigabe[]
+
+  @@unique([mandantId, name])
+  @@index([mandantId])
+}
+
+model Gruppenmitglied {
+  id               String @id @default(cuid())
+  mandantId        String
+  gruppeId         String
+  mitgliedschaftId String
+
+  mandant        Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gruppe         Benutzergruppe @relation(fields: [gruppeId], references: [id], onDelete: Cascade)
+  mitgliedschaft Mitgliedschaft @relation(fields: [mitgliedschaftId], references: [id], onDelete: Cascade)
+
+  @@unique([gruppeId, mitgliedschaftId])
+  @@index([mandantId])
+  @@index([mitgliedschaftId])
+}
+
+/// Freigaben oder Sperren für einzelne Benutzer; überschreiben die Gruppen. null = wie Gruppe.
+model Einzelrecht {
+  id                     String   @id @default(cuid())
+  mandantId              String
+  mitgliedschaftId       String   @unique
+  /// { "<bereich>": "aus" | "lesen" | "schreiben" }
+  bereiche               Json?
+  /// { "<pfad>": true | false }
+  reiter                 Json?
+  hausverwaltungsdetails Boolean?
+  /// Sichtbare Dokumenttypen; null = wie Gruppe
+  dokumenttypen          Json?
+  geaendertAm            DateTime @updatedAt
+
+  mandant        Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mitgliedschaft Mitgliedschaft @relation(fields: [mitgliedschaftId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+}
+
+/// Daten-Umfang: ein Portfolio, eine Gesellschaft oder ein Haus für eine Gruppe oder einen
+/// Benutzer freigeben (freigabe = true) bzw. für einen Benutzer sperren (freigabe = false).
+/// Freigegebene Gesellschaften und Portfolios gelten mit allen, auch künftigen, Häusern.
+model Datenfreigabe {
+  id               String   @id @default(cuid())
+  mandantId        String
+  gruppeId         String?
+  mitgliedschaftId String?
+  freigabe         Boolean  @default(true)
+  portfolioId      String?
+  gesellschaftId   String?
+  hausId           String?
+  erstelltAm       DateTime @default(now())
+
+  mandant        Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gruppe         Benutzergruppe? @relation(fields: [gruppeId], references: [id], onDelete: Cascade)
+  mitgliedschaft Mitgliedschaft? @relation(fields: [mitgliedschaftId], references: [id], onDelete: Cascade)
+  portfolio      Portfolio?      @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  gesellschaft   Gesellschaft?   @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+  haus           Haus?           @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([gruppeId])
+  @@index([mitgliedschaftId])
 }

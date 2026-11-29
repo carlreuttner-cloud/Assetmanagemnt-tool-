@@ -24,7 +24,7 @@ export default async function HausverwaltungenSeite() {
   const th = t.hausverwaltungen;
   const f = formatierer(kontext.mandant);
   const stichtag = heute();
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const sicht = await bereichsSicht(kontext);
   const [verwaltungen, zuordnungen, staende, haeuser] = await Promise.all([
     ladeHausverwaltungen(kontext),

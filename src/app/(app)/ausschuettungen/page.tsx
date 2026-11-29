@@ -25,7 +25,7 @@ export default async function AusschuettungenSeite() {
   const ta = t.ausschuettung;
   const f = formatierer(kontext.mandant);
   const stichtag = heute();
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const basis = await ladeRechengrundlage(kontext, { bereich: true });
   const sichtbar = await kontext.db.gesellschaft.findMany({ where: basis.sicht.gesellschaftIds === "alle" ? {} : { id: { in: basis.sicht.gesellschaftIds } }, select: { id: true } });
   const ids = sichtbar.map((g) => g.id);

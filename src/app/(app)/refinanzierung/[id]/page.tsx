@@ -28,7 +28,7 @@ export default async function RefinanzierungFall({ params }: PageProps<"/refinan
   if (!kredit) notFound();
   const ereignis = refinanzierungsEreignis(daten);
   const p = ereignis ? phase(ereignis, stichtag) : null;
-  const dokumente = darf(kontext.rolle, "dokumente");
+  const dokumente = darf(kontext.rechte, "dokumente");
   const unterlagen = dokumente ? unterlagenStand(await ladeCheckliste(kontext), daten, grundlage.haeuser) : null;
 
   return (
@@ -39,7 +39,7 @@ export default async function RefinanzierungFall({ params }: PageProps<"/refinan
         aktionen={
           <div className="flex gap-2">
             <KnopfLink href={`/gesellschaften/kredite/${id}`}>{tr.kreditseite}</KnopfLink>
-            {darf(kontext.rolle, "gesellschaften", "schreiben") && <KnopfLink href="/kredite/angebote">{tr.angebote}</KnopfLink>}
+            {darf(kontext.rechte, "gesellschaften", "schreiben") && <KnopfLink href="/kredite/angebote">{tr.angebote}</KnopfLink>}
           </div>
         }
       />

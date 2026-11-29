@@ -21,7 +21,7 @@ export default async function KapitalabrufeSeite() {
   const t = texte(kontext.mandant.sprache);
   const tk = t.kapitalabrufe;
   const f = formatierer(kontext.mandant);
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const sicht = await bereichsSicht(kontext);
   const [abrufe, gesellschaften] = await Promise.all([
     ladeKapitalabrufe(kontext),

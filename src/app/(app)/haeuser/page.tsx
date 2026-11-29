@@ -60,7 +60,7 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
   const th = t.hausverwaltungen;
   // Summenzeile: Häuser plus anteilige Kredite (über die Häuser summiert)
   const summe = kennzahlenAus(zeilen.reduce<Summen>((s, z) => addiere(s, z.k), leereSummen()));
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const tk = t.kennzahlen;
 
   return (

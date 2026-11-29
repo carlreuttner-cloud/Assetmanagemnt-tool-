@@ -47,7 +47,7 @@ export async function SzenarioAnsicht({
   const p = { ...parameter, verkaeufe: parameter.verkaeufe.filter((v) => haeuser.some((h) => h.id === v.hausId)) };
   const szenario = rechneSzenario(haeuser, kredite, referenzwerte, stichtag, p);
   const basis = rechneSzenario(haeuser, kredite, referenzwerte, stichtag, basisParameter(p.jahre));
-  const schreiben = darf(kontext.rolle, "szenarien", "schreiben");
+  const schreiben = darf(kontext.rechte, "szenarien", "schreiben");
   const erstes = szenario.jahre[0]?.jahr;
   const letztes = szenario.jahre.at(-1)?.jahr;
   const ende = szenario.jahre.at(-1);
