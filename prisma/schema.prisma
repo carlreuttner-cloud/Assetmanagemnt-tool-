@@ -98,6 +98,8 @@ model Mandant {
   kiAnalysen              KiAnalyse[]
   kiFragen                KiFrage[]
   kiVorschlaege           KiVorschlag[]
+  vertragsauslesen        Vertragsauslese[]
+  vertragsangaben         Vertragsangabe[]
   benutzergruppen         Benutzergruppe[]
   gruppenmitglieder       Gruppenmitglied[]
   einzelrechte            Einzelrecht[]
@@ -139,6 +141,8 @@ model Benutzer {
   kiAnalysen          KiAnalyse[]
   kiFragen            KiFrage[]
   kiVorschlaege       KiVorschlag[]
+  vertragsauslesen    Vertragsauslese[]
+  bestaetigteAngaben  Vertragsangabe[]
   lesezeichen         Lesezeichen[]
   dokumente           Dokument[]
 }
@@ -493,6 +497,8 @@ model Mietverhaeltnis {
   einheit   Einheit    @relation(fields: [einheitId], references: [id], onDelete: Cascade)
   mieter    Mieter     @relation(fields: [mieterId], references: [id], onDelete: Restrict)
   dokumente Dokument[]
+  vertragsauslesen Vertragsauslese[]
+  vertragsangaben Vertragsangabe[]
 
   @@index([mandantId])
   @@index([einheitId])
@@ -607,6 +613,8 @@ model Kredit {
   bankangebote      Bankangebot[]
   sicherheiten      SicherheitKredit[]
   covenantNachweise CovenantNachweis[]
+  vertragsauslesen  Vertragsauslese[]
+  vertragsangaben   Vertragsangabe[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -946,6 +954,8 @@ model Dokument {
   mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: SetNull)
   kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: SetNull)
   seiten          DokumentSeite[]
+  vertragsauslesen Vertragsauslese[]
+  vertragsangaben Vertragsangabe[]
 
   eingang      Eingang?
   bankangebote Bankangebot[]
@@ -2294,4 +2304,71 @@ model Datenfreigabe {
   @@index([mandantId])
   @@index([gruppeId])
   @@index([mitgliedschaftId])
+}
+
+enum VertragsArt {
+  MIETVERTRAG
+  KREDITVERTRAG
+}
+
+/// Auf Knopfdruck gestartete KI-Auslese eines Vertragsdokuments. Gespeichert wird das geprüfte
+/// Ergebnis: Vorschläge je Feld mit Fundstelle (Seite und wörtliches Zitat). Übernommen wird
+/// nur, was ein Benutzer bestätigt (siehe Vertragsangabe).
+model Vertragsauslese {
+  id                String          @id @default(cuid())
+  mandantId         String
+  dokumentId        String
+  art               VertragsArt
+  mietverhaeltnisId String?
+  kreditId          String?
+  benutzerId        String?
+  modell            String
+  status            KiAnalyseStatus
+  ergebnis          Json?
+  fehler            String?
+  tokensEingabe     Int?
+  tokensAusgabe     Int?
+  erstelltAm        DateTime        @default(now())
+
+  mandant         Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  dokument        Dokument         @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+  mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
+  kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  benutzer        Benutzer?        @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
+  angaben         Vertragsangabe[]
+
+  @@index([mandantId])
+  @@index([dokumentId])
+  @@index([mietverhaeltnisId])
+  @@index([kreditId])
+}
+
+/// Bestätigte Vertragsangabe mit Quelle (Dokument, Seite, Zitat), z. B. Indexierung,
+/// Staffel, Kündigungsfrist oder Marge. Felder mit eigener Spalte (Beginn, Sollzins …) werden
+/// zusätzlich dort gespeichert; hier steht, woher der Wert kommt. Je Vertrag und Feld ein Eintrag.
+model Vertragsangabe {
+  id                String    @id @default(cuid())
+  mandantId         String
+  mietverhaeltnisId String?
+  kreditId          String?
+  feld              String
+  /// Wert als Text (Datum JJJJ-MM-TT, Beträge und Prozent mit Punkt, sonst Wortlaut)
+  wert              String
+  dokumentId        String?
+  seite             Int?
+  zitat             String?
+  ausleseId         String?
+  bestaetigtVonId   String?
+  bestaetigtAm      DateTime  @default(now())
+
+  mandant         Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
+  kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  dokument        Dokument?        @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  auslese         Vertragsauslese? @relation(fields: [ausleseId], references: [id], onDelete: SetNull)
+  bestaetigtVon   Benutzer?        @relation(fields: [bestaetigtVonId], references: [id], onDelete: SetNull)
+
+  @@unique([mietverhaeltnisId, feld])
+  @@unique([kreditId, feld])
+  @@index([mandantId])
 }

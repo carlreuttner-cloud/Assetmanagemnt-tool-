@@ -8,6 +8,7 @@ import { ANGEBOT_KI_SCHEMA } from "@/lib/bankangebot";
 import { EINGANG_KI_SCHEMA, type KiErkennung } from "./eingang";
 import type { IsoDatum } from "./datum";
 import { LEERSTAND_KI_SCHEMA, pruefeKiZuordnung, type HausKandidat, type Zuordnungen } from "./import/leerstandsliste";
+import { ausleseSchema, dokumentAlsText, pruefeAuslese, type GepruefteAuslese, type VertragsArt } from "./vertragsauslese";
 import { VORSCHLAG_SCHEMA, pruefeVorschlag, vorschlagPaketAlsText, type GepruefterVorschlag, type VorschlagPaket } from "./ki-vorschlag";
 
 /** Modell für die Analyse; über KI_MODELL änderbar. */
@@ -320,4 +321,51 @@ export async function fuehreLeerstandZuordnungDurch(offen: { haeuser: string[]; 
   const nachricht = JSON.stringify({ bestand, offen }).slice(0, 150000);
   const { json, modell } = await frageClaude(ANWEISUNG_LEERSTAND, nachricht, LEERSTAND_KI_SCHEMA, t, "low");
   return { zuordnungen: geprueft(() => pruefeKiZuordnung(json, offen, haeuser), t), modell };
+}
+
+// ---------------------------------------------------------------------------
+// Vertragsauslese (Mietverträge, Kreditverträge)
+// ---------------------------------------------------------------------------
+
+const ANWEISUNG_VERTRAG = `Du liest Angaben aus einem deutschen Vertrag (Mietvertrag oder Darlehens-/Kreditvertrag) aus, ausschließlich aus dem Dokumenttext in der Nachricht. Du rechnest nichts aus und schätzt nichts. Ein Mensch prüft und bestätigt jeden Vorschlag.
+
+Felder Mietvertrag:
+- beginn, ende: Beginn und vereinbartes Ende des Mietverhältnisses, JJJJ-MM-TT. "ende" nur bei befristeten Verträgen mit festem Enddatum.
+- anfangsmiete: monatliche Nettokaltmiete zu Vertragsbeginn in Euro, Zahl mit Punkt als Dezimaltrenner (z. B. 1250.00), ohne Nebenkosten und ohne Umsatzsteuer. Nur, wenn ausdrücklich als Monatsbetrag genannt.
+- laufzeit: Festlaufzeit, Mindestlaufzeit oder stillschweigende Verlängerung, kurz im Wortlaut.
+- indexierung: Wertsicherung/Indexmiete (Index, Basisjahr, Schwelle, Anpassungsrhythmus), kurz im Wortlaut.
+- staffel: Staffelmiete mit Terminen und Beträgen, kurz im Wortlaut.
+- optionen: Verlängerungsoptionen, Sonderkündigungsrechte, Vormietrechte, kurz im Wortlaut.
+- kuendigungsfrist: Kündigungsfristen beider Seiten, kurz im Wortlaut.
+
+Felder Kreditvertrag:
+- ursprungsbetrag: Darlehens-/Nennbetrag in Euro, Zahl mit Punkt als Dezimaltrenner.
+- sollzins: fester gebundener Sollzins in Prozent p. a., Zahl mit Punkt (z. B. 3.25).
+- referenzzins: bei variablem Zins der Referenzzins, z. B. "3M-EURIBOR".
+- marge: Aufschlag auf den Referenzzins in Prozentpunkten, Zahl mit Punkt.
+- zinsbindungBis: Ende der Zinsbindung/Zinsfestschreibung, JJJJ-MM-TT.
+- laufzeitBis: Ende der Laufzeit bzw. Fälligkeit, JJJJ-MM-TT.
+- sondertilgung: Sondertilgungsrechte (Höhe je Jahr, Fristen, Entgelt), kurz im Wortlaut.
+- sicherheiten: Sicherheiten (Grundschulden mit Betrag und Objekt, Bürgschaften, Abtretungen), kurz im Wortlaut.
+- covenants: Finanzkennzahlen-Auflagen nur für LTV (Beleihungsauslauf, in Prozent, z. B. 65), DSCR und ICR (als Faktor, z. B. 1.2), mit "HOECHSTENS" oder "MINDESTENS".
+
+Regeln:
+1. Jeder Vorschlag braucht eine Fundstelle: die Seitennummer aus der Markierung "=== Seite n ===" und ein wörtliches Zitat (eine Zeile oder ein Satz, höchstens 300 Zeichen) genau so, wie es im Text steht. Die Software prüft, dass das Zitat dort steht, und verwirft den Vorschlag sonst.
+2. Daten im Format JJJJ-MM-TT, Zahlen ohne Tausendertrenner mit Punkt als Dezimaltrenner, ohne Einheit.
+3. Steht ein Feld nicht im Vertrag oder ist es unklar, lasse es weg und nenne es in "nichtGefunden". Fehlende Angaben sind unbekannt, nicht 0. Nichts aus Allgemeinwissen ergänzen.
+4. Nur Felder der passenden Vertragsart. "hinweis": kurze Erläuterung, wenn der Wortlaut mehrdeutig ist (z. B. Bedingung, Nachtrag), sonst leer.
+5. "zusammenfassung": zwei bis vier Sätze zum Vertrag (Art, Parteien ohne Kontaktdaten, Wesentliches), auf Deutsch.`;
+
+export interface VertragsAntwort {
+  ergebnis: GepruefteAuslese;
+  modell: string;
+  tokensEingabe: number;
+  tokensAusgabe: number;
+}
+
+export async function fuehreVertragsausleseDurch(art: VertragsArt, seiten: string[], t: Texte): Promise<VertragsAntwort> {
+  const { text, gekuerzt } = dokumentAlsText(seiten);
+  const nachricht = `Vertragsart: ${art === "MIETVERTRAG" ? "Mietvertrag" : "Kreditvertrag"}\n\n${text}`;
+  const { json, ...rest } = await frageClaude(ANWEISUNG_VERTRAG, nachricht, ausleseSchema(art), t, "medium");
+  return { ergebnis: geprueft(() => pruefeAuslese(json, art, seiten, gekuerzt), t), ...rest };
 }
