@@ -150,10 +150,10 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
             ))}
           </ul>
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="vollstaendig" value="1" className="mt-0.5 h-4 w-4" />
+            <input type="checkbox" name="unvollstaendig" value="1" className="mt-0.5 h-4 w-4" />
             <span>
-              {tl.vollstaendig}
-              <span className="block text-xs text-slate-500">{tl.vollstaendigHinweis}</span>
+              {tl.unvollstaendig}
+              <span className="block text-xs text-slate-500">{tl.unvollstaendigHinweis}</span>
             </span>
           </label>
           <div className="flex flex-wrap items-center gap-3">

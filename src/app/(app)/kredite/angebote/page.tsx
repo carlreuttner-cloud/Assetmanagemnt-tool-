@@ -133,7 +133,7 @@ export default async function BankangeboteSeite({ searchParams }: PageProps<"/kr
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-vergleich>
+                <table className="tabelle" data-vergleich>
                   <thead>
                     <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                       <th className="py-2 pr-4 font-medium" />
