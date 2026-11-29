@@ -181,7 +181,8 @@ export async function leerstandUebernehmen(_v: { fehler?: string; ok?: string },
     if (liste.fehler) throw new EingabeFehler(tl.keineTabelle);
     const plan = planeLeerstandImport(liste, kandidaten, leseZuordnungen(fd, kandidaten));
     const gewaehlt = new Set(fd.getAll("gruppe").map(String));
-    const vollstaendig = fd.get("vollstaendig") === "1";
+    // Nicht genannte Einheiten gelten als vermietet (Carl, 29.11.); nur mit Haken „Liste unvollständig“ bleiben sie unbekannt.
+    const unvollstaendig = fd.get("unvollstaendig") === "1";
     const gruppen = gruppiere(plan).filter((g) => gewaehlt.has(`${g.hausId}|${g.stichtag}`));
     if (gruppen.length === 0) throw new EingabeFehler(tl.keineAuswahl);
     const k = await konflikte(kontext, gruppen, dateiname);
@@ -206,7 +207,7 @@ export async function leerstandUebernehmen(_v: { fehler?: string; ok?: string },
           einheit: e.bezeichnung,
           art: e.art as Nutzungsart,
           flaeche: z?.flaeche ?? dezimal(e.flaeche),
-          leer: z ? true : vollstaendig ? false : null,
+          leer: z ? true : unvollstaendig ? null : false,
           mieter: null,
           beginn: null,
           ende: null,
