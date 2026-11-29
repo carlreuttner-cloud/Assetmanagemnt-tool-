@@ -106,4 +106,12 @@ describe("Mieterliste abgleichen", () => {
     const mitRecht = planeMieterImport(bestand(), leseMieterliste(csv), { ...opt, darfEinheitenPflegen: true }).zeilen[0];
     expect(mitRecht.einheitAenderungen).toEqual([{ feld: "flaeche", alt: "60.00", neu: "62.00" }]);
   });
+
+  it("erkennt Spaltennamen gängiger Hausverwaltungsprogramme", () => {
+    const l = leseMieterliste("NE-Nr.;Vertragspartner;m²;Grundmiete;Nutzungsbeginn;Nutzungsende\nWE 01;Anna Alt;60;700,00;01.01.2020;\n");
+    expect(l.fehler).toBeNull();
+    expect(l.zeilen[0]).toMatchObject({ einheit: "WE 01", mieter: "Anna Alt", beginn: "2020-01-01", ende: null });
+    expect(l.zeilen[0].sollMiete?.toFixed(2)).toBe("700.00");
+    expect(l.zeilen[0].flaeche?.toFixed(2)).toBe("60.00");
+  });
 });

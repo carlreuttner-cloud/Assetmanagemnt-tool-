@@ -118,6 +118,7 @@ model Mandant {
   bauteile                  Bauteil[]
   mieterstaende             Mieterstand[]
   hausverwaltungen          Hausverwaltung[]
+  apiSchluessel             ApiSchluessel[]
   hausverwaltungZuordnungen HausverwaltungZuordnung[]
   mieterstandZeilen         MieterstandZeile[]
   briefvorlagen             Briefvorlage[]
@@ -164,9 +165,33 @@ model Mitgliedschaft {
   gruppen                 Gruppenmitglied[]
   einzelrecht             Einzelrecht?
   datenfreigaben          Datenfreigabe[]
+  apiSchluessel           ApiSchluessel[]
 
   @@unique([mandantId, benutzerId])
   @@index([benutzerId])
+}
+
+/// Schlüssel für die Lese-API (/api/v1). Er gehört zu einer Mitgliedschaft und hat genau deren
+/// Rechte und Datenumfang. Gespeichert wird nur der SHA-256-Hash; der Schlüssel wird einmal angezeigt.
+model ApiSchluessel {
+  id               String    @id @default(cuid())
+  mandantId        String
+  mitgliedschaftId String
+  name             String
+  /// erste Zeichen des Schlüssels zum Wiedererkennen, z. B. "imk_3f9a"
+  praefix          String
+  hash             String    @unique
+  erstelltAm       DateTime  @default(now())
+  erstelltVonId    String?
+  ablaufAm         DateTime? @db.Date
+  letzteNutzungAm  DateTime?
+  widerrufenAm     DateTime?
+
+  mandant        Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mitgliedschaft Mitgliedschaft @relation(fields: [mitgliedschaftId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([mitgliedschaftId])
 }
 
 /// Welche Häuser eine Hausverwaltung sehen und bearbeiten darf.
@@ -1060,6 +1085,8 @@ enum ImportArt {
   MIETERLISTE
   /// alte Leerstandsliste (mehrere Häuser und Stichtage)
   LEERSTANDSLISTE
+  /// DATEV-Summen- und Saldenliste in GuV und Bilanz eines Geschäftsjahrs
+  DATEV
   /// elektronischer Kontoauszug (CAMT.053, MT940): Schlusssalden als belegte Salden
   KONTOAUSZUG
 }
