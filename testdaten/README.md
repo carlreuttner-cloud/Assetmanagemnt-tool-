@@ -20,7 +20,8 @@ Frei erfundener, aber realistischer Datensatz, damit alle Fenster und Grafiken m
 | Buchungen | 24 Monate (11/2024 bis 10/2026), je Zahlung eine Zins- und eine Tilgungsabbuchung mit Kontostand danach; 2 Kredite zahlen vierteljährlich |
 | Stände der Mieterliste | je Haus 6 Monatsstände (die letzten 6 Monatsenden) mit Mieterhöhungen, Minderungen, Mieterwechseln, neuem und beendetem Leerstand, Flächenkorrekturen; in einem Stand fehlen Werte (unbekannt) |
 | Hausverwaltungen | 3 (Hanse, Elbufer, Mittelweg), ein Wechsel Hanse → Elbufer vor drei Monaten, ein Haus ohne Hausverwaltung |
-| Alte Leerstandslisten | `leerstandslisten/`: eine Liste mit Spalten Objekt und Stichtag über drei Häuser und drei Stichtage (mit einem unbekannten Haus und einer unbekannten Einheit), eine Meldung mit Zwischenzeilen „Objekt: …“ und „Stand: …“; Import unter Import → Leerstandsliste |
+| Alte Leerstandslisten | `leerstandslisten/`: eine Liste mit Spalten Objekt und Stichtag über drei Häuser und drei Stichtage (mit einem unbekannten Haus und einer unbekannten Einheit), eine Meldung mit Zwischenzeilen „Objekt: …“ und „Stand: …“; Import unter Import → Leerstandsliste; nicht genannte Einheiten gelten als vermietet (außer mit Haken „Liste unvollständig“) |
+| Elektronische Kontoauszüge | `kontoauszuege/`: Oktober 2026 für alle Darlehenskonten, CAMT.053 (XML, Testbank Nord, Hypothekenbank, Landesbank) und MT940 (Musterland Volksbank, dazu ein Konto ohne passenden Kredit). Schlusssaldo = Restschuld am 31.10.2026; Import unter Import → Kontoauszüge |
 | IBANs | gültige Prüfziffer, aber Bankleitzahl `9999…`, die es in Deutschland nicht gibt |
 
 Die Kennzahlen je Haus (Miete, Faktor, Leerstand, Restschuld, LTV) stehen in [`uebersicht-haeuser.csv`](uebersicht-haeuser.csv), alle Kredite in [`uebersicht-kredite.csv`](uebersicht-kredite.csv). Damit lässt sich prüfen, ob die App später dieselben Werte anzeigt.
@@ -54,3 +55,7 @@ Absichtlich verschieden, um den KI-Import zu testen. Eine Datei je Kredit unter 
 - [immo-rechner.net: Mehrfamilienhaus als Kapitalanlage](https://immo-rechner.net/ratgeber/mehrfamilienhaus-kapitalanlage)
 
 Die Euribor-Werte im Generator sind Näherungswerte (ab 2026 angenommen), keine amtlichen Zahlen.
+
+## DATEV-Summen- und Saldenliste
+
+`datev/susa-isartal-2026-skr04.csv`: erfundene vorläufige Summen- und Saldenliste der Isartal Wohnbau GmbH für 2026 im SKR 04 (2021–2025 sind nach dem Seed schon endgültig und werden nicht überschrieben) (Semikolon, Spalten Saldo Soll/Haben, Kopfzeilen vor der Tabelle). Import unter „Dateien und Importe“ → „DATEV“; Aktiva und Passiva gleichen sich mit dem Jahresergebnis 173.000,00 € aus. Konto 9000 (Saldenvorträge) wird nicht übernommen.

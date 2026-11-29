@@ -94,6 +94,78 @@ function formatC(k: TestKredit, inhaber: string): Buffer {
   return Buffer.from(zeilen.join("\r\n") + "\r\n", "latin1");
 }
 
+// ---------------------------------------------------------------------------
+// Elektronische Kontoauszüge Oktober 2026 (Schlusssaldo = Restschuld am Stichtag)
+
+const AUSZUG_VON = "2026-10-01";
+
+function auszugsDaten(k: TestKredit) {
+  const vorher = k.buchungen.filter((b) => b.datum < AUSZUG_VON);
+  const imMonat = k.buchungen.filter((b) => b.datum >= AUSZUG_VON && b.datum <= STICHTAG);
+  const anfang = vorher.length > 0 ? vorher[vorher.length - 1].saldoNach : k.saldoVorZeitraum;
+  return { anfang, imMonat };
+}
+
+function camtStmt(k: TestKredit, inhaber: string, nr: number): string {
+  const { anfang, imMonat } = auszugsDaten(k);
+  const bal = (cd: string, betrag: Decimal, datum: string) =>
+    `      <Bal><Tp><CdOrPrtry><Cd>${cd}</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">${betrag.toFixed(2)}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>${datum}</Dt></Dt></Bal>`;
+  const text: Record<TestBuchung["art"], string> = { ZINS: "Darlehenszinsen", TILGUNG: "Tilgung", SONDERTILGUNG: "Sondertilgung" };
+  return [
+    "    <Stmt>",
+    `      <Id>${k.kreditnummer}-2026-10</Id>`,
+    `      <ElctrncSeqNb>${nr}</ElctrncSeqNb>`,
+    "      <CreDtTm>2026-11-02T06:00:00</CreDtTm>",
+    `      <Acct><Id><IBAN>${k.iban}</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>${inhaber.replaceAll("&", "&amp;")}</Nm></Ownr></Acct>`,
+    bal("OPBD", anfang, "2026-09-30"),
+    bal("CLBD", k.restschuldStichtag, STICHTAG),
+    ...imMonat.map(
+      (b) =>
+        `      <Ntry><Amt Ccy="EUR">${b.betrag.toFixed(2)}</Amt><CdtDbtInd>${b.art === "ZINS" ? "DBIT" : "CRDT"}</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>${b.datum}</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>${text[b.art]} Darl. ${k.kreditnummer}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`,
+    ),
+    "    </Stmt>",
+  ].join("\n");
+}
+
+function camtDatei(kredite: TestKredit[], inhaber: Map<string, string>): Buffer {
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">',
+    "  <BkToCstmrStmt>",
+    "    <GrpHdr><MsgId>TESTDATEN-2026-10</MsgId><CreDtTm>2026-11-02T06:00:00</CreDtTm></GrpHdr>",
+    ...kredite.map((k) => camtStmt(k, inhaber.get(k.gesellschaft)!, 10)),
+    "  </BkToCstmrStmt>",
+    "</Document>",
+  ];
+  return Buffer.from(xml.join("\n") + "\n", "utf8");
+}
+
+function mtSaldo(tag: string, betrag: Decimal, datum: string) {
+  return `:${tag}:D${datum.slice(2, 4)}${datum.slice(5, 7)}${datum.slice(8, 10)}EUR${betrag.toFixed(2).replace(".", ",")}`;
+}
+
+function mt940Datei(kredite: TestKredit[]): Buffer {
+  const bloecke = kredite.map((k) => {
+    const { anfang, imMonat } = auszugsDaten(k);
+    const konto = k.iban.slice(12);
+    return [
+      ":20:STARTUMSE",
+      `:25:${BANKEN[k.bank].bankleitzahl}/${konto}`,
+      ":28C:00010/001",
+      mtSaldo("60F", anfang, "2026-09-30"),
+      ...imMonat.flatMap((b) => {
+        const d = `${b.datum.slice(2, 4)}${b.datum.slice(5, 7)}${b.datum.slice(8, 10)}`;
+        return [`:61:${d}${d.slice(2)}${b.art === "ZINS" ? "D" : "C"}${b.betrag.toFixed(2).replace(".", ",")}NMSCNONREF`, `:86:${b.art === "ZINS" ? "Zinsbelastung" : "Tilgungsleistung"} ${k.kreditnummer}`];
+      }),
+      mtSaldo("62F", k.restschuldStichtag, STICHTAG),
+      "-",
+    ].join("\r\n");
+  });
+  // Ein Auszug eines Kontos, das zu keinem Kredit gehört (muss in der Vorschau zugeordnet werden).
+  bloecke.push([":20:STARTUMSE", ":25:99990030/7700112233", ":28C:00010/001", ":60F:C260930EUR12500,00", ":62F:C261031EUR12731,40", "-"].join("\r\n"));
+  return Buffer.from(bloecke.join("\r\n") + "\r\n", "latin1");
+}
+
 /** Alle Beispiel-CSV-Dateien der Testdaten. */
 export function csvDateien(p: TestPortfolio): CsvDatei[] {
   const inhaber = new Map(p.gesellschaften.map((g) => [g.schluessel, g.name]));
@@ -143,5 +215,8 @@ export function csvDateien(p: TestPortfolio): CsvDatei[] {
       "utf8",
     ),
   });
+  const camt = p.kredite.filter((k) => BANKEN[k.bank].format !== "C");
+  dateien.push({ pfad: "kontoauszuege/camt053-2026-10.xml", inhalt: camtDatei(camt, inhaber) });
+  dateien.push({ pfad: "kontoauszuege/mt940-musterland-volksbank-2026-10.sta", inhalt: mt940Datei(p.kredite.filter((k) => BANKEN[k.bank].format === "C")) });
   return dateien;
 }

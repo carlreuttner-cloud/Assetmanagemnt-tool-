@@ -166,7 +166,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
             <>
               {`${tk.erwartetLeer}: ${f.betrag(summeLeer)} / ${f.jahresmiete(summeLeer)}`}
               <div className="mt-2">
-                <LeerstandKreis nachArt={leerNachArt} t={t} f={f} groesse={40} legende />
+                <LeerstandKreis nachArt={leerNachArt} t={t} f={f} groesse={64} legende />
               </div>
             </>
           }
