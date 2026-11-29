@@ -94,6 +94,7 @@ model Mandant {
   gesellschafter          Gesellschafter[]
   kapitalbewegungen       Kapitalbewegung[]
   waterfallvertraege      Waterfallvertrag[]
+  gebuehrenregeln         Gebuehrenregel[]
   dokumentnachweise       Dokumentnachweis[]
   kiAnalysen              KiAnalyse[]
   kiFragen                KiFrage[]
@@ -251,6 +252,7 @@ model Gesellschaft {
   kapitalabrufe     Kapitalabruf[]
   planjahre         Planjahr[]
   datenfreigaben    Datenfreigabe[]
+  gebuehrenregeln   Gebuehrenregel[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -1278,6 +1280,52 @@ model Waterfallvertrag {
   gesellschaft Gesellschaft @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
 
   @@index([mandantId])
+}
+
+enum GebuehrArt {
+  /// laufende Asset-Management-Fee
+  VERWALTUNG
+  /// Erfolgsbeteiligung am Gewinn nach Rückzahlung der Einlagen und Vorzugsrendite
+  PROMOTE
+}
+
+enum GebuehrBemessung {
+  VERKEHRSWERT
+  NAV
+  EINGEZAHLTES_KAPITAL
+  SOLLMIETE_JAHR
+  FESTBETRAG
+  /// nur Promote: Gewinnstufe des Waterfalls bei Verkauf zu Verkehrswerten
+  WATERFALL_GEWINN
+}
+
+/// Gebührenregel einer Gesellschaft laut Vertrag (z. B. Asset-Management-Vertrag). Gerechnet wird im Code,
+/// gebucht oder verschickt wird nichts.
+model Gebuehrenregel {
+  id             String           @id @default(cuid())
+  mandantId      String
+  gesellschaftId String
+  bezeichnung    String
+  art            GebuehrArt
+  bemessung      GebuehrBemessung
+  /// Satz in Prozent p. a. der Bemessungsgrundlage (Verwaltung) bzw. Anteil an der Gewinnstufe (Promote)
+  satzProzent    Decimal?         @db.Decimal(9, 6)
+  /// fester Jahresbetrag bei Bemessung FESTBETRAG
+  festbetragJahr Decimal?         @db.Decimal(14, 2)
+  gueltigAb      DateTime         @db.Date
+  gueltigBis     DateTime?        @db.Date
+  abrechnung     Zahlweise        @default(QUARTALSWEISE)
+  empfaenger     String?
+  /// Beleg, z. B. "Asset-Management-Vertrag vom 01.02.2024, § 5"
+  quelle         String
+  notiz          String?
+  erstelltAm     DateTime         @default(now())
+
+  mandant      Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([gesellschaftId])
 }
 
 enum KiAnalyseStatus {
