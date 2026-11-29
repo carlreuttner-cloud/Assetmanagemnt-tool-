@@ -170,7 +170,7 @@ export function Feld({
   name: string;
   label: ReactNode;
   hinweis?: ReactNode;
-  typ?: "text" | "date" | "email" | "number" | "file";
+  typ?: "text" | "date" | "month" | "email" | "number" | "file";
   wert?: string | null;
   pflicht?: boolean;
   platzhalter?: string;
