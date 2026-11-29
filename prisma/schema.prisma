@@ -780,11 +780,14 @@ model Kreditsaldo {
   quelleText      String?
   status          SaldoStatus @default(BELEGT)
   notiz           String?
+  /// Import des elektronischen Kontoauszugs, aus dem der Saldo stammt
+  importvorgangId String?
   erstelltAm      DateTime    @default(now())
   geaendertAm     DateTime    @updatedAt
 
-  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  kredit  Kredit  @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  mandant       Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  kredit        Kredit         @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  importvorgang Importvorgang? @relation(fields: [importvorgangId], references: [id], onDelete: SetNull)
 
   @@index([mandantId])
   @@index([kreditId, stichtag])
@@ -1024,6 +1027,8 @@ enum ImportArt {
   MIETERLISTE
   /// alte Leerstandsliste (mehrere Häuser und Stichtage)
   LEERSTANDSLISTE
+  /// elektronischer Kontoauszug (CAMT.053, MT940): Schlusssalden als belegte Salden
+  KONTOAUSZUG
 }
 
 /// Protokoll jedes übernommenen Imports: wer, wann, welche Datei und was sich geändert hat.
@@ -1047,6 +1052,7 @@ model Importvorgang {
   haus     Haus?     @relation(fields: [hausId], references: [id], onDelete: SetNull)
   kredit   Kredit?   @relation(fields: [kreditId], references: [id], onDelete: SetNull)
   staende  Mieterstand[]
+  salden   Kreditsaldo[]
 
   @@index([mandantId, erstelltAm])
 }

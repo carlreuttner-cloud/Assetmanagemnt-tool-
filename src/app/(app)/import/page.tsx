@@ -7,6 +7,7 @@ import { heute } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { ImportReiter } from "./import-reiter";
+import { KontoauszugImport } from "./kontoauszug-import";
 import { KreditImport } from "./kredit-import";
 import { LeerstandImport } from "./leerstand-import";
 import { MieterImport } from "./mieter-import";
@@ -20,7 +21,7 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
   const sicht = await sichtbarkeit(kontext);
   const schreiben = darf(kontext.rechte, "import", "schreiben");
   const kreditImport = schreiben && darf(kontext.rechte, "gesellschaften", "schreiben");
-  const reiter = kreditImport && sp.art === "kredite" ? "kredite" : sp.art === "leerstand" ? "leerstand" : "mieter";
+  const reiter = kreditImport && sp.art === "kredite" ? "kredite" : kreditImport && sp.art === "kontoauszuege" ? "kontoauszuege" : sp.art === "leerstand" ? "leerstand" : "mieter";
   const hausVorwahl = typeof sp.haus === "string" ? sp.haus : null;
 
   const [haeuser, kredite] = await Promise.all([
@@ -65,6 +66,14 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
       ) : reiter === "leerstand" ? (
         <Karte titel={t.leerstandImport.titel}>
           {haeuser.length === 0 ? <Leer>{ti.keineHaeuser}</Leer> : <LeerstandImport t={t} mandant={mandant} />}
+        </Karte>
+      ) : reiter === "kontoauszuege" ? (
+        <Karte titel={t.kontoauszuege.titel}>
+          <KontoauszugImport
+            t={t}
+            mandant={mandant}
+            kredite={kredite.map((k) => ({ id: k.id, text: [k.bezeichnung, k.kreditnummer, k.bank].filter(Boolean).join(" · ") }))}
+          />
         </Karte>
       ) : (
         <Karte titel={ti.kreditbuchungen}>

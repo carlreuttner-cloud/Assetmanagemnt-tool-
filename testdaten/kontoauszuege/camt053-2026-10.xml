@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt>
+    <GrpHdr><MsgId>TESTDATEN-2026-10</MsgId><CreDtTm>2026-11-02T06:00:00</CreDtTm></GrpHdr>
+    <Stmt>
+      <Id>TN-2017-00417-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE19999900102017000417</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Lindenhof Wohnen GmbH &amp; Co. KG</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5355475.25</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5338243.46</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">6605.09</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. TN-2017-00417</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">17231.79</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. TN-2017-00417</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>BH-2019-00417-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE75999900202019000417</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Lindenhof Wohnen GmbH &amp; Co. KG</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">4584269.90</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">4574539.75</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">4278.65</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. BH-2019-00417</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">9730.15</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. BH-2019-00417</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>TN-2019-00434-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE42999900102019000434</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Lindenhof Wohnen GmbH &amp; Co. KG</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">7722796.15</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">7706108.05</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">8688.15</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. TN-2019-00434</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">16688.10</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. TN-2019-00434</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>LB-2015-00417-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE05999900402015000417</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Lindenhof Wohnen GmbH &amp; Co. KG</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3140468.72</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3131945.95</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">9028.85</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. LB-2015-00417</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">8522.77</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. LB-2015-00417</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>BH-2018-00434-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE54999900202018000434</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Rheinblick Immobilien GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">7420200.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">7420200.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+    </Stmt>
+    <Stmt>
+      <Id>TN-2023-00451-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE62999900102023000451</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Rheinblick Immobilien GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2890963.82</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2883576.19</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">9757.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. TN-2023-00451</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">7387.63</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. TN-2023-00451</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>LB-2016-00434-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE78999900402016000434</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Rheinblick Immobilien GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5503435.76</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5489821.13</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">7429.64</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. LB-2016-00434</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">13614.63</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. LB-2016-00434</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>TN-2020-00468-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE44999900102020000468</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Rheinblick Immobilien GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2201787.76</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2196310.68</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">6807.19</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. TN-2020-00468</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">5477.08</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. TN-2020-00468</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>BH-2024-00451-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE71999900202024000451</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Rheinblick Immobilien GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3300535.67</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3294201.32</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">10176.65</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. BH-2024-00451</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">6334.35</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. BH-2024-00451</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>BH-2020-00468-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE06999900202020000468</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Elbufer Grundbesitz GmbH &amp; Co. KG</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">8210446.40</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">8193685.59</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">6499.94</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. BH-2020-00468</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">16760.81</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. BH-2020-00468</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>LB-2015-00451-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE57999900402015000451</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Elbufer Grundbesitz GmbH &amp; Co. KG</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">7103115.27</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">7074326.26</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">9470.82</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. LB-2015-00451</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">28789.01</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. LB-2015-00451</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>TN-2019-00485-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE23999900102019000485</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Isartal Wohnbau GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5600068.57</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5600068.57</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+    </Stmt>
+    <Stmt>
+      <Id>LB-2023-00468-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE71999900402023000468</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Isartal Wohnbau GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2246322.50</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2240100.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">7319.27</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. LB-2023-00468</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">6222.50</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. LB-2023-00468</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>BH-2021-00485-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE79999900202021000485</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Isartal Wohnbau GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3368847.93</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3360164.46</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">2751.23</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. BH-2021-00485</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">8683.47</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. BH-2021-00485</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>LB-2017-00485-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE09999900402017000485</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Isartal Wohnbau GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5930989.79</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">5917010.44</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">7660.86</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. LB-2017-00485</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">13979.35</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. LB-2017-00485</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>TN-2023-00502-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE43999900102023000502</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Isartal Wohnbau GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3019709.86</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3014298.19</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">9663.07</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. TN-2023-00502</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">5411.67</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. TN-2023-00502</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>BH-2018-00502-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE61999900202018000502</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Mainhaus Bestand GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">9592298.47</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">9570281.23</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">13589.09</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. BH-2018-00502</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">22017.24</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. BH-2018-00502</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>LB-2016-00502-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE85999900402016000502</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Mainhaus Bestand GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3238472.91</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3231626.24</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">10120.23</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. LB-2016-00502</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">6846.67</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. LB-2016-00502</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>TN-2024-00519-2026-10</Id>
+      <ElctrncSeqNb>10</ElctrncSeqNb>
+      <CreDtTm>2026-11-02T06:00:00</CreDtTm>
+      <Acct><Id><IBAN>DE19999900102024000519</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Mainhaus Bestand GmbH</Nm></Ownr></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3957704.22</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-09-30</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3950346.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>
+      <Ntry><Amt Ccy="EUR">11873.11</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Darlehenszinsen Darl. TN-2024-00519</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">7358.22</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-31</Dt></BookgDt><NtryDtls><TxDtls><RmtInf><Ustrd>Tilgung Darl. TN-2024-00519</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>
