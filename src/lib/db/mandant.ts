@@ -99,6 +99,7 @@ const FREMDSCHLUESSEL: Record<string, string> = {
   hausverwaltungId: "hausverwaltung",
   importvorgangId: "importvorgang",
   gruppeId: "benutzergruppe",
+  ausleseId: "vertragsauslese",
 };
 /** Gleiche Prüfung für die Relationsschreibweise `haus: { connect: { id } }`. */
 const RELATIONEN: Record<string, string> = Object.fromEntries(
@@ -137,6 +138,11 @@ export function mandantDb(ctx: DbKontext) {
 
   /** Leseabfragen: Dokumente nach Rechten filtern. */
   function mitRechten(model: string, where: Daten): Daten {
+    // Vertragsauslesen und -angaben zu Mietverträgen enthalten Zitate mit Mieterdaten.
+    if (ausblenden?.mieter && (model === "Vertragsauslese" || model === "Vertragsangabe")) {
+      const bisher = where.AND === undefined ? [] : Array.isArray(where.AND) ? where.AND : [where.AND];
+      where = { ...where, AND: [...bisher, { mietverhaeltnisId: null }] };
+    }
     if (!dokBedingung) return where;
     const und = (zusatz: Daten): Daten => {
       const bisher = where.AND === undefined ? [] : Array.isArray(where.AND) ? where.AND : [where.AND];
