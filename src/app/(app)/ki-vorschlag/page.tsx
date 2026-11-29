@@ -128,7 +128,7 @@ export default async function KiVorschlagSeite({ searchParams }: PageProps<"/ki-
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const wert = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
-  const schreiben = darf(kontext.rolle, "szenarien", "schreiben") && darf(kontext.rolle, "kiAssistent", "schreiben");
+  const schreiben = darf(kontext.rechte, "szenarien", "schreiben") && darf(kontext.rechte, "kiAssistent", "schreiben");
   const modus = kiModus();
 
   const { haeuser } = await ladeRechengrundlage(kontext, { bereich: true });

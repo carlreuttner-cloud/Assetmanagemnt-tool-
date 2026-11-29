@@ -23,7 +23,7 @@ export default async function MassnahmeSeite({ params }: PageProps<"/investition
   const tm = t.massnahmen;
   const f = formatierer(kontext.mandant);
   const sicht = await sichtbarkeit(kontext);
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const roh = await kontext.db.massnahme.findFirst({
     where: { id, hausId: erlaubt(sicht.hausIds) },
     include: {

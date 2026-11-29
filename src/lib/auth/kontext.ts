@@ -1,30 +1,46 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { basisDb } from "@/lib/db/client";
 import { mandantDb } from "@/lib/db/mandant";
 import type { Rolle } from "@/generated/prisma/enums";
-import { darf, startseite, type Aktion, type Bereich } from "./rechte";
+import { reiterErlaubt } from "@/lib/navigation";
+import { ladeRechte } from "./lade-rechte";
+import { darf, startseite, type Aktion, type Bereich, type Rechte } from "./rechte";
+import type { Freigabe } from "./umfang";
 
 export const MANDANT_COOKIE = "aktiver_mandant";
+/** „Ansicht als …“: Wert "<mandantId>|<mitgliedschaftId>", nur für Admins wirksam. */
+export const ANSICHT_COOKIE = "ansicht_als";
+/** Vom Proxy (src/proxy.ts) gesetzter Pfad der Anfrage, für die Prüfung der Reiter. */
+export const PFAD_HEADER = "x-app-pfad";
 /** Löscht eine ungültige Sitzung und leitet zur Anmeldung (siehe app/api/sitzung-beenden). */
 export const SITZUNG_BEENDEN = "/api/sitzung-beenden";
 
 export type Kontext = {
+  /** Der angemeldete Benutzer (bei „Ansicht als …“ weiterhin der Admin, z. B. fürs Protokoll). */
   benutzer: { id: string; name: string; email: string };
   mandant: { id: string; name: string; waehrung: string; sprache: string };
+  /** Grundrolle der wirksamen Mitgliedschaft */
   rolle: Rolle;
+  /** Wirksame Mitgliedschaft (bei „Ansicht als …“ die des angesehenen Benutzers) */
   mitgliedschaftId: string;
+  /** Wirksame Rechte aus Grundrolle, Gruppen und Einzelrechten */
+  rechte: Rechte;
+  /** Datenfreigaben und -sperren (Gruppen, Benutzer, bisherige Zuweisungen); siehe sichtbarkeit.ts */
+  umfang: { freigaben: Freigabe[] };
+  /** Gesetzt, wenn ein Admin die App als ein anderer Benutzer ansieht (nur lesen). */
+  ansichtAls: { mitgliedschaftId: string; name: string; email: string } | null;
   /** Alle Mandanten des Benutzers, für den Mandantenwechsel. */
   mandanten: Array<{ id: string; name: string; rolle: Rolle }>;
-  /** Datenbankzugriff, fest auf den aktiven Mandanten beschränkt. */
+  /** Datenbankzugriff, fest auf den aktiven Mandanten beschränkt (blendet gesperrte Details aus). */
   db: ReturnType<typeof mandantDb>;
 };
 
 /**
- * Liefert angemeldeten Benutzer, aktiven Mandanten und Rolle.
+ * Liefert angemeldeten Benutzer, aktiven Mandanten, Rolle und wirksame Rechte.
  * Leitet zur Anmeldung um, wenn niemand angemeldet ist.
  * Wird pro Anfrage nur einmal ausgeführt (React `cache`).
  */
@@ -47,11 +63,28 @@ export const getKontext = cache(async (): Promise<Kontext> => {
   if (!benutzer || !benutzer.aktiv) redirect(SITZUNG_BEENDEN);
   if (benutzer.mitgliedschaften.length === 0) redirect("/kein-mandant");
 
-  const gewuenscht = (await cookies()).get(MANDANT_COOKIE)?.value;
+  const keks = await cookies();
+  const gewuenscht = keks.get(MANDANT_COOKIE)?.value;
   const mitgliedschaft =
     benutzer.mitgliedschaften.find((m) => m.mandantId === gewuenscht) ??
     benutzer.mitgliedschaften[0];
   const mandant = mitgliedschaft.mandant;
+
+  // „Ansicht als …“: nur ein Admin, nur innerhalb des aktiven Mandanten, nie als er selbst.
+  let wirksam: { id: string; rolle: Rolle } = { id: mitgliedschaft.id, rolle: mitgliedschaft.rolle };
+  let ansichtAls: Kontext["ansichtAls"] = null;
+  const [ansichtMandant, ansichtId] = (keks.get(ANSICHT_COOKIE)?.value ?? "").split("|");
+  if (mitgliedschaft.rolle === "ADMIN" && ansichtMandant === mandant.id && ansichtId && ansichtId !== mitgliedschaft.id) {
+    const ziel = await basisDb.mitgliedschaft.findFirst({
+      where: { id: ansichtId, mandantId: mandant.id },
+      select: { id: true, rolle: true, benutzer: { select: { name: true, email: true } } },
+    });
+    if (ziel) {
+      wirksam = { id: ziel.id, rolle: ziel.rolle };
+      ansichtAls = { mitgliedschaftId: ziel.id, name: ziel.benutzer.name, email: ziel.benutzer.email };
+    }
+  }
+  const { rechte, freigaben } = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
 
   return {
     benutzer: { id: benutzer.id, name: benutzer.name, email: benutzer.email },
@@ -61,20 +94,37 @@ export const getKontext = cache(async (): Promise<Kontext> => {
       waehrung: mandant.waehrung,
       sprache: benutzer.sprache ?? mandant.sprache,
     },
-    rolle: mitgliedschaft.rolle,
-    mitgliedschaftId: mitgliedschaft.id,
+    rolle: wirksam.rolle,
+    mitgliedschaftId: wirksam.id,
+    rechte,
+    umfang: { freigaben },
+    ansichtAls,
     mandanten: benutzer.mitgliedschaften.map((m) => ({
       id: m.mandantId,
       name: m.mandant.name,
       rolle: m.rolle,
     })),
-    db: mandantDb({ mandantId: mandant.id, benutzerId: benutzer.id }),
+    db: mandantDb({
+      mandantId: mandant.id,
+      benutzerId: benutzer.id,
+      ausblenden: {
+        mieter: !rechte.hausverwaltungsdetails,
+        dokumenttypen: rechte.dokumenttypen === "alle" ? null : rechte.dokumenttypen,
+      },
+    }),
   };
 });
 
-/** Für Seiten und Server-Aktionen: bricht ab, wenn die Rolle den Bereich nicht darf. */
+/**
+ * Für Seiten und Server-Aktionen: bricht ab, wenn die Rechte den Bereich nicht erlauben oder
+ * der Reiter der aufgerufenen Seite ausgeblendet ist (Pfad vom Proxy, auch bei Server-Aktionen).
+ */
 export async function pruefeZugriff(bereich: Bereich, aktion: Aktion = "lesen"): Promise<Kontext> {
   const kontext = await getKontext();
-  if (!darf(kontext.rolle, bereich, aktion)) redirect(startseite(kontext.rolle));
+  const pfad = (await headers()).get(PFAD_HEADER);
+  if (!darf(kontext.rechte, bereich, aktion) || (pfad && !reiterErlaubt(kontext.rechte, pfad))) {
+    const start = startseite(kontext.rolle);
+    redirect(pfad === start ? "/kein-zugriff" : start);
+  }
   return kontext;
 }

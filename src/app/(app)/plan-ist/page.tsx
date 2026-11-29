@@ -37,7 +37,7 @@ export default async function PlanIstSeite({
   const t = texte(kontext.mandant.sprache);
   const tp = t.planIst;
   const f = formatierer(kontext.mandant);
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const sicht = await bereichsSicht(kontext);
   const [plaene, gesellschaften] = await Promise.all([
     ladePlanjahre(kontext, { gesellschaftId: nurGesellschaft }),

@@ -20,7 +20,7 @@ export default async function KapitalabrufSeite({ params }: PageProps<"/kapitala
   const t = texte(kontext.mandant.sprache);
   const tk = t.kapitalabrufe;
   const f = formatierer(kontext.mandant);
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const [a] = await ladeKapitalabrufe(kontext, { id });
   if (!a) notFound();
   const mitEingang = a.positionen.some((p) => p.eingaenge.length > 0);

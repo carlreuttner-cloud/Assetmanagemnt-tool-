@@ -40,7 +40,7 @@ export default async function KiFrageSeite({ params }: PageProps<"/ki-fragen/[id
       ) : (
         <AntwortAnsicht antwort={antwort} daten={daten} t={t} f={f} waehrung={kontext.mandant.waehrung} />
       )}
-      {darf(kontext.rolle, "kiAssistent", "schreiben") && (
+      {darf(kontext.rechte, "kiAssistent", "schreiben") && (
         <Formular aktion={frageLoeschen.bind(null, frage.id)} absenden={tf.loeschen} art="gefahr" bestaetigen={tf.loeschenBestaetigen} />
       )}
     </div>

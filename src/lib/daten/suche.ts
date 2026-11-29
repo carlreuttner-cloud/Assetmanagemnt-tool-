@@ -15,7 +15,7 @@ const ci = (wert: string) => ({ contains: wert, mode: "insensitive" as const });
  * und Sichtbarkeit, aber bewusst nicht die Portfolio-Auswahl: gesucht wird immer im ganzen Bestand.
  */
 export async function suche(kontext: Kontext, s: Suchbegriff, t: Texte, proArt = 5): Promise<SuchErgebnis> {
-  const { db, rolle } = kontext;
+  const { db, rechte } = kontext;
   const sicht = await sichtbarkeit(kontext);
   const take = proArt + 1;
   const tf = t.suche.felder;
@@ -26,7 +26,7 @@ export async function suche(kontext: Kontext, s: Suchbegriff, t: Texte, proArt =
 
   const aufgaben: Array<Promise<void>> = [];
 
-  if (darf(rolle, "gesellschaften")) {
+  if (darf(rechte, "gesellschaften")) {
     aufgaben.push(
       db.gesellschaft
         .findMany({
@@ -89,7 +89,7 @@ export async function suche(kontext: Kontext, s: Suchbegriff, t: Texte, proArt =
     );
   }
 
-  if (darf(rolle, "haeuser")) {
+  if (darf(rechte, "haeuser")) {
     aufgaben.push(
       db.haus
         .findMany({
@@ -136,7 +136,7 @@ export async function suche(kontext: Kontext, s: Suchbegriff, t: Texte, proArt =
     );
   }
 
-  if (darf(rolle, "mieter")) {
+  if (darf(rechte, "mieter")) {
     const hausFilter = erlaubt(sicht.hausIds);
     aufgaben.push(
       db.mieter

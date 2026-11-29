@@ -59,7 +59,7 @@ async function planeMieterliste(kontext: Awaited<ReturnType<typeof importKontext
   const liste = leseMieterliste(text);
   if (liste.fehler) throw new EingabeFehler(t.importe.keineTabelle);
   const bestand = await ladeMieterBestand(kontext.db, haus.id);
-  const plan = planeMieterImport(bestand, liste, { stand, darfEinheitenPflegen: darf(kontext.rolle, "haeuser", "schreiben") });
+  const plan = planeMieterImport(bestand, liste, { stand, darfEinheitenPflegen: darf(kontext.rechte, "haeuser", "schreiben") });
   return { haus, liste, plan };
 }
 
@@ -212,7 +212,7 @@ type Eingang = { dateiname: string; text: string; kreditId: string | null };
 
 async function kreditKontext() {
   const { kontext, db, t } = await importKontext();
-  if (!darf(kontext.rolle, "gesellschaften", "schreiben")) throw new EingabeFehler(t.fehler.unbekannt);
+  if (!darf(kontext.rechte, "gesellschaften", "schreiben")) throw new EingabeFehler(t.fehler.unbekannt);
   const sicht = await sichtbarkeit(kontext);
   const kredite = await db.kredit.findMany({
     where: { gesellschaftId: erlaubt(sicht.gesellschaftIds) },

@@ -18,7 +18,7 @@ export default async function EnergieHausSeite({ params }: PageProps<"/energie/[
   const t = texte(kontext.mandant.sprache);
   const te = t.energie;
   const f = formatierer(kontext.mandant);
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const { stichtag, haeuser } = await ladeEnergie(kontext, { hausId: id });
   const h = haeuser[0];
   if (!h) notFound();

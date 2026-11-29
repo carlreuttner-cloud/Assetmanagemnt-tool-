@@ -1,8 +1,8 @@
 import type { Texte } from "@/i18n";
-import type { Bereich } from "@/lib/auth/rechte";
+import type { Bereich, Rechte } from "@/lib/auth/rechte";
 
 export type NavReiter = {
-  bereich: Exclude<Bereich, "benutzerverwaltung">;
+  bereich: Bereich;
   pfad: string;
   textSchluessel: keyof Texte["navigation"];
   /** weitere Pfade, die zu diesem Reiter gehören (z. B. Detailseiten an anderer Stelle) */
@@ -85,13 +85,41 @@ export const NAVIGATION: NavGruppe[] = [
     schluessel: "portal",
     reiter: [{ bereich: "investorenportal", pfad: "/portal", textSchluessel: "portal" }],
   },
+  {
+    schluessel: "verwaltung",
+    reiter: [{ bereich: "benutzerverwaltung", pfad: "/rechte", textSchluessel: "rechte" }],
+  },
 ];
+
+/**
+ * Reiter mit einzelnen Einheiten, Mietern, Mieternamen oder Rückständen; ohne den Schalter
+ * „Hausverwaltungsdetails“ sind sie gesperrt (Summen und Kennzahlen bleiben auf den anderen Seiten).
+ */
+export const DETAIL_REITER = ["/einheiten", "/mieter", "/serienbriefe", "/gewerbe", "/stellplaetze"];
+
+/** Reiter, die sich nicht abschalten lassen (Verwaltung bleibt beim Bereich Benutzerverwaltung). */
+export const FESTE_REITER = ["/rechte"];
 
 const passt = (pfad: string, praefix: string) => (praefix === "/" ? pfad === "/" : pfad === praefix || pfad.startsWith(`${praefix}/`));
 
-/** Gruppen mit den Reitern, die die Rolle sehen darf (leere Gruppen entfallen). */
-export function erlaubteNavigation(darf: (bereich: NavReiter["bereich"], aktion?: "schreiben") => boolean): NavGruppe[] {
-  return NAVIGATION.map((g) => ({ ...g, reiter: g.reiter.filter((r) => darf(r.bereich, r.aktion)) })).filter((g) => g.reiter.length > 0);
+/** Gruppen mit den Reitern, die der Benutzer sehen darf (leere Gruppen entfallen). */
+export function erlaubteNavigation(darf: (bereich: NavReiter["bereich"], aktion?: "schreiben") => boolean, rechte?: Rechte): NavGruppe[] {
+  return NAVIGATION.map((g) => ({ ...g, reiter: g.reiter.filter((r) => darf(r.bereich, r.aktion) && (!rechte || reiterSichtbar(rechte, r.pfad))) })).filter(
+    (g) => g.reiter.length > 0,
+  );
+}
+
+/** Ob ein Reiter (über seinen Pfad) nach Rechten sichtbar ist: nicht ausgeblendet, Details nur mit Schalter. */
+export function reiterSichtbar(rechte: Rechte, reiterPfad: string): boolean {
+  if (rechte.admin || FESTE_REITER.includes(reiterPfad)) return true;
+  if (rechte.reiterAus.includes(reiterPfad)) return false;
+  return rechte.hausverwaltungsdetails || !DETAIL_REITER.includes(reiterPfad);
+}
+
+/** Ob eine aufgerufene Seite erlaubt ist: der Reiter, zu dem sie gehört, muss sichtbar sein. */
+export function reiterErlaubt(rechte: Rechte, pfad: string): boolean {
+  const treffer = aktiverReiter(NAVIGATION, pfad);
+  return !treffer || reiterSichtbar(rechte, treffer.reiter.pfad);
 }
 
 /** Aktive Gruppe und aktiver Reiter zu einem Pfad: der längste passende Pfad gewinnt. */

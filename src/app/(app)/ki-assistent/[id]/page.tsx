@@ -26,7 +26,7 @@ export default async function AnalyseSeite({ params }: PageProps<"/ki-assistent/
   if (!a) notFound();
   const paket = a.datenpaket as unknown as Datenpaket;
   const e = a.ergebnis as unknown as GeprueftesErgebnis | null;
-  const schreiben = darf(kontext.rolle, "kiAssistent", "schreiben");
+  const schreiben = darf(kontext.rechte, "kiAssistent", "schreiben");
 
   return (
     <div className="max-w-5xl space-y-6">

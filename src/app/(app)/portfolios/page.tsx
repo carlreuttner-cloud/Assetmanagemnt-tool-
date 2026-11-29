@@ -16,7 +16,7 @@ export default async function PortfoliosSeite() {
   const f = formatierer(kontext.mandant);
   const tp = t.portfolios;
   const tk = t.kennzahlen;
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   // Die Portfolio-Seite zeigt immer alle Portfolios, unabhängig von der gewählten Ansicht.
   const { stichtag, gruppen, gesamt, anzahl } = await ladePortfolioGruppen(kontext);
   // Wer nicht schreiben darf, sieht nur Portfolios mit sichtbaren Gesellschaften; "Ohne Portfolio" nur, wenn belegt.

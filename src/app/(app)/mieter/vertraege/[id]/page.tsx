@@ -46,8 +46,8 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
   const soll = dezimal(mv.sollMiete);
   const ist = dezimal(mv.istMiete);
   const rueckstand = dezimal(mv.rueckstand);
-  const schreiben = darf(kontext.rolle, "mieter", "schreiben");
-  const darfHaeuser = darf(kontext.rolle, "haeuser");
+  const schreiben = darf(kontext.rechte, "mieter", "schreiben");
+  const darfHaeuser = darf(kontext.rechte, "haeuser");
   const tk = t.kennzahlen;
 
   const feldName: Record<(typeof VERLAUF_FELDER)[number], string> = {

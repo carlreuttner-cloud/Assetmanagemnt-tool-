@@ -40,7 +40,7 @@ export default async function GesellschafterSeite({ params }: PageProps<"/gesell
     },
   });
   if (!g) notFound();
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   // Investoren, die dieser Gesellschaft zugewiesen sind, können mit einem Kapitalkonto verknüpft werden (Investorenportal)
   const zugaenge = (
     await kontext.db.mitgliedschaft.findMany({

@@ -29,6 +29,7 @@ import { baueHausverwaltungen } from "./testdaten/hausverwaltungen";
 import { baueMassnahmen } from "./testdaten/massnahmen";
 import { baueLiquiditaet } from "./testdaten/liquiditaet";
 import { baueZinssicherungen } from "./testdaten/zinssicherungen";
+import { baueRechte } from "./testdaten/rechte";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("Der Seed löscht alle Daten und darf nicht in Produktion laufen.");
@@ -56,16 +57,20 @@ async function main() {
   const mitarbeiter = await benutzer("mitarbeiter@demo.local", "Max Mitarbeiter");
   const verwaltung = await benutzer("hausverwaltung@demo.local", "Hausverwaltung Schmidt");
   const investor = await benutzer("investor@demo.local", "Ines Investor");
+  const bank = await benutzer("bank@demo.local", "Berta Bank");
+  const partner = await benutzer("partner@demo.local", "Paul Partner");
 
   // --- Mandant 1: Demo Immobilien mit dem Testportfolio (prisma/testdaten/) ---------
   const m1 = await db.mandant.create({ data: { name: "Demo Immobilien GmbH", slug: "demo" } });
   const mandantId = m1.id;
 
-  const [, , mVerwaltung, mInvestor] = await Promise.all([
+  const [mAdmin, mMitarbeiter, mVerwaltung, mInvestor, mBank, mPartner] = await Promise.all([
     db.mitgliedschaft.create({ data: { mandantId, benutzerId: admin.id, rolle: "ADMIN" } }),
     db.mitgliedschaft.create({ data: { mandantId, benutzerId: mitarbeiter.id, rolle: "MITARBEITER" } }),
     db.mitgliedschaft.create({ data: { mandantId, benutzerId: verwaltung.id, rolle: "HAUSVERWALTUNG" } }),
     db.mitgliedschaft.create({ data: { mandantId, benutzerId: investor.id, rolle: "INVESTOR" } }),
+    db.mitgliedschaft.create({ data: { mandantId, benutzerId: bank.id, rolle: "EXTERN" } }),
+    db.mitgliedschaft.create({ data: { mandantId, benutzerId: partner.id, rolle: "INVESTOR" } }),
   ]);
 
   const ids = await legePortfolioAn(mandantId, erzeugePortfolio());
@@ -77,6 +82,13 @@ async function main() {
   await db.gesellschaftZuweisung.create({
     data: { mandantId, mitgliedschaftId: mInvestor.id, gesellschaftId: ids.gesellschaft.get("G1")! },
   });
+
+  await baueRechte(
+    db,
+    mandantId,
+    { admin: mAdmin.id, mitarbeiter: mMitarbeiter.id, verwaltung: mVerwaltung.id, investor: mInvestor.id, bank: mBank.id, partner: mPartner.id },
+    (s) => ids.gesellschaft.get(s)!,
+  );
 
   await legeTestdokumenteAn(db, mandantId, admin.id);
 

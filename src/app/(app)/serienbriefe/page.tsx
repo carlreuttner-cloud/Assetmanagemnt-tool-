@@ -18,7 +18,7 @@ export default async function SerienbriefeSeite({ searchParams }: PageProps<"/se
   const ts = t.serienbriefe;
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
-  const schreiben = darf(kontext.rolle, "mieter", "schreiben");
+  const schreiben = darf(kontext.rechte, "mieter", "schreiben");
   const sicht = await bereichsSicht(kontext);
   const [vorlagen, haeuser, serien] = await Promise.all([
     kontext.db.briefvorlage.findMany({ orderBy: { name: "asc" } }),

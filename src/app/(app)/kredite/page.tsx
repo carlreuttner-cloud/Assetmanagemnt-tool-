@@ -48,7 +48,7 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
     }),
   ]);
   const nachId = new Map(daten.map((k) => [k.id, k]));
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
 
   return (
     <div>

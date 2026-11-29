@@ -29,7 +29,7 @@ export default async function HausverwaltungSeite({ params }: PageProps<"/hausve
   const tm = t.mieterstand;
   const f = formatierer(kontext.mandant);
   const stichtag = heute();
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const sicht = await bereichsSicht(kontext);
   const hv = await kontext.db.hausverwaltung.findFirst({ where: { id } });
   if (!hv) notFound();

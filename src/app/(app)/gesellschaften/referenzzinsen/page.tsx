@@ -12,7 +12,7 @@ export default async function ReferenzzinsenSeite() {
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const r = t.referenzzinsen;
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const werte = await kontext.db.referenzzinssatz.findMany({ orderBy: [{ stichtag: "desc" }, { referenz: "asc" }] });
   const aktuell = [...new Set(werte.map((w) => w.referenz))].sort().map((ref) => werte.find((w) => w.referenz === ref)!);
 

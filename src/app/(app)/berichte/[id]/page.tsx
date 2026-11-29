@@ -24,7 +24,7 @@ export default async function BerichtSeite({ params }: PageProps<"/berichte/[id]
   const b = await kontext.db.quartalsbericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
   if (!b) notFound();
   const inhalt = b.inhalt as unknown as QuartalsberichtInhalt;
-  const schreiben = darf(kontext.rolle, "berichte", "schreiben");
+  const schreiben = darf(kontext.rechte, "berichte", "schreiben");
   const freigabe = darfFreigeben(b, kontext.benutzer.id);
   const titel = `${tq.titel} ${fuelle(tq.quartalWert, { quartal: b.quartal, jahr: b.jahr })}`;
 

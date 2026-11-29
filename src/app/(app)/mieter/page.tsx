@@ -123,7 +123,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const auswahlSoll = auswahl.reduce((s, v) => s.plus(v.soll), dezimal(0));
   const auswahlIst = auswahl.reduce((s, v) => s.plus(v.ist), dezimal(0));
 
-  const schreiben = darf(kontext.rolle, "mieter", "schreiben");
+  const schreiben = darf(kontext.rechte, "mieter", "schreiben");
   const link = (werte: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     const alle = { status, haus: hausFilter, art, q: suche || undefined, hv, sort, ...werte };

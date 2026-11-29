@@ -15,7 +15,7 @@ export default async function DokumenteSeite() {
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const td = t.dokumente;
-  const schreiben = darf(kontext.rolle, "dokumente", "schreiben");
+  const schreiben = darf(kontext.rechte, "dokumente", "schreiben");
   const { vorgaben, zeilen, zaehlung, stichtag } = await ladeCheckliste(kontext, undefined, { bereich: true });
 
   return (

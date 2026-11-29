@@ -18,7 +18,7 @@ export default async function DokumenteSeite({ searchParams }: PageProps<"/impor
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const begriff = (einParam(sp.q) ?? "").trim().slice(0, 100);
-  const schreiben = darf(kontext.rolle, "dokumente", "schreiben");
+  const schreiben = darf(kontext.rechte, "dokumente", "schreiben");
   const sichtFilter = dokumentFilter(await sichtbarkeit(kontext));
   const absender = ABSENDER_ARTEN.find((a) => a === einParam(sp.absender)) ?? null;
   const filter = absender ? { AND: [sichtFilter, { absenderArt: absender }] } : sichtFilter;

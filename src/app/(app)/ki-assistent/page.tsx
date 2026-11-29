@@ -18,7 +18,7 @@ export default async function KiAnalyseSeite() {
   const f = formatierer(kontext.mandant);
   const tk = t.ki;
   const sicht = await bereichsSicht(kontext);
-  const schreiben = darf(kontext.rolle, "kiAssistent", "schreiben");
+  const schreiben = darf(kontext.rechte, "kiAssistent", "schreiben");
   const modus = kiModus();
 
   const [gesellschaften, analysen] = await Promise.all([

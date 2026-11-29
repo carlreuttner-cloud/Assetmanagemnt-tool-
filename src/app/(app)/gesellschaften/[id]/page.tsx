@@ -43,7 +43,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
   const eigeneHaeuser = haeuser.filter((h) => h.gesellschaftId === id);
   const eigeneKredite = kredite.filter((k) => k.gesellschaftId === id);
   const k = gruppenKennzahlen(eigeneHaeuser, eigeneKredite, referenzwerte, stichtag);
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const sperren = g.kredite.flatMap((kredit) => {
     const daten = eigeneKredite.find((x) => x.id === kredit.id);
     if (!daten) return [];
@@ -59,7 +59,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
   });
   const tk = t.kennzahlen;
   const geschaeftsjahre = await ladeGeschaeftsjahre(kontext, id);
-  const dokumente = darf(kontext.rolle, "dokumente") ? await ladeCheckliste(kontext, { bezug: "GESELLSCHAFT", id }) : null;
+  const dokumente = darf(kontext.rechte, "dokumente") ? await ladeCheckliste(kontext, { bezug: "GESELLSCHAFT", id }) : null;
 
   return (
     <div className="space-y-6">

@@ -47,9 +47,12 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   }
 
   const gesamt = gruppenKennzahlen(haeuser, kredite, referenzwerte, stichtag);
-  const liquiditaet = darf(kontext.rolle, "gesellschaften")
+  const liquiditaet = darf(kontext.rechte, "gesellschaften")
     ? await ladeLiquiditaet(kontext, { haeuser, kredite, referenzwerte }, gesellschaften.map((g) => g.id), stichtag)
     : [];
+  // Rückstände gehören zu den Hausverwaltungsdetails und erscheinen ohne den Schalter nicht.
+  const details = kontext.rechte.hausverwaltungsdetails;
+  const arten = ARTEN.filter((a) => details || a !== "rueckstand");
   const warnungen = ermittleWarnungen(
     haeuser,
     kredite,
@@ -57,7 +60,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
     referenzwerte,
     stichtag,
     liquiditaet.map((l) => ({ gesellschaftId: l.id, plan: l.plan })),
-  );
+  ).filter((w) => details || w.art !== "rueckstand");
 
   // Verlauf: 24 Monate zurück (nur belegte Werte; Planwerte je Kredit auf der Kreditseite)
   const jetzt = monatsNummer(stichtag);
@@ -79,11 +82,11 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   // Namen und Links
   const hausName = new Map(hausNamen.map((h) => [h.id, h.bezeichnung]));
   const kreditName = new Map(kredite.map((k) => [k.id, k.bezeichnung]));
-  const darfGesellschaften = darf(kontext.rolle, "gesellschaften");
-  const darfHaeuser = darf(kontext.rolle, "haeuser");
-  const darfMieter = darf(kontext.rolle, "mieter");
+  const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
+  const darfHaeuser = darf(kontext.rechte, "haeuser");
+  const darfMieter = darf(kontext.rechte, "mieter");
 
-  const filter = ARTEN.find((a) => a === sp.warnung) ?? null;
+  const filter = arten.find((a) => a === sp.warnung) ?? null;
   const gefiltert = filter ? warnungen.filter((w) => w.art === filter) : warnungen;
   const alle = sp.alle === "1";
   const sichtbar = alle ? gefiltert : gefiltert.slice(0, MAX_WARNUNGEN);
@@ -200,7 +203,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
           }
           ton={gesamt.leerstandQuote && gesamt.leerstandQuote.greaterThanOrEqualTo(10) ? "warnung" : undefined}
         />
-        <Kachel titel={tk.rueckstand} wert={f.betrag(gesamt.rueckstand)} ton={gesamt.rueckstand.greaterThan(0) ? "schlecht" : undefined} />
+        {details && <Kachel titel={tk.rueckstand} wert={f.betrag(gesamt.rueckstand)} ton={gesamt.rueckstand.greaterThan(0) ? "schlecht" : undefined} />}
         <Kachel
           titel={
             <>
@@ -233,7 +236,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
           <Reiter
             eintraege={[
               { href: query(null), text: fuelle(tu.filterAlle, { anzahl: warnungen.length }), aktiv: filter === null },
-              ...ARTEN.map((a) => ({
+              ...arten.map((a) => ({
                 href: query(a),
                 text: `${tu.arten[a]} (${warnungen.filter((w) => w.art === a).length})`,
                 aktiv: filter === a,

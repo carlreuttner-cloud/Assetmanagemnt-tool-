@@ -20,7 +20,7 @@ export default async function SicherheitenSeite() {
   const stichtag = heute();
   const grundlage = await ladeRechengrundlage(kontext);
   const { zeilen, daten } = await ladeSicherheiten(kontext, grundlage.sicht);
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const [haeuser, kreditNamen] = await Promise.all([
     kontext.db.haus.findMany({ where: { id: { in: grundlage.haeuser.map((h) => h.id) } }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true } }),
     kontext.db.kredit.findMany({ where: { id: { in: grundlage.kredite.map((k) => k.id) } }, select: { id: true, bezeichnung: true, bank: true } }),

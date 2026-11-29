@@ -38,7 +38,7 @@ export default async function SerienbriefVorschau({ searchParams }: PageProps<"/
   const ausgeschlossen = empfaenger.filter((e) => e.ausgeschlossen !== null);
   const luecken = empfaenger.filter((e) => e.ausgeschlossen === null && !istBereit(e));
   const ueberKappung = empfaenger.filter((e) => e.ausgeschlossen === null && e.erhoehung?.ueberKappung).length;
-  const darfAblegen = darf(kontext.rolle, "mieter", "schreiben") && darf(kontext.rolle, "dokumente", "schreiben");
+  const darfAblegen = darf(kontext.rechte, "mieter", "schreiben") && darf(kontext.rechte, "dokumente", "schreiben");
   const pdfQuery = new URLSearchParams(Object.entries(anfrage).filter((e): e is [string, string] => !!e[1]));
   const kategorie = erhoehung ? ts.kategorieMieterhoehung : ts.kategorieSchreiben;
 

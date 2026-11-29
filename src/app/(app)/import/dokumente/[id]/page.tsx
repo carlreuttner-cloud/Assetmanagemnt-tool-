@@ -23,7 +23,7 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
   const td = t.dateien;
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
-  const schreiben = darf(kontext.rolle, "dokumente", "schreiben");
+  const schreiben = darf(kontext.rechte, "dokumente", "schreiben");
 
   const d = await kontext.db.dokument.findFirst({
     where: { id, ...dokumentFilter(await sichtbarkeit(kontext)) },

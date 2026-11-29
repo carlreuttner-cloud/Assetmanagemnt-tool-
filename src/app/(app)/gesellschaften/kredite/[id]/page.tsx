@@ -82,8 +82,8 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const daten = grundlage.kredite.find((k) => k.id === id)!;
   const { haeuser, kredite, referenzwerte } = grundlage;
 
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
-  const dokumente = darf(kontext.rolle, "dokumente") ? await ladeCheckliste(kontext, { bezug: "KREDIT", id }) : null;
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
+  const dokumente = darf(kontext.rechte, "dokumente") ? await ladeCheckliste(kontext, { bezug: "KREDIT", id }) : null;
   const nachweis = restschuldNachweis(daten, stichtag);
   const satz = zinssatz(daten, referenzwerte, stichtag);
   const darlehen = saldenJahresvergleich(daten, "DARLEHEN");
@@ -120,7 +120,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
             <Merken kontext={kontext} t={t} art="kredit" pfad={`/gesellschaften/kredite/${id}`} titel={kredit.bezeichnung} />
             {schreiben && (
               <>
-                {darf(kontext.rolle, "import", "schreiben") && <KnopfLink href="/import?art=kredite">{t.importe.buchungenImportieren}</KnopfLink>}
+                {darf(kontext.rechte, "import", "schreiben") && <KnopfLink href="/import?art=kredite">{t.importe.buchungenImportieren}</KnopfLink>}
                 <KnopfLink href={`/gesellschaften/kredite/${id}/bearbeiten`}>{t.allgemein.bearbeiten}</KnopfLink>
               </>
             )}

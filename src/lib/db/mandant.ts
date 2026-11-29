@@ -19,7 +19,51 @@ export type DbKontext = {
   mandantId: string;
   /** Wer die Änderung auslöst; null für Systemvorgänge (z. B. Seed). */
   benutzerId: string | null;
+  /**
+   * Rechte, die schon beim Lesen durchgesetzt werden (zweite Sicherung neben den Seiten):
+   * - `mieter`: ohne „Hausverwaltungsdetails“ werden Mieternamen und Kontaktdaten in allen
+   *   Ergebnissen ersetzt und Dokumente zu Einheiten und Mietverhältnissen ausgeblendet.
+   * - `dokumenttypen`: nur Dokumente dieser Kategorien (null = alle).
+   */
+  ausblenden?: { mieter: boolean; dokumenttypen: string[] | null };
 };
+
+/** Ersatz für ausgeblendete Mieternamen. */
+export const MIETER_AUSGEBLENDET = "Mieter (ausgeblendet)";
+
+const MIETER_FELDER = ["email", "telefon", "notiz"];
+
+function maskiereMieterObjekt(m: Daten): Daten {
+  const kopie: Daten = { ...m };
+  if ("name" in kopie) kopie.name = MIETER_AUSGEBLENDET;
+  for (const f of MIETER_FELDER) if (f in kopie) kopie[f] = null;
+  return kopie;
+}
+
+/**
+ * Ersetzt Mieternamen in einem Abfrageergebnis (auch verschachtelt): Datensätze des Modells
+ * Mieter, jede Relation `mieter` und Textfelder `mieter` (z. B. MieterstandZeile).
+ */
+export function maskiereMieter(wert: unknown, istMieter = false): unknown {
+  if (Array.isArray(wert)) return wert.map((x) => maskiereMieter(x, istMieter));
+  if (wert === null || typeof wert !== "object" || wert instanceof Date || !(Object.getPrototypeOf(wert) === Object.prototype)) return wert;
+  const aus: Daten = {};
+  for (const [k, v] of Object.entries(wert as Daten)) {
+    if (k === "mieter" && typeof v === "string") aus[k] = MIETER_AUSGEBLENDET;
+    else if (k === "mieter" && v && typeof v === "object") aus[k] = maskiereMieter(v, true);
+    else aus[k] = maskiereMieter(v);
+  }
+  return istMieter ? maskiereMieterObjekt(aus) : aus;
+}
+
+/** Bedingung für sichtbare Dokumente bei eingeschränkten Rechten (undefined = keine Einschränkung). */
+export function dokumentBedingung(ausblenden: DbKontext["ausblenden"]): Daten | undefined {
+  if (!ausblenden) return undefined;
+  const teile: Daten[] = [];
+  if (ausblenden.dokumenttypen) teile.push({ kategorie: { in: ausblenden.dokumenttypen } });
+  if (ausblenden.mieter) teile.push({ einheitId: null, mietverhaeltnisId: null });
+  return teile.length === 0 ? undefined : { AND: teile };
+}
 
 /** Modelle ohne eigene Spalte `mandantId`. */
 const OHNE_MANDANT = new Set(["Mandant", "Benutzer"]);
@@ -54,6 +98,7 @@ const FREMDSCHLUESSEL: Record<string, string> = {
   standId: "mieterstand",
   hausverwaltungId: "hausverwaltung",
   importvorgangId: "importvorgang",
+  gruppeId: "benutzergruppe",
 };
 /** Gleiche Prüfung für die Relationsschreibweise `haus: { connect: { id } }`. */
 const RELATIONEN: Record<string, string> = Object.fromEntries(
@@ -86,8 +131,22 @@ function istRelationsObjekt(wert: unknown): wert is Daten {
 }
 
 export function mandantDb(ctx: DbKontext) {
-  const { mandantId, benutzerId } = ctx;
+  const { mandantId, benutzerId, ausblenden } = ctx;
   if (!mandantId) throw new Error("mandantDb ohne mandantId aufgerufen");
+  const dokBedingung = dokumentBedingung(ausblenden);
+
+  /** Leseabfragen: Dokumente nach Rechten filtern. */
+  function mitRechten(model: string, where: Daten): Daten {
+    if (!dokBedingung) return where;
+    const und = (zusatz: Daten): Daten => {
+      const bisher = where.AND === undefined ? [] : Array.isArray(where.AND) ? where.AND : [where.AND];
+      // Eindeutige Felder (id) bleiben oben stehen, damit findUnique weiter funktioniert.
+      return { ...where, AND: [...bisher, zusatz] };
+    };
+    if (model === "Dokument") return und(dokBedingung);
+    if (model === "DokumentSeite") return und({ dokument: dokBedingung });
+    return where;
+  }
 
   function mitMandant(where: unknown): Daten {
     const w = (where ?? {}) as Daten;
@@ -169,9 +228,11 @@ export function mandantDb(ctx: DbKontext) {
             case "findMany":
             case "count":
             case "aggregate":
-            case "groupBy":
-              a.where = mitMandant(a.where);
-              return query(a as typeof args);
+            case "groupBy": {
+              a.where = mitRechten(model, mitMandant(a.where));
+              const ergebnis = await query(a as typeof args);
+              return ausblenden?.mieter && operation !== "count" && operation !== "aggregate" ? maskiereMieter(ergebnis, model === "Mieter") : ergebnis;
+            }
 
             case "create": {
               a.data = datenMitMandant(a.data);

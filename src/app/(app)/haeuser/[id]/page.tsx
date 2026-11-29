@@ -64,10 +64,10 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const { kredite, referenzwerte } = grundlage;
   const k = hausKennzahlen(daten, kredite, referenzwerte, stichtag);
   const p = { k, t, f, stichtag };
-  const schreiben = darf(kontext.rolle, "haeuser", "schreiben");
-  const darfGesellschaften = darf(kontext.rolle, "gesellschaften");
-  const darfMieter = darf(kontext.rolle, "mieter");
-  const dokumente = darf(kontext.rolle, "dokumente") ? await ladeCheckliste(kontext, { bezug: "HAUS", id }) : null;
+  const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
+  const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
+  const darfMieter = darf(kontext.rechte, "mieter");
+  const dokumente = darf(kontext.rechte, "dokumente") ? await ladeCheckliste(kontext, { bezug: "HAUS", id }) : null;
   const summeInvestitionen = haus.investitionen.reduce((s, i) => s.plus(dezimal(i.betrag)), dezimal(0));
   const vollvermietung = k.sollMonat.plus(k.erwartetLeerMonat);
   // Wertentwicklung ab Kauf: Kaufpreis als Startpunkt, danach die Verkehrswerte
@@ -97,13 +97,13 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         aktionen={
           <>
             <Merken kontext={kontext} t={t} art="haus" pfad={`/haeuser/${id}`} titel={haus.bezeichnung} />
-            {darf(kontext.rolle, "szenarien") && <KnopfLink href={`/exit?h=${id}`}>{t.exit.exitLink}</KnopfLink>}
+            {darf(kontext.rechte, "szenarien") && <KnopfLink href={`/exit?h=${id}`}>{t.exit.exitLink}</KnopfLink>}
             <KnopfLink href={`/energie/${id}`}>{t.navigation.energie}</KnopfLink>
             <KnopfLink href={`/instandhaltung/${id}`}>{t.navigation.instandhaltung}</KnopfLink>
             {schreiben && (
               <>
                 <KnopfLink href={`/haeuser/${id}/bearbeiten`}>{t.allgemein.bearbeiten}</KnopfLink>
-                {darf(kontext.rolle, "import", "schreiben") && <KnopfLink href={`/import?haus=${id}`}>{t.importe.mieterlisteImportieren}</KnopfLink>}
+                {darf(kontext.rechte, "import", "schreiben") && <KnopfLink href={`/import?haus=${id}`}>{t.importe.mieterlisteImportieren}</KnopfLink>}
                 <KnopfLink href={`/haeuser/${id}/einheiten/neu`} art="primaer">
                   {t.einheiten.neu}
                 </KnopfLink>
@@ -179,7 +179,11 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
             </>
           }
         />
-        <Kachel titel={tk.rueckstand} wert={f.betrag(k.rueckstand)} ton={k.rueckstand.greaterThan(0) ? "schlecht" : undefined} unter={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} waagerecht />} />
+        {kontext.rechte.hausverwaltungsdetails ? (
+          <Kachel titel={tk.rueckstand} wert={f.betrag(k.rueckstand)} ton={k.rueckstand.greaterThan(0) ? "schlecht" : undefined} unter={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} waagerecht />} />
+        ) : (
+          <Kachel titel={t.nutzung.flaecheJeArt} wert={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} />} />
+        )}
       </Kacheln>
 
       <Karte titel={th.fotos}>
@@ -216,95 +220,98 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         )}
       </Karte>
 
+      {/* Einzelne Einheiten und Mieter nur mit „Hausverwaltungsdetails“ */}
+      {kontext.rechte.hausverwaltungsdetails && (
       <Karte titel={<span id="einheiten">{th.einheiten}</span>}>
-        {haus.einheiten.length === 0 ? (
-          <Leer>{th.keineEinheiten}</Leer>
-        ) : (
-          <div className="max-h-[36rem] overflow-y-auto">
-            <Tabelle>
-              <thead className="sticky top-0 bg-white">
-                <tr>
-                  <th>{t.einheiten.bezeichnung}</th>
-                  <th>{t.einheiten.lage}</th>
-                  <th className={rechts}>{t.einheiten.flaeche}</th>
-                  <th>{t.einheiten.status}</th>
-                  <th>{th.mieter}</th>
-                  <th className={rechts}>{tk.sollMiete}</th>
-                  <th className={rechts}>{tk.istMiete}</th>
-                  {schreiben && <th />}
-                </tr>
-              </thead>
-              <tbody>
-                {haus.einheiten.map((e) => {
-                  const aktiv = e.mietverhaeltnisse.filter((m) => istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag));
-                  const soll = aktiv.reduce((s, m) => s.plus(dezimal(m.sollMiete)), dezimal(0));
-                  const ist = aktiv.reduce((s, m) => s.plus(dezimal(m.istMiete)), dezimal(0));
-                  const leer = aktiv.length === 0;
-                  return (
-                    <tr key={e.id} id={`einheit-${e.id}`} className={leer ? "bg-amber-50/40" : undefined}>
-                      <td className="font-medium">
-                        {e.bezeichnung}
-                        <div className="mt-0.5 font-normal">
-                          <NutzungsartMarke art={e.art} t={t} />
-                        </div>
-                      </td>
-                      <td>{e.lage}</td>
-                      <td className={rechts}>{inFlaeche(e.art) ? f.zahl(e.flaeche, 1) : <span className="text-xs text-slate-500">1 {t.nutzung.stueck}</span>}</td>
-                      <td>{leer ? <Marke ton="warnung">{th.leer}</Marke> : <Marke ton="gut">{th.vermietet}</Marke>}</td>
-                      <td>
-                        {leer ? (
-                          <span className="text-xs text-slate-500">{e.notiz}</span>
-                        ) : (
-                          aktiv.map((m, i) => (
-                            <span key={m.id}>
-                              {i > 0 && ", "}
-                              {darfMieter ? (
-                                <Link href={`/mieter/vertraege/${m.id}`} className="hover:underline">
-                                  {m.mieter.name}
-                                </Link>
-                              ) : (
-                                m.mieter.name
-                              )}
-                            </span>
-                          ))
-                        )}
-                      </td>
-                      <td className={rechts}>
-                        {leer ? (
-                          e.erwarteteMiete ? (
-                            <span title={tk.erwartetLeer} className="italic text-slate-500">
-                              <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} />
-                            </span>
-                          ) : (
-                            "–"
-                          )
-                        ) : (
-                          <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
-                        )}
-                      </td>
-                      <td className={`${rechts} ${!leer && ist.lessThan(soll) ? "text-red-700" : ""}`}>
-                        {leer ? "–" : <MieteZelle monat={f.betrag(ist)} jahr={f.jahresmiete(ist)} />}
-                      </td>
-                      {schreiben && (
-                        <td className="whitespace-nowrap text-right">
-                          {leer && darf(kontext.rolle, "mieter", "schreiben") && (
-                            <Link href={`/mieter/neu?einheit=${e.id}`} className="mr-3 text-xs text-slate-600 hover:underline">
-                              {t.mieter.neuesMietverhaeltnis}
-                            </Link>
-                          )}
-                          <Link href={`/haeuser/einheiten/${e.id}`} className="text-xs text-slate-600 hover:underline">
-                            {t.allgemein.bearbeiten}
-                          </Link>
+          {haus.einheiten.length === 0 ? (
+            <Leer>{th.keineEinheiten}</Leer>
+          ) : (
+            <div className="max-h-[36rem] overflow-y-auto">
+              <Tabelle>
+                <thead className="sticky top-0 bg-white">
+                  <tr>
+                    <th>{t.einheiten.bezeichnung}</th>
+                    <th>{t.einheiten.lage}</th>
+                    <th className={rechts}>{t.einheiten.flaeche}</th>
+                    <th>{t.einheiten.status}</th>
+                    <th>{th.mieter}</th>
+                    <th className={rechts}>{tk.sollMiete}</th>
+                    <th className={rechts}>{tk.istMiete}</th>
+                    {schreiben && <th />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {haus.einheiten.map((e) => {
+                    const aktiv = e.mietverhaeltnisse.filter((m) => istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag));
+                    const soll = aktiv.reduce((s, m) => s.plus(dezimal(m.sollMiete)), dezimal(0));
+                    const ist = aktiv.reduce((s, m) => s.plus(dezimal(m.istMiete)), dezimal(0));
+                    const leer = aktiv.length === 0;
+                    return (
+                      <tr key={e.id} id={`einheit-${e.id}`} className={leer ? "bg-amber-50/40" : undefined}>
+                        <td className="font-medium">
+                          {e.bezeichnung}
+                          <div className="mt-0.5 font-normal">
+                            <NutzungsartMarke art={e.art} t={t} />
+                          </div>
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Tabelle>
-          </div>
-        )}
-      </Karte>
+                        <td>{e.lage}</td>
+                        <td className={rechts}>{inFlaeche(e.art) ? f.zahl(e.flaeche, 1) : <span className="text-xs text-slate-500">1 {t.nutzung.stueck}</span>}</td>
+                        <td>{leer ? <Marke ton="warnung">{th.leer}</Marke> : <Marke ton="gut">{th.vermietet}</Marke>}</td>
+                        <td>
+                          {leer ? (
+                            <span className="text-xs text-slate-500">{e.notiz}</span>
+                          ) : (
+                            aktiv.map((m, i) => (
+                              <span key={m.id}>
+                                {i > 0 && ", "}
+                                {darfMieter ? (
+                                  <Link href={`/mieter/vertraege/${m.id}`} className="hover:underline">
+                                    {m.mieter.name}
+                                  </Link>
+                                ) : (
+                                  m.mieter.name
+                                )}
+                              </span>
+                            ))
+                          )}
+                        </td>
+                        <td className={rechts}>
+                          {leer ? (
+                            e.erwarteteMiete ? (
+                              <span title={tk.erwartetLeer} className="italic text-slate-500">
+                                <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} />
+                              </span>
+                            ) : (
+                              "–"
+                            )
+                          ) : (
+                            <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
+                          )}
+                        </td>
+                        <td className={`${rechts} ${!leer && ist.lessThan(soll) ? "text-red-700" : ""}`}>
+                          {leer ? "–" : <MieteZelle monat={f.betrag(ist)} jahr={f.jahresmiete(ist)} />}
+                        </td>
+                        {schreiben && (
+                          <td className="whitespace-nowrap text-right">
+                            {leer && darf(kontext.rechte, "mieter", "schreiben") && (
+                              <Link href={`/mieter/neu?einheit=${e.id}`} className="mr-3 text-xs text-slate-600 hover:underline">
+                                {t.mieter.neuesMietverhaeltnis}
+                              </Link>
+                            )}
+                            <Link href={`/haeuser/einheiten/${e.id}`} className="text-xs text-slate-600 hover:underline">
+                              {t.allgemein.bearbeiten}
+                            </Link>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Tabelle>
+            </div>
+          )}
+        </Karte>
+      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Karte titel={th.wertentwicklung}>

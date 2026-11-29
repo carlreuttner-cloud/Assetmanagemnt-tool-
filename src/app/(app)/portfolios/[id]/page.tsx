@@ -18,7 +18,7 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tp = t.portfolios;
-  const schreiben = darf(kontext.rolle, "gesellschaften", "schreiben");
+  const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const { stichtag, gruppen } = await ladePortfolioGruppen(kontext);
   const gruppe = gruppen.find((g) => g.portfolio?.id === id);
   // Ohne Schreibrecht nur Portfolios mit sichtbaren Gesellschaften

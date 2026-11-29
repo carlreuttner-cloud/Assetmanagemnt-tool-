@@ -21,7 +21,7 @@ export default async function ObjektChecklisteSeite({ params }: PageProps<"/doku
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const td = t.dokumente;
-  const schreiben = darf(kontext.rolle, "dokumente", "schreiben");
+  const schreiben = darf(kontext.rechte, "dokumente", "schreiben");
   const { zeilen, stichtag } = await ladeCheckliste(kontext, { bezug, id });
   const zeile = zeilen[0];
   if (!zeile) notFound();

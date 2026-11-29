@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { abmelden, mandantWechseln, portfolioWaehlen } from "@/app/aktionen";
+import { ansichtBeenden } from "./rechte/aktionen";
 import { ExportLeiste } from "@/components/export-leiste";
 import { GlobaleSuche } from "@/components/globale-suche";
 import { Merkliste } from "@/components/lesezeichen";
@@ -20,14 +21,14 @@ import { QUELLEN_COOKIE } from "@/lib/quellen";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const kontext = await getKontext();
   const t = texte(kontext.mandant.sprache);
-  const gruppen: NavGruppeMitText[] = erlaubteNavigation((b, aktion) => darf(kontext.rolle, b, aktion)).map((g) => ({
+  const gruppen: NavGruppeMitText[] = erlaubteNavigation((b, aktion) => darf(kontext.rechte, b, aktion), kontext.rechte).map((g) => ({
     ...g,
     text: t.navigationGruppen[g.schluessel],
     reiterTexte: Object.fromEntries(g.reiter.map((r) => [r.pfad, t.navigation[r.textSchluessel]])),
   }));
 
   // Portfolio-Auswahl nur für Rollen, die Gesellschaften sehen; nur Portfolios mit sichtbaren Gesellschaften.
-  const mitAuswahl = darf(kontext.rolle, "gesellschaften");
+  const mitAuswahl = darf(kontext.rechte, "gesellschaften");
   const [auswahl, sicht] = mitAuswahl ? await Promise.all([ladeAuswahl(kontext), sichtbarkeit(kontext)]) : [null, null];
   const portfolios = mitAuswahl
     ? await kontext.db.portfolio.findMany({
@@ -69,13 +70,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         )}
 
         <SeitenleistenNavigation gruppen={gruppen} />
-        {darf(kontext.rolle, "suche") && (
+        {darf(kontext.rechte, "suche") && (
           <Merkliste texte={{ favoriten: t.lesezeichen.favoriten, zuletzt: t.lesezeichen.zuletzt, keineFavoriten: t.lesezeichen.keineFavoriten }} />
         )}
         </div>
 
         <div data-seitenleiste-unten className="shrink-0 space-y-3 border-t border-slate-800 px-7 pb-4 pt-4 text-xs text-slate-400">
-          {darf(kontext.rolle, "suche") && (
+          {darf(kontext.rechte, "suche") && (
             <GlobaleSuche
               texte={{
                 platzhalter: t.suche.platzhalter,
@@ -108,7 +109,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           )}
           <div>
             <div className="text-slate-200">{kontext.benutzer.name}</div>
-            <div>{t.rollen[kontext.rolle]}</div>
+            <div>{t.rollen[kontext.mandanten.find((m) => m.id === kontext.mandant.id)?.rolle ?? kontext.rolle]}</div>
           </div>
           <form action={abmelden}>
             <button className="hover:text-white">{t.konto.abmelden}</button>
@@ -117,6 +118,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <main id="inhalt" data-quellen={quellenAn ? "an" : "aus"} className="min-w-0 flex-1 p-8">
+        {kontext.ansichtAls && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900" data-ansicht-als data-nicht-drucken>
+            <span>{fuelle(t.rechte.ansichtAktiv, { name: kontext.ansichtAls.name, email: kontext.ansichtAls.email })}</span>
+            <form action={ansichtBeenden}>
+              <button className="rounded-md bg-white px-3 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-300 ring-inset hover:bg-amber-100">{t.rechte.ansichtBeenden}</button>
+            </form>
+          </div>
+        )}
         <div className="flex flex-wrap items-start gap-x-4">
           <div className="min-w-0 flex-1">
             <Reiterzeile gruppen={gruppen} />
@@ -148,7 +157,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 ),
                 auswahl: { ...t.exportAuswahl, regeln: { ...t.exportAuswahl.regeln } },
               }}
-              ki={{ erlaubt: darf(kontext.rolle, "kiAssistent") }}
+              ki={{ erlaubt: darf(kontext.rechte, "kiAssistent") }}
             />
             <QuellenSchalter an={quellenAn} texte={{ schalter: t.quellen.schalter, an: t.quellen.an, aus: t.quellen.aus, hinweis: t.quellen.hinweis }} />
           </div>
