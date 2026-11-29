@@ -113,6 +113,7 @@ model Mandant {
   kapitalabrufe             Kapitalabruf[]
   kapitalabrufPositionen    KapitalabrufPosition[]
   planjahre                 Planjahr[]
+  hausbudgets               Hausbudget[]
   planerklaerungen          Planerklaerung[]
   energieausweise           Energieausweis[]
   energieverbraeuche        Energieverbrauch[]
@@ -308,6 +309,7 @@ model Haus {
   gesellschaft       Gesellschaft              @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
   verkehrswerte      Verkehrswert[]
   gutachten          Gutachten[]
+  budgets            Hausbudget[]
   fotos              Foto[]
   einheiten          Einheit[]
   kredite            KreditHaus[]
@@ -2074,6 +2076,40 @@ model Planjahr {
   erklaerungen Planerklaerung[]
 
   @@unique([gesellschaftId, jahr])
+  @@index([mandantId])
+}
+
+/// Budget eines Hauses für ein Geschäftsjahr (Posten wie in der GuV, dazu Investitionen).
+/// Die Summe der Hausbudgets einer Gesellschaft kann als Vorschlag in deren Plan übernommen werden.
+model Hausbudget {
+  id            String     @id @default(cuid())
+  mandantId     String
+  hausId        String
+  jahr          Int
+  status        PlanStatus @default(ENTWURF)
+  /// z. B. „Wirtschaftsplan der Hausverwaltung vom 15.11.“
+  quelle        String?
+  beschlossenAm DateTime?  @db.Date
+
+  umsatzerloese        Decimal? @db.Decimal(14, 2)
+  sonstigeErtraege     Decimal? @db.Decimal(14, 2)
+  materialaufwand      Decimal? @db.Decimal(14, 2)
+  personalaufwand      Decimal? @db.Decimal(14, 2)
+  sonstigeAufwendungen Decimal? @db.Decimal(14, 2)
+  abschreibungen       Decimal? @db.Decimal(14, 2)
+  zinsaufwendungen     Decimal? @db.Decimal(14, 2)
+  /// geplante Investitionen (aktivierungsfähig, nicht in der GuV)
+  investitionen        Decimal? @db.Decimal(14, 2)
+
+  notiz       String?
+  erstelltVon String?
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@unique([hausId, jahr])
   @@index([mandantId])
 }
 
