@@ -349,7 +349,7 @@ export function StandVergleich({
           <Leer>{nurAenderungen ? tm.keineAenderungen : tm.keineZeilen}</Leer>
         ) : (
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500">
+            <table className="tabelle">
               <thead>
                 <tr>
                   <th>{tm.spalten.einheit}</th>
