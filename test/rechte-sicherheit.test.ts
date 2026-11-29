@@ -137,4 +137,23 @@ describe.skipIf(!mitDb)("Rechte: keine gesperrten Daten über Suche, KI und Doku
     const ma = await kontextFuer(ids.mitarbeiter, "MITARBEITER");
     expect((await ma.db.dokument.findMany({ select: { id: true } })).map((d) => d.id)).toContain(ids.mietvertrag);
   });
+
+  it("Lese-API: Schlüssel hat die Rechte seines Benutzers, widerrufen = kein Zugriff", async () => {
+    const { erzeugeSchluessel, kontextAusSchluessel } = await import("@/lib/auth/api-schluessel");
+    const { RESSOURCEN, erlaubteRessourcen } = await import("@/lib/api/v1");
+    const s = erzeugeSchluessel();
+    const eintrag = await basisDb.apiSchluessel.create({ data: { mandantId: ids.mandant, mitgliedschaftId: ids.investor, name: "Test", praefix: s.praefix, hash: s.hash } });
+    const anfrage = (schluessel: string) => new Request("http://x/api/v1", { headers: { authorization: `Bearer ${schluessel}` } });
+    expect(await kontextAusSchluessel(anfrage("imk_" + "x".repeat(40)))).toBeNull();
+    const k = await kontextAusSchluessel(anfrage(s.schluessel));
+    expect(k?.rolle).toBe("INVESTOR");
+    expect(k?.rechte.nurLesen).toBe(true);
+    expect(erlaubteRessourcen(k!)).toContain("haeuser");
+    const haeuser = await RESSOURCEN.haeuser.abruf(k!, { skip: 0, take: 50 });
+    expect(haeuser.daten.map((h) => (h as { id: string }).id)).toEqual([ids.h1]);
+    const mv = await RESSOURCEN.mietverhaeltnisse.abruf(k!, { skip: 0, take: 50 });
+    expect(JSON.stringify(mv.daten)).not.toContain(GEHEIM);
+    await basisDb.apiSchluessel.update({ where: { id: eintrag.id }, data: { widerrufenAm: new Date() } });
+    expect(await kontextAusSchluessel(anfrage(s.schluessel))).toBeNull();
+  });
 });

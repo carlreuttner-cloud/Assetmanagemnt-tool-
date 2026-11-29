@@ -6,6 +6,7 @@ import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
+import { DatevImport } from "./datev-import";
 import { ImportReiter } from "./import-reiter";
 import { KreditImport } from "./kredit-import";
 import { LeerstandImport } from "./leerstand-import";
@@ -20,10 +21,10 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
   const sicht = await sichtbarkeit(kontext);
   const schreiben = darf(kontext.rechte, "import", "schreiben");
   const kreditImport = schreiben && darf(kontext.rechte, "gesellschaften", "schreiben");
-  const reiter = kreditImport && sp.art === "kredite" ? "kredite" : sp.art === "leerstand" ? "leerstand" : "mieter";
+  const reiter = kreditImport && sp.art === "kredite" ? "kredite" : kreditImport && sp.art === "datev" ? "datev" : sp.art === "leerstand" ? "leerstand" : "mieter";
   const hausVorwahl = typeof sp.haus === "string" ? sp.haus : null;
 
-  const [haeuser, kredite] = await Promise.all([
+  const [haeuser, kredite, gesellschaften] = await Promise.all([
     kontext.db.haus.findMany({ where: { id: erlaubt(sicht.hausIds) }, select: { id: true, bezeichnung: true }, orderBy: { bezeichnung: "asc" } }),
     kreditImport
       ? kontext.db.kredit.findMany({
@@ -31,6 +32,9 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
           select: { id: true, bezeichnung: true, kreditnummer: true, bank: true },
           orderBy: { bezeichnung: "asc" },
         })
+      : Promise.resolve([]),
+    kreditImport && reiter === "datev"
+      ? kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, select: { id: true, name: true }, orderBy: { name: "asc" } })
       : Promise.resolve([]),
   ]);
   // Verlauf: Hausverwaltung sieht nur Importe ihrer Häuser, ohne Kreditimporte
@@ -66,6 +70,10 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
         <Karte titel={t.leerstandImport.titel}>
           {haeuser.length === 0 ? <Leer>{ti.keineHaeuser}</Leer> : <LeerstandImport t={t} mandant={mandant} />}
         </Karte>
+      ) : reiter === "datev" ? (
+        <Karte titel={t.datev.titel}>
+          <DatevImport t={t} mandant={mandant} gesellschaften={gesellschaften} jahrVorwahl={Number(heute().slice(0, 4)) - 1} />
+        </Karte>
       ) : (
         <Karte titel={ti.kreditbuchungen}>
           <KreditImport
@@ -94,7 +102,7 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
             <tbody>
               {verlauf.map((v) => {
                 const zahlen = (v.ergebnis ?? {}) as Record<string, number>;
-                const namen: Record<string, string> = { ...ti.aktionen, dublette: ti.dublette, ...t.leerstandImport.ergebnis };
+                const namen: Record<string, string> = { ...ti.aktionen, dublette: ti.dublette, ...t.leerstandImport.ergebnis, ...t.datev.ergebnis };
                 return (
                   <tr key={v.id}>
                     <td className="whitespace-nowrap">

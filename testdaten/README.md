@@ -54,3 +54,7 @@ Absichtlich verschieden, um den KI-Import zu testen. Eine Datei je Kredit unter 
 - [immo-rechner.net: Mehrfamilienhaus als Kapitalanlage](https://immo-rechner.net/ratgeber/mehrfamilienhaus-kapitalanlage)
 
 Die Euribor-Werte im Generator sind Näherungswerte (ab 2026 angenommen), keine amtlichen Zahlen.
+
+## DATEV-Summen- und Saldenliste
+
+`datev/susa-isartal-2026-skr04.csv`: erfundene vorläufige Summen- und Saldenliste der Isartal Wohnbau GmbH für 2026 im SKR 04 (2021–2025 sind nach dem Seed schon endgültig und werden nicht überschrieben) (Semikolon, Spalten Saldo Soll/Haben, Kopfzeilen vor der Tabelle). Import unter „Dateien und Importe“ → „DATEV“; Aktiva und Passiva gleichen sich mit dem Jahresergebnis 173.000,00 € aus. Konto 9000 (Saldenvorträge) wird nicht übernommen.

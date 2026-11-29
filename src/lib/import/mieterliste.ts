@@ -24,13 +24,13 @@ import type { Nutzungsart } from "../nutzungsart";
 export type EinheitArtText = Nutzungsart;
 
 export const MIETERLISTE_SPALTEN = {
-  einheit: ["einheit", "einheitnr", "mieteinheit", "wohnung", "wohnungsnr", "whg", "whgnr", "nr", "nummer", "bezeichnung"],
+  einheit: ["einheit", "einheitnr", "mieteinheit", "wohnung", "wohnungsnr", "whg", "whgnr", "nr", "nummer", "bezeichnung", "nutzeinheit", "nenr", "nenummer", "mietobjekt", "objektnr"],
   art: ["art", "nutzung", "nutzungsart", "typ"],
-  flaeche: ["flaeche", "wohnflaeche", "nutzflaeche", "groesse"],
-  mieter: ["mieter", "mietername", "mieterin", "name"],
-  beginn: ["beginn", "mietbeginn", "vertragsbeginn", "einzug"],
-  ende: ["ende", "mietende", "vertragsende", "auszug"],
-  sollMiete: ["sollmiete", "nettokaltmiete", "kaltmiete", "nkm", "miete", "sollnettokaltmiete"],
+  flaeche: ["flaeche", "wohnflaeche", "nutzflaeche", "groesse", "qm", "m2", "wfl", "wohnflaecheqm"],
+  mieter: ["mieter", "mietername", "mieterin", "name", "vertragspartner", "mietpartei", "nutzer", "nutzername"],
+  beginn: ["beginn", "mietbeginn", "vertragsbeginn", "einzug", "mietvertragsbeginn", "nutzungsbeginn"],
+  ende: ["ende", "mietende", "vertragsende", "auszug", "mietvertragsende", "nutzungsende"],
+  sollMiete: ["sollmiete", "nettokaltmiete", "kaltmiete", "nkm", "miete", "sollnettokaltmiete", "grundmiete", "nettomiete", "sollnkm", "nettokaltmietemonat"],
   istMiete: ["istmiete", "istnettokaltmiete", "gezahlt", "zahlung", "zahlbetrag"],
   rueckstand: ["rueckstand", "mietrueckstand", "offen", "offenerbetrag"],
   letzteMieterhoehung: ["letztemieterhoehung", "mieterhoehung", "letzteerhoehung"],
