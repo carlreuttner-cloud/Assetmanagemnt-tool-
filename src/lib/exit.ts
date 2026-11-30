@@ -15,7 +15,7 @@
  * der Ablöse; ohne Angabe unbekannt (keine Schätzung).
  */
 import { aufCent, Decimal, dezimal } from "./geld";
-import { monatsNummer, plusTage, type IsoDatum } from "./datum";
+import { plusTage, type IsoDatum } from "./datum";
 import type { HausBewertung } from "./bewertung";
 import { hausSummen, type HausDaten } from "./kennzahlen";
 import { jahresNettokaltmiete } from "./miete";
@@ -203,5 +203,3 @@ export function rechneExit(
   };
 }
 
-/** Monate vom heutigen Tag bis zum Verkauf (negativ = Vergangenheit). */
-export const monateBisVerkauf = (heute: IsoDatum, datum: IsoDatum) => monatsNummer(datum) - monatsNummer(heute);

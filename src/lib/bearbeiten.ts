@@ -83,7 +83,6 @@ export const BEARBEITBAR = {
 } as const satisfies Record<string, { bereich: Bereich; felder: Record<string, FeldDefinition> }>;
 
 export type BearbeitbareTabelle = keyof typeof BEARBEITBAR;
-export type FeldVon<T extends BearbeitbareTabelle> = keyof (typeof BEARBEITBAR)[T]["felder"] & string;
 
 export function istBearbeitbar(tabelle: string, feld: string): tabelle is BearbeitbareTabelle {
   return tabelle in BEARBEITBAR && feld in (BEARBEITBAR as Record<string, { felder: Record<string, unknown> }>)[tabelle].felder;

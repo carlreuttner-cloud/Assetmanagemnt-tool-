@@ -39,21 +39,6 @@ export type EreignisArt =
   | "ANTWORT_FREIGEGEBEN"
   | "FRAGE_ABGELEHNT";
 
-export const EREIGNIS_ARTEN: EreignisArt[] = [
-  "ANGELEGT",
-  "GEAENDERT",
-  "SCHLUESSEL_ERNEUERT",
-  "WIDERRUFEN",
-  "DOKUMENT_FREIGEGEBEN",
-  "DOKUMENT_ENTZOGEN",
-  "AUFGERUFEN",
-  "DOKUMENT_GELADEN",
-  "FRAGE_GESTELLT",
-  "KI_ENTWURF",
-  "ANTWORT_FREIGEGEBEN",
-  "FRAGE_ABGELEHNT",
-];
-
 /** Ein freigegebenes Dokument mit seinem Text je Seite. */
 export interface RaumDokument {
   id: string;
