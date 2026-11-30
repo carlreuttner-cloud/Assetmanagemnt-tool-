@@ -139,6 +139,7 @@ model Mandant {
   wertquellen               Wertquelle[]
   ueberschreibungen         Ueberschreibung[]
   zahlauslesen              Zahlauslese[]
+  berichte                  Bericht[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -302,6 +303,7 @@ model Gesellschaft {
   datenfreigaben     Datenfreigabe[]
   gebuehrenregeln    Gebuehrenregel[]
   aufgaben           Aufgabe[]
+  berichte           Bericht[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -692,6 +694,7 @@ model Kredit {
   vertragsauslesen  Vertragsauslese[]
   vertragsangaben   Vertragsangabe[]
   zahlauslesen      Zahlauslese[]
+  berichte          Bericht[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -3001,4 +3004,42 @@ model Zahlauslese {
 
   @@index([mandantId, feld])
   @@index([dokumentId])
+}
+
+enum BerichtArt {
+  BANKBERICHT
+  PRUEFUNGSUNTERLAGEN
+  JAHRESABSCHLUSS
+  INVESTORENBERICHT
+}
+
+/// Bericht auf Knopfdruck (Teil 1): Stand zum Stichtag beim Erstellen eingefroren (`inhalt`, siehe
+/// src/lib/bericht.ts), Freigabe nach dem Vier-Augen-Prinzip vor dem Export, Archiv mit Ersteller und Datum.
+model Bericht {
+  id                 String        @id @default(cuid())
+  mandantId          String
+  art                BerichtArt
+  gesellschaftId     String?
+  kreditId           String?
+  /// Geschäftsjahr (Prüfungsunterlagen, Jahresabschluss)
+  geschaeftsjahr     Int?
+  stichtag           DateTime      @db.Date
+  titel              String
+  status             BerichtStatus @default(ENTWURF)
+  inhalt             Json
+  erstelltVonId      String
+  erstelltVonName    String
+  erstelltAm         DateTime      @default(now())
+  freigegebenVonId   String?
+  freigegebenVonName String?
+  freigegebenAm      DateTime?
+  verworfenGrund     String?
+  geaendertAm        DateTime      @updatedAt
+
+  mandant      Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft? @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  kredit       Kredit?       @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, erstelltAm])
+  @@index([gesellschaftId])
 }

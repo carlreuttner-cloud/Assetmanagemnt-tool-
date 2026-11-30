@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar } from "@/components/herleitung";
-import { Auswahl, Felder, Karte, Leer, Marke, Seitenkopf, Tabelle, type Ton } from "@/components/ui";
+import { Auswahl, Feld, Felder, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts, type Ton } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -12,6 +12,7 @@ import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { letztesQuartal, vorquartal } from "@/lib/quartalsbericht";
 import { berichtErstellen } from "./aktionen";
+import { berichtArchivieren } from "./archiv/aktionen";
 
 const STATUS_TON: Record<"ENTWURF" | "FREIGEGEBEN" | "VERWORFEN", Ton> = { ENTWURF: "warnung", FREIGEGEBEN: "gut", VERWORFEN: "neutral" };
 
@@ -22,7 +23,8 @@ export default async function BerichteSeite() {
   const tq = t.quartalsbericht;
   const f = formatierer(kontext.mandant);
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
-  const [berichte, gesellschaften] = await Promise.all([
+  const tw = t.berichtswesen;
+  const [berichte, gesellschaften, kredite, archiv] = await Promise.all([
     kontext.db.quartalsbericht.findMany({
       where: berichtFilter(kontext.rolle, sicht.gesellschaftIds),
       orderBy: [{ jahr: "desc" }, { quartal: "desc" }, { erstelltAm: "desc" }],
@@ -30,6 +32,13 @@ export default async function BerichteSeite() {
       select: { id: true, jahr: true, quartal: true, status: true, erstelltVonName: true, erstelltAm: true, freigegebenVonName: true, freigegebenAm: true, gesellschaft: { select: { name: true } } },
     }),
     kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    kontext.db.kredit.findMany({ where: { gesellschaftId: erlaubt(sicht.gesellschaftIds) }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, kreditnummer: true, gesellschaft: { select: { name: true } } } }),
+    kontext.db.bericht.findMany({
+      where: berichtFilter(kontext.rolle, sicht.gesellschaftIds),
+      orderBy: [{ erstelltAm: "desc" }],
+      take: 200,
+      select: { id: true, art: true, titel: true, stichtag: true, status: true, erstelltVonName: true, erstelltAm: true, freigegebenVonName: true, freigegebenAm: true, inhalt: true },
+    }),
   ]);
   const quartale: Array<{ jahr: number; quartal: number }> = [];
   for (let q = letztesQuartal(heute()), i = 0; i < 8; i++, q = vorquartal(q.jahr, q.quartal)) quartale.push(q);
@@ -37,6 +46,69 @@ export default async function BerichteSeite() {
   return (
     <div className="max-w-6xl space-y-6">
       <Seitenkopf titel={t.navigation.berichte} beschreibung={t.seiten.berichte} />
+
+      {schreiben && (
+        <Karte titel={tw.neu}>
+          <p className="mb-3 text-sm text-slate-600">
+            {tw.hinweis} <Begriff k="VierAugen" t={t} />
+          </p>
+          <Formular aktion={berichtArchivieren} absenden={tw.erstellen} laeuftText={tw.laeuft}>
+            <Felder>
+              <Auswahl name="art" label={tw.art} wert="BANKBERICHT" pflicht optionen={[{ wert: "BANKBERICHT", text: tw.arten.BANKBERICHT }]} />
+              <Auswahl
+                name="umfang"
+                label={tw.umfang}
+                pflicht
+                wert={gesellschaften[0] ? `g:${gesellschaften[0].id}` : undefined}
+                optionen={[
+                  ...gesellschaften.map((g) => ({ wert: `g:${g.id}`, text: fuelle(tw.umfangGesellschaft, { name: g.name }) })),
+                  ...kredite.map((k) => ({ wert: `k:${k.id}`, text: fuelle(tw.umfangKredit, { name: `${[k.bezeichnung, k.kreditnummer].filter(Boolean).join(" · ")} (${k.gesellschaft.name})` }) })),
+                ]}
+              />
+              <Feld name="stichtag" label={tw.stichtag} typ="date" wert={heute()} pflicht />
+            </Felder>
+          </Formular>
+        </Karte>
+      )}
+
+      <Karte titel={tw.archiv}>
+        {archiv.length === 0 ? (
+          <Leer>{tw.keine}</Leer>
+        ) : (
+          <Tabelle>
+            <thead>
+              <tr>
+                <th>{tw.spalten.titel}</th>
+                <th>{tw.spalten.art}</th>
+                <th>{tw.spalten.stichtag}</th>
+                <th>{tw.spalten.status}</th>
+                <th className={rechts}>{tw.spalten.luecken}</th>
+                <th>{tw.spalten.erstellt}</th>
+                <th>{tw.spalten.freigabe}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {archiv.map((b) => (
+                <tr key={b.id} data-archiv={b.status}>
+                  <td>
+                    <Link href={`/berichte/archiv/${b.id}`} className="font-medium hover:underline">
+                      {b.titel}
+                    </Link>
+                  </td>
+                  <td>{tw.arten[b.art]}</td>
+                  <td data-sortwert={b.stichtag.toISOString().slice(0, 10)}>{f.datum(b.stichtag)}</td>
+                  <td>
+                    <Marke ton={STATUS_TON[b.status]}>{tq.stati[b.status]}</Marke>
+                  </td>
+                  <td className={rechts}>{(b.inhalt as { luecken?: unknown[] } | null)?.luecken?.length ?? 0}</td>
+                  <td className="text-sm" data-sortwert={b.erstelltAm.toISOString()}>{fuelle(tw.erstelltVon, { name: b.erstelltVonName, datum: f.datumZeit(b.erstelltAm) })}</td>
+                  <td className="text-sm">{b.freigegebenAm ? fuelle(tw.erstelltVon, { name: b.freigegebenVonName ?? "", datum: f.datumZeit(b.freigegebenAm) }) : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Tabelle>
+        )}
+      </Karte>
 
       {schreiben && (
         <Karte titel={tq.neu}>
@@ -87,7 +159,7 @@ export default async function BerichteSeite() {
         )}
       </Karte>
 
-      <Glossar begriffe={["VierAugen", "JNKM", "LTV", "DSCR", "ICR"]} t={t} />
+      <Glossar begriffe={["VierAugen", "JNKM", "LTV", "DSCR", "ICR", "DebtYield", "Headroom"]} t={t} />
     </div>
   );
 }

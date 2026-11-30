@@ -77,8 +77,8 @@ export class Schreiber {
     this.y -= 6;
     this.text(text, { groesse: 12, fett: true, abstand: 4, farbe: this.akzent });
   }
-  tabelle(spalten: Spalte[], zeilen: Array<Array<{ text: string; farbe?: ReturnType<typeof rgb>; fett?: boolean }>>) {
-    const groesse = 8.5;
+  tabelle(spalten: Spalte[], zeilen: Array<Array<{ text: string; farbe?: ReturnType<typeof rgb>; fett?: boolean }>>, o: { groesse?: number } = {}) {
+    const groesse = o.groesse ?? 8.5;
     const gesamt = spalten.reduce((s, c) => s + c.breite, 0);
     const faktor = (A4.breite - 2 * RAND) / gesamt;
     const breiten = spalten.map((c) => c.breite * faktor);
