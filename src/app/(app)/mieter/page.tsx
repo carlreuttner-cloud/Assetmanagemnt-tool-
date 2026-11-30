@@ -17,6 +17,8 @@ import { formatierer } from "@/lib/format";
 import { istAktiv, type ArtSummen } from "@/lib/kennzahlen";
 import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus, type Nutzungsart } from "@/lib/nutzungsart";
 import { mietStatus, monateSeitErhoehung } from "@/lib/mietverhaeltnis";
+import { Seitennavigation } from "@/components/seitennavigation";
+import { seitenweise, zahlWert } from "@/lib/seiten";
 
 const FILTER = ["aktiv", "rueckstand", "abweichung", "beendet", "alle", "leerstand"] as const;
 type Filter = (typeof FILTER)[number];
@@ -125,6 +127,26 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const auswahlSoll = auswahl.reduce((s, v) => s.plus(v.soll), dezimal(0));
   const auswahlIst = auswahl.reduce((s, v) => s.plus(v.ist), dezimal(0));
 
+  // Seitenweise Ausgabe (100 je Seite), Sortierung per Spaltenklick auf dem Server über alle Seiten
+  const seiteVertraege = seitenweise(auswahl, sp, [
+    (v) => v.mieter.name,
+    (v) => v.einheit.haus.bezeichnung,
+    (v) => v.beginn,
+    (v) => zahlWert(v.soll),
+    (v) => zahlWert(v.ist),
+    (v) => zahlWert(v.rueckstand),
+    (v) => (v.status === "aktiv" ? zahlWert(v.monate) : null),
+    (v) => tm.statusArten[v.status],
+  ]);
+  const seiteLeer = seitenweise(leere, sp, [
+    (x) => x.e.haus.bezeichnung,
+    (x) => x.e.bezeichnung,
+    (x) => zahlWert(x.e.flaeche),
+    (x) => x.leerSeit,
+    (x) => zahlWert(x.e.erwarteteMiete),
+    (x) => x.e.notiz,
+  ]);
+
   const schreiben = darf(kontext.rechte, "mieter", "schreiben");
   const link = (werte: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -136,9 +158,9 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   // Bearbeiten-Modus (Grundregel 3)
   const rb = bearbeitenRechte(kontext);
   const [qMv, qMieter, qEinheit] = await Promise.all([
-    ladeWertquellen(kontext, "Mietverhaeltnis", auswahl.map((v) => v.id)),
-    ladeWertquellen(kontext, "Mieter", auswahl.map((v) => v.mieter.id)),
-    ladeWertquellen(kontext, "Einheit", leere.map((x) => x.e.id)),
+    ladeWertquellen(kontext, "Mietverhaeltnis", seiteVertraege.zeilen.map((v) => v.id)),
+    ladeWertquellen(kontext, "Mieter", seiteVertraege.zeilen.map((v) => v.mieter.id)),
+    ladeWertquellen(kontext, "Einheit", seiteLeer.zeilen.map((x) => x.e.id)),
   ]);
   const mb = (id: string) => ({ tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f });
   const eb = (id: string) => ({ tabelle: "Einheit" as const, id, darf: rb.haeuser, quellen: qEinheit, t, f });
@@ -249,7 +271,8 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                 <Leer>{tm.keineLeerstaende}</Leer>
               </div>
             ) : (
-              <Tabelle>
+              <>
+              <Tabelle seite={seiteLeer}>
                 <thead>
                   <tr>
                     <th>{tm.haus}</th>
@@ -262,7 +285,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                   </tr>
                 </thead>
                 <tbody>
-                  {leere.map(({ e, leerSeit }) => (
+                  {seiteLeer.zeilen.map(({ e, leerSeit }) => (
                     <tr key={e.id}>
                       <td>
                         <Link href={`/haeuser/${e.haus.id}`} className="hover:underline">
@@ -311,13 +334,16 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                   </tr>
                 </tfoot>
               </Tabelle>
+              <Seitennavigation seite={seiteLeer} pfad="/mieter" sp={sp} t={t} f={f} />
+              </>
             )
           ) : auswahl.length === 0 ? (
             <div className="px-5">
               <Leer>{t.allgemein.keineDaten}</Leer>
             </div>
           ) : (
-            <Tabelle>
+            <>
+            <Tabelle seite={seiteVertraege}>
               <thead>
                 <tr>
                   <th>{tm.mieter}</th>
@@ -337,7 +363,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                 </tr>
               </thead>
               <tbody>
-                {auswahl.map((v) => (
+                {seiteVertraege.zeilen.map((v) => (
                   <tr key={v.id} className="hover:bg-slate-50">
                     <td>
                       <Bearbeitbar
@@ -404,6 +430,8 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                 </tfoot>
               )}
             </Tabelle>
+            <Seitennavigation seite={seiteVertraege} pfad="/mieter" sp={sp} t={t} f={f} />
+            </>
           )}
         </div>
       </div>

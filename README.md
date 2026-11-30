@@ -64,6 +64,9 @@ Passwort für alle: der Wert von `SEED_PASSWORT` aus deiner `.env`.
 | investor@demo.local | Investor (Gruppe „Investoren“) | nur lesen, alles der „Lindenhof Wohnen GmbH & Co. KG“ einschließlich Einheiten und Mieter |
 | partner@demo.local | Investor (Gruppe „Investoren Lindenhof (eingeschränkt)“ + Sonderfreigabe) | nur Kennzahlen und Kredite der „Lindenhof Wohnen GmbH & Co. KG“, keine Einheiten und Mieter; zusätzlich Jahresabschlüsse und die „Rheinblick Immobilien GmbH“ |
 | bank@demo.local | Extern (Gruppe „Bank Testbank Nord“) | nur „Elbufer Grundbesitz GmbH & Co. KG“: Kennzahlen, Kredite, bankrelevante Dokumente |
+| admin@cr-demo.local | Admin | nur Mandant „CR Demo Immobilien GmbH“: großer Demo-Datensatz mit 2 Portfolios, 45 Gesellschaften, 69 Häusern, 1.200 Einheiten, 78 Krediten (prisma/testdaten/cr-demo.ts) |
+
+Große Listen (Mieter, Einheiten, Gewerbe, Stellplätze, Investoren) zeigen 100 Einträge je Seite mit Seitennavigation; die Sortierung per Spaltenklick gilt dann über alle Seiten (src/lib/seiten.ts).
 
 Rechte stellt der Admin unter „Verwaltung → Benutzer und Rechte“ ein; dort gibt es auch „Ansicht als …“.
 

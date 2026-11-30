@@ -236,7 +236,7 @@ export default async function InvestorDetail({ params }: PageProps<"/investoren/
           <Formular aktion={investorSpeichern.bind(null, i.id)} absenden={t.allgemein.speichern}>
             <Felder>
               <Feld name="name" label={ti.name} pflicht wert={i.name} />
-              <Auswahl name="art" label={ti.art} pflicht wert={i.art} optionen={(["PERSON", "UNTERNEHMEN"] as const).map((a) => ({ wert: a, text: ti.arten[a] }))} />
+              <Auswahl name="art" label={ti.art} pflicht wert={i.art} optionen={(["PERSON", "STIFTUNG", "UNTERNEHMEN"] as const).map((a) => ({ wert: a, text: ti.arten[a] }))} />
               <Feld name="email" label={ti.email} typ="email" wert={i.email} />
               <Feld name="telefon" label={ti.telefon} wert={i.telefon} />
               <Feld name="strasse" label={ti.strasse} wert={i.strasse} />

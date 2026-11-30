@@ -4,6 +4,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { texte } from "@/i18n";
+import type { SortZustand } from "@/lib/sortierung";
 import { TabellenRahmen } from "./tabellen-sortierung";
 
 export function Seitenkopf({
@@ -117,12 +118,24 @@ export function Marke({ ton = "neutral", children }: { ton?: Ton; children: Reac
  * - Textspalten: links; lange Texte brechen um, `Gekuerzt` kürzt mit „…“ und Tooltip.
  * - Info-Symbole (ⓘ) haben eine feste Breite, damit Werte untereinander stehen.
  * - Sortieren (Grundregel 2): Klick auf eine Spaltenüberschrift, siehe `TabellenRahmen` und
- *   src/lib/sortierung.ts. Eigener Sortierwert einer Zelle mit `data-sortwert` (Zahl als
+ *   src/lib/sortierung.ts. Seitenweise Listen (`seite`, siehe src/lib/seiten.ts) sortiert der Server.
+ *   Eigener Sortierwert einer Zelle mit `data-sortwert` (Zahl als
  *   „1234.56“, Datum als „JJJJ-MM-TT“, leer = unbekannt); ausschalten mit `sortierbar={false}`.
  */
-export function Tabelle({ children, className = "", sortierbar = true }: { children: ReactNode; className?: string; sortierbar?: boolean }) {
+export function Tabelle({
+  children,
+  className = "",
+  sortierbar = true,
+  seite,
+}: {
+  children: ReactNode;
+  className?: string;
+  sortierbar?: boolean;
+  /** Seitenweise Liste (src/lib/seiten.ts): Spaltenklick sortiert auf dem Server über alle Seiten */
+  seite?: { sortierung: SortZustand };
+}) {
   return (
-    <TabellenRahmen hinweis={texte().tabelle.sortieren}>
+    <TabellenRahmen hinweis={texte().tabelle.sortieren} server={seite ? { zustand: seite.sortierung } : undefined}>
       <table className={`tabelle ${className}`} data-nicht-sortieren={sortierbar ? undefined : ""}>
         {children}
       </table>

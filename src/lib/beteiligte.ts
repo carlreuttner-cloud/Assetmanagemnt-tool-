@@ -1,5 +1,5 @@
 /**
- * Übersicht der Beteiligten (natürliche Personen, Unternehmen, nicht zugeordnete Gesellschafter):
+ * Übersicht der Beteiligten (natürliche Personen, Stiftungen, Unternehmen, nicht zugeordnete Gesellschafter):
  * Beteiligungen, Einzahlungen, bisherige Rückflüsse und erwartete Auszahlung bei Exit.
  * Reine Funktionen; die Exit-Werte kommen aus dem Verkaufs-Waterfall, nichts wird geschätzt.
  */
@@ -7,13 +7,13 @@ import { dezimal, type Decimal } from "@/lib/geld";
 import type { Kontosummen } from "@/lib/kapitalkonto";
 import type { GesellschafterAnteil, Luecke } from "@/lib/waterfall";
 
-export type BeteiligtenArt = "PERSON" | "UNTERNEHMEN" | "OHNE_ZUORDNUNG";
+export type BeteiligtenArt = "PERSON" | "STIFTUNG" | "UNTERNEHMEN" | "OHNE_ZUORDNUNG";
 
 export interface Beteiligung {
   gesellschafterId: string;
   /** Name des Gesellschafters in der Gesellschaft */
   name: string;
-  investor: { id: string; name: string; art: "PERSON" | "UNTERNEHMEN" } | null;
+  investor: { id: string; name: string; art: "PERSON" | "STIFTUNG" | "UNTERNEHMEN" } | null;
   gesellschaft: { id: string; name: string };
   /** Beteiligung am Kapital laut Stammdaten (Ausgangswert); null = unbekannt */
   beteiligungProzent: Decimal | null;

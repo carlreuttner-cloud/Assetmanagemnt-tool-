@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { leseGemerkt, leseZellwert, naechsterZustand, sortiere, sortSchluessel, spaltenArt, type SortZustand, type Zellwert } from "@/lib/sortierung";
 
@@ -14,10 +14,15 @@ import { leseGemerkt, leseZellwert, naechsterZustand, sortiere, sortSchluessel, 
  *   ganze Tabellen mit `data-nicht-sortieren` oder Zellen über mehrere Zeilen.
  * - Zeilen aus nur einer Zelle über mehrere Spalten (aufgeklappte Details) bleiben bei ihrer Zeile davor.
  * - Die Sortierung wird je Ansicht (Pfad) und Tabelle im Browser gemerkt und bleibt beim Filtern erhalten.
+ * - Seitenweise Listen (`server`): Der Klick setzt den URL-Parameter `sortierung`, der Server sortiert über
+ *   alle Seiten (src/lib/seiten.ts); gemerkt wird ebenso, beim nächsten Aufruf ohne Parameter wird er gesetzt.
  */
-export function TabellenRahmen({ children, hinweis }: { children: ReactNode; hinweis: string }) {
+export function TabellenRahmen({ children, hinweis, server }: { children: ReactNode; hinweis: string; server?: { zustand: SortZustand } }) {
   const rahmen = useRef<HTMLDivElement>(null);
   const pfad = usePathname();
+  const router = useRouter();
+  const serverModus = !!server;
+  const serverZustand = server?.zustand ? `${server.zustand.spalte}-${server.zustand.richtung}` : "";
 
   useEffect(() => {
     const el = rahmen.current;
@@ -37,6 +42,8 @@ export function TabellenRahmen({ children, hinweis }: { children: ReactNode; hin
     }
     if (spalten.length === 0) return;
     const schluessel = sortSchluessel(pfad, Array.from(kopf.cells).map((c) => c.textContent?.trim()).join("|"));
+
+    if (serverModus) return serverSortierung(tabelle, spalten, schluessel, { zustandText: serverZustand, pfad, hinweis, router });
     let zustand: SortZustand = null;
     try {
       zustand = leseGemerkt(window.localStorage.getItem(schluessel));
@@ -161,13 +168,95 @@ export function TabellenRahmen({ children, hinweis }: { children: ReactNode; hin
       b.disconnect();
       for (const a of aufraeumen) a();
     };
-  }, [pfad, hinweis]);
+  }, [pfad, hinweis, serverModus, serverZustand, router]);
 
   return (
     <div ref={rahmen} className="overflow-x-auto" data-tabelle-rahmen>
       {children}
     </div>
   );
+}
+
+/** Seitenweise Liste: Spaltenklick setzt `sortierung` in der URL, der Server sortiert. */
+function serverSortierung(
+  tabelle: HTMLTableElement,
+  spalten: Array<{ th: HTMLTableCellElement; index: number }>,
+  schluessel: string,
+  { zustandText, pfad, hinweis, router }: { zustandText: string; pfad: string; hinweis: string; router: ReturnType<typeof useRouter> },
+) {
+  const zustand = leseSortierungText(zustandText);
+  const url = (z: SortZustand) => {
+    const p = new URLSearchParams(window.location.search);
+    p.delete("seite");
+    if (z) p.set("sortierung", `${z.spalte}-${z.richtung}`);
+    else p.delete("sortierung");
+    const text = p.toString();
+    return text ? `${pfad}?${text}` : pfad;
+  };
+  // Gemerkte Sortierung beim Aufruf ohne Parameter übernehmen
+  if (!new URLSearchParams(window.location.search).has("sortierung")) {
+    let gemerkt: SortZustand = null;
+    try {
+      gemerkt = leseGemerkt(window.localStorage.getItem(schluessel));
+    } catch {
+      gemerkt = null;
+    }
+    if (gemerkt && spalten.some((s) => s.index === gemerkt.spalte)) {
+      router.replace(url(gemerkt), { scroll: false });
+      return;
+    }
+  }
+  const aufraeumen: Array<() => void> = [];
+  for (const { th, index: spalte } of spalten) {
+    th.setAttribute("data-sortierbar", "");
+    th.setAttribute("aria-sort", zustand?.spalte === spalte ? (zustand.richtung === "ab" ? "descending" : "ascending") : "none");
+    th.tabIndex = 0;
+    th.title = hinweis;
+    const klick = () => {
+      const werte = Array.from(tabelle.tBodies).flatMap((tb) => Array.from(tb.rows).map((tr) => wertVon(zelleVon(tr, spalte))));
+      const neu = naechsterZustand(zustand, spalte, spaltenArt(werte));
+      try {
+        if (neu) window.localStorage.setItem(schluessel, JSON.stringify(neu));
+        else window.localStorage.removeItem(schluessel);
+      } catch {
+        // Speicher gesperrt: Sortierung gilt nur über die URL
+      }
+      router.push(url(neu), { scroll: false });
+    };
+    const taste = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        klick();
+      }
+    };
+    th.addEventListener("click", klick);
+    th.addEventListener("keydown", taste);
+    aufraeumen.push(() => {
+      th.removeEventListener("click", klick);
+      th.removeEventListener("keydown", taste);
+      th.removeAttribute("data-sortierbar");
+      th.removeAttribute("aria-sort");
+    });
+  }
+  return () => {
+    for (const a of aufraeumen) a();
+  };
+}
+
+/** Zelle einer Zeile in der Spalte (über colSpan gezählt). */
+function zelleVon(tr: HTMLTableRowElement, spalte: number): HTMLTableCellElement | null {
+  let i = 0;
+  for (const td of Array.from(tr.cells)) {
+    if (i === spalte) return td;
+    i += td.colSpan;
+    if (i > spalte) return null;
+  }
+  return null;
+}
+
+function leseSortierungText(text: string): SortZustand {
+  const m = /^(\d{1,2})-(ab|auf)$/.exec(text);
+  return m ? { spalte: Number(m[1]), richtung: m[2] as "ab" | "auf" } : null;
 }
 
 /** Sichtbarer Text einer Zelle ohne Herleitung, Quellenzeile, Hinweise und Bildschirmleser-Texte. */
