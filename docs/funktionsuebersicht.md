@@ -1,0 +1,307 @@
+# Funktionsübersicht
+
+Immobilien-Portfolio: Stand 30.11.2026. Geprüft im Browser mit dem Demo-Mandanten „CR Demo Immobilien GmbH“.
+
+Diese Übersicht wird mit jeder neuen Funktion aktualisiert (Regel in `CLAUDE.md` und `AGENTS.md`). Das PDF `docs/Funktionsuebersicht.pdf` entsteht aus dieser Datei mit `node scripts/funktionsuebersicht-pdf.mjs`.
+
+**Status:** *fertig* = funktioniert im Browser mit dem Demo-Mandanten. *teilweise* = läuft, aber mit einer genannten Einschränkung. *geplant* = noch nicht gebaut.
+
+---
+
+## 1. Kurzüberblick
+
+### Was ist das?
+
+Eine Web-App für Immobilienbestände. Sie führt Gesellschaften, Häuser, Mieter, Kredite und Investoren an einer Stelle zusammen. Aus den Ausgangsdaten rechnet sie alle Kennzahlen selbst. Sie warnt, bevor etwas fällig wird. Berichte entstehen auf Knopfdruck.
+
+### Für wen?
+
+- Bestandshalter und Family Offices mit mehreren Objektgesellschaften.
+- Asset Manager, die Banken und Investoren regelmäßig berichten.
+- Hausverwaltungen liefern Mieterlisten zu. Investoren und Banken sehen ihren Ausschnitt nur lesend.
+
+### Fünf Vorteile
+
+1. **Daten einfach importieren.** Mieterlisten, Kontoauszüge, Kreditbuchungen und DATEV-Listen werden hochgeladen und geprüft. Übernommen wird erst nach Bestätigung.
+2. **Alles wird berechnet.** LTV, DSCR, Restschuld, Leerstand, Renditen und Liquidität rechnet die App aus den Ausgangsdaten. Niemand tippt Kennzahlen ein.
+3. **Jede Zahl mit Quelle.** Hinter jeder Zahl stehen Formel, Werte, Quelle und Stichtag (Symbol ⓘ). Fehlt etwas, steht dort „unbekannt“ und nie eine 0.
+4. **Warnungen und Fristen.** Zinsbindungen, Covenants, Leerstand, Rückstände und Liquidität werden überwacht. Der Fristenkalender zeigt, was wann zu tun ist.
+5. **Berichte auf Knopfdruck.** Bankbericht, Quartalsbericht, Covenant-Nachweis, One-Pager und Datenraum entstehen aus den gespeicherten Daten, mit Vier-Augen-Freigabe.
+
+---
+
+## 2. Alle Funktionen
+
+Die Gruppen entsprechen der Navigation links. Der Klickpfad nennt erst die Gruppe, dann den Reiter oben.
+
+### 2.1 Überblick
+
+![Startseite mit „Seit deinem letzten Login“ und den Kennzahlen des Portfolios](bilder/01-startseite.jpg)
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Kennzahlen (Startseite) | Zeigt Verkehrswert, Restschuld, LTV, Mieten, Leerstand, DSCR und alle Warnungen. | Ein Blick reicht für den Stand des ganzen Bestands. | Überblick → Kennzahlen | fertig |
+| Seit deinem letzten Login | Zeigt neue Importe, geänderte Kennzahlen, neue Warnungen und fällige Fristen. | Man sieht sofort, was sich getan hat. | Überblick → Kennzahlen (oben) | fertig |
+| Auswertungen: Verlauf | Zeichnet LTV, DSCR, Restschuld, Verkehrswert, Mieten und Leerstand über fünf Jahre, mit Covenant-Linie. | Entwicklungen und Abstände zur Bankgrenze werden sichtbar. | Überblick → Auswertungen → Verlauf | fertig |
+| Auswertungen: Karte | Zeigt alle Häuser auf einer Deutschlandkarte, Farbe nach Status. | Problemfälle und Schwerpunkte sind auf einen Blick erkennbar. | Überblick → Auswertungen → Karte | fertig |
+| Auswertungen: Ampel-Matrix | Zeigt je Gesellschaft sechs Ampeln: LTV, DSCR, Leerstand, Rückstand, Zinsbindung, Liquidität. | Die kritischen Gesellschaften stehen oben. | Überblick → Auswertungen → Ampel-Matrix | fertig |
+| Auswertungen: Brücken | Führt von der möglichen Miete über Leerstand, Zinsen und Tilgung zum Cashflow. | Man sieht, wo das Geld bleibt. | Überblick → Auswertungen → Brücken | fertig |
+| Auswertungen: Fälligkeiten und Zins | Zeigt die Restschuld je Fälligkeitsjahr und die Mehrkosten bei +1, +2 und +3 Prozentpunkten Zins. | Refinanzierungsbedarf und Zinsrisiko sind planbar. | Überblick → Auswertungen → Fälligkeiten und Zins | fertig |
+| Auswertungen: Verteilungen | Verteilt Wert und Miete nach Stadt, Gesellschaft, Nutzungsart und Bank, mit Klumpenrisiko. | Abhängigkeiten von einer Bank oder einem Mieter fallen auf. | Überblick → Auswertungen → Verteilungen | fertig |
+| Auswertungen: Vergleich | Stellt zwei Gesellschaften oder zwei Häuser nebeneinander, mit Differenz. | Stärken und Schwächen werden direkt vergleichbar. | Überblick → Auswertungen → Vergleich | fertig |
+| Präsentationsmodus | Zeigt die Ansicht groß, ohne Seitenleiste und ohne Bearbeiten-Elemente. | Geeignet für Beamer und Termine. | Knopf „Präsentation“ oben rechts, Esc beendet | fertig |
+| Gesellschaften | Listet alle Gesellschaften mit Häusern, Kennzahlen und Ampel. | Jede Gesellschaft ist mit einem Klick erreichbar. | Überblick → Gesellschaften | fertig |
+| One-Pager (PDF) | Erzeugt eine Seite mit Foto, Kennzahlen, Diagrammen, Krediten und Status. | Fertige Unterlage für Bank- und Investorentermine. | Gesellschaft oder Haus öffnen → „One-Pager (PDF)“ | fertig |
+| Verkaufswasserfall | Rechnet vom Verkaufspreis über Kosten und Kreditablösung zum Erlös je Gesellschafter. | Jeder Gesellschafter sieht, was ihm bei einem Verkauf bleibt. | Gesellschaft öffnen → „Waterfall“ | fertig |
+| Portfolios | Fasst Gesellschaften zu Portfolios zusammen und vergleicht sie. | Teilbestände lassen sich getrennt steuern. | Überblick → Portfolios | fertig |
+| Beteiligte | Zeigt, wer an welcher Gesellschaft beteiligt ist. | Die Struktur ist nachvollziehbar. | Überblick → Beteiligte | fertig |
+| Bewertung | Zeigt Gutachten und Marktwerte je Haus im Zeitverlauf, Boden und Gebäude getrennt. | Wertentwicklung ist belegt. | Überblick → Bewertung | fertig |
+| Marktvergleich | Stellt eigene Miete, Rendite und Zinsen neben erfasste Marktdaten. | Man erkennt Mietpotenzial. | Überblick → Marktvergleich | fertig |
+| Märkte | Zeigt den Bestand je Stadt neben Marktdaten aus öffentlichen Quellen. | Standorte lassen sich einordnen. | Überblick → Märkte | teilweise: der Abruf öffentlicher Marktdaten läuft nur auf Knopfdruck und braucht Internetzugang |
+| Kapitalkonten | Führt Einzahlungen, Ausschüttungen und Saldo je Gesellschafter. | Der Stand je Gesellschafter ist jederzeit klar. | Überblick → Kapitalkonten | fertig |
+| Investorenrenditen | Rechnet IRR, Multiple und Cash-on-Cash, realisiert und inklusive aktuellem Wert. | Investoren sehen ihre Rendite nachvollziehbar. | Überblick → Investorenrenditen | fertig |
+| Kapitalabrufe | Ruft Kapital anteilig bei den Gesellschaftern ab und verfolgt den Eingang. | Offene Einzahlungen sind sichtbar. | Überblick → Kapitalabrufe | fertig |
+| Plan/Ist | Vergleicht das Budget mit dem Jahresabschluss und erklärt Abweichungen. | Abweichungen fallen früh auf. | Überblick → Plan/Ist | fertig |
+| Budget je Haus | Plant Einnahmen und Kosten je Haus und Jahr. | Die Planung beginnt beim einzelnen Haus. | Überblick → Budget je Haus | fertig |
+| Fristen | Zeigt alle Termine: Zinsbindung, Kreditende, Covenant-Test, Sondertilgung, Mietende, Energieausweis. | Keine Frist geht verloren. | Überblick → Fristen | fertig |
+| Aufgaben | Macht aus Warnungen und Fristen Aufgaben mit Zuständigem. | Offene Punkte werden abgearbeitet. | Überblick → Aufgaben | fertig |
+| Fehlende Daten | Listet fehlende Werte und Unterlagen, nach Wichtigkeit, mit Weg zum Nachtragen. | Datenlücken werden gezielt geschlossen. | Überblick → Fehlende Daten | fertig |
+| Berichte | Erzeugt Bankbericht, Quartalsbericht und eigene Vorlagen, eingefroren und mit Vier-Augen-Freigabe. | Berichte sind schnell fertig und später unverändert abrufbar. | Überblick → Berichte | fertig |
+
+![Verlauf für eine schwache Gesellschaft: der LTV liegt über der Covenant-Linie](bilder/02-verlauf-isarhoefe.jpg)
+
+![Ampel-Matrix: die kritischen Gesellschaften stehen oben](bilder/03-ampel-matrix.jpg)
+
+![Karte aller Häuser, Farbe nach Status](bilder/04-karte.jpg)
+
+### 2.2 Hausverwaltung
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Häuser | Führt Häuser mit Einheiten, Verkehrswerten, Fotos und Investitionen. | Alle Angaben zum Haus stehen an einer Stelle. | Hausverwaltung → Häuser | fertig |
+| Einheiten | Listet alle Einheiten mit Fläche, Mieter und Miete. | Mieten und Flächen sind schnell geprüft. | Hausverwaltung → Einheiten | fertig |
+| Leerstände | Zeigt aktuelle und frühere Leerstände mit erwarteter Miete. | Der Mietausfall durch Leerstand ist beziffert. | Hausverwaltung → Leerstände | fertig |
+| Mieter | Führt Mietverhältnisse mit Ist-Miete, Soll-Miete und Rückstand. | Rückstände und Vertragsdaten sind im Blick. | Hausverwaltung → Mieter | fertig |
+| Indexmieten | Rechnet fällige Anpassungen aus dem Verbraucherpreisindex. | Keine mögliche Erhöhung wird übersehen. | Hausverwaltung → Indexmieten | fertig |
+| Serienbriefe | Erstellt Briefe an Mieter aus Vorlagen, mit Vorschau und PDF. | Mieterhöhungen gehen schneller raus. | Hausverwaltung → Serienbriefe | fertig |
+| Anfragen an Hausverwaltungen | Schreibt E-Mails an Hausverwaltungen aus Vorlagen, mit Vorschau. Gesendet wird nur auf Klick. | Rückfragen sind dokumentiert, nichts geht automatisch raus. | Hausverwaltung → Anfragen an Hausverwaltungen | teilweise: lokal geht die Post in ein Test-Postfach, echter Versand braucht einen Mailserver |
+| Gewerbe | Zeigt Gewerbeeinheiten mit Laufzeiten und Mieten. | Auslaufende Gewerbeverträge fallen auf. | Hausverwaltung → Gewerbe | fertig |
+| Stellplätze | Zeigt Stellplätze mit Fläche, Stückzahl und Miete. | Stellplätze verfälschen die Wohnkennzahlen nicht. | Hausverwaltung → Stellplätze | fertig |
+| Investitionen | Führt Maßnahmen mit Budget, Kosten und Rendite aus Mehrmiete. | Man sieht, ob sich eine Maßnahme lohnt. | Hausverwaltung → Investitionen | fertig |
+| Energie/ESG | Führt Energieausweise und Verbräuche je Haus. | Ablaufende Ausweise und schlechte Klassen fallen auf. | Hausverwaltung → Energie/ESG | fertig |
+| Instandhaltung | Plant Bauteile mit Zyklus und Kosten. | Große Ausgaben kommen nicht überraschend. | Hausverwaltung → Instandhaltung | fertig |
+| Hausverwaltungen | Zeigt je Verwaltung ihre Häuser und die Leerstandsentwicklung. | Verwaltungen lassen sich vergleichen. | Hausverwaltung → Hausverwaltungen | fertig |
+
+![Ein Haus mit Kennzahlen, Einheiten und dem Knopf für den One-Pager](bilder/06-haus.jpg)
+
+### 2.3 Finanzierung
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Kredite | Listet alle Kredite mit Bank, Zins, Zinsbindung und belegter Restschuld. | Die gesamte Finanzierung steht in einer Liste. | Finanzierung → Kredite | fertig |
+| Kreditseite | Zeigt Salden je Jahr, Buchungen, Covenants, Sicherheiten und Tilgungsplan. | Jeder Kredit ist bis zum Beleg nachvollziehbar. | Finanzierung → Kredite → Kredit anklicken | fertig |
+| Covenant-Nachweis | Erzeugt ein PDF mit allen Covenants eines Kredits zum Stichtag. | Der Nachweis für die Bank ist in Minuten fertig. | Kreditseite → „Covenant-Nachweis“ | fertig |
+| Refinanzierung | Zeigt auslaufende Zinsbindungen und Laufzeiten mit Vorlauf und nötigen Unterlagen. | Anschlussfinanzierungen werden rechtzeitig vorbereitet. | Finanzierung → Refinanzierung | fertig |
+| Zinsrisiko | Zeigt Durchschnittszins, Bindung, Anteile fest und variabel und Mehrkosten bei Zinsanstieg. | Das Zinsrisiko ist in Euro greifbar. | Finanzierung → Zinsrisiko | fertig |
+| Sondertilgungen | Zeigt je Kredit, was im Jahr erlaubt, genutzt und noch offen ist. | Sondertilgungsrechte verfallen nicht ungenutzt. | Finanzierung → Sondertilgungen | fertig |
+| Sicherheiten | Führt Grundschulden, Bürgschaften und Abtretungen je Haus und Kredit. | Freie Sicherheiten sind erkennbar. | Finanzierung → Sicherheiten | fertig |
+| Beleihungsreserve | Rechnet die mögliche Nachfinanzierung bis zu einem Ziel-LTV. | Man sieht, wo noch Finanzierungsspielraum ist. | Finanzierung → Beleihungsreserve | fertig |
+| Bankangebote | Liest Angebote aus und vergleicht sie mit Gesamtkosten und Effektivzins. | Das beste Angebot ist belegt. | Finanzierung → Bankangebote | fertig |
+| Tilgungspläne | Zeigt die hinterlegten Tilgungspläne je Kredit. | Plan und Ist lassen sich vergleichen. | Finanzierung → Tilgungspläne | fertig |
+| Liquidität | Plant zwölf Monate je Gesellschaft aus Mieten, Kapitaldienst, Investitionen und Ausschüttungen. | Engpässe sind Monate vorher sichtbar. | Finanzierung → Liquidität | fertig |
+| Ausschüttungen | Prüft geplante Ausschüttungen gegen Liquidität, Sperren und Covenants. | Keine Ausschüttung verletzt eine Bankauflage. | Finanzierung → Ausschüttungen | fertig |
+| Referenzzinsen | Führt Euribor und andere Referenzzinsen mit Stand. | Variable Kredite rechnen mit aktuellen Sätzen. | Finanzierung → Referenzzinsen | fertig |
+| Szenarien | Rechnet Was-wäre-wenn-Fälle, z. B. Zinsanstieg oder Mietentwicklung. | Entscheidungen lassen sich vorab prüfen. | Finanzierung → Szenarien | fertig |
+| Ankaufsprüfung | Rechnet ein neues Objekt durch und zeigt die Wirkung auf LTV und DSCR. | Ein Ankauf wird vor der Entscheidung bewertet. | Finanzierung → Ankaufsprüfung | fertig |
+| Exit | Rechnet den Verkauf eines Hauses: Preis, Kosten, Ablöse, Erlös. | Der Verkaufserlös ist vorab bekannt. | Finanzierung → Exit | fertig |
+| DCF | Rechnet den Ertragswert aus künftigen Reinerträgen. | Der Gutachtenwert lässt sich gegenprüfen. | Finanzierung → DCF | fertig |
+| KI-Vorschlag | Schlägt Maßnahmen je Haus vor. Zahlen kommen aus der App, nicht von der KI. | Ideen zur Wertsteigerung, mit Bestätigung. | Finanzierung → KI-Vorschlag | teilweise: braucht einen KI-Schlüssel, ohne Schlüssel nur Beispielmodus |
+
+![Kredite mit Bank, Zins, Zinsbindung und belegter Restschuld](bilder/07-kredite.jpg)
+
+![Fälligkeiten je Jahr und Zins-Sensitivität](bilder/14-faelligkeiten.jpg)
+
+![Liquiditätsplanung über zwölf Monate](bilder/12-liquiditaet.jpg)
+
+### 2.4 Dokumente
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Posteingang | Nimmt Dokumente entgegen und schlägt die Zuordnung vor. Übernommen wird nach Bestätigung. | Dokumente landen am richtigen Ort. | Dokumente → Posteingang | teilweise: Empfang per E-Mail braucht ein echtes Postfach, Hochladen funktioniert |
+| Dokumenten-Checkliste | Zeigt die Pflichtdokumente je Gesellschaft, Haus und Kredit. | Man sieht, was für Bank oder Verkauf noch fehlt. | Dokumente → Dokumenten-Checkliste | fertig |
+| Datenraum | Packt alle Unterlagen geordnet als ZIP mit Inhaltsverzeichnis. | Der Datenraum für Bank oder Käufer ist in Minuten fertig. | Dokumente → Datenraum | fertig |
+| Transaktionsräume | Gibt Unterlagen über einen persönlichen Link frei und protokolliert Zugriffe. | Käufer und Banken erhalten kontrollierten Zugang. | Dokumente → Transaktionsräume | fertig |
+| Archiv (GoBD) | Archiviert Dokumente unveränderbar mit Prüfsumme und Frist. | Aufbewahrungspflichten werden erfüllt. | Dokumente → Archiv (GoBD) | fertig |
+| Dateien und Importe | Lädt Mieterlisten, Kreditbuchungen, Kontoauszüge, Leerstandslisten und DATEV-Listen. | Daten kommen ohne Abtippen in die App. | Dokumente → Dateien und Importe | fertig |
+| Vertragsauslese | Liest Angaben aus Kredit- und Mietverträgen und legt sie zur Bestätigung vor. | Verträge müssen nicht abgetippt werden. | Kredit oder Mietverhältnis öffnen → „Vertrag auslesen“ | teilweise: braucht einen KI-Schlüssel |
+
+![Importe mit Verlauf: jede Datei wird vor der Übernahme geprüft](bilder/11-import.jpg)
+
+### 2.5 Analyse
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Fragen an die KI | Beantwortet Fragen in eigenen Worten mit Tabellen und Diagrammen aus den gespeicherten Daten. | Antworten ohne Suchen. Die KI rechnet nicht selbst. | Analyse → Fragen an die KI | teilweise: braucht einen KI-Schlüssel, ohne Schlüssel nur Beispielfragen |
+| KI-Analyse | Analysiert eine Gesellschaft auf Knopfdruck, mit Beleg je Aussage. | Schneller Überblick über Risiken. | Analyse → KI-Analyse | teilweise: braucht einen KI-Schlüssel |
+| Glossar | Erklärt alle Fachbegriffe und Abkürzungen. | Jeder versteht die Zahlen. | Analyse → Glossar | fertig |
+| Hilfe | Zeigt diese Funktionsübersicht als PDF. | Neue Nutzer finden sich zurecht. | Analyse → Hilfe | fertig |
+| Suche | Findet Gesellschaften, Häuser, Mieter, Kredite und Dokumente. | Alles ist mit wenigen Tasten erreichbar. | Suchfeld unten links oder Strg+K | fertig |
+| Export | Gibt jede Ansicht als Excel oder PDF aus, mit Quellen. | Zahlen lassen sich weitergeben. | Knöpfe „Excel“ und „PDF“ oben rechts | fertig |
+
+### 2.6 Investorenportal
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Investorenportal | Zeigt Investoren ihre Beteiligungen, ihr Kapitalkonto und freigegebene Berichte. | Investoren informieren sich selbst. | Investorenportal → Investorenportal | fertig |
+| Investoren (CRM) | Führt Investoren mit Ansprechpartnern und Kontaktverlauf. | Die Investorenpflege ist dokumentiert. | Investorenportal → Investoren (CRM) | fertig |
+
+Die App verschickt nie automatisch etwas an Investoren. Berichte werden erst nach Freigabe sichtbar.
+
+### 2.7 Verwaltung
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Benutzer und Rechte | Legt Gruppen fest, schaltet Bereiche und Reiter frei und gibt Daten frei. | Jeder sieht nur, was er sehen soll. | Verwaltung → Benutzer und Rechte | teilweise: Benutzer anlegen und Passwort ändern fehlt noch in der Oberfläche |
+| Ansicht als … | Zeigt die App so, wie ein anderer Benutzer sie sieht. | Rechte lassen sich sicher prüfen. | Verwaltung → Benutzer und Rechte → „Ansicht als“ | fertig |
+| Anmeldeprotokoll | Zeigt Anmeldungen und gesperrte Zugänge. | Fehlversuche fallen auf. | Verwaltung → Benutzer und Rechte → Anmeldeprotokoll | fertig |
+| Änderungsprotokoll | Zeigt, wer wann was geändert hat. | Jede Änderung ist nachvollziehbar. | Verwaltung → Änderungsprotokoll | fertig |
+| Bearbeiten-Modus | Macht Ausgangswerte in der Ansicht änderbar, mit Quelle und Verlauf. | Korrekturen gehen schnell und bleiben nachvollziehbar. | Schalter „Bearbeiten“ oben rechts | fertig |
+| Start im Browser ohne Installation | Startet die App in GitHub Codespaces mit Demo-Daten. | Vorführen ohne eigene Installation. | README, Abschnitt „Start im Browser ohne Installation“ | teilweise: in der Entwicklungsumgebung geprüft, noch nicht in einem echten Codespace |
+
+![Benutzer und Rechte](bilder/13-rechte.jpg)
+
+---
+
+## 3. Wer sieht was
+
+| Bereich | Admin | Mitarbeiter | Hausverwaltung | Investor | Bank |
+| --- | --- | --- | --- | --- | --- |
+| Kennzahlen und Auswertungen | alles | alles | nein | lesen, nur eigene Gesellschaften | lesen, nur freigegebene Gesellschaften |
+| Gesellschaften, Kredite, Liquidität | alles | alles | nein | lesen | lesen, ohne Kapitalkonten und Ausschüttungen |
+| Häuser und Einheiten | alles | alles | nein | lesen | lesen, ohne einzelne Mieter |
+| Mieter, Mieternamen, Rückstände | alles | alles | nein | lesen | nein |
+| Dokumente | alles | alles | nein | lesen, nur freigegebene | lesen, nur Banktypen |
+| Importe | alles | alles | nur Mieterlisten der zugewiesenen Häuser | nein | nein |
+| Szenarien, Exit, DCF | alles | alles | nein | lesen | nein |
+| Berichte | alles | alles | nein | lesen, nur freigegebene | lesen |
+| KI-Funktionen | alles | alles | nein | lesen | nein |
+| Investoren (CRM) | alles | alles | nein | nein | nein |
+| Benutzer und Rechte | alles | nein | nein | nein | nein |
+
+Die Tabelle zeigt die Grundrollen. Über Gruppen lassen sich Bereiche, einzelne Reiter, Dokumenttypen und Daten (Portfolios, Gesellschaften, Häuser) feiner freigeben oder sperren. Geprüft wird immer auf dem Server, auch bei Suche und Export.
+
+---
+
+## 4. Kennzahlen mit Erklärung und Formel
+
+| Kennzahl | Erklärung | Formel |
+| --- | --- | --- |
+| JNKM (Jahresnettokaltmiete) | Miete eines Jahres ohne Nebenkosten. | Monats-Nettokaltmiete × 12 |
+| Soll-Miete | Vertraglich vereinbarte Miete der vermieteten Einheiten. | Summe der Soll-Mieten laufender Mietverhältnisse |
+| Ist-Miete | Tatsächlich gezahlte Miete. | Summe der Ist-Mieten laufender Mietverhältnisse |
+| Leerstandsquote | Anteil der leeren Fläche. | Leere Fläche ÷ Gesamtfläche × 100 (Wohnen und Gewerbe) |
+| Erwartete Miete Leerstand | Miete, die leere Einheiten bringen sollen. | Summe der erwarteten Mieten leerer Einheiten |
+| Verkehrswert | Marktwert laut jüngstem Gutachten. | Jüngster Wert bis zum Stichtag je Haus, summiert |
+| Restschuld | Offener Kreditbetrag. | Jüngster belegter Saldo je Kredit (Kontoauszug, Bankbestätigung, Jahresabschluss) |
+| LTV (Loan to Value) | Verschuldung im Verhältnis zum Wert. | Restschuld ÷ Verkehrswert × 100 |
+| Eigenkapital | Wert, der nach Abzug der Schulden bleibt. | Verkehrswert − Restschuld |
+| Kapitaldienst | Zinsen und planmäßige Tilgung eines Jahres. | Zins + Tilgung der letzten 12 Monate |
+| DSCR | Wie gut die Miete Zins und Tilgung deckt. | Ist-JNKM ÷ Kapitaldienst |
+| ICR | Wie gut die Miete die Zinsen deckt. | Ist-JNKM ÷ Zinsen eines Jahres |
+| Debt Yield | Mietertrag im Verhältnis zur Schuld. | Ist-JNKM ÷ Restschuld × 100 |
+| Mietrendite | Miete im Verhältnis zum Wert. | Soll-JNKM ÷ Verkehrswert × 100 |
+| Bruttoanfangsrendite | Miete im Verhältnis zum Kaufpreis. | Soll-JNKM ÷ Kaufpreis × 100 |
+| Kaufpreisfaktor | Kaufpreis als Vielfaches der Jahresmiete. | Kaufpreis ÷ Soll-JNKM |
+| Durchschnittszins | Mittlerer Zinssatz aller Kredite. | Mit der Restschuld gewichteter Zinssatz |
+| Restlaufzeit Zinsbindung | Mittlere Zeit bis zum Ende der Zinsbindung. | Mit der Restschuld gewichtete Jahre |
+| Mehrkosten Zinsanstieg | Zusatzkosten in 12 Monaten bei höherem Zins. | Betroffene Restschuld × Zinsanstieg × Anteil des Jahres |
+| Beleihungsreserve | Möglicher zusätzlicher Kredit bis zu einem Ziel-LTV. | Verkehrswert × Ziel-LTV − Restschuld |
+| Headroom (Covenant-Puffer) | Abstand einer Kennzahl zur Bankgrenze. | Ist-Wert − Grenzwert, auch in Prozent der Grenze |
+| IRR | Jährliche Rendite aus allen datierten Zahlungen. | Zinssatz, bei dem der Barwert aller Zahlungen 0 ist |
+| Multiple | Rückfluss im Verhältnis zur Einlage. | (Ausschüttungen + Rückzahlungen, wahlweise + aktueller Wert) ÷ Einlagen |
+| Cash-on-Cash | Laufende Ausschüttung im Verhältnis zur Einlage. | Ausschüttungen eines Jahres ÷ Einlagen × 100 |
+| NAV | Nettovermögen einer Gesellschaft. | Verkehrswerte + Guthaben + liquide Mittel − Restschulden |
+| Cashflow nach Kapitaldienst | Was von der Miete nach Zins und Tilgung bleibt. | Ist-JNKM − Kapitaldienst (ohne Bewirtschaftungskosten) |
+| Klumpenrisiko | Abhängigkeit vom größten Posten. | Anteil der größten Bank bzw. des größten Mieters an der Summe |
+
+Fehlt eine Ausgangszahl, zeigt die App „unbekannt“ und nennt, was fehlt. Summen mit fehlenden Teilen sind als unvollständig markiert. Das Glossar in der App erklärt alle Begriffe (Analyse → Glossar).
+
+---
+
+## 5. Importe
+
+| Import | Format | Was übernommen wird | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Mieterliste | CSV, auch aus gängigen Hausverwaltungsprogrammen | Einheiten, Mieter, Mieten, Rückstände, je Stand gespeichert | Dokumente → Dateien und Importe → Mieterliste | fertig |
+| Kreditbuchungen | CSV | Zins, Tilgung, Sondertilgung, Gebühr, Auszahlung | Dokumente → Dateien und Importe → Kreditbuchungen | fertig |
+| Kontoauszug | CAMT.053, MT940 | Schlusssalden als belegte Restschuld | Dokumente → Dateien und Importe → Kontoauszug | fertig |
+| Leerstandsliste | CSV, mehrere Häuser und Stichtage | Leerstände im Zeitverlauf | Dokumente → Dateien und Importe → Leerstandsliste | fertig |
+| DATEV | Summen- und Saldenliste als CSV | GuV und Bilanz eines Geschäftsjahres als Entwurf | Dokumente → Dateien und Importe → DATEV | fertig |
+| Dokumente | PDF und Bilder | Ablage mit Zuordnung, Texterkennung | Dokumente → Posteingang | fertig |
+| Verträge und Bankangebote | PDF | Vertragsangaben als Vorschlag zur Bestätigung | Kreditseite bzw. Finanzierung → Bankangebote | teilweise: braucht einen KI-Schlüssel |
+| Bankabruf (FinTS) | direkt von der Bank | Salden und Umsätze | – | geplant |
+
+Jeder Import zeigt vor der Übernahme, was neu ist, was sich ändert und was doppelt wäre. Übernommen wird erst nach Bestätigung.
+
+---
+
+## 6. Berichte und Exporte
+
+| Bericht oder Export | Inhalt | Format | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Bankbericht | Kennzahlen, Mieterliste, Kredite und Covenants zum Stichtag | PDF | Überblick → Berichte | fertig |
+| Quartalsbericht | Entwicklung je Gesellschaft für Investoren, mit Freigabe | PDF | Überblick → Berichte | fertig |
+| Unterlagen für Wirtschaftsprüfer und Jahresabschluss | Salden, Belege und Listen zum Geschäftsjahr | PDF, Excel | Überblick → Berichte | fertig |
+| Eigene Berichtsvorlagen | Frei gewählte Bausteine | PDF | Überblick → Berichte → Vorlagen | fertig |
+| Covenant-Nachweis | Alle Covenants eines Kredits mit Herleitung | PDF | Kreditseite | fertig |
+| One-Pager | Foto, Kennzahlen, Diagramme, Kredite, Status | PDF | Haus- oder Gesellschaftsseite | fertig |
+| Datenraum-Paket | Alle Unterlagen mit Inhaltsverzeichnis | ZIP | Dokumente → Datenraum | fertig |
+| Serienbrief | Brief je Mieter | PDF | Hausverwaltung → Serienbriefe | fertig |
+| Export jeder Ansicht | Tabelle und Kennzahlen der aktuellen Seite mit Quellen | Excel, PDF | Knöpfe oben rechts | fertig |
+| Datenpaket für KI-Analyse | Zahlen einer Gesellschaft zum Prüfen | JSON | Analyse → KI-Analyse | fertig |
+| Offene Schnittstelle (API) | Lesender Zugriff mit Schlüssel je Mandant | JSON | Verwaltung → Benutzer und Rechte | fertig |
+
+![Berichte mit Vier-Augen-Freigabe](bilder/10-berichte.jpg)
+
+---
+
+## 7. Demo-Ablauf (10 bis 15 Minuten)
+
+Anmeldung: `admin@cr-demo.local`, Mandant „CR Demo Immobilien GmbH“ (45 Gesellschaften, 69 Häuser, 76 Kredite). Tipp: oben rechts „Präsentation“ einschalten.
+
+| Min. | Seite | Zeigen | Sagen |
+| --- | --- | --- | --- |
+| 0–1 | Überblick → Kennzahlen | Karte „Seit deinem letzten Login“ | „Das Erste, was ich sehe: Was ist neu? Vier Importe, geänderte Kennzahlen, neue Warnungen, fällige Fristen.“ |
+| 1–3 | Überblick → Kennzahlen | Kacheln, ⓘ neben dem LTV aufklappen, Warnungsliste | „Jede Zahl ist berechnet. Hier stehen Formel, Werte, Quelle und Stichtag. Niemand tippt Kennzahlen ein.“ |
+| 3–5 | Überblick → Auswertungen → Ampel-Matrix | Auf „DSCR“ klicken | „Alle 45 Gesellschaften auf einer Seite. Die kritischen stehen oben. Rot bei Isarhöfe: Der LTV verletzt den Covenant.“ |
+| 5–7 | CR Isarhöfe anklicken, dann „Auswertungen“ | Verlauf mit Covenant-Linie, danach „One-Pager (PDF)“ | „Der LTV liegt bei 78 %, die Bank erlaubt 65 %. Der One-Pager für das Bankgespräch ist ein Klick.“ |
+| 7–8 | Überblick → Auswertungen → Karte | Auf einen roten Punkt klicken | „Jedes Haus auf der Karte, Farbe nach Status. Ein Klick öffnet das Haus.“ |
+| 8–9 | Haus „Fontanestraße 65, Augsburg“ (über die Suche), dann Überblick → Fehlende Daten | Fehlender Energieausweis | „Hier fehlt eine Unterlage. Die App schätzt nichts. Sie zeigt, was fehlt, woher es kommt und wo ich es nachtrage.“ |
+| 9–11 | Überblick → Auswertungen → Fälligkeiten und Zins | Maturity Wall, Zins-Sensitivität | „2030 und 2035 werden große Beträge fällig. Ein Prozentpunkt mehr Zins kostet im nächsten Jahr rund 165.000 €.“ |
+| 11–12 | Finanzierung → Liquidität, CR Mondhaus | Engpass im Plan | „Die Liquidität wird zwölf Monate vorausgeplant. Hier droht im Februar ein Engpass.“ |
+| 12–13 | Dokumente → Dateien und Importe | Import-Reiter und Verlauf | „Mieterlisten und Kontoauszüge werden hochgeladen, geprüft und erst nach Bestätigung übernommen.“ |
+| 13–14 | Überblick → Berichte | Bankbericht öffnen | „Bankbericht und Quartalsbericht entstehen auf Knopfdruck, mit Vier-Augen-Freigabe.“ |
+| 14–15 | Verwaltung → Benutzer und Rechte, „Ansicht als“ | Rolle wechseln | „Investoren, Banken und Hausverwaltungen sehen nur ihren Ausschnitt. Die App verschickt nichts automatisch.“ |
+
+Schwache Gesellschaften zum Vorführen: CR Isarhöfe (LTV über Covenant), CR Hafenquartier (DSCR unter Covenant, Ausschüttungssperre), CR Rheinauhof (hoher Leerstand), CR Mondhaus (Liquiditätsengpass), CR Elbblick (Zinsbindung endet in vier Monaten).
+
+---
+
+## 8. Was geplant ist
+
+Aus `ROADMAP.md` und dem laufenden Auftrag:
+
+| Vorhaben | Was es bringt | Status |
+| --- | --- | --- |
+| Rechte je Bereich und Ausschnitt | Je Gruppe und Bereich festlegen, was sichtbar ist und für welchen Ausschnitt (Portfolio, Gesellschaft, Haus, Häuser einer Hausverwaltung). | geplant, in Arbeit |
+| Notizen und Kommentare | Notizen an jeder Zahl, jedem Kredit, Haus, Mieter und Dokument, mit Fälligkeit und Aufgabe. | geplant, in Arbeit |
+| Stichtags-Ansicht | Alle Ansichten zu einem früheren Stichtag zeigen und zwei Stichtage vergleichen. | geplant, in Arbeit |
+| Demo zurücksetzen | Den Demo-Mandanten mit einem Knopf in den Ausgangszustand bringen. | geplant, in Arbeit |
+| Benutzer- und Passwortverwaltung | Benutzer anlegen, einladen, Passwort ändern und zurücksetzen in der Oberfläche. | geplant |
+| Bankabruf (FinTS) | Salden und Umsätze direkt von der Bank holen. | geplant, Registrierung und Rechtsprüfung offen |
+| Betrieb auf einem Server in Deutschland | HTTPS, tägliche verschlüsselte Backups, gehärteter Server. | geplant, vorbereitet |
+| KI im Produktivbetrieb | Auftragsverarbeitungsvertrag, erst danach KI mit echten Daten. | geplant |
+| E-Mail-Empfang und Versand im Echtbetrieb | Echtes Postfach und Mailserver in der EU. | geplant, vorbereitet |
+| Weitere Sprachen und Währungen | Oberfläche und Beträge sind dafür vorbereitet. | geplant |
+
+Echte Daten kommen erst in die App, wenn die Punkte der Phase „Produktionsreife“ erledigt sind.

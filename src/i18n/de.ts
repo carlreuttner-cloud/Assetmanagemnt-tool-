@@ -7,6 +7,7 @@ export const de = {
     titel: "Immobilien-Portfolio",
   },
   navigation: {
+    hilfe: "Hilfe",
     auswertungen: "Auswertungen",
     rechte: "Benutzer und Rechte",
     aenderungen: "Änderungsprotokoll",
@@ -84,6 +85,7 @@ export const de = {
     zuruecksetzen: "Generalübersicht zeigen",
   },
   seiten: {
+    hilfe: "Funktionsübersicht mit allen Funktionen, Klickpfaden, Kennzahlen, Importen und Berichten sowie Verweise auf Glossar und Datenlücken.",
     auswertungen: "Verläufe, Karte, Ampel-Matrix, Brücken, Fälligkeiten, Verteilungen und Vergleich. Alles wird aus den Ausgangsdaten gerechnet; unter jedem Diagramm stehen Quelle und Stichtag.",
     glossar: "Alle Fachbegriffe und Abkürzungen der App mit kurzer Erklärung. Dieselben Texte erscheinen in den Ansichten beim ⓘ neben dem Begriff.",
     mailversand: "E-Mails an Hausverwaltungen (z. B. Mieterhöhung prüfen, Mietrückstand klären): Entwurf aus Vorlage, Vorschau, bearbeiten und erst auf Klick „Senden“. Nie automatisch, nie an Investoren.",
@@ -1828,6 +1830,24 @@ export const de = {
       quelle: "Quellen: Mieterliste, Verkehrswerte (Gutachten), belegte Kreditsalden, Kreditbuchungen und Kreditverträge. Alle Werte berechnet zum Stichtag {datum}; „unbekannt“ bedeutet, dass eine Ausgangszahl fehlt.",
       fusszeile: "{mandant} · One-Pager {name} · erstellt am {datum} · Seite {seite} von {seiten}",
     },
+  },
+  hilfe: {
+    uebersichtTitel: "Funktionsübersicht (PDF)",
+    uebersichtText: "Alle Funktionen in der Reihenfolge der Navigation: was sie tun, was sie bringen, wo man klickt und wie weit sie sind. Dazu: wer was sieht, alle Kennzahlen mit Formel, alle Importe und Berichte und ein Ablauf zum Vorführen.",
+    uebersichtOeffnen: "Funktionsübersicht öffnen",
+    vorteileTitel: "Die fünf Grundgedanken",
+    vorteile: [
+      { titel: "Daten einfach importieren.", text: "Dateien hochladen, prüfen, bestätigen. Nichts wird ungeprüft übernommen." },
+      { titel: "Alles wird berechnet.", text: "Kennzahlen entstehen aus den Ausgangsdaten und werden nie eingetippt." },
+      { titel: "Jede Zahl mit Quelle.", text: "Das Symbol ⓘ zeigt Formel, Werte, Quelle und Stichtag. Fehlt etwas, steht dort „unbekannt“." },
+      { titel: "Warnungen und Fristen.", text: "Zinsbindungen, Covenants, Leerstand, Rückstände und Liquidität werden überwacht." },
+      { titel: "Berichte auf Knopfdruck.", text: "Bankbericht, Quartalsbericht, Covenant-Nachweis, One-Pager und Datenraum." },
+    ],
+    weiterTitel: "Weitere Hilfen",
+    glossarText: "alle Fachbegriffe und Abkürzungen mit Erklärung",
+    fehlendText: "was fehlt, woher es kommt und wo man es nachträgt",
+    auswertungenText: "Verläufe, Karte, Ampel-Matrix und Vergleich",
+    symbole: "In jeder Ansicht: ⓘ erklärt eine Zahl oder einen Begriff. Ein Klick auf eine Spaltenüberschrift sortiert die Tabelle. Oben rechts stehen Excel- und PDF-Export, der Schalter für Stichtage und Quellen, der Bearbeiten-Modus und der Präsentationsmodus.",
   },
   seitLogin: {
     titel: "Seit deinem letzten Login",
