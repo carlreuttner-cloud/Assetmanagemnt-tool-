@@ -299,6 +299,28 @@ function baueHaus(v: HausVorgabe): TestHaus {
       rueckstandStichtag: rueckstand.greaterThan(0) ? STICHTAG : null,
       notiz,
     });
+
+    // Ehemaliger Leerstand: bei einem Teil der neueren Wohnungsmietverträge gab es ein Vormietverhältnis,
+    // das einige Monate vor dem heutigen Mietbeginn endete. Eigener Zufall, damit die übrigen Testdaten gleich bleiben.
+    const zv = zufall(`vormiete-${v.schluessel}-${e.bezeichnung}`);
+    if (e.art === "WOHNUNG" && beginn >= "2018-01-01" && zv.chance(30)) {
+      const leerMonate = zv.ganz(2, 9);
+      const [j, m] = beginn.split("-").map(Number);
+      const ziel = j * 12 + (m - 1) - leerMonate;
+      const endeVor = tagDavor(`${Math.floor(ziel / 12)}-${String((ziel % 12) + 1).padStart(2, "0")}-01`);
+      const vorMiete = aufCent(soll.times(zv.ganz(78, 92)).dividedBy(100));
+      e.mietverhaeltnisse.push({
+        mieter: { name: personenName(zv, true), istFirma: false },
+        beginn: zufallsMonat(zv, 2008, Math.max(2009, Math.floor(ziel / 12) - 2)),
+        ende: endeVor,
+        istMiete: vorMiete,
+        sollMiete: vorMiete,
+        letzteMieterhoehung: null,
+        rueckstand: dezimal(0),
+        rueckstandStichtag: null,
+        notiz: "Mietverhältnis beendet (Auszug)",
+      });
+    }
   }
 
   const stellplaetze = baueStellplaetze(v);

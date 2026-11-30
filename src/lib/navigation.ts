@@ -38,6 +38,7 @@ export const NAVIGATION: NavGruppe[] = [
     reiter: [
       { bereich: "haeuser", pfad: "/haeuser", textSchluessel: "haeuser" },
       { bereich: "haeuser", pfad: "/einheiten", textSchluessel: "einheiten", auch: ["/haeuser/einheiten"] },
+      { bereich: "haeuser", pfad: "/leerstaende", textSchluessel: "leerstaende" },
       { bereich: "mieter", pfad: "/mieter", textSchluessel: "mieter" },
       { bereich: "mieter", pfad: "/indexmieten", textSchluessel: "indexmieten" },
       { bereich: "mieter", pfad: "/serienbriefe", textSchluessel: "serienbriefe" },

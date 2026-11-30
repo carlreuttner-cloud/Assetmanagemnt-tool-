@@ -12,6 +12,7 @@ import { dezimal } from "@/lib/geld";
 import { summiereMassnahmen, werteMassnahmeAus } from "@/lib/massnahme";
 import { AbweichungWert, BudgetWert, IstWert, MehrmieteWert, RenditeWert } from "./massnahme-werte";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
+import { InvestitionenJeEinheit } from "./je-einheit";
 
 const STATUS_TON = { GEPLANT: "neutral", LAUFEND: "warnung", ABGESCHLOSSEN: "gut" } as const;
 
@@ -22,7 +23,7 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
   const f = formatierer(kontext.mandant);
   const tl = t.listen;
   const tm = t.massnahmen;
-  const filter = { g: einParam(sp.g), h: einParam(sp.h), kat: einParam(sp.kat) };
+  const filter = { g: einParam(sp.g), h: einParam(sp.h), kat: einParam(sp.kat), ansicht: sp.ansicht === "einheit" ? "einheit" : undefined };
   const sicht = await bereichsSicht(kontext);
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const hausWhere = { hausId: erlaubt(sicht.hausIds, filter.h), haus: filter.g ? { gesellschaftId: filter.g } : undefined };
@@ -87,6 +88,12 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
           />
         )}
       </FilterZeile>
+      <Reiter
+        eintraege={[
+          { href: filterHref("/investitionen", filter, "ansicht", undefined), text: tm.massnahmen, aktiv: !filter.ansicht },
+          { href: filterHref("/investitionen", filter, "ansicht", "einheit"), text: t.leerstaende.nachEinheit, aktiv: filter.ansicht === "einheit" },
+        ]}
+      />
       {kategorien.length > 1 && (
         <Reiter
           eintraege={[
@@ -96,6 +103,10 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
         />
       )}
 
+      {filter.ansicht === "einheit" ? (
+        <InvestitionenJeEinheit kontext={kontext} filter={filter} />
+      ) : (
+      <>
       <Kacheln>
         <Kachel
           titel={tm.kachelBudget}
@@ -215,6 +226,8 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
             )}
           </Tabelle>
         </Karte>
+      )}
+      </>
       )}
       <Glossar begriffe={["Mehrmiete", "RenditeMassnahme", "Amortisation"]} t={t} />
     </div>
