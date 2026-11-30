@@ -33,6 +33,7 @@ export async function baueCrBerichte(db: PrismaClient, mandantId: string, admin:
   }
 
   await baueAusschnittGruppen(db, mandantId);
+  await baueNotizen(db, mandantId, admin);
 
   await baueArchiv(db, mandantId, admin.name);
 
@@ -122,5 +123,57 @@ async function baueAusschnittGruppen(db: PrismaClient, mandantId: string) {
   for (const [email, gruppeId] of [["gutachter@cr-demo.local", gutachter.id], ["sued@cr-demo.local", region.id]] as const) {
     const m = await mitglied(email);
     if (m) await db.gruppenmitglied.create({ data: { mandantId, gruppeId, mitgliedschaftId: m.id } });
+  }
+}
+
+/**
+ * Notizen zum Vorführen: an Gesellschaft, Haus, Kredit, Mieter, Dokument und an einzelnen Zahlen;
+ * die meisten intern, drei für Gruppen freigegeben (Investoren, Gutachter Nord, Süd Hausverwaltung).
+ */
+async function baueNotizen(db: PrismaClient, mandantId: string, admin: { id: string; name: string }) {
+  const gruppe = async (name: string) => (await db.benutzergruppe.findFirst({ where: { mandantId, name }, select: { id: true } }))?.id;
+  const hausVon = async (hv: string) =>
+    db.haus.findFirst({ where: { mandantId, verwaltungen: { some: { bis: null, hausverwaltung: { name: { startsWith: hv } } } } }, orderBy: { bezeichnung: "asc" }, select: { id: true, gesellschaftId: true } });
+  const [nord, sued] = [await hausVon("Hausverwaltung Nordhaus"), await hausVon("Süd Hausverwaltung")];
+  const kredit = await db.kredit.findFirst({ where: { mandantId, zinsbindungBis: { not: null } }, orderBy: { zinsbindungBis: "asc" }, select: { id: true, gesellschaftId: true } });
+  const mv = await db.mietverhaeltnis.findFirst({ where: { mandantId, ende: null, rueckstand: { gt: 0 } }, orderBy: { rueckstand: "desc" }, select: { mieterId: true, einheit: { select: { hausId: true, haus: { select: { gesellschaftId: true } } } } } });
+  const dok = await db.dokument.findFirst({ where: { mandantId, gesellschaftId: { not: null } }, orderBy: [{ bestaetigt: "asc" }, { erstelltAm: "desc" }], select: { id: true, gesellschaftId: true, hausId: true, kreditId: true } });
+  const basis = { mandantId, erstelltVonId: admin.id, erstelltVonName: admin.name };
+  const am = (t: string) => new Date(`${t}T09:30:00Z`);
+  const datum = (t: string) => new Date(`${t}T00:00:00Z`);
+  type Eintrag = { text: string; erstelltAm: Date; zahl?: string; faelligAm?: Date; erwaehntId?: string; gesellschaftId?: string | null; hausId?: string | null; kreditId?: string | null; mieterId?: string | null; dokumentId?: string | null; gruppe?: string };
+  const liste: Eintrag[] = [];
+  if (nord) {
+    liste.push(
+      { text: "Verkehrswert laut Gutachten liegt unter unserer Erwartung. Vor der nächsten Bankrunde Nachbewertung anfragen.", zahl: "verkehrswert", hausId: nord.id, gesellschaftId: nord.gesellschaftId, erstelltAm: am("2026-11-12"), faelligAm: datum("2026-12-18"), erwaehntId: admin.id },
+      { text: "Für die Bewertung: Dach 2024 erneuert, Rechnungen liegen im Dokumentenordner.", zahl: "verkehrswert", hausId: nord.id, gesellschaftId: nord.gesellschaftId, erstelltAm: am("2026-11-20"), gruppe: "Gutachter Nord" },
+      { text: "Leerstand im Erdgeschoss ist gewollt: Umbau zur Arztpraxis, Vermietung ab Frühjahr geplant.", zahl: "leerstand", hausId: nord.id, gesellschaftId: nord.gesellschaftId, erstelltAm: am("2026-10-28") },
+      { text: "Begehung mit der Hausverwaltung am 14.11.: Treppenhaus in Ordnung, Kellerfenster undicht.", hausId: nord.id, gesellschaftId: nord.gesellschaftId, erstelltAm: am("2026-11-14") },
+    );
+    liste.push(
+      { text: "Gesellschafterversammlung vorbereiten: Tagesordnung und Jahresabschluss versenden.", gesellschaftId: nord.gesellschaftId, erstelltAm: am("2026-11-05"), faelligAm: datum("2027-01-20") },
+      { text: "Für Investoren: Die Ausschüttung für 2026 ist für das erste Quartal 2027 vorgesehen, abhängig vom Jahresabschluss.", gesellschaftId: nord.gesellschaftId, erstelltAm: am("2026-11-22"), gruppe: "Investoren" },
+      { text: "LTV steigt wegen der neuen Bewertung. Mit der Bank vorab sprechen, bevor der Covenant-Test ansteht.", zahl: "ltv", gesellschaftId: nord.gesellschaftId, erstelltAm: am("2026-11-25") },
+    );
+  }
+  if (sued) {
+    liste.push(
+      { text: "Bitte bis Mitte Dezember die aktuelle Mieterliste hochladen, die Oktober-Liste hatte zwei Lücken.", hausId: sued.id, gesellschaftId: sued.gesellschaftId, erstelltAm: am("2026-11-18"), faelligAm: datum("2026-12-15"), gruppe: "Süd Hausverwaltung (alle ihre Häuser)" },
+      { text: "Intern: Verwaltervertrag läuft Ende 2027 aus, Konditionen rechtzeitig neu verhandeln.", hausId: sued.id, gesellschaftId: sued.gesellschaftId, erstelltAm: am("2026-11-08") },
+    );
+  }
+  if (kredit) {
+    liste.push(
+      { text: "Bank hat mündlich eine Verlängerung zu 3,6 % in Aussicht gestellt. Schriftliches Angebot abwarten.", zahl: "zinssatz", kreditId: kredit.id, gesellschaftId: kredit.gesellschaftId, erstelltAm: am("2026-11-19"), faelligAm: datum("2026-12-08") },
+      { text: "Restschuld stimmt mit der Bankbestätigung überein, geprüft.", zahl: "restschuld", kreditId: kredit.id, gesellschaftId: kredit.gesellschaftId, erstelltAm: am("2026-10-15") },
+    );
+  }
+  if (mv) liste.push({ text: "Ratenzahlung vereinbart: 3 Raten ab Dezember, Hausverwaltung überwacht den Eingang.", zahl: "rueckstand", mieterId: mv.mieterId, hausId: mv.einheit.hausId, gesellschaftId: mv.einheit.haus.gesellschaftId, erstelltAm: am("2026-11-21") });
+  if (dok) liste.push({ text: "Seite 3: Die Fläche weicht vom Mietvertrag ab, bitte bei der nächsten Prüfung klären.", dokumentId: dok.id, hausId: dok.hausId, kreditId: dok.kreditId, gesellschaftId: dok.gesellschaftId, erstelltAm: am("2026-11-10") });
+
+  for (const { gruppe: name, ...n } of liste) {
+    const gruppeId = name ? await gruppe(name) : undefined;
+    const notiz = await db.notiz.create({ data: { ...basis, ...n, sichtbarkeit: gruppeId ? "GRUPPEN" : "INTERN" } });
+    if (gruppeId) await db.notizGruppe.create({ data: { mandantId, notizId: notiz.id, gruppeId } });
   }
 }

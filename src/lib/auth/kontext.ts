@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { basisDb } from "@/lib/db/client";
-import { ausblendenAus, ausschnittAus, mandantDb } from "@/lib/db/mandant";
+import { ausblendenAus, ausschnittAus, mandantDb, notizLeserAus } from "@/lib/db/mandant";
 import type { Rolle } from "@/generated/prisma/enums";
 import { reiterErlaubt } from "@/lib/navigation";
 import { ladeRechte, type Umfaenge } from "./lade-rechte";
@@ -87,7 +87,7 @@ export const getKontext = cache(async (): Promise<Kontext> => {
       ansichtAls = { mitgliedschaftId: ziel.id, name: ziel.benutzer.name, email: ziel.benutzer.email };
     }
   }
-  const { rechte, freigaben, umfang } = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
+  const { rechte, freigaben, umfang, gruppen } = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
 
   return {
     benutzer: { id: benutzer.id, name: benutzer.name, email: benutzer.email },
@@ -113,6 +113,7 @@ export const getKontext = cache(async (): Promise<Kontext> => {
       benutzerId: benutzer.id,
       ausblenden: ausblendenAus(rechte),
       ausschnitt: ausschnittAus(umfang),
+      notizen: notizLeserAus(wirksam.rolle, gruppen),
     }),
   };
 });

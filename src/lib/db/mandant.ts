@@ -1,4 +1,5 @@
 import "server-only";
+import { istIntern, notizBedingung, type NotizLeser } from "@/lib/notizen";
 import { basisDb } from "./client";
 
 /**
@@ -32,6 +33,11 @@ export type DbKontext = {
    * für diese Häuser, Dokumente nur zu diesen Gesellschaften und Häusern. Fehlt = keine Einschränkung.
    */
   ausschnitt?: { bewertung?: DbUmfang; dokumente?: DbUmfang };
+  /**
+   * Leser von Notizen: Nicht interne Benutzer (Investor, Hausverwaltung, Extern) bekommen nur
+   * Notizen, die für eine ihrer Gruppen freigegeben sind. Fehlt = interner Leser (keine Einschränkung).
+   */
+  notizen?: NotizLeser;
 };
 
 export type DbUmfang = { gesellschaftIds: string[] | "alle"; hausIds: string[] | "alle" };
@@ -41,7 +47,8 @@ export const BEWERTUNG_MODELLE = ["Verkehrswert", "Gutachten", "DcfRechnung", "E
 /** Modelle, die fest an einem Dokument hängen (Relation `dokument`). */
 export const DOKUMENT_KINDER = ["DokumentSeite", "Vertragsauslese", "TransaktionsraumDokument", "Zahlauslese"];
 /** Listen-Relationen auf eingeschränkte Modelle (für `include`/`select` verschachtelter Abfragen). */
-const AUSSCHNITT_RELATIONEN: Record<string, "bewertung" | "dokumente"> = {
+const AUSSCHNITT_RELATIONEN: Record<string, "bewertung" | "dokumente" | "notizen"> = {
+  notizen: "notizen",
   verkehrswerte: "bewertung",
   gutachten: "bewertung",
   dcfRechnungen: "bewertung",
@@ -89,8 +96,8 @@ const HAUS_RELATIONEN = ["haus", "haeuser"];
  * `_count`), damit z. B. `haus.findMany({ include: { verkehrswerte: true } })` nichts außerhalb liefert.
  * `modell` ist das Modell der Abfrage; `gutachten` wird nur unter einem Haus gefiltert.
  */
-export function ausschnittInAuswahl(args: Daten, bedingungen: { bewertung?: Daten; dokumente?: Daten }, modell?: string): Daten {
-  if (!bedingungen.bewertung && !bedingungen.dokumente) return args;
+export function ausschnittInAuswahl(args: Daten, bedingungen: { bewertung?: Daten; dokumente?: Daten; notizen?: Daten }, modell?: string): Daten {
+  if (!bedingungen.bewertung && !bedingungen.dokumente && !bedingungen.notizen) return args;
   const ebene = (auswahl: unknown, eltern: string | undefined): unknown => {
     if (!auswahl || typeof auswahl !== "object") return auswahl;
     const aus: Daten = {};
@@ -217,26 +224,32 @@ function istRelationsObjekt(wert: unknown): wert is Daten {
   );
 }
 
-/** Ausblendungen aus den Rechten eines Benutzers (Hausverwaltungsdetails, Dokumenttypen); gleich für Anmeldung und API-Schlüssel. */
+/** Leser-Angabe für Notizen aus Grundrolle und Gruppen (intern = keine Einschränkung). */
+export function notizLeserAus(rolle: string, gruppen: Array<{ id: string }>): NotizLeser | undefined {
+  return istIntern(rolle) ? undefined : { intern: false, gruppenIds: gruppen.map((g) => g.id) };
+}
+
 /** Ausschnitte der Bereiche, die in der Datenbankschicht gelten (Bewertungen, Dokumente). */
 export function ausschnittAus(umfang: { bereiche: { bewertung?: DbUmfang; dokumente?: DbUmfang } }): DbKontext["ausschnitt"] {
   const { bewertung, dokumente } = umfang.bereiche;
   return bewertung || dokumente ? { bewertung, dokumente } : undefined;
 }
 
+/** Ausblendungen aus den Rechten eines Benutzers (Hausverwaltungsdetails, Dokumenttypen); gleich für Anmeldung und API-Schlüssel. */
 export function ausblendenAus(rechte: { hausverwaltungsdetails: boolean; dokumenttypen: string[] | "alle" }): NonNullable<DbKontext["ausblenden"]> {
   return { mieter: !rechte.hausverwaltungsdetails, dokumenttypen: rechte.dokumenttypen === "alle" ? null : rechte.dokumenttypen };
 }
 
 export function mandantDb(ctx: DbKontext) {
   const { mandantId, benutzerId, ausblenden, ausschnitt } = ctx;
+  const notizFilter = notizBedingung(ctx.notizen);
   if (!mandantId) throw new Error("mandantDb ohne mandantId aufgerufen");
   const typBedingung = dokumentBedingung(ausblenden);
   const dokAusschnitt = dokumentAusschnitt(ausschnitt?.dokumente);
   const bewBedingung = bewertungBedingung(ausschnitt?.bewertung);
   // Dokumente: Typen (Rechte) und Ausschnitt gelten zusammen.
   const dokBedingung = typBedingung && dokAusschnitt ? { AND: [typBedingung, dokAusschnitt] } : (typBedingung ?? dokAusschnitt);
-  const auswahlBedingungen = { bewertung: bewBedingung, dokumente: dokBedingung };
+  const auswahlBedingungen = { bewertung: bewBedingung, dokumente: dokBedingung, notizen: notizFilter };
 
   /** Leseabfragen: Dokumente nach Rechten filtern. */
   function mitRechten(model: string, where: Daten): Daten {
@@ -245,6 +258,13 @@ export function mandantDb(ctx: DbKontext) {
       const bisher = where.AND === undefined ? [] : Array.isArray(where.AND) ? where.AND : [where.AND];
       where = { ...where, AND: [...bisher, { mietverhaeltnisId: null }] };
     }
+    // Notizen: interne nie für nicht interne Leser; Notizen an Dokumenten folgen deren Sichtbarkeit.
+    if (model === "Notiz") {
+      if (notizFilter) where = und(where, notizFilter);
+      if (dokBedingung) where = und(where, { OR: [{ dokumentId: null }, { dokument: dokBedingung }] });
+      return where;
+    }
+    if (model === "NotizGruppe") return notizFilter ? und(where, { notiz: notizFilter }) : where;
     if (bewBedingung && BEWERTUNG_MODELLE.includes(model)) where = und(where, bewBedingung);
     // Auslesen und Angaben aus Gutachten hängen am Gutachten und folgen dessen Ausschnitt.
     if (bewBedingung && (model === "Vertragsauslese" || model === "Vertragsangabe")) where = und(where, { OR: [{ gutachtenId: null }, { gutachten: bewBedingung }] });

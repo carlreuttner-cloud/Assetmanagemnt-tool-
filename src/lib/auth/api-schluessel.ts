@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { basisDb } from "@/lib/db/client";
-import { ausblendenAus, ausschnittAus, mandantDb } from "@/lib/db/mandant";
+import { ausblendenAus, ausschnittAus, mandantDb, notizLeserAus } from "@/lib/db/mandant";
 import type { Kontext } from "./kontext";
 import { ladeRechte } from "./lade-rechte";
 
@@ -39,7 +39,7 @@ export async function kontextAusSchluessel(anfrage: Request): Promise<Kontext | 
   if (!eintrag.letzteNutzungAm || Date.now() - eintrag.letzteNutzungAm.getTime() > 60_000) {
     await basisDb.apiSchluessel.update({ where: { id: eintrag.id }, data: { letzteNutzungAm: new Date() } });
   }
-  const { rechte, freigaben, umfang } = await ladeRechte(mandant.id, mitgliedschaft.id, mitgliedschaft.rolle, true);
+  const { rechte, freigaben, umfang, gruppen } = await ladeRechte(mandant.id, mitgliedschaft.id, mitgliedschaft.rolle, true);
   const b = mitgliedschaft.benutzer;
   return {
     benutzer: { id: b.id, name: b.name, email: b.email },
@@ -56,6 +56,7 @@ export async function kontextAusSchluessel(anfrage: Request): Promise<Kontext | 
       benutzerId: b.id,
       ausblenden: ausblendenAus(rechte),
       ausschnitt: ausschnittAus(umfang),
+      notizen: notizLeserAus(mitgliedschaft.rolle, gruppen),
     }),
   };
 }

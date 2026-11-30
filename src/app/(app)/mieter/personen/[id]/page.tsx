@@ -1,3 +1,4 @@
+import { NotizenKarte } from "@/components/notizen";
 import Link from "next/link";
 import { Bearbeitbar } from "@/components/bearbeitbar";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
@@ -126,6 +127,7 @@ export default async function MieterPersonSeite({ params }: PageProps<"/mieter/p
       {schreiben && mieter.mietverhaeltnisse.length === 0 && (
         <Formular aktion={mieterLoeschen.bind(null, id)} absenden={t.allgemein.loeschen} art="gefahr" bestaetigen={t.allgemein.loeschenBestaetigen} />
       )}
+      <NotizenKarte kontext={kontext} t={t} f={f} art="mieter" id={id} />
     </div>
   );
 }

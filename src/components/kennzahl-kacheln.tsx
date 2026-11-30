@@ -10,6 +10,7 @@ import { Ueberschreibbar } from "./bearbeitbar";
 import type { Formatierer } from "@/lib/format";
 import type { Kennzahlen } from "@/lib/kennzahlen";
 import { Begriff, Kennzahl } from "./herleitung";
+import type { ZahlNotizen } from "./notiz-symbol";
 import { Kachel, Kacheln } from "./ui";
 import { LeerstandKreis } from "./nutzungsart";
 
@@ -20,7 +21,10 @@ export function KennzahlKacheln({
   stichtag,
   mitEinheiten = true,
   ueberschreiben,
+  notizen,
 }: {
+  /** Notiz-Symbole neben den Zahlen (siehe `Kennzahl`) */
+  notizen?: ZahlNotizen;
   k: Kennzahlen;
   t: Texte;
   f: Formatierer;
@@ -30,7 +34,7 @@ export function KennzahlKacheln({
   ueberschreiben?: { bezug: UeberschreibBezug; bezugId: string; ueberschreibungen: Ueberschreibungen; darf: boolean; angaben?: ReactNode };
 }) {
   const tk = t.kennzahlen;
-  const p = { k, t, f, stichtag };
+  const p = { k, t, f, stichtag, notizen };
   const wert = (kennzahl: UeberschreibKennzahl, label: string, berechnet: ReactNode) =>
     ueberschreiben ? <Ueberschreibbar {...ueberschreiben} kennzahl={kennzahl} label={label} berechnet={berechnet} t={t} f={f} /> : berechnet;
   return (

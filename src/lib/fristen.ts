@@ -27,6 +27,7 @@ export const FRIST_ARTEN = [
   "mieterhoehung",
   "indexanpassung",
   "energieausweis",
+  "notiz",
 ] as const;
 
 /** Gruppen für die Anzeige (Kacheln, Filter) in der Reihenfolge der Wichtigkeit. */
@@ -34,6 +35,7 @@ export const FRIST_GRUPPEN = {
   finanzierung: ["zinsbindung", "kreditende", "sicherungsende", "covenanttest", "sondertilgung", "refinanzierung", "kapitalabruf"],
   mietvertraege: ["mietrueckstand", "mietende", "mieterhoehung", "indexanpassung"],
   gebaeude: ["energieausweis"],
+  notizen: ["notiz"],
 } as const satisfies Record<string, readonly FristArt[]>;
 
 /** Rückstand ab diesem Vielfachen der Monatsmiete ist eine eigene Frist/Warnung (§ 543 Abs. 2 Nr. 3 BGB). */
@@ -95,6 +97,8 @@ export type FristTexte = {
   grundKapitalabruf?: string;
   /** mit {art}, {klasse} */
   grundEnergieausweis?: string;
+  /** mit {autor}, {text} */
+  grundNotiz?: string;
   /** mit {betrag}, {monatsmieten}, {stand} */
   grundMietrueckstand?: string;
   /** mit {offen}, {datum}, {regel}, {verfall} */
@@ -117,6 +121,8 @@ export type FristEingabe = {
   /** Kapitalabrufe mit offenem Betrag (Beträge schon formatiert) */
   kapitalabrufe?: Array<{ id: string; bezeichnung: string; gesellschaftId: string; gesellschaft: string; faelligAm: IsoDatum; offen: string; betrag: string; offeneGesellschafter: number }>;
   /** maßgeblicher Energieausweis je Haus mit Gültigkeitsende */
+  /** Notizen mit Fälligkeit (nur die für den Benutzer sichtbaren) */
+  notizen?: Array<{ id: string; text: string; objekt: string; href: string; gesellschaftId: string; gesellschaft: string; faelligAm: IsoDatum; autor: string }>;
   energieausweise?: Array<{ hausId: string; haus: string; gesellschaftId: string; gesellschaft: string; gueltigBis: IsoDatum; art: string; klasse: string }>;
   /** Mietrückstände über RUECKSTAND_MONATSMIETEN Monatsmieten (nur mit Recht auf Hausverwaltungsdetails) */
   rueckstaende?: Array<{ id: string; mieter: string; einheit: string; haus: string; gesellschaftId: string; stand: IsoDatum; betrag: string; betragWert: Decimal; monatsmieten: string }>;
@@ -223,6 +229,11 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
   }
 
   // Abgelaufene Ausweise bleiben als „fällig“ sichtbar: für vermietete Gebäude ist ein gültiger Ausweis Pflicht.
+  for (const n of e.notizen ?? []) {
+    if (!t.grundNotiz || !imRahmen(n.faelligAm)) continue;
+    const zeile = n.text.trim().split(/\r?\n/)[0];
+    fristen.push({ art: "notiz", datum: n.faelligAm, titel: n.objekt, unter: n.gesellschaft, href: n.href, gesellschaftId: n.gesellschaftId, grundlage: fuelle(t.grundNotiz, { autor: n.autor, text: zeile.length > 140 ? `${zeile.slice(0, 139)}…` : zeile }) });
+  }
   for (const a of e.energieausweise ?? []) {
     if (!t.grundEnergieausweis || !imRahmen(a.gueltigBis)) continue;
     fristen.push({

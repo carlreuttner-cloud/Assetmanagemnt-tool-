@@ -1,3 +1,6 @@
+import { NotizenKarte, zaehleJeZahl } from "@/components/notizen";
+import { ladeNotizen } from "@/lib/daten/notizen";
+import { istIntern } from "@/lib/notizen";
 import Link from "next/link";
 import { Bearbeitbar } from "@/components/bearbeitbar";
 import { bearbeitenRechte, ladeUeberschreibungen, ladeWertquellen } from "@/lib/daten/bearbeiten";
@@ -46,6 +49,8 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
   const eigeneHaeuser = haeuser.filter((h) => h.gesellschaftId === id);
   const eigeneKredite = kredite.filter((k) => k.gesellschaftId === id);
   const k = gruppenKennzahlen(eigeneHaeuser, eigeneKredite, referenzwerte, stichtag);
+  const notizListe = await ladeNotizen(kontext, { bezug: { art: "gesellschaft", id } });
+  const notizen = { art: "gesellschaft" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const sperren = g.kredite.flatMap((kredit) => {
     const daten = eigeneKredite.find((x) => x.id === kredit.id);
@@ -135,7 +140,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
 
       <FehlendeDatenHinweis kontext={kontext} t={t} filter={{ gesellschaftId: id }} />
 
-      <KennzahlKacheln k={k} t={t} f={f} stichtag={stichtag} ueberschreiben={{ bezug: "Gesellschaft", bezugId: id, ueberschreibungen: ueber, darf: rb.gesellschaften, angaben }} />
+      <KennzahlKacheln k={k} t={t} f={f} stichtag={stichtag} notizen={notizen} ueberschreiben={{ bezug: "Gesellschaft", bezugId: id, ueberschreibungen: ueber, darf: rb.gesellschaften, angaben }} />
 
       <Karte titel={<span id="kredite">{t.gesellschaften.kredite}</span>}>
         {g.kredite.length === 0 ? (
@@ -333,6 +338,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
           ]}
         />
       </Karte>
+      <NotizenKarte kontext={kontext} t={t} f={f} art="gesellschaft" id={id} vorgeladen={notizListe} gesellschaftId={id} />
     </div>
   );
 }

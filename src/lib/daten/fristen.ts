@@ -1,4 +1,5 @@
 import "server-only";
+import { ladeNotizFristen } from "./notizen";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -123,6 +124,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
       })
     : [];
   return {
+    notizen: await ladeNotizFristen(kontext),
     rueckstaende,
     energieausweise: ausweise.map((h) => ({
       hausId: h.id,

@@ -147,6 +147,8 @@ model Mandant {
   berichtsvorlagen          Berichtsvorlage[]
   vergleichsobjekte         Vergleichsobjekt[]
   mailversand               Mailversand[]
+  notizen                   Notiz[]
+  notizGruppen              NotizGruppe[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -173,6 +175,8 @@ model Benutzer {
   lesezeichen         Lesezeichen[]
   aufgaben            Aufgabe[]
   dokumente           Dokument[]
+  notizenErwaehnt     Notiz[]               @relation("NotizErwaehnt")
+  notizenErstellt     Notiz[]               @relation("NotizErstellt")
 }
 
 model Mitgliedschaft {
@@ -313,6 +317,8 @@ model Gesellschaft {
   berichte           Bericht[]
   berichtsvorlagen   Berichtsvorlage[]
 
+  notizen Notiz[]
+
   @@index([mandantId])
   @@index([portfolioId])
 }
@@ -367,6 +373,8 @@ model Haus {
   datenfreigaben     Datenfreigabe[]
   aufgaben           Aufgabe[]
   zahlauslesen       Zahlauslese[]
+
+  notizen Notiz[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -547,6 +555,8 @@ model Mieter {
   mandant           Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   mietverhaeltnisse Mietverhaeltnis[]
 
+  notizen Notiz[]
+
   @@index([mandantId])
 }
 
@@ -711,6 +721,8 @@ model Kredit {
   vertragsangaben   Vertragsangabe[]
   zahlauslesen      Zahlauslese[]
   berichte          Bericht[]
+
+  notizen Notiz[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -1066,6 +1078,8 @@ model Dokument {
   bankangebote Bankangebot[]
   sicherheiten Sicherheit[]
   zahlauslesen Zahlauslese[]
+
+  notizen Notiz[]
 
   @@index([mandantId])
   @@index([mandantId, bestaetigt])
@@ -2460,9 +2474,9 @@ model Hausverwaltung {
   erstelltAm      DateTime @default(now())
   geaendertAm     DateTime @updatedAt
 
-  mandant     Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  zuordnungen HausverwaltungZuordnung[]
-  mails       Mailversand[]
+  mandant        Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  zuordnungen    HausverwaltungZuordnung[]
+  mails          Mailversand[]
   datenfreigaben Datenfreigabe[]
 
   @@index([mandantId])
@@ -2515,6 +2529,8 @@ model Benutzergruppe {
   mandant        Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   mitglieder     Gruppenmitglied[]
   datenfreigaben Datenfreigabe[]
+
+  notizFreigaben NotizGruppe[]
 
   @@unique([mandantId, name])
   @@index([mandantId])
@@ -2609,7 +2625,7 @@ enum MarktArt {
 /// Marktwert zum Vergleich (Mietspiegel, Marktbericht, Bankkondition) mit Quelle und Stichtag.
 /// Gilt für ein Haus, einen Ort oder (ohne beides) allgemein.
 model Marktdatum {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   mandantId        String
   art              MarktArt
   hausId           String?
@@ -2617,20 +2633,20 @@ model Marktdatum {
   ort              String?
   /// Stadtteil innerhalb des Orts (nur zusammen mit ort)
   stadtteil        String?
-  wert             Decimal  @db.Decimal(12, 4)
+  wert             Decimal   @db.Decimal(12, 4)
   /// Spanne laut Quelle (von–bis); null = Quelle nennt keine Spanne
-  wertVon          Decimal? @db.Decimal(12, 4)
-  wertBis          Decimal? @db.Decimal(12, 4)
+  wertVon          Decimal?  @db.Decimal(12, 4)
+  wertBis          Decimal?  @db.Decimal(12, 4)
   /// Link zur Quelle und Datum des Abrufs
   link             String?
   abgerufenAm      DateTime? @db.Date
-  stichtag         DateTime @db.Date
+  stichtag         DateTime  @db.Date
   quelle           String
   /// nur bei ZINS: Zinsbindung in Jahren; null = variabel
   zinsbindungJahre Int?
   notiz            String?
   erstelltVon      String?
-  erstelltAm       DateTime @default(now())
+  erstelltAm       DateTime  @default(now())
 
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   haus    Haus?   @relation(fields: [hausId], references: [id], onDelete: Cascade)
@@ -3010,6 +3026,8 @@ model Aufgabe {
   zustaendig   Benutzer?     @relation(fields: [zustaendigId], references: [id], onDelete: SetNull)
   mails        Mailversand[]
 
+  notizen Notiz[]
+
   @@index([mandantId, status])
   @@index([mandantId, schluessel])
 }
@@ -3276,4 +3294,77 @@ model Mailversand {
 
   @@index([mandantId, status])
   @@index([aufgabeId])
+}
+
+// ---------------------------------------------------------------------------
+// Notizen und Kommentare
+// ---------------------------------------------------------------------------
+
+enum NotizSichtbarkeit {
+  /// Nur interne Benutzer (Grundrolle Admin oder Mitarbeiter)
+  INTERN
+  /// Intern und zusätzlich die Mitglieder der gewählten Gruppen
+  GRUPPEN
+}
+
+/// Notiz oder Kommentar an einer Gesellschaft, einem Haus, Kredit, Mieter oder Dokument, wahlweise
+/// zu einer bestimmten Zahl (`zahl`). Interne Notizen sehen Investoren, Hausverwaltungen und Externe
+/// nie: `src/lib/db/mandant.ts` filtert schon beim Lesen (siehe `notizBedingung`).
+model Notiz {
+  id              String            @id @default(cuid())
+  mandantId       String
+  text            String
+  /// Schlüssel der Zahl, auf die sich die Notiz bezieht (NOTIZ_ZAHLEN in src/lib/notizen.ts); null = Objekt allgemein
+  zahl            String?
+  /// Objekt der Notiz: genau das engste gesetzte Feld (Dokument, Mieter, Kredit, Haus, Gesellschaft).
+  /// gesellschaftId und hausId sind zusätzlich als Rahmen gesetzt, damit Datenfreigaben und Fristen greifen.
+  gesellschaftId  String?
+  hausId          String?
+  kreditId        String?
+  mieterId        String?
+  dokumentId      String?
+  /// Optionale Fälligkeit: erscheint in den Fristen
+  faelligAm       DateTime?         @db.Date
+  /// Fälligkeit erledigt: verschwindet aus den Fristen, die Notiz bleibt
+  erledigtAm      DateTime?
+  erledigtVon     String?
+  sichtbarkeit    NotizSichtbarkeit @default(INTERN)
+  /// Erwähnte Person (Benutzer des Mandanten)
+  erwaehntId      String?
+  /// Aus der Notiz angelegte Aufgabe
+  aufgabeId       String?
+  erstelltVonId   String?
+  erstelltVonName String
+  erstelltAm      DateTime          @default(now())
+  geaendertAm     DateTime          @updatedAt
+
+  mandant      Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft? @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+  haus         Haus?         @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  kredit       Kredit?       @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  mieter       Mieter?       @relation(fields: [mieterId], references: [id], onDelete: Cascade)
+  dokument     Dokument?     @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+  erwaehnt     Benutzer?     @relation("NotizErwaehnt", fields: [erwaehntId], references: [id], onDelete: SetNull)
+  erstelltVon  Benutzer?     @relation("NotizErstellt", fields: [erstelltVonId], references: [id], onDelete: SetNull)
+  aufgabe      Aufgabe?      @relation(fields: [aufgabeId], references: [id], onDelete: SetNull)
+  gruppen      NotizGruppe[]
+
+  @@index([mandantId, gesellschaftId])
+  @@index([mandantId, hausId])
+  @@index([mandantId, faelligAm])
+}
+
+/// Gruppen, die eine Notiz mit Sichtbarkeit GRUPPEN zusätzlich sehen.
+model NotizGruppe {
+  id        String @id @default(cuid())
+  mandantId String
+  notizId   String
+  gruppeId  String
+
+  mandant Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  notiz   Notiz          @relation(fields: [notizId], references: [id], onDelete: Cascade)
+  gruppe  Benutzergruppe @relation(fields: [gruppeId], references: [id], onDelete: Cascade)
+
+  @@unique([notizId, gruppeId])
+  @@index([mandantId])
 }
