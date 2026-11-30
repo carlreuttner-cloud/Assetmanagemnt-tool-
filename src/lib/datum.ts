@@ -3,6 +3,7 @@
  * "JJJJ-MM-TT" geführt; so gibt es keine Zeitzonenfehler und Vergleiche gehen mit < und >.
  * Die Datenbank liefert @db.Date als Date um 00:00 UTC.
  */
+import { datumFormat } from "./intl";
 
 export type IsoDatum = string;
 
@@ -29,7 +30,7 @@ export function istIsoDatum(text: string): boolean {
 
 /** Heutiges Datum in Deutschland (Europe/Berlin) als "JJJJ-MM-TT". */
 export function heute(zeitzone = "Europe/Berlin"): IsoDatum {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: zeitzone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
+  return datumFormat("en-CA", { timeZone: zeitzone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
     new Date(),
   );
 }
@@ -77,12 +78,12 @@ export function monateZwischen(von: IsoDatum, bis: IsoDatum): number {
 export function formatDatum(datum: IsoDatum | Date | null | undefined, sprache = "de-DE"): string {
   if (!datum) return "–";
   const d = typeof datum === "string" ? alsDbDatum(datum) : datum;
-  return new Intl.DateTimeFormat(sprache, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
+  return datumFormat(sprache, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
 }
 
 /** "MM/JJJJ" für Monatsangaben in Tabellen und Grafiken. */
 export function formatMonat(datum: IsoDatum, sprache = "de-DE"): string {
-  return new Intl.DateTimeFormat(sprache, { timeZone: "UTC", month: "2-digit", year: "numeric" }).format(alsDbDatum(datum));
+  return datumFormat(sprache, { timeZone: "UTC", month: "2-digit", year: "numeric" }).format(alsDbDatum(datum));
 }
 
 function zwei(n: number) {

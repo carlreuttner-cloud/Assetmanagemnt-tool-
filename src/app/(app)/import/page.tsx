@@ -12,6 +12,7 @@ import { KontoauszugImport } from "./kontoauszug-import";
 import { KreditImport } from "./kredit-import";
 import { LeerstandImport } from "./leerstand-import";
 import { MieterImport } from "./mieter-import";
+import { datumFormat } from "@/lib/intl";
 
 export default async function ImportSeite({ searchParams }: PageProps<"/import">) {
   const kontext = await pruefeZugriff("import");
@@ -115,7 +116,7 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
                 return (
                   <tr key={v.id}>
                     <td className="whitespace-nowrap">
-                      {new Intl.DateTimeFormat(f.sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(v.erstelltAm)}
+                      {datumFormat(f.sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(v.erstelltAm)}
                     </td>
                     <td>{ti.artName[v.art]}</td>
                     <td>{v.haus?.bezeichnung ?? v.kredit?.bezeichnung ?? "–"}</td>

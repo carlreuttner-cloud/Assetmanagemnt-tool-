@@ -19,6 +19,7 @@ import { indexAnpassung } from "@/lib/indexmiete";
 import { VertragsangabenKarte } from "@/components/vertragsangaben";
 import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
 import { mieterhoehungErfassen, mietverhaeltnisBeenden } from "../../aktionen";
+import { datumFormat } from "@/lib/intl";
 
 /** Felder, die im Änderungsverlauf angezeigt werden, und wie. */
 const VERLAUF_FELDER = ["sollMiete", "istMiete", "beginn", "ende", "letzteMieterhoehung", "rueckstand", "rueckstandStichtag"] as const;
@@ -204,7 +205,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
               return (
                 <li key={v.id} className="border-l-2 border-slate-200 pl-3">
                   <div className="text-xs text-slate-500">
-                    {new Intl.DateTimeFormat(f.sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(v.zeitpunkt)}
+                    {datumFormat(f.sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(v.zeitpunkt)}
                     {" · "}
                     {v.benutzer?.name ?? "System"} · {tm.aenderungen[v.aktion]}
                   </div>

@@ -2,11 +2,12 @@ import Link from "next/link";
 import { fuelle, type Texte } from "@/i18n";
 import { Leer, Marke, Tabelle, type Ton } from "@/components/ui";
 import type { AussageArt, Datenpaket, Fakt, Luecke } from "@/lib/ki-analyse";
+import { datumFormat } from "@/lib/intl";
 
 export const ART_TON: Record<AussageArt, Ton> = { BEFUND: "gut", EINSCHAETZUNG: "neutral", ANNAHME: "warnung", EMPFEHLUNG: "neutral" };
 
 export function zeitpunkt(datum: Date, sprache: string) {
-  return new Intl.DateTimeFormat(sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(datum);
+  return datumFormat(sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(datum);
 }
 
 /** Vollständiges Datenpaket: Fakten als Tabelle mit Sprungmarken, darunter die Lücken. */
