@@ -23,6 +23,7 @@ Voraussetzung: [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 cp .env.example .env            # dann alle Platzhalter "bitte-ersetzen" ersetzen
 docker compose up --build -d    # startet Datenbank, spielt Migrationen ein, startet die App
 docker compose run --rm migrate npm run db:seed   # Testdaten anlegen (löscht alle Daten!)
+docker compose run --rm migrate npm run db:seed:cr   # nur den Mandanten „CR Demo Immobilien GmbH“ neu anlegen, alles andere bleibt
 ```
 
 Danach die App unter <http://localhost:3000> öffnen.
@@ -64,7 +65,20 @@ Passwort für alle: der Wert von `SEED_PASSWORT` aus deiner `.env`.
 | investor@demo.local | Investor (Gruppe „Investoren“) | nur lesen, alles der „Lindenhof Wohnen GmbH & Co. KG“ einschließlich Einheiten und Mieter |
 | partner@demo.local | Investor (Gruppe „Investoren Lindenhof (eingeschränkt)“ + Sonderfreigabe) | nur Kennzahlen und Kredite der „Lindenhof Wohnen GmbH & Co. KG“, keine Einheiten und Mieter; zusätzlich Jahresabschlüsse und die „Rheinblick Immobilien GmbH“ |
 | bank@demo.local | Extern (Gruppe „Bank Testbank Nord“) | nur „Elbufer Grundbesitz GmbH & Co. KG“: Kennzahlen, Kredite, bankrelevante Dokumente |
-| admin@cr-demo.local | Admin | nur Mandant „CR Demo Immobilien GmbH“: großer Demo-Datensatz mit 2 Portfolios, 45 Gesellschaften, 69 Häusern, 1.200 Einheiten, 78 Krediten (prisma/testdaten/cr-demo.ts) |
+| admin@cr-demo.local | Admin | nur Mandant „CR Demo Immobilien GmbH“: großer Demo-Datensatz, siehe unten |
+
+### Demo-Mandant „CR Demo Immobilien GmbH“
+
+Großer, frei erfundener Datensatz (Generator `prisma/testdaten/cr-demo.ts`, Historie und Dokumente in `cr-demo-historie.ts`, reproduzierbar). Neu anlegen ohne die anderen Mandanten anzufassen: `npm run db:seed:cr` (Docker: `docker compose run --rm migrate npm run db:seed:cr`); `npm run db:seed` legt ihn ebenfalls mit an.
+
+- 2 Portfolios, 45 Gesellschaften, 69 Häuser, 1.200 Einheiten, 76 Kredite mit monatlichen Buchungen seit Auszahlung, 51 Investoren
+- Haltedauer meist 5 bis 8 Jahre, 4 Häuser in den letzten 2 Jahren gekauft (kürzere Historie, gilt nicht als Lücke)
+- ca. 70 % vollständig (monatliche Mieterlisten, Gutachten mit Boden- und Gebäudewert, Tilgungspläne, Salden, Kapitalkonten, Kontostände, Geschäftsjahre, Datenraum), ca. 30 % mit Lücken (Gutachten, Verkehrswert, Tilgungsplan, Mieterliste, Jahresabschluss, Flächen, Kontoauszüge, Kapitalkonto), sichtbar als „unbekannt“ und in der Dokumenten-Checkliste
+- 8 schwache Gesellschaften (je 4 in Portfolio 1 und 2: DSCR, LTV, Leerstand, Zinsbindung, Rückstand, Liquidität, sinkende Ist-Miete, Zinsrisiko), in der Gesellschaftsübersicht mit Status „kritisch“ zuerst
+- Datenraum mit über 1.400 PDF-Dokumenten, jede Seite als DEMO gekennzeichnet
+- Testdateien für den KI-Import (nicht im Seed): `testdaten/ki-import/`
+
+Die Gesellschaftsübersicht (auch je Portfolio) zeigt einen Status je Gesellschaft aus den Warnungen: kritisch (mindestens eine dringende Warnung), beobachten (nur Hinweise), unauffällig. Sie ist nach Status sortiert, kritisch zuerst; ein Klick auf eine Spalte sortiert wie gewohnt.
 
 Große Listen (Mieter, Einheiten, Gewerbe, Stellplätze, Investoren) zeigen 100 Einträge je Seite mit Seitennavigation; die Sortierung per Spaltenklick gilt dann über alle Seiten (src/lib/seiten.ts).
 
@@ -81,6 +95,8 @@ Rechte stellt der Admin unter „Verwaltung → Benutzer und Rechte“ ein; dort
 | `npm run db:migrate -- --name <name>` | Nach Schemaänderung eine neue Migration erzeugen |
 | `npm run db:deploy` | Migrationen einspielen (Produktion, CI) |
 | `npm run db:seed` | Testdaten neu anlegen (löscht alles; in Produktion gesperrt) |
+| `npm run db:seed:cr` | nur den Demo-Mandanten „CR Demo Immobilien GmbH“ neu anlegen (andere Mandanten bleiben unverändert) |
+| `npm run testdaten:ki-import` | Testdateien unter `testdaten/ki-import/` neu schreiben |
 | `npm run testdaten:csv` | Beispiel-CSVs unter `testdaten/` neu schreiben (nach Änderungen am Generator) |
 | `npm run db:studio` | Datenbank im Browser ansehen |
 

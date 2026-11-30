@@ -40,6 +40,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const sicht = await bereichsSicht(kontext);
   const hausIds = erlaubt(sicht.hausIds, hausFilter);
 
+  const ein = (w: string | string[] | undefined) => (typeof w === "string" ? w : undefined);
   const [haeuser, alleEinheiten, staende, zuordnungen, verwaltungen] = await Promise.all([
     kontext.db.haus.findMany({ where: { id: erlaubt(sicht.hausIds) }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true } }),
     kontext.db.einheit.findMany({
@@ -50,7 +51,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         mietverhaeltnisse: { include: { mieter: { select: { id: true, name: true, istFirma: true } } }, orderBy: { beginn: "desc" } },
       },
     }),
-    ladeStaende(kontext, hausIds),
+    ladeStaende(kontext, hausIds, undefined, { stand: ein(sp.stand), vergleich: ein(sp.vergleich) }),
     ladeZuordnungen(kontext),
     ladeHausverwaltungen(kontext),
   ]);
@@ -58,7 +59,6 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const passtHv = (hausId: string) => passtZuHv(hv, hvJeHaus.get(hausId));
   const einheiten = alleEinheiten.filter((e) => passtHv(e.hausId));
   const hvName = (hausId: string) => hvJeHaus.get(hausId)?.name ?? "\uffff";
-  const ein = (w: string | string[] | undefined) => (typeof w === "string" ? w : undefined);
   const staendeAnsicht = standAnsicht(staende, { stand: ein(sp.stand), vergleich: ein(sp.vergleich), art, filter: passtHv });
 
   const vertraege = einheiten.flatMap((e) =>

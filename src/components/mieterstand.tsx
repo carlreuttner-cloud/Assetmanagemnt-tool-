@@ -2,6 +2,7 @@
  * Stand-Auswahl und farbiger Vergleich zweier Stände der Mieterliste. Wird in der Einheiten-
  * und in der Mieteransicht oben gezeigt.
  */
+import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { MitHerleitung } from "@/components/herleitung";
 import { NutzungsartMarke } from "@/components/nutzungsart";
@@ -81,6 +82,9 @@ const TON: Record<ZusammenfassungEintrag["art"], "besser" | "schlechter" | "neut
   mieterwechsel: "neutral",
   korrektur: "neutral",
 };
+
+/** Ab so vielen Zeilen oder Häusern wird die Tabelle erst auf Wunsch geladen */
+const GROSSE_TABELLE = { zeilen: 300, haeuser: 20 };
 
 export function StandVergleich({
   ansicht,
@@ -286,7 +290,17 @@ export function StandVergleich({
     );
   };
 
-  const sichtbar = ansicht.haeuser.map(haus).filter(Boolean);
+  // Große Bestände: Die Tabelle wird erst auf Wunsch geladen (Link), sonst stünde sie zugeklappt im HTML.
+  const anzahlZeilen = ansicht.haeuser.reduce((n, h) => n + h.zeilen.length, 0);
+  const aufWunsch = !offen && (anzahlZeilen > GROSSE_TABELLE.zeilen || ansicht.haeuser.length > GROSSE_TABELLE.haeuser);
+  const sichtbar = aufWunsch ? [] : ansicht.haeuser.map(haus).filter(Boolean);
+  const tabelleLink = () => {
+    const p = new URLSearchParams();
+    for (const [k, w] of Object.entries(erhalten)) if (w) p.set(k, w);
+    if (ansicht.stichtag) p.set("stand", ansicht.stichtag);
+    p.set("vergleich", ansicht.vergleichStichtag ?? "keiner");
+    return `${pfad}?${p.toString()}`;
+  };
 
   return (
     <Karte titel={tm.titel}>
@@ -345,6 +359,13 @@ export function StandVergleich({
       {ansicht.abweichendeStichtage && <p className="mt-2 text-xs text-slate-500">{tm.abweichend}</p>}
       {ansicht.haeuser.some((h) => h.stand.art === "NUR_LEERSTAND") && <p className="mt-2 text-xs text-amber-700">{tm.nurLeerstandHinweis}</p>}
 
+      {aufWunsch ? (
+        <p className="mt-4 text-sm" data-stand-tabelle>
+          <Link href={tabelleLink()} className="text-sky-700 hover:underline">
+            {fuelle(tm.tabelleLaden, { anzahl: f.zahl(anzahlZeilen, 0), haeuser: ansicht.haeuser.length })}
+          </Link>
+        </p>
+      ) : (
       <details className="mt-4" open={offen} data-stand-tabelle>
         <summary className="cursor-pointer text-sm text-sky-700">{tm.tabelle}</summary>
         <p className="mt-2 text-xs text-slate-500">{tm.legende}</p>
@@ -378,6 +399,7 @@ export function StandVergleich({
           </div>
         )}
       </details>
+      )}
     </Karte>
   );
 }

@@ -81,22 +81,25 @@ export interface HausBestand {
  */
 export async function ladeHausBestand(kontext: Kontext, hausIds: string[], stichtag: IsoDatum): Promise<HausBestand[]> {
   if (hausIds.length === 0) return [];
-  const [haeuser, staende] = await Promise.all([
-    kontext.db.haus.findMany({
-      where: { id: { in: hausIds } },
-      orderBy: { bezeichnung: "asc" },
-      select: {
-        id: true,
-        bezeichnung: true,
-        einheiten: { orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, lage: true, art: true, flaeche: true, erwarteteMiete: true, mietverhaeltnisse: { select: { beginn: true, ende: true } } } },
-      },
-    }),
-    kontext.db.mieterstand.findMany({
-      where: { hausId: { in: hausIds } },
-      orderBy: [{ stichtag: "desc" }, { erstelltAm: "desc" }],
-      select: { stichtag: true, hausId: true, zeilen: { select: { einheitId: true, leer: true } } },
-    }),
-  ]);
+  const haeuser = await kontext.db.haus.findMany({
+    where: { id: { in: hausIds } },
+    orderBy: { bezeichnung: "asc" },
+    select: {
+      id: true,
+      bezeichnung: true,
+      einheiten: { orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, lage: true, art: true, flaeche: true, erwarteteMiete: true, mietverhaeltnisse: { select: { beginn: true, ende: true } } } },
+    },
+  });
+  // Verlauf aus den Ständen nur für die heute leeren Einheiten (große Bestände haben viele monatliche Stände)
+  const leereIds = haeuser.flatMap((h) => h.einheiten.filter((e) => !e.mietverhaeltnisse.some((m) => istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag))).map((e) => e.id));
+  const zeilen = leereIds.length
+    ? await kontext.db.mieterstandZeile.findMany({
+        where: { einheitId: { in: leereIds }, stand: { hausId: { in: hausIds } } },
+        orderBy: [{ stand: { stichtag: "desc" } }, { stand: { erstelltAm: "desc" } }],
+        select: { einheitId: true, leer: true, stand: { select: { stichtag: true } } },
+      })
+    : [];
+  const staende = zeilen.map((z) => ({ stichtag: z.stand.stichtag, zeilen: [{ einheitId: z.einheitId, leer: z.leer }] }));
   // je Einheit: Leer-Kennzeichen je Stichtag (bei mehreren Ständen gleichen Tags der neueste)
   const verlauf = new Map<string, Map<IsoDatum, boolean | null>>();
   for (const s of staende) {

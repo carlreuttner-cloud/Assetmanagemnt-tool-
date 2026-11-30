@@ -69,7 +69,7 @@ export async function EinheitenListe({
         mietverhaeltnisse: { include: { mieter: { select: { name: true } } } },
       },
     }),
-    ladeStaende(kontext, erlaubt(sicht.hausIds, filter.h), filter.g),
+    ladeStaende(kontext, erlaubt(sicht.hausIds, filter.h), filter.g, { stand: einParam(sp.stand), vergleich: einParam(sp.vergleich) }),
     ladeZuordnungen(kontext),
     ladeHausverwaltungen(kontext),
   ]);

@@ -65,5 +65,7 @@ export async function ladePortfolioGruppen(kontext: Kontext, optionen: { bereich
     gesamt: gruppenKennzahlen(haeuser, kredite, referenzwerte, stichtag),
     anzahl: gesellschaften.length,
     gesamtZeilen: gesellschaften.map(zeile),
+    /** Rechengrundlage, z. B. für die Warnungen (Ampel) ohne zweites Laden */
+    grundlage: { haeuser, kredite, referenzwerte, sicht },
   };
 }
