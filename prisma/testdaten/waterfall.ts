@@ -5,6 +5,7 @@
  * Ausschüttungen: jährlich 2 % der Einlagen ab 2022 (nicht bei G4).
  * Bewusste Lücken: G2 ohne Verteilungsregeln, G3 mit einer Einlage ohne Datum,
  * G4 mit einem Gesellschafter ohne Einlagen und ohne Gewinnanteil.
+ * Natürliche Personen: Familie Rheinberg, Martin Elbers und Dr. Clara Linde (an zwei Gesellschaften beteiligt).
  */
 import { aufCent, dezimal, type Decimal } from "../../src/lib/geld";
 import type { TestHaus } from "./portfolio";
@@ -26,11 +27,11 @@ export interface TestWaterfallvertrag {
 }
 
 const VORGABEN: Record<string, { partner: Array<[string, number, number | null]>; vertrag: [number, "EINFACH" | "ZINSESZINS"] | null }> = {
-  G1: { partner: [["Investorengruppe Linde (Testdaten)", 90, 80], ["Lindenhof Verwaltungs GmbH (Testdaten)", 10, 20]], vertrag: [6, "EINFACH"] },
+  G1: { partner: [["Investorengruppe Linde (Testdaten)", 70, 60], ["Dr. Clara Linde (Testdaten)", 20, 20], ["Lindenhof Verwaltungs GmbH (Testdaten)", 10, 20]], vertrag: [6, "EINFACH"] },
   G2: { partner: [["Familie Rheinberg (Testdaten)", 60, 60], ["Rheinblick Holding GmbH (Testdaten)", 40, 40]], vertrag: null },
-  G3: { partner: [["Elbe Pensionsfonds (Testdaten)", 85, 75], ["Elbufer Asset GmbH (Testdaten)", 15, 25]], vertrag: [7, "ZINSESZINS"] },
+  G3: { partner: [["Elbe Pensionsfonds (Testdaten)", 75, 65], ["Martin Elbers (Testdaten)", 10, 10], ["Elbufer Asset GmbH (Testdaten)", 15, 25]], vertrag: [7, "ZINSESZINS"] },
   G4: { partner: [["Isar Family Office (Testdaten)", 70, 70], ["Isartal Projekt GmbH (Testdaten)", 30, null]], vertrag: [5, "EINFACH"] },
-  G5: { partner: [["Main Invest KG (Testdaten)", 95, 80], ["Mainhaus Management GmbH (Testdaten)", 5, 20]], vertrag: [8, "EINFACH"] },
+  G5: { partner: [["Main Invest KG (Testdaten)", 85, 70], ["Dr. Clara Linde (Testdaten)", 10, 10], ["Mainhaus Management GmbH (Testdaten)", 5, 20]], vertrag: [8, "EINFACH"] },
 };
 
 export function baueWaterfall(haeuser: TestHaus[]): { gesellschafter: TestGesellschafter[]; vertraege: TestWaterfallvertrag[] } {

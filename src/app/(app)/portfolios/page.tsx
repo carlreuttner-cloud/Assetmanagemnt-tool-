@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Formular } from "@/components/formular";
 import { Begriff, Kennzahl } from "@/components/herleitung";
+import { GesellschaftenTabelle } from "@/components/gesellschaften-tabelle";
 import { Feld, Felder, Karte, Leer, MieteZelle, Seitenkopf, Tabelle, rechts } from "@/components/ui";
-import { texte } from "@/i18n";
+import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { ladePortfolioGruppen } from "@/lib/daten/gesellschaften";
@@ -115,6 +116,30 @@ export default async function PortfoliosSeite() {
         )}
         {!schreiben && <p className="mt-3 text-xs text-slate-500">{tp.nurSichtbare}</p>}
       </Karte>
+
+      {zeilen.some((g) => g.zeilen.length > 0) && <h2 className="text-lg font-semibold text-slate-900">{tp.gruppiert}</h2>}
+      {zeilen
+        .filter((g) => g.zeilen.length > 0)
+        .map((g) => {
+          const name = g.portfolio?.name ?? tp.ohne;
+          return (
+            <Karte
+              key={g.portfolio?.id ?? "ohne"}
+              titel={
+                g.portfolio ? (
+                  <Link href={`/portfolios/${g.portfolio.id}`} className="hover:underline">
+                    {name}
+                  </Link>
+                ) : (
+                  name
+                )
+              }
+            >
+              {g.portfolio?.beschreibung && <p className="-mt-2 mb-3 text-sm text-slate-500">{g.portfolio.beschreibung}</p>}
+              <GesellschaftenTabelle zeilen={g.zeilen} summe={g.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name })} t={t} f={f} stichtag={stichtag} />
+            </Karte>
+          );
+        })}
 
       {schreiben && (
         <Karte titel={tp.neu} className="max-w-3xl">

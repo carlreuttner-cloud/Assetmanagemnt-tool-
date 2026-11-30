@@ -14,6 +14,8 @@ export type GesellschaftsZeile = {
   haeuser: Array<{ id: string; bezeichnung: string; ort: string | null }>;
   kredite: number;
   k: Kennzahlen;
+  /** Zugeordnetes Portfolio (null = ohne Portfolio) */
+  portfolio?: { id: string; name: string } | null;
 };
 
 /** Gesellschaften mit ihren Häusern und Kennzahlen; optional mit Summenzeile. */
@@ -24,8 +26,11 @@ export function GesellschaftenTabelle({
   t,
   f,
   stichtag,
+  mitPortfolio = false,
 }: {
   zeilen: GesellschaftsZeile[];
+  /** Spalte "Portfolio" zeigen (flache Liste aller Gesellschaften) */
+  mitPortfolio?: boolean;
   summe?: Kennzahlen;
   summeText?: string;
   t: Texte;
@@ -38,6 +43,7 @@ export function GesellschaftenTabelle({
       <thead>
         <tr>
           <th>{t.gesellschaften.name}</th>
+          {mitPortfolio && <th>{t.portfolios.portfolio}</th>}
           <th className={rechts}>{t.kennzahlen.kredite}</th>
           <th className={rechts}>{t.kennzahlen.verkehrswert}</th>
           <th className={rechts}>{t.kennzahlen.restschuld}</th>
@@ -54,7 +60,7 @@ export function GesellschaftenTabelle({
         </tr>
       </thead>
       <tbody>
-        {zeilen.map(({ id, name, rechtsform, haeuser, kredite, k }) => (
+        {zeilen.map(({ id, name, rechtsform, haeuser, kredite, k, portfolio }) => (
           <tr key={id} className="align-top hover:bg-slate-50">
             <td>
               <Link href={`/gesellschaften/${id}`} className="font-medium text-slate-900 hover:underline">
@@ -74,6 +80,17 @@ export function GesellschaftenTabelle({
                 </ul>
               )}
             </td>
+            {mitPortfolio && (
+              <td>
+                {portfolio ? (
+                  <Link href={`/portfolios/${portfolio.id}`} className="hover:underline">
+                    {portfolio.name}
+                  </Link>
+                ) : (
+                  <span className="italic text-slate-500">{t.portfolios.ohne}</span>
+                )}
+              </td>
+            )}
             <td className={rechts}>{kredite}</td>
             <td className={rechts}>
               <Kennzahl art="verkehrswert" k={k} t={t} f={f} stichtag={stichtag} ganz ausrichtung="rechts" />
@@ -105,6 +122,7 @@ export function GesellschaftenTabelle({
                 {summe.haeuser} {t.gesellschaften.haeuser}
               </div>
             </td>
+            {mitPortfolio && <td />}
             <td className={rechts}>{zeilen.reduce((s, z) => s + z.kredite, 0)}</td>
             <td className={rechts}>
               <Kennzahl art="verkehrswert" k={summe} t={t} f={f} stichtag={stichtag} ganz ausrichtung="rechts" />
