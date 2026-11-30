@@ -93,6 +93,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "kiAssistent", pfad: "/ki-fragen", textSchluessel: "kiFragen" },
       { bereich: "kiAssistent", pfad: "/ki-assistent", textSchluessel: "kiAssistent" },
       { bereich: "uebersicht", pfad: "/glossar", textSchluessel: "glossar" },
+      { bereich: "uebersicht", pfad: "/hilfe", textSchluessel: "hilfe" },
     ],
   },
   {

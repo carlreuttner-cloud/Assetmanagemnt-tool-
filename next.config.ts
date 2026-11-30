@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Verrät nicht, womit die App gebaut ist.
   poweredByHeader: false,
+  // Die Funktionsübersicht (Hilfe) liegt außerhalb von src und muss ins Standalone-Paket.
+  outputFileTracingIncludes: { "/api/hilfe/funktionsuebersicht": ["./docs/Funktionsuebersicht.pdf"] },
   // Sicherheits-Kopfzeilen für alle Antworten (CSP, HSTS, kein Einbetten auf fremden Seiten …)
   async headers() {
     return [{ source: "/:path*", headers: sicherheitsKopfzeilen(process.env.NODE_ENV !== "production") }];
