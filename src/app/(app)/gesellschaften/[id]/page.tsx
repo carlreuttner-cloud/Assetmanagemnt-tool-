@@ -192,10 +192,10 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
                       <ZinssatzWert k={daten} referenzwerte={referenzwerte} stichtag={stichtag} t={t} f={f} />
                     </td>
                     <td className={rechts}>
-                      <RestschuldWert nachweis={restschuldNachweis(daten, stichtag)} t={t} f={f} />
+                      <RestschuldWert nachweis={restschuldNachweis(daten, stichtag)} kreditId={daten.id} t={t} f={f} />
                     </td>
                     <td className={rechts}>
-                      <KapitaldienstWert kd={kd} t={t} f={f} />
+                      <KapitaldienstWert kd={kd} kreditId={daten.id} t={t} f={f} />
                     </td>
                     <td>
                       <ZinsbindungMarke zb={zinsbindung(daten, stichtag)} t={t} f={f} />

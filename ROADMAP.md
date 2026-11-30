@@ -102,35 +102,65 @@ Reihenfolge laut Carl: Teil 1 (Layout), Teil 2 (Rechteverwaltung), aus Teil 3 di
 
 ### Teil 1: Layout
 
-- [ ] **Phase 56: Layout-Korrekturen.** Eine gemeinsame Tabellen-Komponente für alle Tabellen: Zahlenspalten (Beträge, %, LTV, DSCR, Flächen) mit Überschrift und Werten rechtsbündig und gleichmäßigen Ziffern, Textspalten linksbündig, Info-Symbole mit fester Breite, sinnvolle Spaltenbreiten. Nie überlappender Text: Umbruch oder Kürzung mit „…“ und vollem Text im Tooltip (z. B. Kategorie in der Warnungsliste). Kennzahl-Kacheln im Raster, das sich der Fensterbreite anpasst, Unterzeilen brechen um, kein waagerechtes Scrollen der Seite. Kreisdiagramme als Ring über die gesamte Fläche: vermietet in neutraler Farbe, Leerstand nach Wohnen, Gewerbe und Stellplatz in eigenen Farben, Leerstandsquote in der Mitte, Legende mit Prozent und Fläche, Tooltip; bei 0 % ein voller Ring „vermietet“ mit Hinweis „kein Leerstand“. Mini-Ringe in den Tabellen mit echtem Anteil. Farben aus der zentralen Palette (`src/lib/farben.ts`), gedeckt, für Farbenschwache unterscheidbar, mit ausreichendem Kontrast. Prüfung aller Seiten bei 1280, 1440 und 1920 px.
+- [x] **Phase 56: Layout-Korrekturen.** Eine gemeinsame Tabellen-Komponente für alle Tabellen: Zahlenspalten (Beträge, %, LTV, DSCR, Flächen) mit Überschrift und Werten rechtsbündig und gleichmäßigen Ziffern, Textspalten linksbündig, Info-Symbole mit fester Breite, sinnvolle Spaltenbreiten. Nie überlappender Text: Umbruch oder Kürzung mit „…“ und vollem Text im Tooltip (z. B. Kategorie in der Warnungsliste). Kennzahl-Kacheln im Raster, das sich der Fensterbreite anpasst, Unterzeilen brechen um, kein waagerechtes Scrollen der Seite. Kreisdiagramme als Ring über die gesamte Fläche: vermietet in neutraler Farbe, Leerstand nach Wohnen, Gewerbe und Stellplatz in eigenen Farben, Leerstandsquote in der Mitte, Legende mit Prozent und Fläche, Tooltip; bei 0 % ein voller Ring „vermietet“ mit Hinweis „kein Leerstand“. Mini-Ringe in den Tabellen mit echtem Anteil. Farben aus der zentralen Palette (`src/lib/farben.ts`), gedeckt, für Farbenschwache unterscheidbar, mit ausreichendem Kontrast. Prüfung aller Seiten bei 1280, 1440 und 1920 px.
 
 ### Teil 2: Rechteverwaltung (wer sieht was)
 
-- [ ] **Phase 57: Gruppen und Rechte.** Benutzergruppen (z. B. „Investoren Lindenhof“, „Bank“, „Hausverwaltung X“), ein Benutzer in mehreren Gruppen; Rechte je Gruppe, Einzelfreigaben oder -sperren je Benutzer überschreiben die Gruppe. Vorlagen Investor, Bank, Hausverwaltung, Mitarbeiter, Admin, danach frei anpassbar. Einschränkbar: Daten-Umfang (Portfolios, Gesellschaften, Häuser; neue Häuser einer freigegebenen Gesellschaft kommen automatisch mit), jeder Reiter und jede Gruppe der Seitenleiste, Schalter „Hausverwaltungsdetails“ (Einheiten, Mieter, Mieternamen, Rückstände aus, Summen und Kennzahlen bleiben), sichtbare Dokumenttypen, Lesen oder Bearbeiten je Bereich. Admin-Ansicht als Tabelle (Zeilen Gruppen bzw. Benutzer, Spalten Bereiche) mit Schaltern, Knopf „Ansicht als …“, jede Rechteänderung im Änderungsprotokoll. Prüfung immer auf dem Server, auch in Suche, Exporten (Excel/PDF), Berichten, Dokumentensuche, Benachrichtigungen und KI-Assistent (die KI bekommt nur, was der Benutzer sehen darf), mit Tests. Bestehende Rollen werden überführt, Testdaten um Gruppen ergänzt (Investorengruppe nur mit Kennzahlen und Krediten, Einzelbenutzer mit Sonderfreigabe).
+- [x] **Phase 57: Gruppen und Rechte.** Benutzergruppen (z. B. „Investoren Lindenhof“, „Bank“, „Hausverwaltung X“), ein Benutzer in mehreren Gruppen; Rechte je Gruppe, Einzelfreigaben oder -sperren je Benutzer überschreiben die Gruppe. Vorlagen Investor, Bank, Hausverwaltung, Mitarbeiter, Admin, danach frei anpassbar. Einschränkbar: Daten-Umfang (Portfolios, Gesellschaften, Häuser; neue Häuser einer freigegebenen Gesellschaft kommen automatisch mit), jeder Reiter und jede Gruppe der Seitenleiste, Schalter „Hausverwaltungsdetails“ (Einheiten, Mieter, Mieternamen, Rückstände aus, Summen und Kennzahlen bleiben), sichtbare Dokumenttypen, Lesen oder Bearbeiten je Bereich. Admin-Ansicht als Tabelle (Zeilen Gruppen bzw. Benutzer, Spalten Bereiche) mit Schaltern, Knopf „Ansicht als …“, jede Rechteänderung im Änderungsprotokoll. Prüfung immer auf dem Server, auch in Suche, Exporten (Excel/PDF), Berichten, Dokumentensuche, Benachrichtigungen und KI-Assistent (die KI bekommt nur, was der Benutzer sehen darf), mit Tests. Bestehende Rollen werden überführt, Testdaten um Gruppen ergänzt (Investorengruppe nur mit Kennzahlen und Krediten, Einzelbenutzer mit Sonderfreigabe).
 
 ### Teil 3: Weitere Funktionen (Wettbewerbsvergleich)
 
 Zuerst:
 
-- [ ] **Phase 58 (3.7): Vertragsauslese per KI.** Mietverträge (Laufzeit, Indexierung, Staffel, Optionen, Kündigungsfristen) und Kreditverträge (Covenants, Marge, Sondertilgung, Sicherheiten) auslesen, als Vorschlag mit Fundstelle und Bestätigung; übernommene Werte mit Quelle.
-- [ ] **Phase 59 (3.8): Indexmieten.** Verbraucherpreisindex automatisch abrufen (Statistisches Bundesamt) mit Stand und Quelle; fällige Indexanpassungen je Mietverhältnis mit Betrag (im Code gerechnet) anzeigen und in den Fristenkalender übernehmen.
-- [ ] **Phase 60 (3.10): Kreditkontoauszüge automatisch abrufen.** Prüfung, was technisch und rechtlich möglich ist (FinTS/HBCI mit Produktregistrierung, PSD2-Kontoinformationsdienst nur mit BaFin-Erlaubnis oder über einen lizenzierten Anbieter, ob Darlehenskonten überhaupt angeboten werden); Ergebnis als Entscheidungsvorlage, danach Umsetzung des empfohlenen Wegs, abgerufene Salden als belegte Salden mit Quelle.
+- [x] **Phase 58 (3.7): Vertragsauslese per KI.** Mietverträge (Laufzeit, Indexierung, Staffel, Optionen, Kündigungsfristen) und Kreditverträge (Covenants, Marge, Sondertilgung, Sicherheiten) auslesen, als Vorschlag mit Fundstelle und Bestätigung; übernommene Werte mit Quelle.
+- [x] **Phase 59 (3.8): Indexmieten.** Verbraucherpreisindex automatisch abrufen (Statistisches Bundesamt) mit Stand und Quelle; fällige Indexanpassungen je Mietverhältnis mit Betrag (im Code gerechnet) anzeigen und in den Fristenkalender übernehmen.
+- [x] **Phase 60 (3.10): Kreditkontoauszüge automatisch abrufen.** Prüfung, was technisch und rechtlich möglich ist (FinTS/HBCI mit Produktregistrierung, PSD2-Kontoinformationsdienst nur mit BaFin-Erlaubnis oder über einen lizenzierten Anbieter, ob Darlehenskonten überhaupt angeboten werden); Ergebnis als Entscheidungsvorlage, danach Umsetzung des empfohlenen Wegs, abgerufene Salden als belegte Salden mit Quelle.
 
 Danach:
 
-- [ ] **Phase 61 (3.5): Gebühren und NAV.** Asset-Management-Fee und Promote automatisch je Gesellschaft nach hinterlegten Regeln, dazu NAV je Anteil mit Herleitung und Stichtag.
-- [ ] **Phase 62 (3.3): Schnittstellen.** DATEV-Import für GuV und Bilanz, Import aus gängigen Hausverwaltungsprogrammen, offene API mit Schlüsseln je Mandant und denselben Rechten wie in der App.
+- [x] **Phase 61 (3.5): Gebühren und NAV.** Asset-Management-Fee und Promote automatisch je Gesellschaft nach hinterlegten Regeln, dazu NAV je Anteil mit Herleitung und Stichtag.
+- [x] **Phase 62 (3.3): Schnittstellen.** DATEV-Import für GuV und Bilanz, Import aus gängigen Hausverwaltungsprogrammen, offene API mit Schlüsseln je Mandant und denselben Rechten wie in der App.
 
 Rest:
 
-- [ ] **Phase 63 (3.1): DCF-Bewertung je Haus.** Eigene Bewertung neben dem Gutachten, mit nachvollziehbaren Annahmen (Mietentwicklung, Kosten, Diskontierungs- und Exit-Zins) und Herleitung.
-- [ ] **Phase 64 (3.2): Budgetierung.** Budget je Haus und Gesellschaft als Basis für den Plan/Ist-Vergleich.
-- [ ] **Phase 65 (3.4): Marktvergleich.** Eigene Miete, Rendite und Zinsen gegen Marktwerte, jeweils mit Quelle und Stichtag des Marktwerts.
-- [ ] **Phase 66 (3.6): Investoren-CRM.** Beteiligungen, Ansprechpartner und Berichtsempfänger je Investor.
-- [ ] **Phase 67 (3.9): Transaktionsdatenraum.** Unterlagen für Käufer oder Bank freigeben, Fragen beantwortet die KI mit Fundstelle, alles im Protokoll.
-- [ ] **Phase 68 (3.11): SSO und GoBD vorbereiten.** Anmeldung über das Firmenkonto (z. B. Microsoft, Google) und revisionssichere Archivierung vorbereiten.
-- [ ] **Phase 69 (3.12): Branding je Mandant.** Logo und Farben auf Berichten und im Investorenportal.
-- [ ] **Phase 70 (3.13): Aufgaben.** Aus Fristen und Warnungen Aufgaben erzeugen, Personen zuweisen, abhaken.
+- [x] **Phase 63 (3.1): DCF-Bewertung je Haus.** Eigene Bewertung neben dem Gutachten, mit nachvollziehbaren Annahmen (Mietentwicklung, Kosten, Diskontierungs- und Exit-Zins) und Herleitung.
+- [x] **Phase 64 (3.2): Budgetierung.** Budget je Haus und Gesellschaft als Basis für den Plan/Ist-Vergleich.
+- [x] **Phase 65 (3.4): Marktvergleich.** Eigene Miete, Rendite und Zinsen gegen Marktwerte, jeweils mit Quelle und Stichtag des Marktwerts.
+- [x] **Phase 66 (3.6): Investoren-CRM.** Beteiligungen, Ansprechpartner und Berichtsempfänger je Investor.
+- [x] **Phase 67 (3.9): Transaktionsdatenraum.** Unterlagen für Käufer oder Bank freigeben, Fragen beantwortet die KI mit Fundstelle, alles im Protokoll.
+- [x] **Phase 68 (3.11): SSO und GoBD vorbereiten.** Anmeldung über das Firmenkonto (z. B. Microsoft, Google) und revisionssichere Archivierung vorbereiten.
+- [x] **Phase 69 (3.12): Branding je Mandant.** Logo und Farben auf Berichten und im Investorenportal.
+- [x] **Phase 70 (3.13): Aufgaben.** Aus Fristen und Warnungen Aufgaben erzeugen, Personen zuweisen, abhaken.
+
+## Erweiterungen (ab 30.11. abends)
+
+Arbeitsweise wie bisher: je Phase ein eigener Branch mit Pull Request auf Basis von `main`, Lint, Typprüfung, Tests und Build einmal vollständig vor jedem Push. Regeln wie immer: jede Zahl mit Quelle und Stichtag, fehlende Werte bleiben unbekannt, die KI macht nur Vorschläge mit Bestätigung, gerechnet wird im Code, Rechte serverseitig, nichts wird automatisch an Investoren oder Dritte verschickt.
+
+Reihenfolge laut Carl: Teil 3, Teil 1, Teil 2, Teil 4 zuletzt (Abschluss vor echten Daten).
+
+### Teil 3: Hilfe bei unbekannten Zahlen
+
+- [ ] **Phase 71: „So bekommst du diese Zahl“.** Zentrale Tabelle je Feld: bestes Quelldokument (z. B. Verkehrswert → Gutachten, Zinsbindung → Kreditvertrag, Restschuld → Kontoauszug oder Saldenbestätigung, Fläche → Mieterliste, Wohnflächenberechnung oder Grundriss, Bodenwert → Gutachten oder Bodenrichtwert) und wer es meist hat (Bank, Hausverwaltung, Gutachter, Steuerberater, Notar). Überall, wo „unbekannt“ steht, ein Hinweis mit diesen Angaben, Knopf „Dokument hochladen“ an dieser Stelle (KI liest die Zahl aus, Vorschlag mit Bestätigung) und Knopf „Selbst eingeben“ (Quelle „Eingabe am … durch …“), beides nur mit Bearbeiten-Recht.
+- [ ] **Phase 72: Übersicht „Fehlende Daten“.** Je Gesellschaft und Haus alle fehlenden Ausgangswerte, sortiert nach Wichtigkeit (was die meisten Kennzahlen blockiert, zuerst), mit derselben Hilfe.
+
+### Teil 1: Berichte auf Knopfdruck
+
+Alle Berichte: einheitliches Layout mit Mandanten-Branding (falls keine eigene Vorlage hinterlegt ist), Inhaltsverzeichnis, Quellen- und Stichtagsangaben, Kennzeichnung fehlender Werte, Freigabe nach 4-Augen-Prinzip vor dem Export, Archiv aller erstellten Berichte mit Ersteller und Datum. Versand nur von Hand.
+
+- [ ] **Phase 73: Berichtsrahmen und Bankbericht.** Gemeinsamer Rahmen (eingefrorener Stand je Stichtag, Archiv, 4-Augen-Freigabe, PDF und Excel mit Inhaltsverzeichnis). Bankbericht je Kredit bzw. Gesellschaft: Objektdaten, Rent Roll, Leerstand, Jahresnettokaltmiete Ist/Soll, Restschuld, Zins und Tilgung, LTV, DSCR, ICR, Debt Yield, Covenant-Nachweis mit Headroom, Zinsbindung, Sicherheiten, Bewertung mit Gutachtenhistorie, Liquidität; Stichtag frei wählbar.
+- [ ] **Phase 74: Prüfungsunterlagen für Wirtschaftsprüfer.** Je Gesellschaft und Geschäftsjahr: Darlehensspiegel (Anfangsbestand, Auszahlungen, Tilgungen, Sondertilgungen, Zinsen, Endbestand je Kredit, abgestimmt mit Bankbuchungen und Saldenbestätigungen), Mieten- und Forderungsübersicht (Soll, Ist, Rückstände, Kautionen), Anlagen- und Investitionsübersicht, Kapitalkonten, Zinssicherungen, Abstimmungsliste (eigene Zahl gegen Dokument) und Liste fehlender Belege; jede Zahl mit Verweis auf das Quelldokument, PDF und Excel, optional ZIP mit allen Belegen.
+- [ ] **Phase 75: Jahresabschluss-Vorbereitung.** Entwurf von GuV- und Bilanzpositionen aus den vorhandenen Daten, Vorjahresvergleich, Kennzahlen, KI-Textentwurf für Lagebericht bzw. Investorenbrief (Entwurf zur Prüfung). Deutlich gekennzeichnet als „Entwurf / Vorbereitung für Steuerberater bzw. Wirtschaftsprüfer“; Export als Excel in DATEV-tauglicher Struktur (Kontenrahmen-Zuordnung geprüft).
+- [ ] **Phase 76: Eigene Berichtsvorlagen.** Vorlage hochladen (PDF, Word, Excel) für alle Berichtsarten (Jahresabschluss, Bankbericht, Prüfungsunterlagen, Investorenbericht); die KI erkennt Gliederung, Positionen, Tabellen, Kennzahlen, Textbausteine und Layout und schlägt je Position eine Zuordnung zu unseren Daten vor (Bestätigen oder Korrigieren, „keine Daten vorhanden“ statt Erfinden). Zahlen immer aus Datenbank bzw. Berechnung; Vorlagenzahlen optional als „laut Vorjahresbericht“ mit Abgleich. Textbausteine als Stilvorlage für KI-Entwürfe. Ausgabe im Format der Vorlage plus PDF, Vorschau mit markierten Prüfstellen. Vorlagen je Mandant, optional je Gesellschaft oder Berichtsart, mit Versionen. Fiktive Beispielvorlagen (Jahresabschluss, Bankbericht) in `testdaten/vorlagen/`.
+
+### Teil 2: Marktfenster je Stadt
+
+- [ ] **Phase 77: Ansicht „Märkte“.** Alle Städte (und wo sinnvoll Stadtteile) mit Häusern, Karte, Anzahl Häuser, Fläche, Wert und Miete je m² im eigenen Bestand; daneben die gespeicherten Marktwerte mit Spanne, Quelle und Stichtag: eigene Miete je m² gegen Markt, Mietsteigerungspotenzial je Haus, eigener Wert gegen Marktfaktor. Marktdaten überschreiben nie eigene Daten.
+- [ ] **Phase 78: Marktdaten per KI-Recherche.** Je Stadt Knopf „Marktdaten aktualisieren“ (nur auf Knopfdruck, Anzeige „zuletzt aktualisiert“): die KI recherchiert öffentlich zugängliche, seriöse Quellen (Mietspiegel, Gutachterausschüsse/BORIS, veröffentlichte Maklerberichte, Statistikämter), keine Portale, deren Nutzungsbedingungen das verbieten. Jeder Wert mit Quelle, Link, Abrufdatum und Spanne als Vorschlag mit Bestätigung, gespeichert als Historie. Liste bezahlter bzw. lizenzierter Datenquellen mit Kosten als Entscheidungsvorlage.
+
+### Teil 4: Produktionsreife mit Sicherheitsnachweis (zuletzt, vor echten Daten)
+
+- [ ] **Phase 79: Produktionsreife.** Die Punkte der Phase „Produktionsreife“ unten umsetzen (HTTPS, Backups, Login-Sperre, Dateispeicher, Geheimnisse, Server-Härtung, E-Mail-Empfang vorbereiten, AVV mit Anthropic vorbereiten).
+- [ ] **Phase 80: Sicherheitsnachweis.** Selbstprüfung nach OWASP ASVS bzw. Top 10 (je Punkt erfüllt / nicht erfüllt / nicht relevant mit Begründung); automatische Prüfungen (npm audit, Geheimnisse in Code und Git-Historie, Sicherheits-Header, Tests zur Rechte- und Mandantentrennung: fremder Mandant, gesperrte Rolle, Suche, Export, KI); Backup und Wiederherstellung einmal durchgespielt und dokumentiert; Datenschutz (TOM, Verzeichnis der Verarbeitungstätigkeiten als Entwurf, Dienstleister mit AVV-Bedarf, Lösch- und Aufbewahrungsregeln). Ergebnis als Dokument „Sicherheitsnachweis“ (PDF und in `docs/`) mit offenen Punkten; deutlich als Selbstprüfung gekennzeichnet, vor dem Verkauf an Kunden wird ein externer Penetrationstest empfohlen.
 
 ## Phase „Produktionsreife“: Pflicht, bevor echte Daten verwendet werden
 

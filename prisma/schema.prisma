@@ -138,6 +138,7 @@ model Mandant {
   briefserien               Briefserie[]
   wertquellen               Wertquelle[]
   ueberschreibungen         Ueberschreibung[]
+  zahlauslesen              Zahlauslese[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -300,7 +301,7 @@ model Gesellschaft {
   planjahre          Planjahr[]
   datenfreigaben     Datenfreigabe[]
   gebuehrenregeln    Gebuehrenregel[]
-  aufgaben          Aufgabe[]
+  aufgaben           Aufgabe[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -348,7 +349,8 @@ model Haus {
   mieterstaende      Mieterstand[]
   verwaltungen       HausverwaltungZuordnung[]
   datenfreigaben     Datenfreigabe[]
-  aufgaben          Aufgabe[]
+  aufgaben           Aufgabe[]
+  zahlauslesen       Zahlauslese[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -438,9 +440,9 @@ model Gutachten {
   angelegtAm  DateTime @default(now())
   geaendertAm DateTime @updatedAt
 
-  mandant             Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  haus                Haus          @relation(fields: [hausId], references: [id], onDelete: Cascade)
-  verkehrswertEintrag Verkehrswert? @relation(fields: [verkehrswertId], references: [id], onDelete: SetNull)
+  mandant             Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus                Haus              @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  verkehrswertEintrag Verkehrswert?     @relation(fields: [verkehrswertId], references: [id], onDelete: SetNull)
   vertragsauslesen    Vertragsauslese[]
   vertragsangaben     Vertragsangabe[]
 
@@ -504,6 +506,7 @@ model Einheit {
   massnahmen        Massnahme[]
   dokumente         Dokument[]
   standZeilen       MieterstandZeile[]
+  zahlauslesen      Zahlauslese[]
 
   @@index([mandantId])
   @@index([hausId])
@@ -688,6 +691,7 @@ model Kredit {
   covenantNachweise CovenantNachweis[]
   vertragsauslesen  Vertragsauslese[]
   vertragsangaben   Vertragsangabe[]
+  zahlauslesen      Zahlauslese[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -1042,6 +1046,7 @@ model Dokument {
   eingang      Eingang?
   bankangebote Bankangebot[]
   sicherheiten Sicherheit[]
+  zahlauslesen Zahlauslese[]
 
   @@index([mandantId])
   @@index([mandantId, bestaetigt])
@@ -1127,6 +1132,9 @@ model Wertquelle {
   benutzerId   String?
   benutzerName String
   zeitpunkt    DateTime @default(now())
+  /// Wert aus einem Dokument übernommen (statt eingetippt): z. B. "Saldenbestätigung 2025 – Kredit X, Seite 2"
+  quelleText   String?
+  dokumentId   String?
 
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
 
@@ -2960,4 +2968,37 @@ model Aufgabe {
 
   @@index([mandantId, status])
   @@index([mandantId, schluessel])
+}
+
+/// Einzelwert aus einem Dokument auslesen („So bekommst du diese Zahl“ → „Dokument hochladen“).
+/// Die KI liest genau einen Wert mit Fundstelle ab (src/lib/zahlauslese.ts); übernommen wird nur
+/// nach Bestätigung, dann an der Quelle (Feld, Verkehrswert oder belegter Saldo).
+model Zahlauslese {
+  id             String          @id @default(cuid())
+  mandantId      String
+  dokumentId     String
+  /// Schlüssel aus DATENHILFE (src/lib/datenhilfe.ts), z. B. "verkehrswert"
+  feld           String
+  hausId         String?
+  kreditId       String?
+  einheitId      String?
+  benutzerId     String?
+  modell         String
+  status         KiAnalyseStatus
+  ergebnis       Json?
+  fehler         String?
+  tokensEingabe  Int?
+  tokensAusgabe  Int?
+  uebernommenAm  DateTime?
+  uebernommenVon String?
+  erstelltAm     DateTime        @default(now())
+
+  mandant  Mandant  @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  dokument Dokument @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+  haus     Haus?    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  kredit   Kredit?  @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  einheit  Einheit? @relation(fields: [einheitId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, feld])
+  @@index([dokumentId])
 }

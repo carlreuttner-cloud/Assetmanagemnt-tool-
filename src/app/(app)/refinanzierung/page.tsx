@@ -132,7 +132,7 @@ export default async function RefinanzierungSeite() {
                     <td>
                       <Marke ton={PHASE_TON[x.phase]}>{tr.phasen[x.phase]}</Marke>
                     </td>
-                    <td className={rechts}>{<RestschuldWert nachweis={x.nachweis} t={t} f={f} ganz />}</td>
+                    <td className={rechts}>{<RestschuldWert nachweis={x.nachweis} kreditId={x.kreditId} t={t} f={f} ganz />}</td>
                     <td className={rechts}>{<ZinssatzWert k={daten.get(x.kreditId)!} referenzwerte={grundlage.referenzwerte} stichtag={stichtag} t={t} f={f} />}</td>
                     {checkliste && (
                       <td className="text-sm">

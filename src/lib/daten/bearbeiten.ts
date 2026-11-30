@@ -4,7 +4,7 @@ import { darf } from "@/lib/auth/rechte";
 import type { BearbeitbareTabelle, UeberschreibBezug } from "@/lib/bearbeiten";
 import { dezimal, type Decimal } from "@/lib/geld";
 
-export type WertquelleEintrag = { alterWert: string | null; neuerWert: string | null; benutzerName: string; zeitpunkt: Date };
+export type WertquelleEintrag = { alterWert: string | null; neuerWert: string | null; benutzerName: string; zeitpunkt: Date; quelleText?: string | null };
 /** Schlüssel `${datensatzId}:${feld}` → Einträge, jüngster zuerst */
 export type Wertquellen = Map<string, WertquelleEintrag[]>;
 
@@ -15,7 +15,7 @@ export async function ladeWertquellen(kontext: Kontext, tabelle: BearbeitbareTab
   const liste = await kontext.db.wertquelle.findMany({
     where: { tabelle, datensatzId: { in: ids } },
     orderBy: { zeitpunkt: "desc" },
-    select: { datensatzId: true, feld: true, alterWert: true, neuerWert: true, benutzerName: true, zeitpunkt: true },
+    select: { datensatzId: true, feld: true, alterWert: true, neuerWert: true, benutzerName: true, zeitpunkt: true, quelleText: true },
   });
   for (const w of liste) {
     const k = `${w.datensatzId}:${w.feld}`;

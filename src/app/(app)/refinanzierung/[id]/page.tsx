@@ -51,7 +51,7 @@ export default async function RefinanzierungFall({ params }: PageProps<"/refinan
             [tr.spalten.ereignis, ereignis ? tr.ereignisse[ereignis.art] : "–"],
             [tr.spalten.datum, ereignis ? f.datum(ereignis.datum) : "–"],
             [tr.spalten.phase, p ? <Marke ton={p === "vorbereiten" ? "warnung" : p === "spaeter" ? "neutral" : "schlecht"}>{tr.phasen[p]}</Marke> : "–"],
-            [tr.spalten.restschuld, <RestschuldWert key="r" nachweis={restschuldNachweis(daten, stichtag)} t={t} f={f} ausrichtung="links" ganz />],
+            [tr.spalten.restschuld, <RestschuldWert key="r" nachweis={restschuldNachweis(daten, stichtag)} kreditId={daten.id} t={t} f={f} ausrichtung="links" ganz />],
             [tr.spalten.zinssatz, <ZinssatzWert key="z" k={daten} referenzwerte={grundlage.referenzwerte} stichtag={stichtag} t={t} f={f} ausrichtung="links" />],
           ]}
         />

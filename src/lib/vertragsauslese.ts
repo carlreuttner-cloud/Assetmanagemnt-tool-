@@ -213,7 +213,7 @@ export function wertImZitat(typ: FeldTyp, wert: string, zitat: string): boolean 
 }
 
 /** Prüft und vereinheitlicht einen Wert; null = Format oder Bereich falsch. */
-function pruefeWert(typ: FeldTyp, roh: string, min?: number, max?: number): { wert: string } | { grund: VerwurfGrund } {
+export function pruefeWert(typ: FeldTyp, roh: string, min?: number, max?: number): { wert: string } | { grund: VerwurfGrund } {
   const w = roh.trim();
   if (w === "") return { grund: "leer" };
   if (typ === "text") return w.length <= MAX_TEXTWERT ? { wert: w } : { grund: "format" };
