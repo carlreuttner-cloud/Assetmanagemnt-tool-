@@ -15,6 +15,7 @@ import type { HilfeFeld } from "./datenhilfe";
 import { ANWEISUNG_BERICHTSTEXT, BERICHTSTEXT_SCHEMA, berichtstextNachricht, pruefeBerichtstext, type GeprueftesTextErgebnis, type TextArt } from "./berichtstext";
 import type { BerichtInhalt } from "./bericht";
 import { ANALYSE_SCHEMA, ANWEISUNG_VORLAGE, analyseNachricht, pruefeAnalyse, type Datenpunkt, type VorlagenFormat } from "./vorlagen";
+import { ANWEISUNG_AUSWERTUNG, ANWEISUNG_RECHERCHE, GESPERRTE_DOMAINS, RECHERCHE_SCHEMA, auswertungNachricht, pruefeRecherche, rechercheNachricht, type GepruefteRecherche } from "./marktrecherche";
 import { VORSCHLAG_SCHEMA, pruefeVorschlag, vorschlagPaketAlsText, type GepruefterVorschlag, type VorschlagPaket } from "./ki-vorschlag";
 
 /** Modell für die Analyse; über KI_MODELL änderbar. */
@@ -447,4 +448,61 @@ export async function fuehreBerichtstextDurch(art: TextArt, inhalt: BerichtInhal
 export async function fuehreVorlagenAnalyseDurch(format: VorlagenFormat, zeilen: string[], katalog: Datenpunkt[], t: Texte) {
   const { json, ...rest } = await frageClaude(ANWEISUNG_VORLAGE, analyseNachricht(format, zeilen, katalog), ANALYSE_SCHEMA, t, "medium");
   return { ergebnis: geprueft(() => pruefeAnalyse(json, zeilen, katalog), t), ...rest };
+}
+
+/** Höchstzahl der Suchanfragen je Recherche und der Fortsetzungen einer pausierten Antwort. */
+const MAX_SUCHEN = 10;
+const MAX_FORTSETZUNGEN = 4;
+
+/**
+ * Internetrecherche zu Marktdaten einer Stadt, nur auf Knopfdruck. Schritt 1: Suche mit dem
+ * Websuche-Werkzeug (gesperrte Portale ausgeschlossen; es werden keine Seiten ausgelesen, nur
+ * Suchergebnisse). Schritt 2: Übertragung des Suchberichts in das feste Format. Der Code lässt nur
+ * Werte zu, deren Link in den Suchergebnissen vorkam und deren Zahl wörtlich im Zitat steht. An die
+ * KI gehen nur der Name der Stadt und die Stadtteile, keine Daten des Mandanten.
+ */
+export async function fuehreMarktrechercheDurch(ort: string, stadtteile: string[], heute: IsoDatum, t: Texte): Promise<{ ergebnis: GepruefteRecherche; modell: string; suchen: number }> {
+  const tk = t.ki;
+  const client = new Anthropic();
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [{ role: "user", content: rechercheNachricht(ort, stadtteile, heute) }];
+  const links = new Set<string>();
+  let bericht = "";
+  let suchen = 0;
+  try {
+    for (let runde = 0; runde <= MAX_FORTSETZUNGEN; runde++) {
+      const stream = client.beta.messages.stream({
+        model: KI_MODELL,
+        max_tokens: 32000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        thinking: { type: "adaptive" },
+        output_config: { effort: "medium" },
+        system: [{ type: "text", text: ANWEISUNG_RECHERCHE, cache_control: { type: "ephemeral" } }],
+        // Nur direkte Aufrufe, damit jedes Suchergebnis als Block in der Antwort steht (Grundlage der Link-Prüfung).
+        tools: [{ type: "web_search_20260209", name: "web_search", max_uses: MAX_SUCHEN, blocked_domains: [...GESPERRTE_DOMAINS], allowed_callers: ["direct"], user_location: { type: "approximate", country: "DE", city: ort } }],
+        messages,
+      });
+      const antwort = await stream.finalMessage();
+      if (antwort.stop_reason === "refusal") throw new KiFehler(tk.fehlerAbgelehnt);
+      if (antwort.stop_reason === "max_tokens") throw new KiFehler(tk.fehlerAbgeschnitten);
+      for (const b of antwort.content) {
+        if (b.type === "server_tool_use" && b.name === "web_search") suchen++;
+        if (b.type === "web_search_tool_result" && Array.isArray(b.content)) for (const r of b.content) links.add(r.url);
+        if (b.type === "text") {
+          bericht += b.text;
+          for (const c of b.citations ?? []) if (c.type === "web_search_result_location") links.add(c.url);
+        }
+      }
+      if (antwort.stop_reason !== "pause_turn") break;
+      // Pausierte Antwort unverändert zurückgeben; der Server setzt die Suche fort.
+      messages.push({ role: "assistant", content: antwort.content as Anthropic.Beta.Messages.BetaContentBlockParam[] });
+      if (runde === MAX_FORTSETZUNGEN) throw new KiFehler(tk.fehlerAbgeschnitten);
+    }
+  } catch (e) {
+    if (e instanceof Anthropic.APIError) throw new KiFehler(fuelle(tk.fehlerVerbindung, { status: e.status ?? "–" }));
+    throw e;
+  }
+  const erlaubt = [...links];
+  const { json, modell } = await frageClaude(ANWEISUNG_AUSWERTUNG, auswertungNachricht(ort, bericht, erlaubt), RECHERCHE_SCHEMA, t, "low");
+  return { ergebnis: geprueft(() => pruefeRecherche(json, erlaubt, heute), t), modell, suchen };
 }

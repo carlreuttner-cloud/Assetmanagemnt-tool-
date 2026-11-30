@@ -12,7 +12,11 @@ import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { maerkte, type MarktGruppe } from "@/lib/maerkte";
 import { type Marktdatum, type Treffer } from "@/lib/marktvergleich";
+import { kiModus } from "@/lib/ki-claude";
+import type { Vorschlag } from "@/lib/marktrecherche";
+import { gleicherOrt } from "@/lib/daten/maerkte";
 import { marktdatumAnlegen } from "../marktvergleich/aktionen";
+import { rechercheStarten } from "./aktionen";
 
 const MARKT_ARTEN_STADT = ["MIETE_WOHNEN", "MIETE_GEWERBE", "KAUFPREISFAKTOR", "RENDITE"] as const;
 
@@ -25,11 +29,16 @@ export default async function MaerkteSeite() {
   const f = formatierer(kontext.mandant);
   const stichtag = heute();
   const { haeuser } = await ladeRechengrundlage(kontext, { bereich: true });
-  const [stamm, roh] = await Promise.all([
+  const tr = t.marktrecherche;
+  const [stamm, roh, recherchen] = await Promise.all([
     kontext.db.haus.findMany({ where: { id: { in: haeuser.map((h) => h.id) } }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, ort: true, stadtteil: true, breitengrad: true, laengengrad: true } }),
     // Marktwerte für Orte und allgemeine; hausbezogene Werte zeigt der Marktvergleich
     kontext.db.marktdatum.findMany({ where: { hausId: null }, orderBy: [{ stichtag: "desc" }] }),
+    kontext.db.marktrecherche.findMany({ orderBy: { erstelltAm: "desc" }, select: { id: true, ort: true, status: true, erstelltAm: true, gestartetVon: true, vorschlaege: true } }),
   ]);
+  const modus = kiModus();
+  const letzte = (ort: string | null) => recherchen.find((r) => gleicherOrt(r.ort, ort)) ?? null;
+  const offene = (ort: string | null) => recherchen.find((r) => r.status === "OFFEN" && gleicherOrt(r.ort, ort)) ?? null;
   const daten: Marktdatum[] = roh.map((d) => ({
     id: d.id,
     art: d.art,
@@ -57,7 +66,11 @@ export default async function MaerkteSeite() {
   const stadtteile = staedte.flatMap((s) => s.stadtteile.map((x) => ({ stadt: s.name ?? tm.ortUnbekannt, ...x })));
   const fmtM2 = (w: Decimal) => `${f.betrag(w)}/m²`;
   const ortswerte = (ort: string | null) => daten.filter((d) => d.ort && ort && d.ort.trim().toLocaleLowerCase("de-DE") === ort.trim().toLocaleLowerCase("de-DE"));
-  const aktualisiert = (ort: string | null) => ortswerte(ort).map((d) => d.abgerufenAm ?? d.stichtag).sort().at(-1) ?? null;
+  // „Zuletzt aktualisiert“: Tag der letzten Recherche, sonst jüngstes Abrufdatum eines erfassten Werts.
+  const aktualisiert = (ort: string | null) => {
+    const r = letzte(ort);
+    return r ? isoDatum(r.erstelltAm) : (ortswerte(ort).flatMap((d) => (d.abgerufenAm ? [d.abgerufenAm] : [])).sort().at(-1) ?? null);
+  };
 
   const quelle = (tr: Treffer | null, leer: string) =>
     tr ? (
@@ -177,6 +190,60 @@ export default async function MaerkteSeite() {
               </Tabelle>
             </Karte>
           </div>
+
+          <Karte titel={tr.titel}>
+            <p className="mb-3 text-xs text-slate-500">{tr.hinweis}</p>
+            {modus === "demo" && <p className="mb-3 text-xs text-amber-700">{tr.demoHinweis}</p>}
+            {modus === "aus" && <p className="mb-3 text-xs text-amber-700">{tr.kiAus}</p>}
+            <Tabelle>
+              <thead>
+                <tr>
+                  <th>{tr.spalten.stadt}</th>
+                  <th>{tr.spalten.zuletzt}</th>
+                  <th>{tr.spalten.offen}</th>
+                  {schreiben && modus !== "aus" && <th>{tr.spalten.aktion}</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {staedte
+                  .filter((s) => s.name)
+                  .map((s) => {
+                    const r = letzte(s.name);
+                    const o = offene(s.name);
+                    const anzahl = o ? (o.vorschlaege as unknown as Vorschlag[]).filter((v) => !v.entscheidung).length : 0;
+                    return (
+                      <tr key={s.schluessel} data-recherche-stadt={s.name}>
+                        <td className="font-medium">{s.name}</td>
+                        <td data-sortwert={r ? r.erstelltAm.toISOString() : ""}>
+                          {r ? (
+                            <Link href={`/maerkte/recherche/${r.id}`} className="text-sky-700 hover:underline">
+                              {fuelle(tr.zuletztText, { datum: f.datum(isoDatum(r.erstelltAm)), name: r.gestartetVon })}
+                            </Link>
+                          ) : (
+                            <span className="text-slate-500">{tr.nie}</span>
+                          )}
+                        </td>
+                        <td data-sortwert={String(anzahl)}>
+                          {o ? (
+                            <Link href={`/maerkte/recherche/${o.id}`} className="font-medium text-amber-700 hover:underline">
+                              {fuelle(tr.offenText, { anzahl })}
+                            </Link>
+                          ) : (
+                            tr.keineOffen
+                          )}
+                        </td>
+                        {schreiben && modus !== "aus" && <td>{!o && <Formular aktion={rechercheStarten.bind(null, s.name!)} absenden={tr.starten} art="sekundaer" className="" laeuftText={tr.laeuft} />}</td>}
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </Tabelle>
+            <p className="mt-3 text-xs">
+              <Link href="/maerkte/quellen" className="text-sky-700 hover:underline">
+                {tr.zuQuellen}
+              </Link>
+            </p>
+          </Karte>
 
           <Karte titel={tm.stadtteile}>
             <p className="mb-3 text-xs text-slate-500">{tm.stadtteileHinweis}</p>
