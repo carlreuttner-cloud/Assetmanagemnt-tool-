@@ -7,7 +7,8 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { DOKUMENT_TYPEN, MAX_DOKUMENT_MB, dokumentTypAusInhalt, entferne, pfadAufDisk, speichere } from "@/lib/dateispeicher";
-import { alsDbDatum } from "@/lib/datum";
+import { loeschenGesperrt } from "@/lib/archiv";
+import { alsDbDatum, heute, isoDatum } from "@/lib/datum";
 import { dokumentFilter, ladeZuordnungsKandidaten } from "@/lib/daten/dateien";
 import { erkenneText } from "@/lib/dokument-text";
 import { ABSENDER_ARTEN, DOKUMENT_KATEGORIEN, einheitlicherName, erkenneAbsender, type AbsenderArt, erkenneDatum, erkenneJahr, erkenneKategorie, erkenneObjekt, jahrbezogen, ueblicheZuordnung } from "@/lib/dokument-vorschlag";
@@ -162,8 +163,10 @@ export async function textNeuErkennen(id: string): Promise<AktionsErgebnis> {
 export async function dokumentLoeschen(id: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
     const { kontext, db, t } = await schreibKontext();
-    const d = await db.dokument.findFirst({ where: { id, ...dokumentFilter(await sichtbarkeit(kontext)) }, select: { speicherPfad: true } });
+    const d = await db.dokument.findFirst({ where: { id, ...dokumentFilter(await sichtbarkeit(kontext)) }, select: { speicherPfad: true, archiviertAm: true, aufbewahrenBis: true } });
     if (!d) throw new EingabeFehler(t.fehler.unbekannt);
+    const bis = isoDatum(d.aufbewahrenBis);
+    if (loeschenGesperrt({ archiviertAm: d.archiviertAm, aufbewahrenBis: bis }, heute())) throw new EingabeFehler(bis ? fuelle(t.archiv.loeschenGesperrt, { datum: bis }) : t.archiv.loeschenGesperrtOhneFrist);
     await db.dokument.delete({ where: { id } });
     await entferne(d.speicherPfad);
   });

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
 import { ANSICHT_COOKIE, getKontext, MANDANT_COOKIE, pruefeZugriff } from "@/lib/auth/kontext";
 import { startseite } from "@/lib/auth/rechte";
+import { konfigurierteAnbieter } from "@/lib/auth/sso";
 import { AUSWAHL_OHNE, PORTFOLIO_COOKIE } from "@/lib/auth/auswahl";
 import { texte } from "@/i18n";
 import { setzeFavorit } from "@/lib/daten/lesezeichen";
@@ -25,6 +26,12 @@ export async function anmelden(_vorher: AnmeldeStatus, formular: FormData): Prom
     throw fehler; // Umleitung nach erfolgreicher Anmeldung
   }
   return {};
+}
+
+/** Anmeldung über das Firmenkonto; nur konfigurierte Anbieter. */
+export async function ssoAnmelden(anbieter: string) {
+  if (!konfigurierteAnbieter().some((a) => a.id === anbieter)) redirect("/login?error=Configuration");
+  await signIn(anbieter, { redirectTo: "/" });
 }
 
 export async function abmelden() {

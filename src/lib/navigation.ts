@@ -75,6 +75,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "dokumente", pfad: "/posteingang", textSchluessel: "posteingang", aktion: "schreiben" },
       { bereich: "dokumente", pfad: "/dokumente", textSchluessel: "dokumente" },
       { bereich: "dokumente", pfad: "/datenraum", textSchluessel: "datenraum", aktion: "schreiben" },
+      { bereich: "dokumente", pfad: "/archiv", textSchluessel: "archiv" },
       { bereich: "import", pfad: "/import", textSchluessel: "import" },
     ],
   },
