@@ -1,13 +1,13 @@
 # Prüfprotokoll der automatischen Sicherheitsprüfungen
 
-Erzeugt am 2026-11-30 19:23 UTC mit `npm run sicherheit:pruefen`, Stand des Codes: `7285a83` (zuzüglich nicht eingecheckter Änderungen). Diese Datei wird vom Skript überschrieben.
+Erzeugt am 2026-11-30 21:25 UTC mit `npm run sicherheit:pruefen`, Stand des Codes: `4b0fdb2` (zuzüglich nicht eingecheckter Änderungen). Diese Datei wird vom Skript überschrieben.
 
 | Prüfung | Ergebnis |
 | --- | --- |
 | Abhängigkeiten (npm audit) | **bestanden** |
 | Geheimnisse in den Dateien des Repositorys | **bestanden** |
-| Geheimnisse in der Git-Historie | **bestanden** |
-| Sicherheits-Kopfzeilen und Zugang ohne Anmeldung (Produktions-Build, lokal) | **bestanden** |
+| Geheimnisse in der Git-Historie | **NICHT bestanden** |
+| Sicherheits-Kopfzeilen der laufenden App | **nicht geprüft** |
 
 ## Abhängigkeiten (npm audit): bestanden
 
@@ -15,19 +15,16 @@ Erzeugt am 2026-11-30 19:23 UTC mit `npm run sicherheit:pruefen`, Stand des Code
 
 ## Geheimnisse in den Dateien des Repositorys: bestanden
 
-- 751 Dateien geprüft
+- 752 Dateien geprüft
 
-## Geheimnisse in der Git-Historie: bestanden
+## Geheimnisse in der Git-Historie: NICHT bestanden
 
-- 219 Commits über alle Zweige geprüft, 742 jemals angelegte Dateien
+- 205 Commits über alle Zweige geprüft, 753 jemals angelegte Dateien
+- Die Historie ist unvollständig (flacher Klon); bitte mit vollständigem Klon wiederholen.
 
-## Sicherheits-Kopfzeilen und Zugang ohne Anmeldung (Produktions-Build, lokal): bestanden
+## Sicherheits-Kopfzeilen der laufenden App: nicht geprüft
 
-- /login: Status 200, 6 Kopfzeilen geprüft
-- /api/gesund: Status 200, 6 Kopfzeilen geprüft
-- /: Status 307, 6 Kopfzeilen geprüft
-- / ohne Anmeldung: Weiterleitung zur Anmeldung
-- /api/v1/haeuser ohne Schlüssel: 401
+- nicht geprüft: PRUEF_URL ist nicht gesetzt
 
 Ausgenommen ist ein bewusst eingecheckter Testwert (fester Link des Demo-Transaktionsraums aus den Testdaten, 2 Fundstellen); er gilt nur für Testdaten, die im Produktionsbetrieb nicht angelegt werden können.
 

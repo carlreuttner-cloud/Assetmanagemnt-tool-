@@ -1,0 +1,37 @@
+// GitHub Codespaces / Dev Container: App im Browser ohne Docker-Installation.
+// Ablauf beim Erstellen: .env mit Zufallswerten (env-anlegen.sh, auf dem Host) → Datenbank startet →
+// einrichten.sh (Pakete, Migrationen, Demo-Daten bei leerer Datenbank, Build) → starten.sh (App auf Port 3000).
+// Anleitung: README, Abschnitt „Start im Browser ohne Installation“.
+{
+  "name": "Immobilien-Portfolio (Demo)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "shutdownAction": "stopCompose",
+
+  // Läuft vor dem Start der Container auf dem Host (Codespace-VM): legt die .env an, falls sie fehlt.
+  "initializeCommand": "bash .devcontainer/env-anlegen.sh",
+  // Einmal beim Erstellen: Pakete, Migrationen, Demo-Daten (nur bei leerer Datenbank), Produktions-Build.
+  "postCreateCommand": "bash .devcontainer/einrichten.sh",
+  // Bei jedem Start des Codespace: App im Hintergrund starten.
+  "postStartCommand": "bash .devcontainer/starten.sh",
+  // Bei jedem Öffnen: Adresse und Demo-Zugang im Terminal anzeigen.
+  "postAttachCommand": "bash .devcontainer/zugang-anzeigen.sh",
+  "waitFor": "postCreateCommand",
+
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "App", "onAutoForward": "openBrowser" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+
+  // Next.js-Build und Demo-Daten brauchen etwas Speicher; 4 Kerne / 16 GB ist die passende Codespace-Größe.
+  "hostRequirements": { "cpus": 4, "memory": "8gb", "storage": "32gb" },
+
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": {
+      "extensions": ["Prisma.prisma", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"]
+    }
+  }
+}

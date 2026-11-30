@@ -1,5 +1,21 @@
 # Immobilien-Portfolio
 
+## Start im Browser ohne Installation
+
+Mit GitHub Codespaces läuft die App mit allen Demo-Daten in einem Browser-Tab, ohne Docker oder sonst etwas auf dem eigenen Computer.
+
+1. <https://codespaces.new/carlreuttner-cloud/Assetmanagemnt-tool-> öffnen und **Create codespace** klicken (oder im Repository **Code → Codespaces → Create codespace on main**; Größe „4-core“ ist voreingestellt).
+2. Etwa 5 Minuten warten. Der Codespace legt dabei eine `.env` mit zufälligen Passwörtern an, startet Datenbank und App, spielt die Migrationen ein und lädt die Demo-Daten (inkl. „CR Demo Immobilien GmbH“), wenn die Datenbank noch leer ist. Danach öffnet sich die App in einem neuen Browser-Tab.
+3. Anmelden mit **admin@cr-demo.local** und dem Passwort, das unten im Terminal unter „Passwort:“ steht.
+
+- Öffnet sich kein Tab: unten im Reiter **Ports** bei Port 3000 auf die Weltkugel klicken. Der Port ist privat, also nur mit deinem GitHub-Konto erreichbar.
+- Beim nächsten Öffnen des Codespace startet die App von selbst wieder; die Daten bleiben erhalten. Neu starten: `bash .devcontainer/starten.sh`, Protokoll: `tail -f /tmp/app.log`.
+- Nach Codeänderungen neu bauen: `bash .devcontainer/bauen.sh && bash .devcontainer/starten.sh`. Demo-Daten neu: `npm run db:seed` (löscht alles) oder `npm run db:seed:cr` (nur CR Demo).
+- Codespaces kosten nach dem Freikontingent von GitHub Geld je Stunde. Nach der Arbeit den Codespace unter <https://github.com/codespaces> stoppen (stoppt nach 30 Minuten ohne Nutzung auch von selbst).
+- Eine feste Webadresse mit Passwortschutz auf einem eigenen Server beschreibt [docs/hosting.md](docs/hosting.md).
+
+## Überblick
+
 Web-App zur Verwaltung und Analyse eines Immobilienportfolios: Gesellschaften, Häuser, Einheiten, Mieter, Kredite. Mandantenfähig, damit sie später an andere Firmen verkauft werden kann.
 
 **Stand:** Phase 0 (Grundgerüst), Phase 1 (Gesellschaften und Kredite), Phase 2 (Häuser), Phase 3 (Mieter), Phase 4 (Import), Phase 5 (Übersicht), Phase 6 (Szenarien), Phase 7 (Nachvollziehbarkeit und belegte Salden), Phase 8 (Covenant-Headroom und Ausschüttungssperren) Phase 9 (Gutachtenhistorie) Phase 10 (Finanzen der Gesellschaften) Phase 11 (Dokumenten-Checkliste), Phase 12 (Verkaufs-Waterfall) Phase 13 (KI-Analyse) Phase 14 (Navigation und Portfolios) Phase 15 (globale Suche, Quellen-Schalter) Phase 16 (Fristen, Favoriten, zuletzt angesehen) und Phase 17 (Export) sind fertig; die weiteren Fachseiten folgen laut [Roadmap](ROADMAP.md).
