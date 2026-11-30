@@ -5,17 +5,17 @@ import { Kachel, Kacheln, Karte, Gekuerzt, Leer, Marke, Reiter, Seitenkopf, Tabe
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { formatMonat, heute, monatsende, monatsNummer } from "@/lib/datum";
-import { ladeLiquiditaet } from "@/lib/daten/liquiditaet";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { dezimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
 import { gruppenKennzahlen, zeitreihe, zinsbindungsProfil } from "@/lib/kennzahlen";
-import { ermittleWarnungen, type Warnung } from "@/lib/warnungen";
+import type { Warnung } from "@/lib/warnungen";
+import { ladeWarnungen, warnungSchluessel, warnungText } from "@/lib/daten/warnungen";
+import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
+import { AufgabeKnopf } from "./aufgaben/aufgabe-knopf";
 import { LeerstandKreis, LeerstandZelle } from "@/components/nutzungsart";
 
-const ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet"] as const;
 const MAX_WARNUNGEN = 12;
 
 export default async function UebersichtSeite({ searchParams }: PageProps<"/">) {
@@ -28,15 +28,6 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   const sp = await searchParams;
   const { haeuser, kredite, referenzwerte, sicht } = await ladeRechengrundlage(kontext, { bereich: true });
 
-  const [gesellschaften, hausNamen, covenants] = await Promise.all([
-    kontext.db.gesellschaft.findMany({ where: { id: idFilter(sicht.gesellschaftIds) }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    kontext.db.haus.findMany({ where: { id: { in: haeuser.map((h) => h.id) } }, select: { id: true, bezeichnung: true } }),
-    kontext.db.covenant.findMany({
-      where: { kreditId: { in: kredite.map((k) => k.id) } },
-      select: { kreditId: true, kennzahl: true, vergleich: true, schwellenwert: true, folge: true },
-    }),
-  ]);
-
   if (haeuser.length === 0 && kredite.length === 0) {
     return (
       <div>
@@ -47,20 +38,13 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   }
 
   const gesamt = gruppenKennzahlen(haeuser, kredite, referenzwerte, stichtag);
-  const liquiditaet = darf(kontext.rechte, "gesellschaften")
-    ? await ladeLiquiditaet(kontext, { haeuser, kredite, referenzwerte }, gesellschaften.map((g) => g.id), stichtag)
-    : [];
-  // Rückstände gehören zu den Hausverwaltungsdetails und erscheinen ohne den Schalter nicht.
+  const [{ warnungen, arten, gesellschaften, link }, offeneAufgaben] = await Promise.all([
+    ladeWarnungen(kontext, stichtag, { haeuser, kredite, referenzwerte, sicht }),
+    darf(kontext.rechte, "uebersicht", "schreiben") ? offeneAufgabenJeSchluessel(kontext) : null,
+  ]);
+
   const details = kontext.rechte.hausverwaltungsdetails;
-  const arten = ARTEN.filter((a) => details || a !== "rueckstand");
-  const warnungen = ermittleWarnungen(
-    haeuser,
-    kredite,
-    covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null })),
-    referenzwerte,
-    stichtag,
-    liquiditaet.map((l) => ({ gesellschaftId: l.id, plan: l.plan })),
-  ).filter((w) => details || w.art !== "rueckstand");
+  const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
 
   // Verlauf: 24 Monate zurück (nur belegte Werte; Planwerte je Kredit auf der Kreditseite)
   const jetzt = monatsNummer(stichtag);
@@ -79,67 +63,11 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
     }))
     .filter((x) => x.k.haeuser > 0 || !x.k.restschuld.isZero());
 
-  // Namen und Links
-  const hausName = new Map(hausNamen.map((h) => [h.id, h.bezeichnung]));
-  const kreditName = new Map(kredite.map((k) => [k.id, k.bezeichnung]));
-  const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
-  const darfHaeuser = darf(kontext.rechte, "haeuser");
-  const darfMieter = darf(kontext.rechte, "mieter");
-
   const filter = arten.find((a) => a === sp.warnung) ?? null;
   const gefiltert = filter ? warnungen.filter((w) => w.art === filter) : warnungen;
   const alle = sp.alle === "1";
   const sichtbar = alle ? gefiltert : gefiltert.slice(0, MAX_WARNUNGEN);
-  const gesellschaftName = new Map(gesellschaften.map((g) => [g.id, g.name]));
-  const link = (w: Warnung): { href: string | null; name: string } => {
-    if (w.art === "liquiditaet") return { href: `/liquiditaet?g=${w.gesellschaftId}`, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
-    if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") {
-      return { href: darfGesellschaften ? `/gesellschaften/kredite/${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
-    }
-    const href = w.art === "rueckstand" && darfMieter ? `/mieter?status=rueckstand&haus=${w.hausId}` : darfHaeuser ? `/haeuser/${w.hausId}` : null;
-    return { href, name: hausName.get(w.hausId) ?? "" };
-  };
-  const text = (w: Warnung) => {
-    switch (w.art) {
-      case "zinsbindung":
-        return w.bis < stichtag
-          ? fuelle(tu.zinsbindungAbgelaufen, { datum: f.datum(w.bis), restschuld: w.restschuld ? f.betragGanz(w.restschuld) : t.allgemein.unbekannt })
-          : fuelle(tu.zinsbindungText, {
-              wann: w.monate === 0 ? tu.diesenMonat : w.monate === 1 ? tu.inEinemMonat : fuelle(tu.inMonaten, { monate: w.monate }),
-              datum: f.datum(w.bis),
-              restschuld: w.restschuld ? f.betragGanz(w.restschuld) : t.allgemein.unbekannt,
-            });
-      case "covenant":
-      case "sperre": {
-        const prozent = w.kennzahl === "LTV";
-        const werte = {
-          kennzahl: w.kennzahl,
-          wert: prozent ? f.prozent(w.wert, 1) : f.faktor(w.wert),
-          vergleich: t.vergleiche[w.vergleich],
-          schwelle: prozent ? f.prozent(w.schwellenwert, 1) : f.faktor(w.schwellenwert),
-        };
-        if (w.art === "sperre") return fuelle(w.stufe === "hoch" ? tu.sperreAktiv : tu.sperreKnapp, werte);
-        return fuelle(w.stufe === "hoch" ? tu.covenantVerletzt : tu.covenantKnapp, werte);
-      }
-      case "rueckstand":
-        return (
-          fuelle(tu.rueckstandText, { anzahl: w.anzahl, summe: f.betrag(w.summe) }) +
-          (w.anzahlHoch > 0 ? fuelle(tu.rueckstandHoch, { anzahl: w.anzahlHoch }) : "")
-        );
-      case "liquiditaet":
-        return w.stufe === "hoch"
-          ? fuelle(tu.liquiditaetEngpass, { monat: formatMonat(w.monat), bestand: f.betragGanz(w.bestand) })
-          : fuelle(tu.liquiditaetMindest, { monat: formatMonat(w.monat), bestand: f.betragGanz(w.bestand), mindest: f.betragGanz(w.mindest) });
-      case "leerstand":
-        return fuelle(tu.leerstandText, {
-          quote: f.prozent(w.quote, 1),
-          einheiten: w.leereEinheiten,
-          gesamt: w.einheiten,
-          monat: f.betrag(w.erwartetMonat),
-          jahr: f.jahresmiete(w.erwartetMonat),
-        });
-    }
-  };
+  const text = (w: Warnung) => warnungText(w, t, f, stichtag);
   const query = (warnung: string | null, mitAlle = false) => {
     const q = new URLSearchParams();
     if (warnung) q.set("warnung", warnung);
@@ -268,7 +196,14 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
                         <span className="font-medium">{ziel.name}</span>
                       )}
                     </span>
-                    <span className="col-start-2 min-w-0 text-slate-600 lg:col-start-auto">{text(w)}</span>
+                    <span className="col-start-2 min-w-0 text-slate-600 lg:col-start-auto">
+                      {text(w)}
+                      {offeneAufgaben && (
+                        <span className="ml-2 inline-block align-middle">
+                          <AufgabeKnopf art="warnung" schluessel={warnungSchluessel(w)} offen={offeneAufgaben} t={t} />
+                        </span>
+                      )}
+                    </span>
                   </li>
                 );
               })}

@@ -134,6 +134,7 @@ model Mandant {
   hausverwaltungZuordnungen HausverwaltungZuordnung[]
   mieterstandZeilen         MieterstandZeile[]
   briefvorlagen             Briefvorlage[]
+  aufgaben                  Aufgabe[]
   briefserien               Briefserie[]
   wertquellen               Wertquelle[]
   ueberschreibungen         Ueberschreibung[]
@@ -161,6 +162,7 @@ model Benutzer {
   vertragsauslesen    Vertragsauslese[]
   bestaetigteAngaben  Vertragsangabe[]
   lesezeichen         Lesezeichen[]
+  aufgaben            Aufgabe[]
   dokumente           Dokument[]
 }
 
@@ -298,6 +300,7 @@ model Gesellschaft {
   planjahre          Planjahr[]
   datenfreigaben     Datenfreigabe[]
   gebuehrenregeln    Gebuehrenregel[]
+  aufgaben          Aufgabe[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -345,6 +348,7 @@ model Haus {
   mieterstaende      Mieterstand[]
   verwaltungen       HausverwaltungZuordnung[]
   datenfreigaben     Datenfreigabe[]
+  aufgaben          Aufgabe[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -2901,4 +2905,47 @@ model Mandantmarke {
   geaendertAm DateTime @updatedAt
 
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+}
+
+enum AufgabeStatus {
+  OFFEN
+  ERLEDIGT
+}
+
+enum AufgabeQuelle {
+  FRIST
+  WARNUNG
+  MANUELL
+}
+
+/// Aufgabe (Phase 70): aus einer Frist, einer Warnung oder von Hand angelegt, einer Person zugewiesen.
+model Aufgabe {
+  id             String        @id @default(cuid())
+  mandantId      String
+  titel          String
+  beschreibung   String?
+  faelligAm      DateTime?     @db.Date
+  status         AufgabeStatus @default(OFFEN)
+  quelle         AufgabeQuelle @default(MANUELL)
+  /// Fester Schlüssel der Frist bzw. Warnung; je Schlüssel höchstens eine offene Aufgabe
+  schluessel     String?
+  /// Link zum betroffenen Objekt
+  href           String?
+  /// Herleitung zum Zeitpunkt der Anlage (Text der Frist bzw. Warnung)
+  grundlage      String?
+  gesellschaftId String?
+  hausId         String?
+  zustaendigId   String?
+  erstelltVon    String
+  erstelltAm     DateTime      @default(now())
+  erledigtAm     DateTime?
+  erledigtVon    String?
+
+  mandant      Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft? @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  haus         Haus?         @relation(fields: [hausId], references: [id], onDelete: SetNull)
+  zustaendig   Benutzer?     @relation(fields: [zustaendigId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, status])
+  @@index([mandantId, schluessel])
 }

@@ -8,6 +8,13 @@ import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
 import { FRIST_ARTEN, nachMonat, sammleFristen, type Frist, type FristArt } from "@/lib/fristen";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
+import { darf } from "@/lib/auth/rechte";
+import { fristSchluessel } from "@/lib/aufgaben";
+import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
+import { AufgabeKnopf } from "../aufgaben/aufgabe-knopf";
+
+/** Aufgaben-Knöpfe nur mit Schreibrecht in der Übersicht */
+type AufgabenInfo = { offen: Map<string, string> } | null;
 
 const ZEITRAEUME = ["12", "24", "36", "alle"] as const;
 const TON: Record<FristArt, Ton> = { refinanzierung: "warnung", kapitalabruf: "warnung", sondertilgung: "gut", zinsbindung: "schlecht", kreditende: "warnung", sicherungsende: "warnung", covenanttest: "neutral", mietende: "warnung", mieterhoehung: "gut", indexanpassung: "gut", energieausweis: "warnung" };
@@ -24,7 +31,8 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   const filter = { zeitraum: zeitraum === "12" ? undefined : zeitraum, art, g: einParam(sp.g) };
   const bis = zeitraum === "alle" ? null : plusMonate(stichtag, Number(zeitraum));
 
-  const eingabe = await ladeFristEingabe(kontext);
+  const [eingabe, offeneAufgaben] = await Promise.all([ladeFristEingabe(kontext), darf(kontext.rechte, "uebersicht", "schreiben") ? offeneAufgabenJeSchluessel(kontext) : null]);
+  const ag: AufgabenInfo = offeneAufgaben ? { offen: offeneAufgaben } : null;
   const { fristen: alle, luecken } = sammleFristen(eingabe, stichtag, bis, tf, (d) => f.datum(d));
   const sichtbareLuecken = art ? luecken.filter((l) => l.art === art) : luecken;
   const nachG = filter.g ? alle.filter((x) => x.gesellschaftId === filter.g) : alle;
@@ -67,7 +75,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
       {faellig.length > 0 && (
         <Karte titel={`${tf.faellig} (${faellig.length})`}>
           <p className="-mt-2 mb-3 text-xs text-slate-500">{tf.faelligHinweis}</p>
-          <FaelligListe fristen={faellig} t={t} datum={(d) => f.datum(d)} />
+          <FaelligListe fristen={faellig} t={t} datum={(d) => f.datum(d)} ag={ag} />
         </Karte>
       )}
 
@@ -78,7 +86,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
       ) : (
         monate.map(([monat, liste]) => (
           <Karte key={monat} titel={`${monatsName.format(alsDbDatum(`${monat}-01`))} · ${liste.length === 1 ? tf.eineFrist : fuelle(tf.anzahl, { anzahl: liste.length })}`}>
-            <FristTabelle fristen={liste} t={t} datum={(d) => f.datum(d)} />
+            <FristTabelle fristen={liste} t={t} datum={(d) => f.datum(d)} ag={ag} />
           </Karte>
         ))
       )}
@@ -119,7 +127,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   );
 }
 
-function FristTabelle({ fristen, t, datum }: { fristen: Frist[]; t: Texte; datum: (d: string) => string }) {
+function FristTabelle({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; ag: AufgabenInfo }) {
   const tf = t.fristen;
   return (
     <Tabelle>
@@ -129,6 +137,7 @@ function FristTabelle({ fristen, t, datum }: { fristen: Frist[]; t: Texte; datum
           <th>{t.listen.art}</th>
           <th>{tf.objekt}</th>
           <th>{tf.grundlage}</th>
+          {ag && <th />}
         </tr>
       </thead>
       <tbody>
@@ -145,6 +154,11 @@ function FristTabelle({ fristen, t, datum }: { fristen: Frist[]; t: Texte; datum
               <div className="text-xs text-slate-500">{x.unter}</div>
             </td>
             <td className="max-w-md text-xs text-slate-600">{x.grundlage}</td>
+            {ag && (
+              <td className="whitespace-nowrap">
+                <AufgabeKnopf art="frist" schluessel={fristSchluessel(x)} offen={ag.offen} t={t} />
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -153,7 +167,7 @@ function FristTabelle({ fristen, t, datum }: { fristen: Frist[]; t: Texte; datum
 }
 
 /** Fällige Fristen; schon mögliche Mieterhöhungen je Haus zusammengefasst, weil es viele sein können. */
-function FaelligListe({ fristen, t, datum }: { fristen: Frist[]; t: Texte; datum: (d: string) => string }) {
+function FaelligListe({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; ag: AufgabenInfo }) {
   const andere = fristen.filter((x) => x.art !== "mieterhoehung");
   const erhoehungen = fristen.filter((x) => x.art === "mieterhoehung");
   const jeHaus = new Map<string, Frist[]>();
@@ -163,7 +177,7 @@ function FaelligListe({ fristen, t, datum }: { fristen: Frist[]; t: Texte; datum
   }
   return (
     <div className="space-y-4">
-      {andere.length > 0 && <FristTabelle fristen={andere} t={t} datum={datum} />}
+      {andere.length > 0 && <FristTabelle fristen={andere} t={t} datum={datum} ag={ag} />}
       {jeHaus.size > 0 && (
         <div>
           <div className="mb-2">
@@ -178,7 +192,7 @@ function FaelligListe({ fristen, t, datum }: { fristen: Frist[]; t: Texte; datum
                     <span className="font-medium">{haus}</span> <span className="text-slate-500">· {fuelle(t.fristen.proHaus, { anzahl: liste.length })}</span>
                   </summary>
                   <div className="mt-2">
-                    <FristTabelle fristen={liste} t={t} datum={datum} />
+                    <FristTabelle fristen={liste} t={t} datum={datum} ag={ag} />
                   </div>
                 </details>
               ))}

@@ -29,6 +29,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "gesellschaften", pfad: "/plan-ist", textSchluessel: "planIst" },
       { bereich: "gesellschaften", pfad: "/budget", textSchluessel: "budget" },
       { bereich: "uebersicht", pfad: "/fristen", textSchluessel: "fristen" },
+      { bereich: "uebersicht", pfad: "/aufgaben", textSchluessel: "aufgaben", aktion: "schreiben" },
       { bereich: "berichte", pfad: "/berichte", textSchluessel: "berichte" },
     ],
   },
