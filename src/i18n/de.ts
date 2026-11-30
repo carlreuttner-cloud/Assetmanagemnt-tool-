@@ -307,7 +307,7 @@ export const de = {
   glossar: {
     titel: "Begriffe auf dieser Seite",
     LTV: { kurz: "LTV", lang: "Loan to Value: Restschuld im Verhältnis zum Verkehrswert in Prozent. Je niedriger, desto mehr Sicherheit." },
-    DSCR: { kurz: "DSCR", lang: "Debt Service Coverage Ratio (Schuldendienstdeckung): Ist-Jahresmiete ÷ Kapitaldienst. Über 1 deckt die Miete Zins und Tilgung." },
+    DSCR: { kurz: "DSCR", lang: "Debt Service Coverage Ratio (Schuldendienstdeckung): Ist-Jahresnettokaltmiete ÷ Kapitaldienst (Zins und Tilgung), ohne Abzug von Bewirtschaftungskosten. Über 1 deckt die Miete Zins und Tilgung." },
     ICR: { kurz: "ICR", lang: "Interest Coverage Ratio (Zinsdeckung): Ist-Jahresmiete ÷ Zinsen eines Jahres." },
     JNKM: { kurz: "JNKM", lang: "Jahresnettokaltmiete: Monats-Nettokaltmiete × 12, ohne Nebenkosten." },
     NKM: { kurz: "NKM", lang: "Nettokaltmiete: Miete ohne Betriebs- und Heizkosten." },
@@ -563,7 +563,7 @@ export const de = {
     einheiten: "Einheiten",
     haeuser: "Häuser",
     kredite: "Kredite",
-    hinweisDscr: "Vereinfacht: Ist-Nettokaltmiete der letzten 12 Monate hochgerechnet, ohne Bewirtschaftungskosten.",
+    hinweisDscr: "Auf Basis der Nettokaltmiete (Ist, auf das Jahr hochgerechnet), ohne Abzug von Bewirtschaftungskosten.",
   },
   gesellschaften: {
     titel: "Gesellschaften",

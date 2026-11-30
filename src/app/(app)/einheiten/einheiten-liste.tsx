@@ -258,11 +258,8 @@ export async function EinheitenListe({
                   </td>
                   {mitFlaeche && (
                     <td className={rechts}>
-                      {inFlaeche(e.art) ? (
-                        <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
-                      ) : (
-                        <span className="text-xs text-slate-500">1 {tn.stueck}</span>
-                      )}
+                      <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
+                      {!inFlaeche(e.art) && <div className="text-xs text-slate-500">1 {tn.stueck}</div>}
                     </td>
                   )}
                   <td>{leer ? <Marke ton="warnung">{tl.leerstehend}</Marke> : <Marke ton="gut">{t.haeuser.vermietet}</Marke>}</td>

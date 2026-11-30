@@ -107,12 +107,12 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
     .filter((e) => !e.mietverhaeltnisse.some((m) => istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag)))
     .map((e) => ({ e, leerSeit: e.mietverhaeltnisse.map((m) => isoDatum(m.ende)).filter((x): x is string => !!x && x < stichtag).sort().at(-1) ?? null }));
   if (sort === "hv") leere.sort((a, b) => hvName(a.e.hausId).localeCompare(hvName(b.e.hausId), "de"));
-  // Leerstand je Nutzungsart für das Kreisdiagramm (Fläche nur Wohnen und Gewerbe)
+  // Leerstand je Nutzungsart für das Kreisdiagramm (Stellplätze mit eigener Fläche im inneren Ring)
   const leerNachArt = Object.fromEntries(
     NUTZUNGSARTEN.map((a) => {
       const alle = einheiten.filter((e) => e.art === a);
       const leer = leere.filter((x) => x.e.art === a).map((x) => x.e);
-      const fl = (l: typeof alle) => l.reduce((s, e) => s.plus(inFlaeche(a) ? dezimal(e.flaeche) : 0), dezimal(0));
+      const fl = (l: typeof alle) => l.reduce((s, e) => s.plus(dezimal(e.flaeche)), dezimal(0));
       const werte: ArtSummen = {
         einheiten: alle.length, leereEinheiten: leer.length, flaeche: fl(alle), leerFlaeche: fl(leer),
         sollMonat: dezimal(0), istMonat: dezimal(0),
@@ -277,7 +277,8 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                         </div>
                       </td>
                       <td className={rechts}>
-                        {inFlaeche(e.art) ? <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={`${f.zahl(e.flaeche, 1)} m²`} rechts /> : `1 ${t.nutzung.stueck}`}
+                        <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={`${f.zahl(e.flaeche, 1)} m²`} rechts />
+                        {!inFlaeche(e.art) && <div className="text-xs text-slate-500">1 {t.nutzung.stueck}</div>}
                       </td>
                       <td>{f.datum(leerSeit)}</td>
                       <td className={rechts}>

@@ -231,12 +231,12 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
   );
 }
 
-/** Spaltenköpfe Wohnfläche, Gewerbefläche (m²) und Stellplätze (Stück), mit Farbpunkt. */
+/** Spaltenköpfe Wohnfläche, Gewerbefläche und Stellplätze (je m², Stellplätze mit Stückzahl), mit Farbpunkt. */
 function FlaechenKopf({ t }: { t: Texte }) {
   const kopf: Array<[Nutzungsart, string]> = [
     ["WOHNUNG", `${t.nutzung.wohnflaeche} (m²)`],
     ["GEWERBE", `${t.nutzung.gewerbeflaeche} (m²)`],
-    ["STELLPLATZ", `${t.nutzung.stellplaetze} (${t.nutzung.stueck})`],
+    ["STELLPLATZ", `${t.nutzung.stellplaetze} (m²)`],
   ];
   return (
     <>
@@ -262,10 +262,11 @@ function FlaechenZellen({ k, f, t }: { k: Kennzahlen; f: Formatierer; t: Texte }
         const stellplatz = a === "STELLPLATZ";
         return (
           <td key={a} className={rechts}>
-            {stellplatz ? x.einheiten : f.zahl(x.flaeche)}
+            {f.zahl(x.flaeche)}
+            {stellplatz && <div className="text-xs text-slate-500">{`${x.einheiten} ${t.nutzung.stueck}`}</div>}
             {x.leereEinheiten > 0 && (
               <div className="text-xs text-slate-500">
-                {stellplatz ? x.leereEinheiten : f.zahl(x.leerFlaeche)} {t.nutzung.leer}
+                {f.zahl(x.leerFlaeche)} {t.nutzung.leer}
               </div>
             )}
           </td>

@@ -7,9 +7,11 @@
  * - Restschuld und Kapitaldienst eines Hauses: Kredite anteilig nach `anteilProzent`.
  * - Gesellschaft und Portfolio: Summe der Häuser plus Summe der eigenen Kredite (zu 100 %).
  * - Nutzungsarten: `nachArt` hält Anzahl, Fläche, Leerstand und Mieten je Wohnen, Gewerbe und
- *   Stellplätze. Fläche und Leerstandsquote umfassen nur Wohnen und Gewerbe (m²); Stellplätze
- *   zählen in Stück. Mieten und Einheitenzahlen umfassen alle Nutzungsarten.
- * - DSCR vereinfacht: Ist-Jahresnettokaltmiete / Kapitaldienst (ohne Bewirtschaftungskosten).
+ *   Stellplätze. Gesamtfläche und Leerstandsquote umfassen nur Wohnen und Gewerbe (m²);
+ *   Stellplätze haben eine eigene Fläche (m², mit Stückzahl) in `nachArt`. Mieten und
+ *   Einheitenzahlen umfassen alle Nutzungsarten.
+ * - DSCR: Ist-Jahresnettokaltmiete / Kapitaldienst (ohne Bewirtschaftungskosten); von Carl am
+ *   30.11.2026 so bestätigt („rechnen mit Nettokaltmiete“).
  * - Fehlende Werte (Verkehrswert, Kaufpreis, belegte Restschuld, Kapitaldienst, erwartete Miete)
  *   werden nie als 0 gezählt: `luecken` hält je Größe fest, wie viele Teile bekannt sind und
  *   fehlen und von welchen Stichtagen die bekannten stammen. Quoten mit unvollständigen
