@@ -16,6 +16,7 @@ import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
 import { AufgabeKnopf } from "./aufgaben/aufgabe-knopf";
 import { LeerstandKreis, LeerstandZelle } from "@/components/nutzungsart";
 
+import { BEDEUTUNG_FARBE } from "@/lib/farben";
 const MAX_WARNUNGEN = 12;
 
 export default async function UebersichtSeite({ searchParams }: PageProps<"/">) {
@@ -239,7 +240,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
               zusatz:
                 (g.anzahl === 1 ? tu.einKredit : fuelle(tu.kreditAnzahl, { anzahl: g.anzahl })) +
                 (g.ohneBeleg > 0 ? ` · ${fuelle(tu.ohneBeleg, { anzahl: g.ohneBeleg })}` : ""),
-              farbe: g.jahr === "variabel" ? "#7c3aed" : Number(g.jahr) <= Number(stichtag.slice(0, 4)) + 1 ? "#be123c" : "#0f766e",
+              farbe: g.jahr === "variabel" ? BEDEUTUNG_FARBE.variabel : Number(g.jahr) <= Number(stichtag.slice(0, 4)) + 1 ? BEDEUTUNG_FARBE.negativ : BEDEUTUNG_FARBE.gut,
             }))}
             format={(w) => f.betragKurz(w)}
           />

@@ -3,7 +3,7 @@
  * Leerstand-Ring. Farben nur aus src/lib/farben.ts, Texte aus src/i18n.
  */
 import { fuelle, type Texte } from "@/i18n";
-import { NEUTRAL_FARBE, VERMIETET_FARBE } from "@/lib/farben";
+import { BEDEUTUNG_FARBE, NEUTRAL_FARBE, VERMIETET_FARBE } from "@/lib/farben";
 import { dezimal, type Decimal } from "@/lib/geld";
 import type { Formatierer } from "@/lib/format";
 import type { ArtSummen } from "@/lib/kennzahlen";
@@ -173,7 +173,7 @@ export function LeerstandKreis({
       )}
       {zeigeInnen && <Ring teile={d.innen} r={rInnen} breite={innenBreite} mitte={mitte} />}
       {!klein && groesse >= 56 && (
-        <text x={mitte} y={mitte} textAnchor="middle" dominantBaseline="central" fontSize={groesse * 0.16} fontWeight={600} fill="#334155" className="tabular-nums">
+        <text x={mitte} y={mitte} textAnchor="middle" dominantBaseline="central" fontSize={groesse * 0.16} fontWeight={600} fill={BEDEUTUNG_FARBE.summe} className="tabular-nums">
           {d.quote === null ? "?" : f.prozent(d.quote, 1)}
         </text>
       )}

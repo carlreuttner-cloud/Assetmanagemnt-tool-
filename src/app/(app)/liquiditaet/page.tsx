@@ -18,6 +18,7 @@ import type { LiquiditaetMonat, MonatStatus } from "@/lib/liquiditaet";
 import { LiquiditaetUebersicht } from "./uebersicht";
 import { kontostandHinzufuegen, kontostandLoeschen, mindestliquiditaetSpeichern, planpositionHinzufuegen, planpositionLoeschen } from "./aktionen";
 
+import { BEDEUTUNG_FARBE } from "@/lib/farben";
 const STATUS_TON: Record<MonatStatus, Ton> = { engpass: "schlecht", unterMindest: "warnung", ok: "gut" };
 
 export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liquiditaet">) {
@@ -265,7 +266,7 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
               : [
                   { name: tl.reiheBestand, punkte: plan.monate.map((m) => ({ x: m.monat, y: m.bestand })) },
                   ...(g.mindestliquiditaet
-                    ? [{ name: tl.reiheMindest, gestrichelt: true, farbe: "#b45309", punkte: plan.monate.map((m) => ({ x: m.monat, y: g.mindestliquiditaet })) }]
+                    ? [{ name: tl.reiheMindest, gestrichelt: true, farbe: BEDEUTUNG_FARBE.warnung, punkte: plan.monate.map((m) => ({ x: m.monat, y: g.mindestliquiditaet })) }]
                     : []),
                 ]
           }

@@ -13,6 +13,7 @@ import { alsJson, basisParameter, rechneSzenario, ZINSFOLGEN, type SzenarioJahr,
 import { szenarioLoeschen, szenarioSpeichern } from "./aktionen";
 import { VERKAUF_ZEILEN } from "./eingabe";
 
+import { BEDEUTUNG_FARBE } from "@/lib/farben";
 const EINGABE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
 
 /**
@@ -268,7 +269,7 @@ export async function SzenarioAnsicht({
             <Liniendiagramm
               reihen={[
                 { name: ts.szenario, punkte: punkte(szenario.jahre, (j) => j.cashflow) },
-                { name: ts.basis, punkte: punkte(basis.jahre, (j) => j.cashflow), gestrichelt: true, farbe: "#64748b" },
+                { name: ts.basis, punkte: punkte(basis.jahre, (j) => j.cashflow), gestrichelt: true, farbe: BEDEUTUNG_FARBE.vergleich },
               ]}
               formatY={(w) => f.betragKurz(w)}
               formatX={(d) => d.slice(0, 4)}
@@ -279,7 +280,7 @@ export async function SzenarioAnsicht({
             <Liniendiagramm
               reihen={[
                 { name: ts.szenario, punkte: [{ x: stichtag, y: szenario.heute.restschuld }, ...punkte(szenario.jahre, (j) => j.restschuld)] },
-                { name: ts.basis, punkte: [{ x: stichtag, y: basis.heute.restschuld }, ...punkte(basis.jahre, (j) => j.restschuld)], gestrichelt: true, farbe: "#64748b" },
+                { name: ts.basis, punkte: [{ x: stichtag, y: basis.heute.restschuld }, ...punkte(basis.jahre, (j) => j.restschuld)], gestrichelt: true, farbe: BEDEUTUNG_FARBE.vergleich },
               ]}
               formatY={(w) => f.betragKurz(w)}
               formatX={(d) => (alsDbDatum(d).getUTCFullYear() === Number(stichtag.slice(0, 4)) ? ts.heute : d.slice(0, 4))}
