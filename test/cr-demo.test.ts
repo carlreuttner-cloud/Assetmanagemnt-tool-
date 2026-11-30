@@ -43,9 +43,17 @@ describe("Demo-Mandant CR Demo Immobilien", () => {
     expect(e).toHaveLength(1200);
     expect(e.filter((x) => x.art === "GEWERBE")).toHaveLength(36);
     expect(e.filter((x) => x.art === "STELLPLATZ")).toHaveLength(240);
-    const leer = e.filter((x) => !x.vertraege.some((v) => v.ende === null)).length / e.length;
-    expect(leer).toBeGreaterThan(0.02);
-    expect(leer).toBeLessThan(0.07);
+    // Leerstand nach Fläche (ohne Stellplätze) insgesamt 4 bis 4,5 %, verteilt auf viele Häuser
+    const flaechig = e.filter((x) => x.art !== "STELLPLATZ");
+    const istLeer = (x: (typeof e)[number]) => !x.vertraege.some((v) => v.ende === null);
+    const flaeche = flaechig.reduce((s, x) => s.plus(x.flaeche), dezimal(0));
+    const leer = flaechig.filter(istLeer).reduce((s, x) => s.plus(x.flaeche), dezimal(0));
+    const quote = leer.dividedBy(flaeche).times(100).toNumber();
+    expect(quote).toBeGreaterThanOrEqual(4);
+    expect(quote).toBeLessThanOrEqual(4.5);
+    expect(d.haeuser.filter((x) => x.einheiten.some((y) => y.art !== "STELLPLATZ" && istLeer(y))).length).toBeGreaterThan(30);
+    // leere Einheiten haben eine erwartete Miete
+    for (const x of e.filter(istLeer)) expect(x.erwarteteMiete).not.toBeNull();
     // vermietete Einheiten haben genau einen laufenden Vertrag
     for (const x of e) expect(x.vertraege.filter((v) => v.ende === null).length).toBeLessThanOrEqual(1);
   });
@@ -72,15 +80,27 @@ describe("Demo-Mandant CR Demo Immobilien", () => {
     expect(r.haeuser).toHaveLength(d.haeuser.length);
   });
 
-  it("rund 30 % der Häuser mit erkennbaren Lücken, neue Häuser gelten nicht als lückenhaft", () => {
+  it("nur wenige kleine Lücken: Mieterlisten, Gutachten, Kreditverträge und Anteile immer vorhanden", () => {
     const luecken = d.haeuser.filter((x) => x.luecken.length > 0);
-    expect(luecken.length / d.haeuser.length).toBeGreaterThan(0.25);
-    expect(luecken.length / d.haeuser.length).toBeLessThan(0.35);
+    expect(luecken.length).toBeGreaterThanOrEqual(8);
+    expect(luecken.length / d.haeuser.length).toBeLessThan(0.2);
     for (const x of d.haeuser.filter((y) => y.neu)) expect(x.luecken).toEqual([]);
-    // Flächenlücke: erwartete Miete für Leerstand unbekannt (null), nicht 0
-    for (const x of luecken.filter((y) => y.luecken.includes("flaechen"))) expect(x.einheiten.every((e) => e.erwarteteMiete === null)).toBe(true);
-    // ohne Verkehrswert gibt es keine Bewertung
-    for (const x of luecken.filter((y) => y.luecken.includes("verkehrswert"))) expect(h.bewertungen.filter((b) => b.haus === x.schluessel)).toEqual([]);
+    for (const x of d.haeuser) {
+      // Gutachten immer vorhanden, Marktwert damit immer berechenbar
+      expect(h.bewertungen.some((b) => b.haus === x.schluessel && b.gutachten)).toBe(true);
+      // Mieterliste für jeden Monat seit dem Ankauf
+      const monate = h.mieterstaende.filter((s) => s.haus === x.schluessel).length;
+      const kauf = new Date(x.kaufdatum);
+      expect(monate).toBe((2026 - kauf.getUTCFullYear()) * 12 + 10 - kauf.getUTCMonth() + 1);
+    }
+    // jede Gesellschaft hat Einlagen auf dem Kapitalkonto
+    for (const g of d.gesellschaften) expect(h.kapitalbewegungen.some((b) => d.beteiligungen[b.beteiligung].gesellschaft === g.schluessel && b.art === "EINLAGE")).toBe(true);
+    // Lücke Tilgungsplan: nur der neue Plan zum zweiten Kreditvertrag fehlt, der ursprüngliche ist da
+    for (const x of luecken.filter((y) => y.luecken.includes("tilgungsplan"))) {
+      const ks = d.kredite.filter((k) => k.haeuser.some((y) => y.haus === x.schluessel));
+      expect(ks.filter((k) => k.tilgungsplan === null)).toHaveLength(1);
+      expect(ks.some((k) => k.tilgungsplan !== null)).toBe(true);
+    }
   });
 
   it("Beteiligungen: je Gesellschaft 100 %, Pool-Investoren höchstens 2 Beteiligungen mit verschiedenen Prozentsätzen", () => {

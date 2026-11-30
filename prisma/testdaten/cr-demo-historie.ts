@@ -275,19 +275,10 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
   const mieterstaende: CrMieterstand[] = [];
   /** Ist-Kaltmiete und Nebenkosten je Haus und Monat (auch in Monaten ohne Mieterliste) */
   const einnahmen = new Map<string, Map<number, { kalt: Decimal; nk: Decimal }>>();
-  /** Lücke „mieterliste“: Monate ohne Stand */
-  const fehlendeMonate = new Map<string, [number, number]>();
   for (const h of d.haeuser) {
     const z = zufall(`cr-stand-${h.schluessel}`);
     const nkSatz = dezimal(z.ganz(240, 320)).dividedBy(100);
     const kaufNr = monatsNummer(h.kaufdatum);
-    if (h.luecken.includes("mieterliste")) {
-      const laenge = z.ganz(6, 14);
-      const start = z.ganz(kaufNr + 12, HEUTE_NR - laenge - 3);
-      fehlendeMonate.set(h.schluessel, [start, start + laenge - 1]);
-    }
-    const luecke = fehlendeMonate.get(h.schluessel);
-    const ohneFlaeche = h.luecken.includes("flaechen");
     const jeMonat = new Map<number, { kalt: Decimal; nk: Decimal }>();
     for (let m = kaufNr; m <= HEUTE_NR; m++) {
       const stichtag = monatsende(m);
@@ -301,18 +292,17 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
           kalt = kalt.plus(ist);
           if (nebenkosten) nk = nk.plus(nebenkosten);
           return {
-            einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.art === "STELLPLATZ" || ohneFlaeche ? null : e.flaeche,
+            einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.art === "STELLPLATZ" ? null : e.flaeche,
             leer: false, mieter: name(v.mieter), beginn: v.beginn, ende: v.ende, sollMiete: sollAm(v, stichtag), istMiete: ist, nebenkosten, erwarteteMiete: null,
           };
         }
         return {
-          einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.art === "STELLPLATZ" || ohneFlaeche ? null : e.flaeche,
+          einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.art === "STELLPLATZ" ? null : e.flaeche,
           leer: true, mieter: null, beginn: null, ende: null, sollMiete: null, istMiete: null, nebenkosten: null,
-          erwarteteMiete: ohneFlaeche ? null : e.marktmiete,
+          erwarteteMiete: e.marktmiete,
         };
       });
       jeMonat.set(m, { kalt, nk });
-      if (luecke && m >= luecke[0] && m <= luecke[1]) continue;
       mieterstaende.push({ haus: h.schluessel, stichtag, zeilen });
     }
     einnahmen.set(h.schluessel, jeMonat);
@@ -323,11 +313,6 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
   for (const h of d.haeuser) {
     const z = zufall(`cr-gutachten-${h.schluessel}`);
     const g = gesellschaftVon.get(h.gesellschaft)!;
-    if (h.luecken.includes("verkehrswert")) continue;
-    if (h.luecken.includes("gutachten")) {
-      bewertungen.push({ haus: h.schluessel, stichtag: "2025-12-31", wert: h.marktwert, quelle: "Bankbewertung", gutachten: null });
-      continue;
-    }
     const kaufNr = monatsNummer(h.kaufdatum);
     const ankauf = monatsende(kaufNr - 2);
     const termine: Array<{ stichtag: string; wert: Decimal; anlass: string }> = [];
@@ -366,7 +351,7 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
           erstelltAm: monatsende(nr + 1).slice(0, 8) + zwei(z.ganz(5, 25)), gutachter: z.waehle(GUTACHTER), anlass: t.anlass,
           rohertragJahr: aufCent(roh), bewirtschaftungskosten: bwk, reinertragJahr: aufCent(rein), liegenschaftszins: lz,
           restnutzungsdauer: rnd, gesamtnutzungsdauer: gnd, barwertfaktor, bodenwert, gebaeudewert: t.wert.minus(bodenwert), ertragswert: t.wert,
-          baujahr: h.baujahr, wohnflaeche: h.luecken.includes("flaechen") ? null : wohnflaeche, gewerbeflaeche: h.luecken.includes("flaechen") || gewerbeflaeche.isZero() ? null : gewerbeflaeche,
+          baujahr: h.baujahr, wohnflaeche, gewerbeflaeche: gewerbeflaeche.isZero() ? null : gewerbeflaeche,
           grundstuecksflaeche: h.grundstueck, einheiten: h.einheiten.length,
           zustand: fallLtv ? "Instandhaltungsstau (Dach, Leitungen), mehrere Wohnungen sanierungsbedürftig" : z.waehle(["gut", "gut, laufend instand gehalten", "mittel, normale Abnutzung"]),
           energieklasse: z.waehle(h.baujahr > 1990 ? ["B", "C"] : ["D", "E", "F"]),
@@ -401,7 +386,6 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
   const kapitalbewegungen: CrKapitalbewegung[] = [];
   const ankaufsdarlehen = (h: CrHaus) =>
     summe(krediteFuerHaus(h.schluessel).filter((k) => k.auszahlungsdatum === h.kaufdatum).map((k) => k.ursprungsbetrag.times(k.haeuser.find((x) => x.haus === h.schluessel)!.anteilProzent).dividedBy(100)));
-  const ohneKapitalkonto = (g: string) => haeuserVon(g).some((h) => h.luecken.includes("kapitalkonto"));
   const verteileAuf = (g: string, betrag: Decimal, art: CrKapitalbewegung["art"], datum: string, quelle: string) => {
     const anteile = d.beteiligungen.map((b, i) => ({ b, i })).filter((x) => x.b.gesellschaft === g);
     let rest = betrag;
@@ -413,7 +397,6 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
   };
   const einlagenSumme = new Map<string, Decimal>();
   for (const g of d.gesellschaften) {
-    if (ohneKapitalkonto(g.schluessel)) continue;
     const z = zufall(`cr-kapital-${g.schluessel}`);
     const hs = haeuserVon(g.schluessel);
     const tage = [...new Set(hs.map((h) => h.kaufdatum))].sort();
@@ -544,9 +527,7 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
       const cashflowFinanzierung = liquideMittel.minus(liquideVorjahr).minus(cashflowLaufend).minus(cashflowInvestition);
       liquideVorjahr = liquideMittel;
 
-      // Lücke „jahresabschluss“: 2025 fehlt (oder liegt nur als Entwurf vor)
-      const variante = Number(g.schluessel.slice(-2)) % 2;
-      if (lueckeJa && jahr === 2025 && variante === 0) continue;
+      // Lücke „jahresabschluss“: 2025 liegt nur als Entwurf vor
       const entwurf = lueckeJa && jahr === 2025;
       geschaeftsjahre.push({
         gesellschaft: g.schluessel, jahr, beginn: `${jahr}-01-01`, status: entwurf ? "ENTWURF" : "ENDGUELTIG",
@@ -565,7 +546,7 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
   festlegenCovenants(d, bewertungen);
 
   // --- Dokumente und Checkliste -------------------------------------------------------
-  const { dokumente, nachweise } = baueDokumente(d, { mieterstaende, bewertungen, geschaeftsjahre, fehlendeMonate });
+  const { dokumente, nachweise } = baueDokumente(d, { mieterstaende, bewertungen, geschaeftsjahre });
 
   return { mieterstaende, bewertungen, investitionen, kapitalbewegungen, kontostaende, planpositionen, mindestliquiditaet, geschaeftsjahre, dokumente, nachweise };
 }
@@ -638,7 +619,7 @@ export function festlegenCovenants(d: CrDemo, bewertungen: CrBewertung[]) {
 
 function baueDokumente(
   d: CrDemo,
-  h: { mieterstaende: CrMieterstand[]; bewertungen: CrBewertung[]; geschaeftsjahre: CrGeschaeftsjahr[]; fehlendeMonate: Map<string, [number, number]> },
+  h: { mieterstaende: CrMieterstand[]; bewertungen: CrBewertung[]; geschaeftsjahre: CrGeschaeftsjahr[] },
 ): { dokumente: CrDokument[]; nachweise: CrNachweis[] } {
   const dokumente: CrDokument[] = [];
   const nachweise: CrNachweis[] = [];
@@ -670,8 +651,8 @@ function baueDokumente(
       ],
     });
     nachweis("gesellschaftsvertrag", { gesellschaft: g.schluessel }, gv);
-    // Handelsregisterauszug: aktuell, bei Lücken in Abschluss oder Kapitalkonto veraltet (2024)
-    const hrAlt = luecken.has("jahresabschluss") || luecken.has("kapitalkonto");
+    // Handelsregisterauszug: aktuell, bei der Lücke im Jahresabschluss veraltet (2024)
+    const hrAlt = luecken.has("jahresabschluss");
     const hrDatum = hrAlt ? `2024-${zwei(z.ganz(2, 10))}-${zwei(z.ganz(2, 27))}` : tagIm(z, 2026, 2, 10);
     doc({
       titel: `Handelsregisterauszug ${g.registernummer.replace(" (Demo)", "")}`, kategorie: "Handelsregisterauszug", jahr: null, dokumentDatum: hrDatum,
@@ -684,7 +665,7 @@ function baueDokumente(
       ],
     });
     nachweis("handelsregister", { gesellschaft: g.schluessel }, hrDatum);
-    if (!luecken.has("kapitalkonto")) {
+    {
       const glDatum = tagIm(z, 2026, 1, 9);
       doc({
         titel: `Gesellschafterliste ${g.name}`, kategorie: "Gesellschafterliste", jahr: null, dokumentDatum: glDatum, dateiname: `Gesellschafterliste_${kurz}_${glDatum.slice(0, 4)}.pdf`, gesellschaft: g.schluessel,
@@ -735,7 +716,7 @@ function baueDokumente(
       ],
     });
     nachweis("kaufvertrag", { haus: x.schluessel }, kv);
-    const gbDatum = l.has("mieterliste") ? tagIm(z, 2024, 3, 9) : tagIm(z, 2026, 1, 10);
+    const gbDatum = tagIm(z, 2026, 1, 10);
     doc({
       titel: `Grundbuchauszug ${x.bezeichnung}`, kategorie: "Grundbuchauszug", jahr: null, dokumentDatum: gbDatum, dateiname: `Grundbuch_${kurz}_${gbDatum.slice(0, 4)}.pdf`, haus: x.schluessel,
       zeilen: [
@@ -759,7 +740,7 @@ function baueDokumente(
         ],
       });
     }
-    if (!l.has("flaechen")) {
+    if (!l.has("energieausweis")) {
       const ea = `${z.ganz(2017, 2024)}-${zwei(z.ganz(1, 12))}-${zwei(z.ganz(2, 27))}`;
       doc({
         titel: `Energieausweis ${x.bezeichnung}`, kategorie: "Energieausweis", jahr: null, dokumentDatum: ea, dateiname: `Energieausweis_${kurz}.pdf`, haus: x.schluessel,
@@ -770,8 +751,8 @@ function baueDokumente(
       });
       nachweis("energieausweis", { haus: x.schluessel }, ea);
     }
-    // Versicherungsnachweis: aktuell 2026; Häuser mit Datenlücken nur mit dem Nachweis 2025 (veraltet)
-    const vn = l.size > 0 ? tagIm(z, 2025, 1, 2) : tagIm(z, 2026, 1, 2);
+    // Versicherungsnachweis: aktuell 2026; bei der Lücke „versicherung“ nur der Nachweis 2025 (veraltet)
+    const vn = l.has("versicherung") ? tagIm(z, 2025, 1, 2) : tagIm(z, 2026, 1, 2);
     doc({
       titel: `Nachweis Gebäudeversicherung ${vn.slice(0, 4)} ${x.bezeichnung}`, kategorie: "Nachweis Gebäudeversicherung", jahr: jahrVon(vn), dokumentDatum: vn,
       dateiname: `Versicherung_${vn.slice(0, 4)}_${kurz}.pdf`, haus: x.schluessel,
@@ -792,11 +773,8 @@ function baueDokumente(
       nachweis("baulasten", { haus: x.schluessel }, bl);
     }
     // Mieterlisten: Dezember-Stände ab 2023 und der aktuelle Stand
-    const luecke = h.fehlendeMonate.get(x.schluessel);
     const staende = h.mieterstaende.filter((s) => s.haus === x.schluessel && (s.stichtag === CR_HEUTE || (s.stichtag.endsWith("-12-31") && s.stichtag >= "2023-12-31")));
     for (const s of staende) {
-      const nr = monatsNummer(s.stichtag);
-      if (luecke && nr >= luecke[0] && nr <= luecke[1]) continue;
       const vermietet = s.zeilen.filter((y) => !y.leer);
       doc({
         titel: `Mieterliste ${x.bezeichnung} Stand ${datumDe(s.stichtag)}`, kategorie: "Mieterliste", jahr: jahrVon(s.stichtag), dokumentDatum: s.stichtag,
