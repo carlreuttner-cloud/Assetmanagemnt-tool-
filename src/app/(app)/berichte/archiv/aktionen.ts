@@ -2,12 +2,13 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { texte } from "@/i18n";
+import { fuelle, texte } from "@/i18n";
 import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { freigabeMoeglich } from "@/lib/bericht";
 import { baueBankbericht } from "@/lib/daten/bankbericht";
+import { bauePruefungsunterlagen } from "@/lib/daten/pruefungsunterlagen";
 import { alsDbDatum, heute } from "@/lib/datum";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 
@@ -36,12 +37,15 @@ export async function berichtArchivieren(_v: AktionsErgebnis, fd: FormData): Pro
     const { kontext, db, t } = await schreibKontext();
     const tw = t.berichtswesen;
     const f = formularLeser(fd, kontext.mandant.sprache);
-    const art = f.auswahl("art", tw.art, ["BANKBERICHT"] as const);
+    const art = f.auswahl("art", tw.art, ["BANKBERICHT", "PRUEFUNGSUNTERLAGEN"] as const);
     const umfang = f.pflicht("umfang", tw.umfang);
-    const stichtag = f.datum("stichtag", tw.stichtag);
-    if (stichtag > heute()) throw new EingabeFehler(tw.stichtagZukunft);
     const [typ, id] = [umfang.slice(0, 2), umfang.slice(2)];
     if ((typ !== "g:" && typ !== "k:") || !id) throw new EingabeFehler(t.fehler.unbekannt);
+    if (art !== "BANKBERICHT" && typ !== "g:") throw new EingabeFehler(t.pruefungsunterlagen.nurGesellschaft);
+    const jahr = art === "BANKBERICHT" ? null : Number(f.pflicht("geschaeftsjahr", t.pruefungsunterlagen.geschaeftsjahr));
+    if (jahr !== null && (!Number.isInteger(jahr) || jahr < 1990 || jahr > Number(heute().slice(0, 4)))) throw new EingabeFehler(fuelle(t.fehler.zahl, { feld: t.pruefungsunterlagen.geschaeftsjahr }));
+    const stichtag = art === "BANKBERICHT" ? f.datum("stichtag", tw.stichtag) : null;
+    if (stichtag && stichtag > heute()) throw new EingabeFehler(tw.stichtagZukunft);
 
     let gesellschaftId: string;
     let kreditId: string | null = null;
@@ -53,14 +57,15 @@ export async function berichtArchivieren(_v: AktionsErgebnis, fd: FormData): Pro
     } else gesellschaftId = id;
     await pruefeBezug(kontext, { gesellschaftId, kreditId });
 
-    const inhalt = await baueBankbericht(kontext, kreditId ? { kreditId } : { gesellschaftId }, stichtag);
+    const inhalt = stichtag ? await baueBankbericht(kontext, kreditId ? { kreditId } : { gesellschaftId }, stichtag) : await bauePruefungsunterlagen(kontext, gesellschaftId, jahr!);
     if (!inhalt) throw new EingabeFehler(t.fehler.unbekannt);
     const b = await db.bericht.create({
       data: {
         art,
         gesellschaftId,
         kreditId,
-        stichtag: alsDbDatum(stichtag),
+        geschaeftsjahr: inhalt.geschaeftsjahr,
+        stichtag: alsDbDatum(inhalt.stichtag),
         titel: `${inhalt.titel} ${inhalt.umfang}`,
         inhalt: inhalt as never,
         erstelltVonId: kontext.benutzer.id,

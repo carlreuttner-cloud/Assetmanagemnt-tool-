@@ -37,6 +37,7 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
             <div className="flex gap-2">
               <KnopfLink href={`/api/berichte/${b.id}/pdf`}>{tw.pdf}</KnopfLink>
               <KnopfLink href={`/api/berichte/${b.id}/excel`}>{tw.excel}</KnopfLink>
+              {inhalt.belege && darf(kontext.rechte, "dokumente") && <KnopfLink href={`/api/berichte/${b.id}/zip`}>{fuelle(t.pruefungsunterlagen.zip, {})} ({inhalt.belege.length})</KnopfLink>}
             </div>
           ) : (
             <span className="text-sm text-slate-500" data-export-gesperrt>

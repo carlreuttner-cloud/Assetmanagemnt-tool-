@@ -48,6 +48,7 @@ export async function mietverhaeltnisSpeichern(id: string | null, _v: AktionsErg
     const erhoehung = f.datumOptional("letzteMieterhoehung", m.letzteMieterhoehung);
     const rueckstand = f.betragOptional("rueckstand", m.rueckstand);
     const rueckstandStichtag = f.datumOptional("rueckstandStichtag", m.rueckstandStichtag);
+    const kaution = f.betragOptional("kaution", m.kaution);
 
     await pruefeZeitraum(db, m.ueberschneidung, einheitId, { beginn, ende }, id);
 
@@ -69,6 +70,7 @@ export async function mietverhaeltnisSpeichern(id: string | null, _v: AktionsErg
       letzteMieterhoehung: erhoehung ? alsDbDatum(erhoehung) : null,
       rueckstand: zuText(rueckstand ?? 0)!,
       rueckstandStichtag: rueckstandStichtag ? alsDbDatum(rueckstandStichtag) : null,
+      kaution: kaution === null ? null : zuText(kaution),
       notiz: f.text("notiz"),
     };
     if (id) await db.mietverhaeltnis.update({ where: { id }, data: daten });
