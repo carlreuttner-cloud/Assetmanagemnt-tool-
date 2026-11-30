@@ -272,11 +272,11 @@ export function Auswahl({
   );
 }
 
-export function Textfeld({ name, label, wert }: { name: string; label: ReactNode; wert?: string | null }) {
+export function Textfeld({ name, label, wert, zeilen = 3 }: { name: string; label: ReactNode; wert?: string | null; zeilen?: number }) {
   return (
     <label className="block text-sm sm:col-span-2">
       <span className="font-medium text-slate-700">{label}</span>
-      <textarea name={name} defaultValue={wert ?? undefined} rows={3} className={EINGABE} />
+      <textarea name={name} defaultValue={wert ?? undefined} rows={zeilen} className={EINGABE} />
     </label>
   );
 }

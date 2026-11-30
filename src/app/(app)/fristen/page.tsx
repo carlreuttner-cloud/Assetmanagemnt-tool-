@@ -6,7 +6,10 @@ import { alsDbDatum, heute, plusMonate } from "@/lib/datum";
 import { ladeFristEingabe } from "@/lib/daten/fristen";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
-import { FRIST_ARTEN, nachMonat, sammleFristen, type Frist, type FristArt } from "@/lib/fristen";
+import { FRIST_ARTEN, FRIST_GRUPPEN, nachMonat, nachWichtigkeit, sammleFristen, type Frist, type FristArt } from "@/lib/fristen";
+import { MitHerleitung, Begriff } from "@/components/herleitung";
+import { ladeZustaendige } from "@/lib/daten/aufgaben";
+import { dezimal } from "@/lib/geld";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { darf } from "@/lib/auth/rechte";
 import { fristSchluessel } from "@/lib/aufgaben";
@@ -14,11 +17,16 @@ import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
 import { AufgabeKnopf } from "../aufgaben/aufgabe-knopf";
 import { datumFormat } from "@/lib/intl";
 
-/** Aufgaben-Knöpfe nur mit Schreibrecht in der Übersicht */
-type AufgabenInfo = { offen: Map<string, string> } | null;
+/** Aufgaben-Knöpfe nur mit Schreibrecht in der Übersicht; Anfrage an die Hausverwaltung nur mit Schreibrecht für Mieter */
+type AufgabenInfo = { offen: Map<string, string>; personen: Array<{ id: string; name: string }>; ich: string; anfrage: boolean } | null;
 
-const ZEITRAEUME = ["12", "24", "36", "alle"] as const;
-const TON: Record<FristArt, Ton> = { refinanzierung: "warnung", kapitalabruf: "warnung", sondertilgung: "gut", zinsbindung: "schlecht", kreditende: "warnung", sicherungsende: "warnung", covenanttest: "neutral", mietende: "warnung", mieterhoehung: "gut", indexanpassung: "gut", energieausweis: "warnung" };
+/** Schnellwahl 6/12/24 Monate (Voreinstellung 6) und „alle“; dazu 1–12 Monate im Auswahlfeld. */
+const SCHNELL = ["6", "12", "24", "alle"] as const;
+const MONATE_WAHL = Array.from({ length: 12 }, (_, i) => String(i + 1));
+const STANDARD = "6";
+/** Arten mit Knopf „Anfrage an Hausverwaltung“ */
+const ANFRAGE: Partial<Record<FristArt, "MIETERHOEHUNG" | "RUECKSTAND">> = { mieterhoehung: "MIETERHOEHUNG", mietrueckstand: "RUECKSTAND" };
+const TON: Record<FristArt, Ton> = { refinanzierung: "warnung", kapitalabruf: "warnung", sondertilgung: "gut", zinsbindung: "schlecht", kreditende: "warnung", sicherungsende: "warnung", covenanttest: "neutral", mietrueckstand: "schlecht", mietende: "warnung", mieterhoehung: "gut", indexanpassung: "gut", energieausweis: "warnung" };
 
 export default async function FristenSeite({ searchParams }: PageProps<"/fristen">) {
   const sp = await searchParams;
@@ -27,18 +35,25 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   const f = formatierer(kontext.mandant);
   const tf = t.fristen;
   const stichtag = heute();
-  const zeitraum = ZEITRAEUME.find((z) => z === sp.zeitraum) ?? "12";
+  const zeitraum = [...SCHNELL, ...MONATE_WAHL].find((z) => z === sp.zeitraum) ?? STANDARD;
   const art = FRIST_ARTEN.find((a) => a === sp.art);
-  const filter = { zeitraum: zeitraum === "12" ? undefined : zeitraum, art, g: einParam(sp.g) };
+  const filter = { zeitraum: zeitraum === STANDARD ? undefined : zeitraum, art, g: einParam(sp.g) };
   const bis = zeitraum === "alle" ? null : plusMonate(stichtag, Number(zeitraum));
+  const zeitraumText = zeitraum === "alle" ? tf.alle : zeitraum === "1" ? tf.monat : fuelle(tf.monate, { anzahl: zeitraum });
 
-  const [eingabe, offeneAufgaben] = await Promise.all([ladeFristEingabe(kontext), darf(kontext.rechte, "uebersicht", "schreiben") ? offeneAufgabenJeSchluessel(kontext) : null]);
-  const ag: AufgabenInfo = offeneAufgaben ? { offen: offeneAufgaben } : null;
+  const schreiben = darf(kontext.rechte, "uebersicht", "schreiben");
+  const [eingabe, offeneAufgaben, personen] = await Promise.all([ladeFristEingabe(kontext), schreiben ? offeneAufgabenJeSchluessel(kontext) : null, schreiben ? ladeZustaendige(kontext) : []]);
+  const ag: AufgabenInfo = offeneAufgaben ? { offen: offeneAufgaben, personen, ich: kontext.benutzer.id, anfrage: darf(kontext.rechte, "mieter", "schreiben") } : null;
   const { fristen: alle, luecken } = sammleFristen(eingabe, stichtag, bis, tf, (d) => f.datum(d));
   const sichtbareLuecken = art ? luecken.filter((l) => l.art === art) : luecken;
   const nachG = filter.g ? alle.filter((x) => x.gesellschaftId === filter.g) : alle;
   const fristen = art ? nachG.filter((x) => x.art === art) : nachG;
-  const { faellig, monate } = nachMonat(fristen, stichtag);
+  const { faellig: faelligRoh, monate: monateRoh } = nachMonat(fristen, stichtag);
+  // Innerhalb von „fällig“ und je Monat nach Wichtigkeit: erst Finanzierung, dann Mietverträge.
+  const faellig = nachWichtigkeit(faelligRoh);
+  const monate = monateRoh.map(([m, liste]) => [m, nachWichtigkeit(liste)] as const);
+  const rueckstaende = (eingabe.rueckstaende ?? []).filter((r) => !filter.g || r.gesellschaftId === filter.g);
+  const rueckstandSumme = rueckstaende.reduce((x, r) => x.plus(r.betragWert), dezimal(0));
   const monatsName = datumFormat(f.sprache, { timeZone: "UTC", month: "long", year: "numeric" });
   const anzahl = (a: FristArt) => nachG.filter((x) => x.art === a && x.datum >= stichtag).length;
 
@@ -47,13 +62,22 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
       <Seitenkopf titel={tf.titel} beschreibung={tf.beschreibung} />
 
       <div>
-        <Reiter
-          eintraege={ZEITRAEUME.map((z) => ({
-            href: filterHref("/fristen", filter, "zeitraum", z === "12" ? undefined : z),
-            text: z === "alle" ? tf.alle : fuelle(tf.monate, { anzahl: z }),
-            aktiv: zeitraum === z,
-          }))}
-        />
+        <div className="flex flex-wrap items-end gap-3">
+          <Reiter
+            eintraege={SCHNELL.map((z) => ({
+              href: filterHref("/fristen", filter, "zeitraum", z === STANDARD ? undefined : z),
+              text: z === "alle" ? tf.alle : fuelle(tf.monate, { anzahl: z }),
+              aktiv: zeitraum === z,
+            }))}
+          />
+          <FilterZeile>
+            <AuswahlFilter
+              name="zeitraum"
+              label={tf.zeitraumWahl}
+              optionen={MONATE_WAHL.map((m) => ({ href: filterHref("/fristen", filter, "zeitraum", m === STANDARD ? undefined : m), text: m === "1" ? tf.monat : fuelle(tf.monate, { anzahl: m }), aktiv: zeitraum === m }))}
+            />
+          </FilterZeile>
+        </div>
         <Reiter
           eintraege={[
             { href: filterHref("/fristen", filter, "art", undefined), text: tf.alleArten, aktiv: !art },
@@ -67,16 +91,85 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
         )}
       </div>
 
-      <Kacheln>
-        {FRIST_ARTEN.map((a) => (
-          <Kachel key={a} titel={tf.arten[a]} wert={anzahl(a)} unter={zeitraum === "alle" ? tf.alle : fuelle(tf.monate, { anzahl: zeitraum })} />
-        ))}
-      </Kacheln>
+      {(Object.keys(FRIST_GRUPPEN) as Array<keyof typeof FRIST_GRUPPEN>).map((gruppe) => (
+        <section key={gruppe} data-fristgruppe={gruppe}>
+          <h2 className="mb-2 text-sm font-semibold text-slate-700">{tf.gruppen[gruppe]}</h2>
+          <Kacheln>
+            {FRIST_GRUPPEN[gruppe].map((a) => (
+              <Kachel key={a} titel={<FristBegriff art={a} t={t} />} wert={anzahl(a)} unter={a === "mietrueckstand" ? tf.rueckstand.unter : zeitraumText} ton={a === "mietrueckstand" && anzahl(a) > 0 ? "schlecht" : undefined} />
+            ))}
+          </Kacheln>
+        </section>
+      ))}
+
+      {rueckstaende.length > 0 && (!art || art === "mietrueckstand") && (
+        <Karte
+          titel={`${tf.rueckstand.titel} (${rueckstaende.length})`}
+          aktionen={
+            ag?.anfrage ? (
+              <Link href={`/mailversand/neu?anlass=RUECKSTAND${filter.g ? `&g=${filter.g}` : ""}`} className="text-sm font-medium text-sky-700 hover:underline" title={tf.anfrageHvHinweis} data-anfrage-alle="RUECKSTAND">
+                {tf.anfrageHvAlle}
+              </Link>
+            ) : undefined
+          }
+        >
+          <p className="-mt-2 mb-3 text-xs text-slate-500">{tf.rueckstand.hinweis}</p>
+          <Kacheln>
+            <Kachel titel={tf.rueckstand.anzahl} wert={rueckstaende.length} ton="schlecht" />
+            <Kachel
+              titel={tf.rueckstand.summe}
+              wert={
+                <MitHerleitung
+                  wert={f.betrag(rueckstandSumme)}
+                  herleitung={{ berechnung: tf.rueckstand.formel, werte: rueckstaende.slice(0, 12).map((r) => [r.mieter, r.betrag] as [string, string]), stichtag: [...new Set(rueckstaende.map((r) => f.datum(r.stand)))].join(", ") }}
+                  t={t}
+                />
+              }
+            />
+          </Kacheln>
+          <div className="mt-3">
+            <Tabelle>
+              <thead>
+                <tr>
+                  <th>{tf.rueckstand.mieter}</th>
+                  <th>{tf.rueckstand.einheit}</th>
+                  <th className="text-right">{tf.rueckstand.betrag}</th>
+                  <th className="text-right">{tf.rueckstand.monatsmieten}</th>
+                  <th>{tf.rueckstand.stand}</th>
+                  {ag && <th />}
+                </tr>
+              </thead>
+              <tbody>
+                {rueckstaende.map((r) => {
+                  const frist = alle.find((x) => x.art === "mietrueckstand" && x.href === `/mieter/vertraege/${r.id}`);
+                  return (
+                    <tr key={r.id} data-rueckstand={r.mieter}>
+                      <td>
+                        <Link href={`/mieter/vertraege/${r.id}`} className="font-medium hover:underline">
+                          {r.mieter}
+                        </Link>
+                      </td>
+                      <td>
+                        {r.einheit}
+                        <div className="text-xs text-slate-500">{r.haus}</div>
+                      </td>
+                      <td className="text-right" data-sortwert={r.betragWert.toFixed(2)}>{r.betrag}</td>
+                      <td className="text-right">{r.monatsmieten}</td>
+                      <td data-sortwert={r.stand}>{f.datum(r.stand)}</td>
+                      {ag && <td className="whitespace-nowrap">{frist && <FristKnoepfe frist={frist} t={t} ag={ag} mvId={r.id} />}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Tabelle>
+          </div>
+        </Karte>
+      )}
 
       {faellig.length > 0 && (
         <Karte titel={`${tf.faellig} (${faellig.length})`}>
           <p className="-mt-2 mb-3 text-xs text-slate-500">{tf.faelligHinweis}</p>
-          <FaelligListe fristen={faellig} t={t} datum={(d) => f.datum(d)} ag={ag} />
+          <FaelligListe fristen={faellig.filter((x) => x.art !== "mietrueckstand" || art === "mietrueckstand")} t={t} datum={(d) => f.datum(d)} ag={ag} />
         </Karte>
       )}
 
@@ -145,8 +238,10 @@ function FristTabelle({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
         {fristen.map((x) => (
           <tr key={`${x.art}-${x.href}`} className="align-top hover:bg-slate-50">
             <td className="whitespace-nowrap">{datum(x.datum)}</td>
-            <td>
-              <Marke ton={TON[x.art]}>{tf.arten[x.art]}</Marke>
+            <td data-sortwert={String(FRIST_ARTEN.indexOf(x.art)).padStart(2, "0")}>
+              <Marke ton={TON[x.art]}>
+                <FristBegriff art={x.art} t={t} />
+              </Marke>
             </td>
             <td>
               <Link href={x.href} className="font-medium hover:underline">
@@ -157,13 +252,46 @@ function FristTabelle({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
             <td className="max-w-md text-xs text-slate-600">{x.grundlage}</td>
             {ag && (
               <td className="whitespace-nowrap">
-                <AufgabeKnopf art="frist" schluessel={fristSchluessel(x)} offen={ag.offen} t={t} />
+                <FristKnoepfe frist={x} t={t} ag={ag} mvId={x.href.startsWith("/mieter/vertraege/") ? x.href.split("/")[3].split("#")[0] : null} />
               </td>
             )}
           </tr>
         ))}
       </tbody>
     </Tabelle>
+  );
+}
+
+/** Begriff mit Erklärung (ⓘ) zur Fristart. */
+const FRIST_BEGRIFF: Partial<Record<FristArt, Parameters<typeof Begriff>[0]["k"]>> = {
+  zinsbindung: "Zinsbindung",
+  kreditende: "Kreditlaufzeit",
+  sicherungsende: "Zinssicherung",
+  covenanttest: "Covenanttest",
+  sondertilgung: "Sondertilgungsrecht",
+  refinanzierung: "Refinanzierung",
+  kapitalabruf: "Kapitalabruf",
+  mietrueckstand: "Mietrueckstand",
+  mieterhoehung: "Mieterhoehung",
+  indexanpassung: "Indexmiete",
+};
+function FristBegriff({ art, t }: { art: FristArt; t: Texte }) {
+  const k = FRIST_BEGRIFF[art];
+  return k ? <Begriff k={k} t={t}>{t.fristen.arten[art]}</Begriff> : <>{t.fristen.arten[art]}</>;
+}
+
+/** Knöpfe je Frist: Aufgabe (mit zuständiger Person) und bei Mieterhöhung/Rückstand „Anfrage an Hausverwaltung“. */
+function FristKnoepfe({ frist, t, ag, mvId }: { frist: Frist; t: Texte; ag: NonNullable<AufgabenInfo>; mvId: string | null }) {
+  const anlass = ANFRAGE[frist.art];
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <AufgabeKnopf art="frist" schluessel={fristSchluessel(frist)} offen={ag.offen} t={t} personen={ag.personen} ich={ag.ich} />
+      {anlass && mvId && ag.anfrage && (
+        <Link href={`/mailversand/neu?anlass=${anlass}&mv=${mvId}`} className="text-xs font-medium text-sky-700 hover:underline" title={t.fristen.anfrageHvHinweis} data-anfrage-hv={anlass}>
+          ✉ {t.fristen.anfrageHv}
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -181,8 +309,15 @@ function FaelligListe({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
       {andere.length > 0 && <FristTabelle fristen={andere} t={t} datum={datum} ag={ag} />}
       {jeHaus.size > 0 && (
         <div>
-          <div className="mb-2">
-            <Marke ton={TON.mieterhoehung}>{t.fristen.arten.mieterhoehung}</Marke>
+          <div className="mb-2 flex flex-wrap items-center gap-3">
+            <Marke ton={TON.mieterhoehung}>
+              <FristBegriff art="mieterhoehung" t={t} />
+            </Marke>
+            {ag?.anfrage && (
+              <Link href="/mailversand/neu?anlass=MIETERHOEHUNG" className="text-xs font-medium text-sky-700 hover:underline" title={t.fristen.anfrageHvHinweis} data-anfrage-alle="MIETERHOEHUNG">
+                ✉ {t.fristen.anfrageHvAlle}
+              </Link>
+            )}
           </div>
           <div className="space-y-1">
             {[...jeHaus.entries()]

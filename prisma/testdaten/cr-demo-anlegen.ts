@@ -8,8 +8,10 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../../src/generated/prisma/client";
 import { speichere } from "../../src/lib/dateispeicher";
 import { dezimal, type Decimal } from "../../src/lib/geld";
-import { CR_HEUTE, erzeugeCrDemo } from "./cr-demo";
+import { CR_HEUTE, erzeugeCrDemo, rundeAuf } from "./cr-demo";
 import { erzeugeCrHistorie } from "./cr-demo-historie";
+import { ergaenzeCrDemo } from "./cr-demo-ergaenzung";
+import { baueCrBerichte } from "./cr-demo-berichte";
 import { demoPdf } from "./demo-pdf";
 import { TEST_VORGABEN } from "./dokumente";
 import { euribor, monatsanfang, monatsNummer } from "./hilfen";
@@ -101,6 +103,8 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
           id: vertrag.get(v.schluessel)!, mandantId, einheitId: einheit.get(e.schluessel)!, mieterId: mieterIds[v.mieter], beginn: tag(v.beginn), ende: v.ende ? tag(v.ende) : null,
           sollMiete: geld(v.sollMiete), istMiete: geld(v.istMiete), letzteMieterhoehung: v.letzteMieterhoehung ? tag(v.letzteMieterhoehung) : null,
           rueckstand: geld(v.rueckstand), rueckstandStichtag: v.rueckstandStichtag ? tag(v.rueckstandStichtag) : null, notiz: v.notiz,
+          // Kaution laut Mietvertrag: drei Nettokaltmieten (Wohnen, Gewerbe), Stellplätze ohne Kaution
+          kaution: e.art === "STELLPLATZ" ? "0.00" : geld(rundeAuf(v.sollMiete.times(3), 10)),
         });
       }
     }
@@ -116,6 +120,7 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
       zinsArt: k.zinsArt, sollzins: k.sollzins ? prozent(k.sollzins) : null, referenzzins: k.referenzzins, marge: k.marge ? prozent(k.marge) : null,
       zinsbindungBis: k.zinsbindungBis ? tag(k.zinsbindungBis) : null, laufzeitBis: tag(k.laufzeitBis), zahlweise: "MONATLICH", tilgungsart: k.tilgungsart,
       anfaenglicheTilgung: prozent(k.anfaenglicheTilgung), ratenbetrag: geld(k.ratenbetrag), notiz: k.notiz,
+      sondertilgungRecht: k.sondertilgung.recht, sondertilgungWert: k.sondertilgung.recht === "PROZENT" ? prozent(k.sondertilgung.prozent) : null,
     })),
   });
   await db.kreditHaus.createMany({
@@ -172,6 +177,8 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
     data: d.beteiligungen.map((b, i) => ({
       id: gesellschafterIds[i], mandantId, gesellschaftId: gesellschaft.get(b.gesellschaft)!, investorId: investor.get(b.investor)!, name: name.get(b.investor)!,
       beteiligungProzent: prozent(b.prozent),
+      // Gewinnverteilung laut Gesellschaftsvertrag nach Kapitalanteilen (Demo)
+      gewinnanteilProzent: prozent(b.prozent),
     })),
   });
   await db.kapitalbewegung.createMany({
@@ -180,7 +187,9 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
 
   for (const hv of d.hausverwaltungen) {
     const hvId = randomUUID();
-    await db.hausverwaltung.create({ data: { id: hvId, mandantId, name: hv.name, ansprechpartner: hv.ansprechpartner, notiz: "Demo-Daten" } });
+    // fiktive Adresse unter .example (nicht zustellbar); lokal landen Mails ohnehin im Test-Postfach (Mailpit)
+    const kennung = hv.name.replace(" (Demo)", "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+    await db.hausverwaltung.create({ data: { id: hvId, mandantId, name: hv.name, ansprechpartner: hv.ansprechpartner, email: `verwaltung@${kennung}.example`, telefon: "040 000000-0 (Demo)", notiz: "Demo-Daten" } });
     await db.hausverwaltungZuordnung.createMany({
       data: hv.haeuser.map((x) => ({ mandantId, hausId: haus.get(x.haus)!, hausverwaltungId: hvId, von: tag(x.von) })),
     });
@@ -253,6 +262,9 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
       dokumentDatum: n.dokumentDatum ? tag(n.dokumentDatum) : null, ablageort: n.vorhanden ? "Datenraum (Demo)" : null, notiz: n.notiz,
     })),
   });
+
+  await ergaenzeCrDemo(db, mandantId, d, h, { id: admin.id, name: "CR Admin" });
+  await baueCrBerichte(db, mandantId, { id: admin.id, name: "CR Admin", email: CR_ADMIN_EMAIL });
 
   const summe = (p: "P1" | "P2") => d.haeuser.filter((x) => x.portfolio === p).reduce((s, x) => s.plus(x.marktwert), dezimal(0));
   const nachArt = (a: string) => einheiten.filter((e) => e.art === a).length;

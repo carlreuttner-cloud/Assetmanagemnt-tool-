@@ -9,7 +9,7 @@ import { ladeLiquiditaet } from "@/lib/daten/liquiditaet";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import type { Formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
-import { ampelJeGesellschaft, ermittleWarnungen, type AmpelStand, type Warnung } from "@/lib/warnungen";
+import { AMPEL_GRUEN, ampelJeGesellschaft, ermittleWarnungen, statusWerte, type AmpelStand, type Warnung } from "@/lib/warnungen";
 
 export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet"] as const;
 
@@ -68,13 +68,20 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
     if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") return { gesellschaftId: kreditGesellschaft.get(w.kreditId) ?? null, hausId: null };
     return { gesellschaftId: hausGesellschaft.get(w.hausId) ?? null, hausId: w.hausId };
   };
-  return { warnungen, arten, gesellschaften, link, zuordnung };
+  const covenantDaten = covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null }));
+  return { warnungen, arten, gesellschaften, link, zuordnung, grundlage: { haeuser, kredite, referenzwerte }, covenants: covenantDaten, details };
 }
 
 /** Ampel je Gesellschaft (Gesellschaftsübersicht) aus denselben Warnungen wie in der Übersicht. */
 export async function ladeAmpel(kontext: Kontext, stichtag: IsoDatum, grundlage?: Grundlage): Promise<Map<string, AmpelStand>> {
-  const { warnungen, zuordnung } = await ladeWarnungen(kontext, stichtag, grundlage);
-  return ampelJeGesellschaft(warnungen.map((warnung) => ({ warnung, gesellschaftId: zuordnung(warnung).gesellschaftId })));
+  const { warnungen, zuordnung, gesellschaften, grundlage: g, covenants, details } = await ladeWarnungen(kontext, stichtag, grundlage);
+  const ampel = ampelJeGesellschaft(warnungen.map((warnung) => ({ warnung, gesellschaftId: zuordnung(warnung).gesellschaftId })));
+  for (const ges of gesellschaften) {
+    const stand = ampel.get(ges.id) ?? { ...AMPEL_GRUEN, gruende: [] };
+    stand.werte = statusWerte(ges.id, g.haeuser, g.kredite, covenants, g.referenzwerte, stichtag, details);
+    ampel.set(ges.id, stand);
+  }
+  return ampel;
 }
 
 /** Fester Schlüssel einer Warnung, damit je Warnung höchstens eine offene Aufgabe entsteht. */

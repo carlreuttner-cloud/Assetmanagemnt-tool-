@@ -74,8 +74,9 @@ Großer, frei erfundener Datensatz (Generator `prisma/testdaten/cr-demo.ts`, His
 - 2 Portfolios, 45 Gesellschaften, 69 Häuser, 1.200 Einheiten, 76 Kredite mit monatlichen Buchungen seit Auszahlung, 51 Investoren
 - Haltedauer meist 5 bis 8 Jahre, 4 Häuser in den letzten 2 Jahren gekauft (kürzere Historie, gilt nicht als Lücke)
 - Leerstand nach Fläche insgesamt ca. 4,4 %, verteilt auf rund 37 Häuser (meist einzelne Wohnungen), dazu der Leerstandsfall
-- Immer vorhanden: monatliche Mieterlisten seit Ankauf, Gutachten mit Boden- und Gebäudewert (Marktwert immer berechenbar), ursprüngliche Kreditverträge mit Tilgungsplan, Gesellschafteranteile und Kapitalkonten, Kontostände, Geschäftsjahre, Datenraum
-- Wenige kleine Lücken (10 Häuser): neuer Tilgungsplan zum zweiten Kreditvertrag fehlt noch, Jahresabschluss 2025 nur als Entwurf, Kreditbuchungen ab 09/2026 fehlen, Energieausweis fehlt, Versicherungsnachweis veraltet; sichtbar als „unbekannt“ bzw. in der Dokumenten-Checkliste
+- Immer vorhanden: monatliche Mieterlisten seit Ankauf, ursprüngliche Kreditverträge mit Tilgungsplan, Gesellschafteranteile mit Gewinnverteilung und Kapitalkonten, Kontostände, Geschäftsjahre, Datenraum
+- Vorführreif (`cr-demo-ergaenzung.ts`, `cr-demo-berichte.ts`): Marktdaten und Vergleichsflächen je Stadt, Sicherheiten, Zinssicherungen, Covenants mit Testterminen, Sondertilgungsrechte, Bankangebote, Kapitalabrufe, Ausschüttungen, Gebühren und Waterfall-Verträge, Plan/Ist, Budgets, Maßnahmen, Energie, Instandhaltung, Indexmieten, Aufgaben, Quartalsberichte (einer freigegeben), Rechtegruppen, Archiv
+- Lücken nur bei 5 von 69 Häusern (ca. 7 %): ein Haus ohne Gutachten, neuer Tilgungsplan zum zweiten Kreditvertrag fehlt noch, Jahresabschluss 2025 nur als Entwurf, Kreditbuchungen ab 09/2026 fehlen, Energieausweis fehlt, Versicherungsnachweis veraltet; sichtbar als „unbekannt“ mit Hinweis und unter „Fehlende Daten“. Gesellschaft, Portfolio und Gesamt zeigen trotzdem Werte mit dem Hinweis, welche Häuser fehlen
 - 8 schwache Gesellschaften (je 4 in Portfolio 1 und 2: DSCR, LTV, Leerstand, Zinsbindung, Rückstand, Liquidität, sinkende Ist-Miete, Zinsrisiko), in der Gesellschaftsübersicht mit Status „kritisch“ zuerst
 - Datenraum mit über 1.400 PDF-Dokumenten, jede Seite als DEMO gekennzeichnet
 - Testdateien für den KI-Import (nicht im Seed): `testdaten/ki-import/`
@@ -83,6 +84,8 @@ Großer, frei erfundener Datensatz (Generator `prisma/testdaten/cr-demo.ts`, His
 Die Gesellschaftsübersicht (auch je Portfolio) zeigt einen Status je Gesellschaft aus den Warnungen: kritisch (mindestens eine dringende Warnung), beobachten (nur Hinweise), unauffällig. Sie ist nach Status sortiert, kritisch zuerst; ein Klick auf eine Spalte sortiert wie gewohnt.
 
 Große Listen (Mieter, Einheiten, Gewerbe, Stellplätze, Investoren) zeigen 100 Einträge je Seite mit Seitennavigation; die Sortierung per Spaltenklick gilt dann über alle Seiten (src/lib/seiten.ts).
+
+Anfragen an Hausverwaltungen (Mieterhöhung prüfen, Mietrückstand klären) entstehen als Entwurf je Hausverwaltung unter „Mieter → Anfragen an Hausverwaltungen“ und gehen nur auf Klick „Senden“ hinaus, nie an Investoren. Lokal fängt das Testpostfach Mailpit alle Mails ab: http://localhost:8025. Echter Versand: `MAIL_VERSAND_*` in der `.env` (siehe `.env.example`).
 
 Rechte stellt der Admin unter „Verwaltung → Benutzer und Rechte“ ein; dort gibt es auch „Ansicht als …“.
 

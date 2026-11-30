@@ -48,6 +48,7 @@ export async function ladeAufgaben(kontext: Kontext) {
       erledigtVon: true,
       gesellschaft: { select: { name: true } },
       haus: { select: { bezeichnung: true } },
+      mails: { select: { id: true, betreff: true, status: true }, orderBy: { erstelltAm: "desc" } },
     },
   });
   return liste.map((a) => ({ ...a, faelligAm: isoDatum(a.faelligAm) }));

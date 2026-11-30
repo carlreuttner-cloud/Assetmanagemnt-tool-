@@ -87,12 +87,18 @@ export async function ladeGebuehrenGrundlage(kontext: Kontext, gesellschaftId: s
   }
 
   /** Waterfall bei Verkauf aller Häuser zu Verkehrswerten, ohne Verkaufskosten und Steuern (Bewertungsannahme). */
-  function waterfallAm(stichtag: IsoDatum): WaterfallErgebnis {
+  /**
+   * Verkaufs-Waterfall zum Stichtag. `ohneKosten`: ausdrücklich angenommener Verkauf ohne Verkaufskosten,
+   * Vorfälligkeit und Steuern (z. B. „Erwartet bei Exit“ unter Beteiligte, dort als Annahme genannt);
+   * sonst bleiben diese Posten unbekannt.
+   */
+  function waterfallAm(stichtag: IsoDatum, { ohneKosten = false }: { ohneKosten?: boolean } = {}): WaterfallErgebnis {
     const v = g!.waterfallvertrag;
+    const annahme = ohneKosten ? dezimal(0) : NULL;
     return rechneWaterfall({
       datum: stichtag,
       verkaeufe: haeuser.map((h) => ({ hausId: h.id, name: h.name, preis: verkehrswertEintragAm(h, stichtag)?.wert ?? null, preisAnnahme: true })),
-      verkaufskostenProzent: NULL,
+      verkaufskostenProzent: annahme,
       kredite: kredite.map((k) => {
         const n = restschuldNachweis(k, stichtag);
         return {
@@ -101,13 +107,13 @@ export async function ladeGebuehrenGrundlage(kontext: Kontext, gesellschaftId: s
           anteilProzent: dezimal(100),
           restschuld: n?.betrag ?? null,
           restschuldStichtag: n?.stichtag ?? null,
-          vorfaelligkeit: NULL,
+          vorfaelligkeit: annahme,
           art: k.kreditart ?? "BANK",
           rang: k.rang ?? null,
           gesellschafterId: k.gesellschafterId ?? null,
         };
       }),
-      steuern: NULL,
+      steuern: annahme,
       gesellschafter: gesellschafter.map((gs) => ({ id: gs.id, name: gs.name, gewinnanteilProzent: gs.gewinnanteilProzent, bewegungen: gs.bewegungen })),
       vertrag: v ? { vorzugsrenditeProzent: dezimal(v.vorzugsrenditeProzent), verzinsung: v.verzinsung, ausschuettungenAnrechnen: v.ausschuettungenAnrechnen } : null,
     });
@@ -138,4 +144,53 @@ export async function ladeGebuehrenGrundlage(kontext: Kontext, gesellschaftId: s
   }
 
   return { gesellschaft: { id: g.id, name: g.name, waterfallvertrag: g.waterfallvertrag }, haeuser, gesellschafter, regeln, navAm, waterfallAm, basisAm };
+}
+
+/**
+ * NAV je sichtbarer Gesellschaft zum Stichtag (gleiche Regeln wie `navAm`), mit einer Abfrage für alle
+ * Gesellschaften. Für die Investorenrendite „inkl. NAV“.
+ */
+export async function ladeNavJeGesellschaft(kontext: Kontext, stichtag: IsoDatum): Promise<Map<string, NavErgebnis>> {
+  const grundlage = await ladeRechengrundlage(kontext, { bereich: true });
+  const hausIds = grundlage.haeuser.map((h) => h.id);
+  const gesellschaftIds = [...new Set([...grundlage.haeuser.map((h) => h.gesellschaftId), ...grundlage.kredite.map((k) => k.gesellschaftId)])];
+  const [haeuser, konten] = await Promise.all([
+    kontext.db.haus.findMany({ where: { id: { in: hausIds } }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, gesellschaftId: true, verkehrswerte: { select: { stichtag: true, wert: true, quelle: true } } } }),
+    kontext.db.bankkontostand.findMany({ where: { gesellschaftId: { in: gesellschaftIds } }, select: { id: true, gesellschaftId: true, konto: true, stichtag: true, betrag: true, quelle: true } }),
+  ]);
+  const ergebnis = new Map<string, NavErgebnis>();
+  for (const gid of gesellschaftIds) {
+    const kredite = grundlage.kredite.filter((k) => k.gesellschaftId === gid);
+    const kt = konten.filter((k) => k.gesellschaftId === gid && isoDatum(k.stichtag)! <= stichtag);
+    ergebnis.set(
+      gid,
+      rechneNav({
+        stichtag,
+        haeuser: haeuser
+          .filter((h) => h.gesellschaftId === gid)
+          .map((h) => {
+            const werte = h.verkehrswerte.map((v) => ({ stichtag: isoDatum(v.stichtag)!, wert: dezimal(v.wert), quelle: v.quelle }));
+            const v = verkehrswertEintragAm({ verkehrswerte: werte }, stichtag);
+            return { id: h.id, name: h.bezeichnung, verkehrswert: v ? { ...v, quelle: werte.find((x) => x.stichtag === v.stichtag)?.quelle ?? null } : null };
+          }),
+        kredite: kredite.map((k) => {
+          const n = restschuldNachweis(k, stichtag);
+          return { id: k.id, name: k.bezeichnung, restschuld: n ? { betrag: n.betrag, stichtag: n.stichtag, quelle: n.quelleText ?? n.quelle } : null };
+        }),
+        guthaben: kredite.flatMap((k) => {
+          let best: { betrag: Decimal; stichtag: IsoDatum; quelle: string | null } | null = null;
+          for (const s of k.salden ?? []) {
+            if (s.art !== "GUTHABEN" || s.status !== "BELEGT" || !s.stichtag || s.stichtag > stichtag) continue;
+            if (!best || s.stichtag > best.stichtag) best = { betrag: s.betrag, stichtag: s.stichtag, quelle: s.quelleText ?? s.quelle };
+          }
+          return best ? [{ id: k.id, name: k.bezeichnung, ...best }] : [];
+        }),
+        konten: [...new Set(kt.map((k) => k.konto))].map((konto) => {
+          const stand = kt.filter((k) => k.konto === konto).sort((a, b) => b.stichtag.getTime() - a.stichtag.getTime())[0];
+          return { id: stand.id, name: konto, betrag: dezimal(stand.betrag), stichtag: isoDatum(stand.stichtag)!, quelle: stand.quelle };
+        }),
+      }),
+    );
+  }
+  return ergebnis;
 }

@@ -37,13 +37,14 @@ export type CrInvestorArt = "PERSON" | "STIFTUNG" | "UNTERNEHMEN";
 export type CrProblem = "dscr" | "ltv" | "leerstand" | "zinsbindung" | "rueckstand" | "liquiditaet" | "istmiete" | "zinsrisiko";
 
 /**
- * Kleine, realistische Datenlücken (ca. 15 % der Häuser). Immer vorhanden sind Mieterlisten, Gutachten,
- * die ursprünglichen Kreditverträge und die Gesellschafteranteile; der Marktwert ist also immer berechenbar.
+ * Vereinzelte, realistische Datenlücken (5 von 69 Häusern, ca. 7 %), damit „Fehlende Daten“ etwas zeigt.
+ * Immer vorhanden sind Mieterlisten, die ursprünglichen Kreditverträge und die Gesellschafteranteile.
+ * gutachten = kein Gutachten (Verkehrswert, LTV und NAV dort unbekannt, Gesellschaft mit Hinweis);
  * tilgungsplan = neuer Tilgungsplan zum zweiten Kreditvertrag fehlt noch; jahresabschluss = 2025 nur als Entwurf;
  * kontoauszuege = Kreditbuchungen der letzten Monate (ab 09/2026) fehlen; energieausweis = Energieausweis fehlt;
  * versicherung = Versicherungsnachweis nur vom Vorjahr.
  */
-export type CrLuecke = "tilgungsplan" | "jahresabschluss" | "kontoauszuege" | "energieausweis" | "versicherung";
+export type CrLuecke = "gutachten" | "tilgungsplan" | "jahresabschluss" | "kontoauszuege" | "energieausweis" | "versicherung";
 
 export interface CrPortfolio {
   schluessel: "P1" | "P2";
@@ -120,7 +121,7 @@ export interface CrHaus {
 
 export interface CrBuchung {
   datum: string;
-  art: "AUSZAHLUNG" | "ZINS" | "TILGUNG";
+  art: "AUSZAHLUNG" | "ZINS" | "TILGUNG" | "SONDERTILGUNG";
   betrag: Decimal;
   saldoNach: Decimal;
 }
@@ -171,6 +172,8 @@ export interface CrKredit {
   zinssicherung: { art: "CAP"; satz: Decimal; nominal: Decimal; beginn: string; ende: string; praemie: Decimal } | null;
   /** werden in cr-demo-historie.ts aus den berechneten Kennzahlen festgelegt */
   covenants: CrCovenant[];
+  /** Sondertilgungsrecht laut Vertrag (Prozent des Ursprungsbetrags je Kalenderjahr); KEINES = vertraglich ausgeschlossen */
+  sondertilgung: { recht: "PROZENT"; prozent: Decimal } | { recht: "KEINES" };
 }
 
 export interface CrInvestor {
@@ -544,11 +547,12 @@ export function erzeugeCrDemo(): CrDemo {
   // --- Datenlücken: wenige Häuser mit kleinen Lücken (nur gesunde, nicht neu gekaufte) --
   // dazu kommen unten 3 Häuser, deren neuer Tilgungsplan zum zweiten Kreditvertrag noch fehlt
   const kandidaten = z.mische(roh.filter((h) => !problemVon.get(h.gesellschaft) && !h.neu && h.gesellschaft !== "CR1-G01"));
-  const LUECKEN_REIHE: CrLuecke[][] = [
-    ["jahresabschluss"], ["kontoauszuege"], ["energieausweis"], ["versicherung"], ["jahresabschluss"], ["kontoauszuege"], ["versicherung", "energieausweis"],
-  ];
+  const LUECKEN_REIHE: CrLuecke[][] = [["jahresabschluss"], ["kontoauszuege"], ["energieausweis", "versicherung"]];
   const lueckenVon = new Map<string, CrLuecke[]>();
   LUECKEN_REIHE.forEach((l, i) => lueckenVon.set(kandidaten[i].schluessel, l));
+  // ein Haus ohne Gutachten: in einer Gesellschaft mit mehreren Häusern, damit die Gesellschaft trotzdem Werte zeigt
+  const ohneGutachten = kandidaten.slice(LUECKEN_REIHE.length).find((h) => (hausAnzahl.get(h.gesellschaft) ?? 1) > 1 && h.portfolio === "P2");
+  if (ohneGutachten) lueckenVon.set(ohneGutachten.schluessel, ["gutachten"]);
 
   // --- Einheiten je Haus verteilen -------------------------------------------------
   const wohnenZiel = CR_ZIEL.einheiten - CR_ZIEL.gewerbe - CR_ZIEL.stellplaetze;
@@ -769,6 +773,12 @@ export function erzeugeCrDemo(): CrDemo {
     const salden: CrKredit["salden"] = [];
     const plan: CrPlanZeile[] = [];
     const ohneAuszuege = k.luecken.includes("kontoauszuege");
+    // Sondertilgungsrecht bei etwa einem Drittel der Festzinskredite (eigener Zufall, damit die übrigen Daten gleich bleiben):
+    // meist 5 % p. a., teils 10 %; genutzt wird es teilweise (2 bis 4 % im Dezember einzelner Jahre)
+    const zs = zufall(`cr-sondertilgung-${k.gesellschaft}-${k.bezeichnung}-${k.auszahlung}`);
+    const mitRecht = !variabel && !k.ohneSicherung && k.auszahlung < "2024-01-01" && zs.chance(45);
+    const sondertilgung: CrKredit["sondertilgung"] = mitRecht ? { recht: "PROZENT", prozent: dezimal(zs.chance(80) ? 5 : 10) } : { recht: "KEINES" };
+    const sonderJahre = new Set(mitRecht ? zs.mische([2022, 2023, 2024, 2025].filter((j) => j > jahrVon(k.auszahlung))).slice(0, zs.ganz(1, 2)) : []);
     let rest = k.betrag;
     const start = monatsNr(k.auszahlung) + 1;
     const planEnde = zinsbindungBis ? monatsNr(zinsbindungBis) : start - 1;
@@ -784,6 +794,11 @@ export function erzeugeCrDemo(): CrDemo {
       if (!(ohneAuszuege && tag > "2026-08-31")) {
         buchungen.push({ datum: tag, art: "ZINS", betrag: zins, saldoNach: vorher });
         buchungen.push({ datum: tag, art: "TILGUNG", betrag: tilg, saldoNach: rest });
+      }
+      if (m % 12 === 11 && sonderJahre.has(Math.floor(m / 12))) {
+        const sonder = rundeAuf(k.betrag.times(zs.ganz(2, 4)).dividedBy(100), 1000);
+        rest = rest.minus(sonder);
+        buchungen.push({ datum: tag, art: "SONDERTILGUNG", betrag: sonder, saldoNach: rest });
       }
       if (m % 12 === 11 && tag <= "2025-12-31") {
         salden.push({ stichtag: tag, betrag: rest, quelleText: `Saldenbestätigung ${bank.name} zum 31.12.${tag.slice(0, 4)}` });
@@ -802,7 +817,7 @@ export function erzeugeCrDemo(): CrDemo {
       tilgungsart: variabel ? "RATENTILGUNG" : "ANNUITAET", anfaenglicheTilgung: tilgung, ratenbetrag, notiz: k.notiz ?? null,
       haeuser: k.haeuser, buchungen, salden,
       tilgungsplan: variabel || k.ohneTilgungsplan ? null : plan,
-      zinssicherung, covenants: [],
+      zinssicherung, covenants: [], sondertilgung,
     });
   };
   const runde = (d: Decimal) => rundeAuf(d, 10_000);
@@ -845,8 +860,8 @@ export function erzeugeCrDemo(): CrDemo {
       } else neuerKredit({ ...basis, variabel: g.problem ? false : undefined });
       if (zwei) {
         // zweiter Kreditvertrag: Modernisierungs- oder Nachfinanzierungsdarlehen bei einer anderen Bank;
-        // bei den ersten 3 (ohne andere Lücke) liegt der neue Tilgungsplan noch nicht vor
-        const ohneTilgungsplan = h.luecken.length === 0 && ohnePlan < 3;
+        // beim ersten (ohne andere Lücke) liegt der neue Tilgungsplan noch nicht vor
+        const ohneTilgungsplan = h.luecken.length === 0 && ohnePlan < 1;
         if (ohneTilgungsplan) {
           ohnePlan++;
           h.luecken.push("tilgungsplan");

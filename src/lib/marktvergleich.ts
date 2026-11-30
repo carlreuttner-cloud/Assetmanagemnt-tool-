@@ -9,8 +9,16 @@
 import { monatsNummer, type IsoDatum } from "./datum";
 import type { Decimal } from "./geld";
 
-export const MARKT_ARTEN = ["MIETE_WOHNEN", "MIETE_GEWERBE", "RENDITE", "ZINS", "KAUFPREISFAKTOR"] as const;
+export const MARKT_ARTEN = ["MIETE_WOHNEN", "MIETE_GEWERBE", "MIETE_STELLPLATZ", "RENDITE", "ZINS", "KAUFPREISFAKTOR", "BODENRICHTWERT", "LEERSTAND"] as const;
 export type MarktArt = (typeof MARKT_ARTEN)[number];
+
+/** Einheit eines Marktwerts für die Anzeige: €/m² (Miete, Bodenrichtwert), € je Stellplatz, Faktor oder Prozent. */
+export function marktEinheit(art: MarktArt): "m2" | "stellplatz" | "faktor" | "prozent" {
+  if (art === "MIETE_WOHNEN" || art === "MIETE_GEWERBE" || art === "BODENRICHTWERT") return "m2";
+  if (art === "MIETE_STELLPLATZ") return "stellplatz";
+  if (art === "KAUFPREISFAKTOR") return "faktor";
+  return "prozent";
+}
 
 export interface Marktdatum {
   id: string;

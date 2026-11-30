@@ -112,11 +112,56 @@ export function portfolioStand(haeuser: BewertungsHaus[], stichtag: IsoDatum): P
   };
 }
 
+/** Veränderung zum Vorjahr nur über Häuser, die in beiden Jahren einen Wert haben (gleicher Bestand). */
+export type Vorjahresvergleich = {
+  vorjahr: Decimal;
+  aktuell: Decimal;
+  differenz: Decimal;
+  /** null, wenn der Vorjahreswert 0 ist */
+  prozent: Decimal | null;
+  /** Häuser im Vergleich */
+  haeuser: number;
+  /** Häuser im Jahr ohne Vorjahreswert (z. B. Zukauf) oder ohne Wert im Jahr; nicht im Vergleich */
+  ohneVergleich: number;
+};
+
+function vergleich(paare: Array<[Decimal | null, Decimal | null]>): Vorjahresvergleich | null {
+  const beide = paare.filter((p): p is [Decimal, Decimal] => p[0] !== null && p[1] !== null);
+  if (beide.length === 0) return null;
+  const vorjahr = beide.reduce((s, p) => s.plus(p[0]), dezimal(0));
+  const aktuell = beide.reduce((s, p) => s.plus(p[1]), dezimal(0));
+  const differenz = aktuell.minus(vorjahr);
+  return { vorjahr, aktuell, differenz, prozent: vorjahr.isZero() ? null : differenz.dividedBy(vorjahr).times(100), haeuser: beide.length, ohneVergleich: paare.length - beide.length };
+}
+
+export type PortfolioJahr = PortfolioStand & {
+  jahr: number;
+  /** Veränderung der Summe (nur bei vollständigen Jahren mit gleicher Häuserzahl), sonst null */
+  veraenderung: Decimal | null;
+  /** gleicher Bestand: Verkehrswert (jüngster Wert), Boden- und Gebäudewert aus Gutachten */
+  vorjahr: { wert: Vorjahresvergleich | null; bodenwert: Vorjahresvergleich | null; gebaeudewert: Vorjahresvergleich | null } | null;
+};
+
+/**
+ * Veränderung je Haus zwischen zwei Stichtagen (gleicher Bestand): Häuser ohne Wert an einem der
+ * beiden Stichtage bleiben draußen und werden gezählt, damit Zukäufe keinen Wertzuwachs vortäuschen.
+ */
+export function vorjahresvergleich(haeuser: BewertungsHaus[], vorher: IsoDatum, stichtag: IsoDatum): PortfolioJahr["vorjahr"] {
+  const im = haeuser.filter((h) => !h.kaufdatum || h.kaufdatum <= stichtag);
+  const b = im.map((h) => [bewerteHaus(h.gutachten, h.marktwerte, vorher), bewerteHaus(h.gutachten, h.marktwerte, stichtag)] as const);
+  return {
+    wert: vergleich(b.map(([v, j]) => [v.aktuell?.wert ?? null, j.aktuell?.wert ?? null])),
+    bodenwert: vergleich(b.map(([v, j]) => [v.letztes?.bodenwert ?? null, j.letztes?.bodenwert ?? null])),
+    gebaeudewert: vergleich(b.map(([v, j]) => [v.gebaeude.wert, j.gebaeude.wert])),
+  };
+}
+
 /**
  * Jahresverlauf zum 31.12. je Jahr (ab dem ersten Jahr mit einem Wert) bis `bis`; das laufende Jahr
- * endet am Stichtag `bis` statt in der Zukunft. Veränderung zum Vorjahr nur, wenn beide Jahre vollständig sind.
+ * endet am Stichtag `bis` statt in der Zukunft. `veraenderung` nur, wenn beide Jahre vollständig sind;
+ * `vorjahr` vergleicht immer den gleichen Bestand (Häuser mit Wert in beiden Jahren).
  */
-export function portfolioJahre(haeuser: BewertungsHaus[], bis: IsoDatum): Array<PortfolioStand & { jahr: number; veraenderung: Decimal | null }> {
+export function portfolioJahre(haeuser: BewertungsHaus[], bis: IsoDatum): PortfolioJahr[] {
   const alle = haeuser.flatMap((h) => [...h.gutachten.map((g) => g.stichtag), ...h.marktwerte.map((m) => m.stichtag)]).sort();
   if (alle.length === 0) return [];
   const ab = Number(alle[0].slice(0, 4));
@@ -125,6 +170,10 @@ export function portfolioJahre(haeuser: BewertungsHaus[], bis: IsoDatum): Array<
   for (let jahr = ab; jahr <= bisJahr; jahr++) jahre.push({ jahr, ...portfolioStand(haeuser, jahr === bisJahr ? bis : `${jahr}-12-31`) });
   return jahre.map((j, i) => {
     const v = jahre[i - 1];
-    return { ...j, veraenderung: v && v.wert.vollstaendig && j.wert.vollstaendig && v.wert.gesamt === j.wert.gesamt ? j.wert.summe!.minus(v.wert.summe!) : null };
+    return {
+      ...j,
+      veraenderung: v && v.wert.vollstaendig && j.wert.vollstaendig && v.wert.gesamt === j.wert.gesamt ? j.wert.summe!.minus(v.wert.summe!) : null,
+      vorjahr: v ? vorjahresvergleich(haeuser, v.stichtag, j.stichtag) : null,
+    };
   });
 }

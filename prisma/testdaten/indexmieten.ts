@@ -8,7 +8,7 @@ import type { PrismaClient } from "../../src/generated/prisma/client";
 const QUELLE = "Testdaten (nicht amtlich)";
 
 /** Gleichmäßig steigende Testreihe: 2020 ≈ 100, danach Jahresraten wie unten. */
-function testreihe(bisJahr: number, bisMonat: number) {
+export function testreihe(bisJahr: number, bisMonat: number) {
   const raten: Record<number, number> = { 2020: 0.5, 2021: 3.1, 2022: 6.9, 2023: 5.9, 2024: 2.2, 2025: 2.1, 2026: 2.0 };
   const werte: Array<{ monat: Date; wert: string }> = [];
   let wert = 99.5;

@@ -207,6 +207,15 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         />
       </Kacheln>
 
+      {schreiben && kontext.rechte.hausverwaltungsdetails && status === "rueckstand" && summeRueckstand.greaterThan(0) && (
+        <p className="text-sm">
+          <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-sky-700 hover:underline">
+            ✉ {t.fristen.anfrageHvAlle}
+          </Link>
+          <span className="ml-2 text-xs text-slate-500">{t.fristen.anfrageHvHinweis}</span>
+        </p>
+      )}
+
       <div>
         <Reiter
           eintraege={FILTER.map((x) => ({

@@ -315,17 +315,31 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
     const g = gesellschaftVon.get(h.gesellschaft)!;
     const kaufNr = monatsNummer(h.kaufdatum);
     const ankauf = monatsende(kaufNr - 2);
-    const termine: Array<{ stichtag: string; wert: Decimal; anlass: string }> = [];
-    if (h.neu) termine.push({ stichtag: h.marktwertStichtag, wert: h.marktwert, anlass: "Ankauf und Beleihung" });
+    // Lücke „gutachten“: für dieses Haus liegt kein Gutachten vor (Verkehrswert unbekannt)
+    if (h.luecken.includes("gutachten")) continue;
+    const termine: Array<{ stichtag: string; wert: Decimal; anlass: string; bodenAnteil: number }> = [];
+    if (h.neu) termine.push({ stichtag: h.marktwertStichtag, wert: h.marktwert, anlass: "Ankauf und Beleihung", bodenAnteil: h.bodenwertAnteil });
     else {
       const ankaufWert = rundeAuf(h.kaufpreis.times(z.ganz(101, 104)).dividedBy(100), 10_000);
-      termine.push({ stichtag: ankauf, wert: ankaufWert, anlass: "Ankauf und Beleihung" });
-      if (ankauf < "2023-01-01") {
-        // 2023: Zwischenstand; im LTV-Fall noch vor dem Wertverlust
-        const wert2023 = g.problem === "ltv" ? rundeAuf(h.marktwert.dividedBy("0.78"), 10_000) : rundeAuf(ankaufWert.plus(h.marktwert).dividedBy(2), 10_000);
-        termine.push({ stichtag: "2023-06-30", wert: wert2023, anlass: "Turnusmäßige Neubewertung für die Bank" });
-      }
-      termine.push({ stichtag: "2025-12-31", wert: h.marktwert, anlass: g.problem === "ltv" ? "Neubewertung nach Mieterauszügen und Instandhaltungsstau" : "Jahresbewertung zum Bilanzstichtag" });
+      // Jahresbewertungen zum 31.12. ab dem Ankaufsjahr bis 2025: Wert wächst gleichmäßig (mit kleinen Schwankungen) vom
+      // Ankaufswert zum heutigen Marktwert; im LTV-Fall bis 2024 zum früheren Wert, 2025 Wertverlust um 22 %.
+      // Der Bodenwertanteil steigt um ca. 0,4 Prozentpunkte je Jahr (Boden gewinnt, Gebäude altert).
+      const jahre: number[] = [];
+      for (let j = jahrVon(ankauf); j <= 2025; j++) if (`${j}-12-31` > ankauf) jahre.push(j);
+      const ziel = (j: number) => (g.problem === "ltv" && j < 2025 ? h.marktwert.dividedBy("0.78") : h.marktwert);
+      const anteilBoden = (j: number) => Math.max(10, h.bodenwertAnteil - Math.round((2025 - j) * 0.4));
+      termine.push({ stichtag: ankauf, wert: ankaufWert, anlass: "Ankauf und Beleihung", bodenAnteil: anteilBoden(jahrVon(ankauf)) });
+      const n = jahre.length;
+      jahre.forEach((j, i) => {
+        const letzte = j === 2025;
+        const anteil = dezimal(i + 1).dividedBy(g.problem === "ltv" ? Math.max(1, n - 1) : n);
+        const basis = letzte ? h.marktwert : ankaufWert.plus(ziel(j).minus(ankaufWert).times(anteil.greaterThan(1) ? dezimal(1) : anteil));
+        const wert = letzte ? h.marktwert : rundeAuf(basis.times(dezimal(1000 + z.ganz(-15, 15)).dividedBy(1000)), 10_000);
+        termine.push({
+          stichtag: `${j}-12-31`, wert, bodenAnteil: anteilBoden(j),
+          anlass: letzte && g.problem === "ltv" ? "Neubewertung nach Mieterauszügen und Instandhaltungsstau" : "Jahresbewertung zum Bilanzstichtag",
+        });
+      });
     }
     const wohnflaeche = summe(h.einheiten.filter((e) => e.art === "WOHNUNG").map((e) => e.flaeche));
     const gewerbeflaeche = summe(h.einheiten.filter((e) => e.art === "GEWERBE").map((e) => e.flaeche));
@@ -343,7 +357,7 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
       const rnd = Math.max(25, Math.min(65, gnd - alter + (h.baujahr < 1950 ? 45 : 15)));
       const q = lz.dividedBy(100);
       const barwertfaktor = dezimal(1).minus(q.plus(1).pow(-rnd)).dividedBy(q).toDecimalPlaces(4);
-      const bodenwert = rundeAuf(t.wert.times(h.bodenwertAnteil).dividedBy(100), 1000);
+      const bodenwert = rundeAuf(t.wert.times(t.bodenAnteil).dividedBy(100), 1000);
       const fallLtv = g.problem === "ltv" && t.stichtag === "2025-12-31";
       bewertungen.push({
         haus: h.schluessel, stichtag: t.stichtag, wert: t.wert, quelle: "Gutachten",
@@ -396,6 +410,14 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
     });
   };
   const einlagenSumme = new Map<string, Decimal>();
+  const ersterKauf = (g: string) => haeuserVon(g).map((h) => h.kaufdatum).sort()[0];
+  const ausschuetter = new Map(
+    d.gesellschaften
+      .filter((g) => !g.problem && !haeuserVon(g.schluessel).some((h) => h.neu || h.luecken.length > 0))
+      .sort((a, b) => ersterKauf(a.schluessel).localeCompare(ersterKauf(b.schluessel)) || a.schluessel.localeCompare(b.schluessel))
+      .slice(0, 4)
+      .map((g, i) => [g.schluessel, i < 2 ? [2024, 2025] : [2025]] as const),
+  );
   for (const g of d.gesellschaften) {
     const z = zufall(`cr-kapital-${g.schluessel}`);
     const hs = haeuserVon(g.schluessel);
@@ -408,10 +430,11 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
       gesamt = gesamt.plus(betrag);
     }
     einlagenSumme.set(g.schluessel, gesamt);
-    const satz = dezimal(z.ganz(25, 40)).dividedBy(1000);
-    for (let jahr = jahrVon(tage[0]) + 1; jahr <= 2026; jahr++) {
+    const satz = dezimal(z.ganz(40, 60)).dividedBy(1000);
+    // Ausschüttungen nur bei wenigen gut laufenden, lange gehaltenen Gesellschaften (1 bis 2 Beschlüsse)
+    const jahre = ausschuetter.get(g.schluessel) ?? [];
+    for (const jahr of jahre) {
       const stichtag = `${jahr}-05-15`;
-      if (g.problem && jahr >= 2024) break;
       const basis = summe(hs.filter((h) => monatsNummer(h.kaufdatum) <= monatsNummer(stichtag) - 12).map((h) => h.kaufpreis.times("1.08").minus(ankaufsdarlehen(h))));
       if (basis.isZero()) continue;
       verteileAuf(g.schluessel, rundeAuf(basis.times(satz), 1000), "AUSSCHUETTUNG", stichtag, `Ausschüttungsbeschluss ${jahr} und Kontoauszug (Demo)`);

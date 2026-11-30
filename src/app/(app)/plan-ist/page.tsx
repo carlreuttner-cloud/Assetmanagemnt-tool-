@@ -93,6 +93,9 @@ export default async function PlanIstSeite({
             <tbody>
               {plaene.map((p) => {
                 const e = p.ergebnis.zeilen.find((z) => z.zeile === "ebitda")!;
+                // Laufendes oder künftiges Geschäftsjahr ohne Abschluss: noch kein Ist, das ist keine Datenlücke.
+                const laeuft = !p.ist && p.jahr >= Number(heute().slice(0, 4));
+                const offen = laeuft ? <span className="text-xs italic text-slate-500">{tp.jahrLaeuft}</span> : <Unbekannt t={t} />;
                 return (
                   <tr key={p.id} data-plan={`${p.gesellschaft} ${p.jahr}`}>
                     <td>
@@ -127,7 +130,7 @@ export default async function PlanIstSeite({
                           )}
                         </>
                       ) : (
-                        <Unbekannt t={t} />
+                        offen
                       )}
                     </td>
                     <td className={rechts}>
@@ -139,14 +142,14 @@ export default async function PlanIstSeite({
                     </td>
                     <td className={rechts}>
                       {e.ist === null ? (
-                        <Unbekannt t={t} />
+                        laeuft ? "–" : <Unbekannt t={t} />
                       ) : (
                         f.betragGanz(e.ist)
                       )}
                     </td>
                     <td className={rechts}>
                       {e.betrag === null ? (
-                        <Unbekannt t={t} />
+                        laeuft ? "–" : <Unbekannt t={t} />
                       ) : (
                         <span
                           className={

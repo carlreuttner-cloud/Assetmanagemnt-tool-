@@ -80,14 +80,15 @@ describe("Demo-Mandant CR Demo Immobilien", () => {
     expect(r.haeuser).toHaveLength(d.haeuser.length);
   });
 
-  it("nur wenige kleine Lücken: Mieterlisten, Gutachten, Kreditverträge und Anteile immer vorhanden", () => {
+  it("nur wenige kleine Lücken: Mieterlisten, Kreditverträge und Anteile immer vorhanden", () => {
     const luecken = d.haeuser.filter((x) => x.luecken.length > 0);
-    expect(luecken.length).toBeGreaterThanOrEqual(8);
-    expect(luecken.length / d.haeuser.length).toBeLessThan(0.2);
+    // Carl 30.11.: Lücken nur bei etwa 5–10 % der Häuser
+    expect(luecken.length / d.haeuser.length).toBeGreaterThanOrEqual(0.05);
+    expect(luecken.length / d.haeuser.length).toBeLessThanOrEqual(0.1);
     for (const x of d.haeuser.filter((y) => y.neu)) expect(x.luecken).toEqual([]);
     for (const x of d.haeuser) {
-      // Gutachten immer vorhanden, Marktwert damit immer berechenbar
-      expect(h.bewertungen.some((b) => b.haus === x.schluessel && b.gutachten)).toBe(true);
+      // Gutachten vorhanden, außer beim einen Haus mit der Lücke „gutachten“
+      expect(h.bewertungen.some((b) => b.haus === x.schluessel && b.gutachten)).toBe(!x.luecken.includes("gutachten"));
       // Mieterliste für jeden Monat seit dem Ankauf
       const monate = h.mieterstaende.filter((s) => s.haus === x.schluessel).length;
       const kauf = new Date(x.kaufdatum);
