@@ -56,15 +56,19 @@ describe("Szenarien", () => {
     expect(s.jahre[0].tilgung.minus(basisT.jahre[0].tilgung).abs().lessThan(1000)).toBe(true);
   });
 
-  it("Zinsanstieg mit „Rate konstant“ (Standard): Rate der Annuitäten bleibt, Tilgung sinkt", () => {
-    const annuitaeten = kredite.filter((k) => k.zinsArt === "VARIABEL" && k.tilgungsart === "ANNUITAET");
+  it("Anschlusszins mit „Rate konstant“ (Standard): Rate der Annuitäten bleibt, Tilgung sinkt", () => {
+    const annuitaeten = kredite.filter((k) => k.zinsArt === "FEST" && k.tilgungsart === "ANNUITAET" && k.zinsbindungBis! < "2027-01-01");
     expect(annuitaeten.length).toBeGreaterThan(0);
     const ohne = rechneSzenario(haeuser, annuitaeten, referenzwerte, STICHTAG, basisParameter(5));
-    const mit = rechneSzenario(haeuser, annuitaeten, referenzwerte, STICHTAG, { ...basisParameter(5), zinsVariabelPP: dezimal(1) });
+    const mit = rechneSzenario(haeuser, annuitaeten, referenzwerte, STICHTAG, { ...basisParameter(5), anschlusszins: dezimal(3) });
+    const tilgung = rechneSzenario(haeuser, annuitaeten, referenzwerte, STICHTAG, { ...basisParameter(5, "TILGUNG"), anschlusszins: dezimal(3) });
     expect(mit.jahre[0].zinsen.greaterThan(ohne.jahre[0].zinsen)).toBe(true);
     expect(mit.jahre[0].tilgung.lessThan(ohne.jahre[0].tilgung)).toBe(true);
     expect(mit.jahre[0].kapitaldienst.minus(ohne.jahre[0].kapitaldienst).abs().lessThan(1)).toBe(true);
     expect(mit.jahre[4].restschuld.greaterThan(ohne.jahre[4].restschuld)).toBe(true);
+    // „Tilgung konstant“: höherer Kapitaldienst, mehr Tilgung als bei gleicher Rate
+    expect(tilgung.jahre[0].kapitaldienst.greaterThan(mit.jahre[0].kapitaldienst)).toBe(true);
+    expect(tilgung.jahre[0].tilgung.greaterThan(mit.jahre[0].tilgung)).toBe(true);
   });
 
   it("Gespeicherte Szenarien ohne Zinsfolge bleiben bei „Tilgung konstant“", () => {
