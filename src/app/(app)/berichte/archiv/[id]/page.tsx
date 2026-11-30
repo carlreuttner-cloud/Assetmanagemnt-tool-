@@ -29,7 +29,7 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
   const exportiert = exportErlaubt(b.status);
   const tt = t.jahresabschluss.text;
   const vorschlag = b.textVorschlag as unknown as GeprueftesTextErgebnis | null;
-  const textErlaubt = schreiben && b.status === "ENTWURF" && b.art === "JAHRESABSCHLUSS";
+  const textErlaubt = schreiben && b.status === "ENTWURF" && (b.art === "JAHRESABSCHLUSS" || !!inhalt.vorlage);
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -41,6 +41,7 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
             <div className="flex gap-2">
               <KnopfLink href={`/api/berichte/${b.id}/pdf`}>{tw.pdf}</KnopfLink>
               <KnopfLink href={`/api/berichte/${b.id}/excel`}>{tw.excel}</KnopfLink>
+              {inhalt.vorlage && inhalt.vorlage.format !== "PDF" && <KnopfLink href={`/api/berichte/${b.id}/vorlage`}>{fuelle(t.vorlagen.imFormat, { format: inhalt.vorlage.format === "DOCX" ? "Word" : "Excel" })}</KnopfLink>}
               {inhalt.belege && darf(kontext.rechte, "dokumente") && <KnopfLink href={`/api/berichte/${b.id}/zip`}>{fuelle(t.pruefungsunterlagen.zip, {})} ({inhalt.belege.length})</KnopfLink>}
             </div>
           ) : (
@@ -64,6 +65,11 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
           <Begriff k="VierAugen" t={t} />
         </div>
         <p className="mt-2 text-xs text-slate-500">{fuelle(tw.eingefroren, { datum: f.datumZeit(b.erstelltAm) })}</p>
+        {inhalt.vorlage && (
+          <p className="mt-1 text-xs text-slate-500" data-vorlage>
+            {fuelle(t.vorlagen.verwendet, { name: inhalt.vorlage.name, version: inhalt.vorlage.version })} ({inhalt.vorlage.format})
+          </p>
+        )}
         {schreiben && b.status === "ENTWURF" && (
           <div className="mt-4 flex flex-wrap items-start gap-6">
             {freigabe === "ja" ? (

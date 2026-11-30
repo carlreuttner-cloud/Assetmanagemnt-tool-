@@ -3,7 +3,9 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { lese } from "@/lib/dateispeicher";
 import { sichererName } from "@/lib/datenraum";
-import { zipPuffer, type ZipEintrag } from "@/lib/zip";
+import { berichtDocx } from "@/lib/docx/bericht";
+import { fuelleExcelVorlage } from "@/lib/excel/vorlage";
+import { entpackeZip, zipPuffer, type ZipEintrag } from "@/lib/zip";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { exportErlaubt, type BerichtInhalt } from "@/lib/bericht";
 import { ladeMarke } from "@/lib/daten/branding";
@@ -18,7 +20,7 @@ import { berichtPdf } from "@/lib/pdf/bericht";
  */
 export async function GET(_anfrage: Request, { params }: RouteContext<"/api/berichte/[id]/[format]">) {
   const { id, format } = await params;
-  if (format !== "pdf" && format !== "excel" && format !== "zip") return new Response(null, { status: 404 });
+  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage") return new Response(null, { status: 404 });
   const kontext = await pruefeZugriff("berichte");
   const sicht = await sichtbarkeit(kontext);
   const b = await kontext.db.bericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
@@ -33,6 +35,20 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
   if (format === "pdf") {
     const pdf = await berichtPdf(inhalt, status, t, f, await ladeMarke(kontext, true));
     return new Response(new Uint8Array(pdf), { headers: { ...kopf, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(`${name}.pdf`)}` } });
+  }
+  if (format === "vorlage") {
+    // Ausgabe im Format der eigenen Vorlage: Excel-Vorlage gefüllt, Word mit den Formatvorlagen der Vorlage. Werte nur aus dem eingefrorenen Bericht.
+    if (!inhalt.vorlage || inhalt.vorlage.format === "PDF" || !darf(kontext.rechte, "berichte", "schreiben")) return new Response(null, { status: 404 });
+    const v = await kontext.db.berichtsvorlage.findFirst({ where: { id: inhalt.vorlage.id }, select: { speicherPfad: true, format: true } });
+    if (!v) return new Response(null, { status: 404 });
+    const original = new Uint8Array(await lese(v.speicherPfad));
+    if (v.format === "XLSX") {
+      const datei = await fuelleExcelVorlage(original, inhalt, status, t, f);
+      return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${name} (Vorlage).xlsx`)}` } });
+    }
+    const marke = await ladeMarke(kontext, true);
+    const datei = await berichtDocx(inhalt, status, t, f, entpackeZip(original), marke?.fusszeile ?? null);
+    return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.docx`)}` } });
   }
   if (format === "zip") {
     // Belege nur mit Leserecht für Dokumente; Dateien werden erneut mandantengebunden geladen.

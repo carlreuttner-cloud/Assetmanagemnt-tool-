@@ -8,6 +8,7 @@
  * fehlende Werte als „unbekannt“ (`roh: null`, `unbekannt: true`) und in `luecken` gesammelt,
  * nie als 0. Reine Funktionen ohne Datenbank.
  */
+import type { VorlageWert, VorlagenFormat } from "./vorlagen";
 import type { IsoDatum } from "./datum";
 import type { Formatierer } from "./format";
 import type { Decimal } from "./geld";
@@ -66,6 +67,8 @@ export interface BerichtInhalt {
   /** Belegverzeichnis: Dokumente der Ablage, auf die der Bericht verweist (für das ZIP) */
   belege?: Array<{ id: string; nummer: string; titel: string; dateiname: string; datum: IsoDatum | null; bezug: string }>;
   /** Buchungsvorschläge im DATEV-Buchungsstapel-Format (eigenes Excel-Blatt) */
+  /** Bericht nach eigener Vorlage: Werte je Position für die Ausgabe im Vorlagenformat */
+  vorlage?: { id: string; name: string; version: number; format: VorlagenFormat; werte: VorlageWert[]; textbausteine: string[] };
   datev?: { kontenrahmen: string; zeilen: Array<{ umsatz: string; sh: "S" | "H"; konto: string; gegenkonto: string; belegdatum: IsoDatum; beleg: string; text: string }> };
 }
 

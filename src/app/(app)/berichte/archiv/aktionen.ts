@@ -13,6 +13,7 @@ import { baueJahresabschluss } from "@/lib/daten/jahresabschluss";
 import { formatierer } from "@/lib/format";
 import { fremdeZahlen, KONTENRAHMEN } from "@/lib/jahresabschluss";
 import { fuehreBerichtstextDurch, KiFehler, kiModus } from "@/lib/ki-claude";
+import { nachVorlage, type VorlagenStruktur, type Zuordnung } from "@/lib/vorlagen";
 import { bauePruefungsunterlagen } from "@/lib/daten/pruefungsunterlagen";
 import { alsDbDatum, heute } from "@/lib/datum";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
@@ -62,12 +63,23 @@ export async function berichtArchivieren(_v: AktionsErgebnis, fd: FormData): Pro
     } else gesellschaftId = id;
     await pruefeBezug(kontext, { gesellschaftId, kreditId });
 
-    const inhalt = stichtag
+    const berechnet = stichtag
       ? await baueBankbericht(kontext, kreditId ? { kreditId } : { gesellschaftId }, stichtag)
       : art === "JAHRESABSCHLUSS"
         ? await baueJahresabschluss(kontext, gesellschaftId, jahr!, f.auswahl("kontenrahmen", t.jahresabschluss.kontenrahmen, KONTENRAHMEN))
         : await bauePruefungsunterlagen(kontext, gesellschaftId, jahr!);
-    if (!inhalt) throw new EingabeFehler(t.fehler.unbekannt);
+    if (!berechnet) throw new EingabeFehler(t.fehler.unbekannt);
+    // Eigene Vorlage: nur aktive Versionen passender Art; Gliederung nach Vorlage, Werte aus dem berechneten Bericht.
+    const vorlageId = f.text("vorlageId");
+    let inhalt = berechnet;
+    if (vorlageId) {
+      const v = await db.berichtsvorlage.findFirst({ where: { id: vorlageId }, select: { id: true, name: true, version: true, format: true, status: true, berichtArt: true, gesellschaftId: true, struktur: true, zuordnungen: true } });
+      if (!v) throw new EingabeFehler(t.vorlagen.fehler.nichtGefunden);
+      await pruefeSichtbar(kontext, "berichtsvorlage", v.id);
+      if (v.status !== "AKTIV" || !v.struktur || !v.zuordnungen) throw new EingabeFehler(t.vorlagen.fehler.nichtAktiv);
+      if (v.berichtArt !== art || (v.gesellschaftId && v.gesellschaftId !== gesellschaftId)) throw new EingabeFehler(t.vorlagen.fehler.passtNicht);
+      inhalt = nachVorlage(berechnet, { id: v.id, name: v.name, version: v.version, format: v.format, struktur: v.struktur as unknown as VorlagenStruktur, zuordnungen: v.zuordnungen as unknown as Zuordnung[] }, t, formatierer(kontext.mandant));
+    }
     const b = await db.bericht.create({
       data: {
         art,
@@ -77,6 +89,7 @@ export async function berichtArchivieren(_v: AktionsErgebnis, fd: FormData): Pro
         stichtag: alsDbDatum(inhalt.stichtag),
         titel: `${inhalt.titel} ${inhalt.umfang}`,
         inhalt: inhalt as never,
+        vorlageId: inhalt.vorlage?.id ?? null,
         erstelltVonId: kontext.benutzer.id,
         erstelltVonName: kontext.benutzer.name,
       } as never,
@@ -116,8 +129,9 @@ export async function archivVerwerfen(id: string, _v: AktionsErgebnis, fd: FormD
 
 async function textEntwurf(id: string) {
   const k = await entwurf(id);
-  if (k.bericht.art !== "JAHRESABSCHLUSS") throw new EingabeFehler(k.t.jahresabschluss.text.nurJahresabschluss);
-  return { ...k, inhalt: k.bericht.inhalt as unknown as BerichtInhalt };
+  const inhalt = k.bericht.inhalt as unknown as BerichtInhalt;
+  if (k.bericht.art !== "JAHRESABSCHLUSS" && !inhalt.vorlage) throw new EingabeFehler(k.t.jahresabschluss.text.nurJahresabschluss);
+  return { ...k, inhalt };
 }
 
 /** KI-Textentwurf auf Knopfdruck: nur aus den Werten des eingefrorenen Berichts; wird erst nach Prüfung übernommen. */

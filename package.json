@@ -16,6 +16,7 @@
     "db:seed:cr": "tsx --conditions=react-server prisma/seed-cr.ts",
     "testdaten:csv": "tsx scripts/testdaten-csv.ts",
     "testdaten:ki-import": "tsx scripts/ki-import-testdateien.ts",
+    "testdaten:vorlagen": "tsx scripts/beispielvorlagen.ts",
     "db:studio": "prisma studio",
     "mail:eingang": "tsx --conditions=react-server scripts/mail-eingang.ts",
     "mail:test": "tsx scripts/mail-test.ts"

@@ -14,6 +14,7 @@ import { ZAHLAUSLESE_SCHEMA, pruefeZahl, type GepruefteZahl } from "./zahlausles
 import type { HilfeFeld } from "./datenhilfe";
 import { ANWEISUNG_BERICHTSTEXT, BERICHTSTEXT_SCHEMA, berichtstextNachricht, pruefeBerichtstext, type GeprueftesTextErgebnis, type TextArt } from "./berichtstext";
 import type { BerichtInhalt } from "./bericht";
+import { ANALYSE_SCHEMA, ANWEISUNG_VORLAGE, analyseNachricht, pruefeAnalyse, type Datenpunkt, type VorlagenFormat } from "./vorlagen";
 import { VORSCHLAG_SCHEMA, pruefeVorschlag, vorschlagPaketAlsText, type GepruefterVorschlag, type VorschlagPaket } from "./ki-vorschlag";
 
 /** Modell für die Analyse; über KI_MODELL änderbar. */
@@ -440,4 +441,10 @@ export async function fuehreBerichtstextDurch(art: TextArt, inhalt: BerichtInhal
   const { nachricht, fakten } = berichtstextNachricht(art, inhalt);
   const { json, ...rest } = await frageClaude(ANWEISUNG_BERICHTSTEXT, nachricht, BERICHTSTEXT_SCHEMA, t, "medium");
   return { ergebnis: geprueft(() => pruefeBerichtstext(json, art, fakten), t), ...rest };
+}
+
+/** Strukturanalyse einer Berichtsvorlage mit Zuordnungsvorschlägen; die KI sieht keine Werte aus der Datenbank. */
+export async function fuehreVorlagenAnalyseDurch(format: VorlagenFormat, zeilen: string[], katalog: Datenpunkt[], t: Texte) {
+  const { json, ...rest } = await frageClaude(ANWEISUNG_VORLAGE, analyseNachricht(format, zeilen, katalog), ANALYSE_SCHEMA, t, "medium");
+  return { ergebnis: geprueft(() => pruefeAnalyse(json, zeilen, katalog), t), ...rest };
 }

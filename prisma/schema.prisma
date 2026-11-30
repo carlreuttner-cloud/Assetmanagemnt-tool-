@@ -140,6 +140,7 @@ model Mandant {
   ueberschreibungen         Ueberschreibung[]
   zahlauslesen              Zahlauslese[]
   berichte                  Bericht[]
+  berichtsvorlagen          Berichtsvorlage[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -304,6 +305,7 @@ model Gesellschaft {
   gebuehrenregeln    Gebuehrenregel[]
   aufgaben           Aufgabe[]
   berichte           Bericht[]
+  berichtsvorlagen   Berichtsvorlage[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -3039,12 +3041,70 @@ model Bericht {
   /// KI-Textentwurf, noch nicht übernommen (Lagebericht oder Investorenbrief); Prüfergebnis mit markierten Zahlen
   textVorschlag      Json?
   textModell         String?
+  /// verwendete Vorlagenversion (Bericht nach eigener Vorlage)
+  vorlageId          String?
   geaendertAm        DateTime      @updatedAt
 
-  mandant      Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  gesellschaft Gesellschaft? @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
-  kredit       Kredit?       @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  mandant      Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft?    @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  kredit       Kredit?          @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  vorlage      Berichtsvorlage? @relation(fields: [vorlageId], references: [id], onDelete: SetNull)
 
   @@index([mandantId, erstelltAm])
+  @@index([gesellschaftId])
+}
+
+enum VorlagenFormat {
+  PDF
+  DOCX
+  XLSX
+}
+
+enum VorlagenStatus {
+  /// hochgeladen, Struktur noch nicht analysiert
+  NEU
+  /// analysiert, Zuordnung noch nicht bestätigt
+  ZUORDNUNG_OFFEN
+  /// Zuordnung bestätigt, für Berichte wählbar
+  AKTIV
+  /// durch neuere Version ersetzt oder stillgelegt (bleibt für archivierte Berichte erhalten)
+  ARCHIVIERT
+}
+
+/// Eigene Berichtsvorlage (PDF, Word, Excel) je Mandant, optional je Gesellschaft, mit Versionen.
+/// Zahlen der Vorlage werden nie übernommen, nur „laut Vorjahresbericht“ verglichen.
+model Berichtsvorlage {
+  id                String         @id @default(cuid())
+  mandantId         String
+  name              String
+  berichtArt        BerichtArt
+  gesellschaftId    String?
+  version           Int            @default(1)
+  vorgaengerId      String?
+  format            VorlagenFormat
+  dateiname         String
+  speicherPfad      String
+  groesse           Int
+  status            VorlagenStatus @default(NEU)
+  /// Ergebnis der Strukturanalyse (Abschnitte, Positionen, Textbausteine)
+  struktur          Json?
+  /// Zuordnung Position → Datenpunkt (Vorschlag und bestätigter Wert)
+  zuordnungen       Json?
+  analyseModell     String?
+  analysiertAm      DateTime?
+  erstelltVonId     String
+  erstelltVonName   String
+  erstelltAm        DateTime       @default(now())
+  bestaetigtVonName String?
+  bestaetigtAm      DateTime?
+  geaendertAm       DateTime       @updatedAt
+
+  mandant      Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft?     @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  vorgaenger   Berichtsvorlage?  @relation("VorlagenVersionen", fields: [vorgaengerId], references: [id], onDelete: SetNull)
+  nachfolger   Berichtsvorlage[] @relation("VorlagenVersionen")
+  berichte     Bericht[]
+
+  @@index([mandantId, name])
   @@index([gesellschaftId])
 }

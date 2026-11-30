@@ -3,7 +3,7 @@
  * Dateien werden nacheinander erzeugt, damit immer nur eine Datei im Speicher liegt. Texte werden
  * komprimiert (Deflate), bereits komprimierte Formate wie PDF und Bilder unverändert gespeichert.
  */
-import { deflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 export interface ZipEintrag {
   /** Pfad im Archiv mit „/“ als Trenner */
@@ -121,4 +121,48 @@ export async function zipPuffer(eintraege: ZipEintrag[]): Promise<Uint8Array> {
     i += t.length;
   }
   return out;
+}
+
+/**
+ * Liest ein ZIP-Archiv (z. B. Word- oder Excel-Datei) über das zentrale Verzeichnis. Nur Methoden
+ * „gespeichert“ und Deflate; Grenzen gegen ZIP-Bomben (Anzahl Dateien, entpackte Größe).
+ */
+export function entpackeZip(puffer: Uint8Array, grenzen = { dateien: 2000, bytes: 200 * 1024 * 1024 }): Map<string, Uint8Array> {
+  const v = new DataView(puffer.buffer, puffer.byteOffset, puffer.byteLength);
+  let ende = -1;
+  for (let i = puffer.length - 22; i >= Math.max(0, puffer.length - 22 - 0xffff); i--) {
+    if (v.getUint32(i, true) === 0x06054b50) {
+      ende = i;
+      break;
+    }
+  }
+  if (ende < 0) throw new Error("kein ZIP-Archiv");
+  const anzahl = v.getUint16(ende + 10, true);
+  if (anzahl > grenzen.dateien) throw new Error("zu viele Dateien im Archiv");
+  let pos = v.getUint32(ende + 16, true);
+  const dec = new TextDecoder();
+  const dateien = new Map<string, Uint8Array>();
+  let summe = 0;
+  for (let n = 0; n < anzahl; n++) {
+    if (v.getUint32(pos, true) !== 0x02014b50) throw new Error("ZIP-Verzeichnis beschädigt");
+    const methode = v.getUint16(pos + 10, true);
+    const gepackt = v.getUint32(pos + 20, true);
+    const roh = v.getUint32(pos + 24, true);
+    const nameLaenge = v.getUint16(pos + 28, true);
+    const extra = v.getUint16(pos + 30, true);
+    const kommentar = v.getUint16(pos + 32, true);
+    const lokal = v.getUint32(pos + 42, true);
+    const name = dec.decode(puffer.subarray(pos + 46, pos + 46 + nameLaenge));
+    pos += 46 + nameLaenge + extra + kommentar;
+    if (name.endsWith("/")) continue;
+    summe += roh;
+    if (summe > grenzen.bytes) throw new Error("Archiv entpackt zu groß");
+    if (v.getUint32(lokal, true) !== 0x04034b50) throw new Error("ZIP-Eintrag beschädigt");
+    const start = lokal + 30 + v.getUint16(lokal + 26, true) + v.getUint16(lokal + 28, true);
+    const daten = puffer.subarray(start, start + gepackt);
+    if (methode === 0) dateien.set(name, daten.slice());
+    else if (methode === 8) dateien.set(name, new Uint8Array(inflateRawSync(daten, { maxOutputLength: Math.max(roh, 1) })));
+    else throw new Error("ZIP-Methode nicht unterstützt");
+  }
+  return dateien;
 }

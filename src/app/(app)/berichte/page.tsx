@@ -9,6 +9,7 @@ import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
 import { berichtFilter } from "@/lib/daten/quartalsbericht";
 import { erlaubt } from "@/lib/daten/portfolio";
+import { vorlagenFilter } from "@/lib/daten/vorlagen";
 import { formatierer } from "@/lib/format";
 import { KONTENRAHMEN } from "@/lib/jahresabschluss";
 import { letztesQuartal, vorquartal } from "@/lib/quartalsbericht";
@@ -25,7 +26,7 @@ export default async function BerichteSeite() {
   const f = formatierer(kontext.mandant);
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
   const tw = t.berichtswesen;
-  const [berichte, gesellschaften, kredite, archiv] = await Promise.all([
+  const [berichte, gesellschaften, kredite, archiv, vorlagen] = await Promise.all([
     kontext.db.quartalsbericht.findMany({
       where: berichtFilter(kontext.rolle, sicht.gesellschaftIds),
       orderBy: [{ jahr: "desc" }, { quartal: "desc" }, { erstelltAm: "desc" }],
@@ -40,6 +41,9 @@ export default async function BerichteSeite() {
       take: 200,
       select: { id: true, art: true, titel: true, stichtag: true, status: true, erstelltVonName: true, erstelltAm: true, freigegebenVonName: true, freigegebenAm: true, inhalt: true },
     }),
+    schreiben
+      ? kontext.db.berichtsvorlage.findMany({ where: { status: "AKTIV", ...vorlagenFilter(sicht) }, orderBy: [{ name: "asc" }, { version: "desc" }], select: { id: true, name: true, version: true, format: true, berichtArt: true, gesellschaft: { select: { name: true } } } })
+      : [],
   ]);
   const quartale: Array<{ jahr: number; quartal: number }> = [];
   for (let q = letztesQuartal(heute()), i = 0; i < 8; i++, q = vorquartal(q.jahr, q.quartal)) quartale.push(q);
@@ -74,9 +78,24 @@ export default async function BerichteSeite() {
                 wert={String(Number(heute().slice(0, 4)) - 1)}
                 optionen={Array.from({ length: 8 }, (_, i) => String(Number(heute().slice(0, 4)) - i)).map((j) => ({ wert: j, text: j }))}
               />
+              <Auswahl
+                name="vorlageId"
+                label={t.vorlagen.formular.vorlage}
+                hinweis={t.vorlagen.formular.hinweis}
+                leerText={t.vorlagen.formular.ohne}
+                optionen={vorlagen.map((v) => ({
+                  wert: v.id,
+                  text: fuelle(t.vorlagen.formular.eintrag, { name: v.name, version: v.version, format: v.format, art: tw.arten[v.berichtArt], gesellschaft: v.gesellschaft ? `, ${v.gesellschaft.name}` : "" }),
+                }))}
+              />
               <Auswahl name="kontenrahmen" label={t.jahresabschluss.kontenrahmen} hinweis={t.jahresabschluss.kontenrahmenHinweis} wert="SKR03" optionen={KONTENRAHMEN.map((k) => ({ wert: k, text: k }))} />
             </Felder>
           </Formular>
+          <p className="mt-3 text-sm">
+            <Link href="/berichte/vorlagen" className="text-sky-700 hover:underline" data-vorlagen-link>
+              {t.vorlagen.titel}
+            </Link>
+          </p>
         </Karte>
       )}
 
