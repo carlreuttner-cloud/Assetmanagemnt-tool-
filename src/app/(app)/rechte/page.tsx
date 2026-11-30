@@ -52,6 +52,9 @@ export default async function RechtePage() {
             <Link href="/rechte/anmeldung" className={knopfKlasse("sekundaer")}>
               {t.anmeldung.link}
             </Link>
+            <Link href="/rechte/anmeldeprotokoll" className={knopfKlasse("sekundaer")}>
+              {t.anmeldeprotokoll.titel}
+            </Link>
             <Link href="/rechte/branding" className={knopfKlasse("sekundaer")}>
               {t.branding.link}
             </Link>

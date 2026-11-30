@@ -1,0 +1,31 @@
+# Reverse Proxy vor der App: holt und erneuert das TLS-Zertifikat automatisch (Let's Encrypt)
+# und leitet HTTP auf HTTPS um. APP_DOMAIN und ACME_EMAIL kommen aus deploy/.env.
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# Uploads bis 31 MB (Dokumente höchstens 30 MB, siehe src/lib/dateispeicher.ts)
+	request_body {
+		max_size 31MB
+	}
+
+	# Caddy setzt X-Forwarded-For selbst und verwirft vom Aufrufer mitgeschickte Werte
+	# (keine trusted_proxies); die Login-Sperre je IP-Adresse verlässt sich darauf.
+	reverse_proxy app:3000 {
+		health_uri /api/gesund
+		health_interval 30s
+	}
+
+	header {
+		# Die App setzt die Sicherheits-Kopfzeilen selbst (src/lib/sicherheit/kopfzeilen.ts).
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

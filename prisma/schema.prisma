@@ -3171,3 +3171,21 @@ model MarktquelleAngebot {
 
   @@index([mandantId, quelle, stand])
 }
+
+/// Protokoll der Anmeldeversuche mit E-Mail und Passwort (Login-Sperre). Nicht mandantenbezogen:
+/// die E-Mail muss zu keinem Benutzer gehören. Einträge werden nach 90 Tagen gelöscht.
+model Anmeldeversuch {
+  id     String   @id @default(cuid())
+  /// E-Mail wie eingegeben, klein geschrieben
+  email  String
+  /// IP-Adresse laut Reverse Proxy; null = unbekannt (lokal ohne Proxy)
+  ip     String?
+  erfolg Boolean
+  /// FALSCH (E-Mail/Passwort), GESPERRT_KONTO, GESPERRT_IP, INAKTIV, DEMO_GESPERRT; null bei Erfolg
+  grund  String?
+  zeit   DateTime @default(now())
+
+  @@index([email, zeit])
+  @@index([ip, zeit])
+  @@index([zeit])
+}

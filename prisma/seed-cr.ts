@@ -13,7 +13,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { pfadAufDisk } from "../src/lib/dateispeicher";
 import { CR_ADMIN_EMAIL, CR_SLUG, legeCrDemoAn } from "./testdaten/cr-demo-anlegen";
 
-if (process.env.NODE_ENV === "production") {
+if (process.env.NODE_ENV === "production" || process.env.PRODUKTION === "1") {
   throw new Error("Der CR-Seed löscht den Mandanten „CR Demo Immobilien GmbH“ und darf nicht in Produktion laufen.");
 }
 

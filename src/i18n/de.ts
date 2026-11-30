@@ -144,6 +144,7 @@ export const de = {
     passwort: "Passwort",
     absenden: "Anmelden",
     fehler: "E-Mail oder Passwort ist falsch.",
+    gesperrt: "Zu viele fehlgeschlagene Anmeldungen. Bitte in {minuten} Minuten erneut versuchen.",
     ssoHinweis: "Oder mit dem Firmenkonto anmelden (nur für bereits eingeladene Benutzer):",
     ssoMit: "Mit {anbieter} anmelden",
     ssoAbgelehnt: "Für dieses Firmenkonto gibt es keinen aktiven Benutzer (gleiche E-Mail) oder die Domain ist nicht freigegeben. Bitte wenden Sie sich an Ihren Administrator.",
@@ -2973,6 +2974,19 @@ export const de = {
     datumZukunft: "Der Stichtag darf nicht in der Zukunft liegen.",
   },
   /** Ansicht „Märkte“: Bestand je Stadt und Stadtteil neben Marktwerten */
+  anmeldeprotokoll: {
+    titel: "Anmeldeprotokoll",
+    beschreibung: "Anmeldungen mit E-Mail und Passwort der Benutzer dieses Mandanten in den letzten 90 Tagen. Nach {konto} Fehlversuchen in {minuten} Minuten ist ein Konto vorübergehend gesperrt, nach {ip} Fehlversuchen von einer IP-Adresse diese Adresse. Die Sperre endet von selbst.",
+    zurueck: "Benutzer und Rechte",
+    spalten: { zeit: "Zeitpunkt", email: "E-Mail", ip: "IP-Adresse", ergebnis: "Ergebnis" },
+    ergebnis: { OK: "angemeldet", FALSCH: "falsches Passwort", INAKTIV: "Benutzer deaktiviert", GESPERRT_KONTO: "abgewiesen: Konto gesperrt", GESPERRT_IP: "abgewiesen: IP-Adresse gesperrt", DEMO_GESPERRT: "abgewiesen: Demo-Zugang" },
+    ipUnbekannt: "unbekannt",
+    leer: "Noch keine Anmeldungen protokolliert.",
+    gesperrtTitel: "Derzeit gesperrt",
+    gesperrtText: "{email} bis {zeit}",
+    keineSperre: "Derzeit ist kein Konto gesperrt.",
+    begrenzt: "Angezeigt werden die letzten {anzahl} Einträge.",
+  },
   marktrecherche: {
     titel: "Marktdaten aktualisieren",
     hinweis: "Die KI sucht nur auf Knopfdruck nach öffentlich zugänglichen, seriösen Quellen (Mietspiegel, Gutachterausschüsse, Statistikämter, veröffentlichte Marktberichte). Immobilienportale und Anzeigenmärkte sind ausgeschlossen. Jeder Wert ist ein Vorschlag mit Quelle, Link, Abrufdatum und Spanne und wird erst nach deiner Bestätigung gespeichert. An die KI gehen nur der Name der Stadt und die Stadtteile, keine eigenen Daten.",

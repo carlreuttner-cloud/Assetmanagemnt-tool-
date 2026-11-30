@@ -43,7 +43,7 @@ import { legeBrandingAn } from "./testdaten/branding";
 import { legeAufgabenAn } from "./testdaten/aufgaben";
 import { legeCrDemoAn } from "./testdaten/cr-demo-anlegen";
 
-if (process.env.NODE_ENV === "production") {
+if (process.env.NODE_ENV === "production" || process.env.PRODUKTION === "1") {
   throw new Error("Der Seed löscht alle Daten und darf nicht in Produktion laufen.");
 }
 

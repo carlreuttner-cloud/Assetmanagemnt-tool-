@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 /**
  * Einfacher Dateispeicher im Verzeichnis UPLOAD_DIR (Docker-Volume). Dateien liegen je Mandant
  * getrennt und werden nur über die App ausgeliefert (Route mit Rechteprüfung), nie direkt.
- * Härtung (S3 in Deutschland, Backups) folgt in der Phase „Produktionsreife“.
+ * Im Produktionsaufbau sichert das Backup dieses Volume mit (docs/betrieb/server-einrichten.md).
  */
 
 export const BILD_TYPEN: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
