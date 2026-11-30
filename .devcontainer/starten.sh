@@ -3,7 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .next/standalone/server.js ] || bash .devcontainer/bauen.sh
-pkill -f ".next/standalone/server.js" 2>/dev/null || true
+# Der laufende Server heißt in der Prozessliste „next-server“.
+pkill -f "next-server" 2>/dev/null || true
+sleep 1
 ADRESSE="$(bash .devcontainer/adresse.sh)"
 (
   set -a; . ./.env; set +a

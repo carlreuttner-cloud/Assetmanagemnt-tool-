@@ -270,12 +270,30 @@ export async function ergaenzeCrDemo(db: PrismaClient, mandantId: string, d: CrD
     { bezeichnung: "Fenstertausch Hofseite (Demo)", kategorie: "Instandhaltung", min: 40_000, max: 95_000 },
   ];
   const geplantJeHausJahr = new Map<string, Decimal>();
+  // Geplante Maßnahmen nur so groß, wie die Gesellschaft sie aus ihrem Bestand bezahlen kann: heutiger
+  // Kontostand − Mindestliquidität − geplante Ausschüttungen. Sonst entstünden in der Liquiditätsplanung
+  // Engpässe bei Gesellschaften, die laut Demo-Szenario gesund sind.
+  const freiraum = new Map<string, Decimal>();
+  for (const g of await db.gesellschaft.findMany({ where: { mandantId }, select: { id: true, mindestliquiditaet: true } })) {
+    const staende = await db.bankkontostand.findMany({ where: { mandantId, gesellschaftId: g.id }, orderBy: { stichtag: "desc" }, select: { konto: true, betrag: true } });
+    const jeKonto = new Map<string, Decimal>();
+    for (const st of staende) if (!jeKonto.has(st.konto)) jeKonto.set(st.konto, dezimal(st.betrag.toString()));
+    const bestand = [...jeKonto.values()].reduce((a, b) => a.plus(b), NULL);
+    const plan = await db.planposition.aggregate({ where: { mandantId, gesellschaftId: g.id, art: { in: ["AUSSCHUETTUNG", "AUSGABE"] } }, _sum: { betrag: true } });
+    freiraum.set(g.id, bestand.minus(g.mindestliquiditaet?.toString() ?? 0).minus(plan._sum.betrag?.toString() ?? 0).minus(10_000));
+  }
   for (const [i, x] of haeuser.entries()) {
     if (i % 3 !== 0) continue;
     const z = zufall(`cr-geplant-${x.bezeichnung}`);
     const a = z.waehle(GEPLANT);
     const jahr = z.chance(50) ? 2026 : 2027;
-    const budget = rundeAuf(dezimal(z.ganz(a.min, a.max)).times(x.einheiten.length > 25 ? 1.5 : 1), 1000);
+    const wunsch = rundeAuf(dezimal(z.ganz(a.min, a.max)).times(x.einheiten.length > 25 ? 1.5 : 1), 1000);
+    const frei = freiraum.get(x.gesellschaftId) ?? NULL;
+    const hoechstens = rundeAuf(frei.times("0.85"), 1000);
+    const budget = wunsch.lessThan(hoechstens) ? wunsch : hoechstens;
+    // zu wenig Spielraum: keine neue Maßnahme für dieses Haus
+    if (budget.lessThan(12_000)) continue;
+    freiraum.set(x.gesellschaftId, frei.minus(budget));
     await db.massnahme.create({
       data: {
         mandantId, hausId: x.id, bezeichnung: a.bezeichnung, kategorie: a.kategorie, status: jahr === 2026 ? "LAUFEND" : "GEPLANT", budget: geld(budget), budgetQuelle: "Kostenschätzung Hausverwaltung (Demo)",

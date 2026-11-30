@@ -5,7 +5,7 @@
  * Alle Beträge als Decimal, Zinssätze in Prozentpunkten (3.125 = 3,125 %).
  */
 import { aufCent, Decimal, dezimal } from "./geld";
-import { monatsende, monatsNummer, plusMonate, plusTage, type IsoDatum } from "./datum";
+import { monatsanfang, monatsende, monatsNummer, plusMonate, type IsoDatum } from "./datum";
 
 export type BuchungsArt = "ZINS" | "TILGUNG" | "SONDERTILGUNG" | "GEBUEHR" | "AUSZAHLUNG" | "SONSTIGES";
 export type ZahlweiseArt = "MONATLICH" | "QUARTALSWEISE" | "HALBJAEHRLICH" | "JAEHRLICH";
@@ -345,19 +345,34 @@ export interface Kapitaldienst {
   zinssatz?: Decimal;
 }
 
+/** Wie alt die letzte Zins- oder Tilgungsbuchung höchstens sein darf, damit ihr Jahr noch als aktuell gilt. */
+export const KAPITALDIENST_BUCHUNGEN_HOECHSTENS_MONATE_ALT = 3;
+
 /**
- * Kapitaldienst (Zins + planmäßige Tilgung) der letzten 12 Monate bis zum Stichtag.
- * Sondertilgungen zählen nicht dazu. Liegen im Zeitraum keine Buchungen vor oder ist der
- * Kredit jünger als 12 Monate, wird aus Rate und Zinssatz auf ein Jahr hochgerechnet.
+ * Kapitaldienst (Zins + planmäßige Tilgung) eines Jahres bis zum Stichtag.
+ * Sondertilgungen zählen nicht dazu.
+ *
+ * Aus Buchungen: die 12 Kalendermonate, die mit dem Monat der letzten Zins- oder Tilgungsbuchung
+ * enden (Kontoauszüge kommen oft erst im Folgemonat). Das gilt nur, wenn diese Buchung höchstens
+ * 3 Monate vor dem Stichtag liegt, der Kredit das ganze Jahr lief und im Zeitraum so viele
+ * Zinsbuchungen stehen, wie die Zahlweise verlangt (monatlich 12, vierteljährlich 4 …). Ein Jahr
+ * mit fehlenden Monaten wird nie als ganzes Jahr ausgegeben, weil der Kapitaldienst sonst zu
+ * niedrig und der DSCR zu hoch wäre. In allen anderen Fällen wird aus Restschuld, Zinssatz und
+ * Rate hochgerechnet (als Hochrechnung gekennzeichnet) oder, wenn das nicht geht, „unbekannt“.
  */
 export function kapitaldienstJahr(k: KreditDaten, referenzwerte: ReferenzWert[], stichtag: IsoDatum): Kapitaldienst | null {
-  const ab = plusMonate(stichtag, -12);
-  const imZeitraum = k.buchungen.filter((b) => b.datum > ab && b.datum <= stichtag);
-  const vollesJahr = !k.auszahlungsdatum || k.auszahlungsdatum <= ab;
-  if (imZeitraum.length > 0 && vollesJahr) {
-    const zins = imZeitraum.filter((b) => b.art === "ZINS").reduce((s, b) => s.plus(b.betrag), NULL);
-    const tilgung = imZeitraum.filter((b) => b.art === "TILGUNG").reduce((s, b) => s.plus(b.betrag), NULL);
-    return { zins, tilgung, summe: zins.plus(tilgung), quelle: "buchungen", von: plusTage(ab, 1), bis: stichtag };
+  const laufend = k.buchungen.filter((b) => (b.art === "ZINS" || b.art === "TILGUNG") && b.datum <= stichtag);
+  const letzte = laufend.reduce<IsoDatum | null>((max, b) => (max === null || b.datum > max ? b.datum : max), null);
+  if (letzte !== null && letzte >= plusMonate(stichtag, -KAPITALDIENST_BUCHUNGEN_HOECHSTENS_MONATE_ALT)) {
+    const von = monatsanfang(monatsNummer(letzte) - 11);
+    const imZeitraum = laufend.filter((b) => b.datum >= von);
+    const vollesJahr = !k.auszahlungsdatum || k.auszahlungsdatum <= von;
+    const zinsbuchungen = imZeitraum.filter((b) => b.art === "ZINS");
+    if (vollesJahr && zinsbuchungen.length >= PERIODEN_PRO_JAHR[k.zahlweise]) {
+      const zins = zinsbuchungen.reduce((s, b) => s.plus(b.betrag), NULL);
+      const tilgung = imZeitraum.filter((b) => b.art === "TILGUNG").reduce((s, b) => s.plus(b.betrag), NULL);
+      return { zins, tilgung, summe: zins.plus(tilgung), quelle: "buchungen", von, bis: letzte };
+    }
   }
   // Hochrechnung nur mit bekannter Restschuld und bekanntem Zinssatz, sonst unbekannt.
   const saldo = restschuld(k, stichtag);

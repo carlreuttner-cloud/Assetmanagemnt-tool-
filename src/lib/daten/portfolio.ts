@@ -27,6 +27,7 @@ export async function ladeRechengrundlage(
         id: true,
         gesellschaftId: true,
         kaufpreis: true,
+        kaufdatum: true,
         verkehrswerte: { select: { stichtag: true, wert: true } },
         einheiten: {
           select: {
@@ -63,6 +64,7 @@ export async function ladeRechengrundlage(
         id: h.id,
         gesellschaftId: h.gesellschaftId,
         kaufpreis: h.kaufpreis ? dezimal(h.kaufpreis) : null,
+        kaufdatum: h.kaufdatum ? isoDatum(h.kaufdatum) : null,
         verkehrswerte: h.verkehrswerte.map((v) => ({ stichtag: isoDatum(v.stichtag), wert: dezimal(v.wert) })),
         einheiten: h.einheiten.map((e) => ({
           id: e.id,

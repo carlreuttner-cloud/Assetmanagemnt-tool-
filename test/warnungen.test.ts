@@ -52,6 +52,17 @@ describe("Verläufe", () => {
     expect(punkt.sollMonat.toFixed(2)).toBe(soll.toFixed(2));
   });
 
+  it("Verlauf: ein später gekauftes Haus macht frühere Monate nicht unbekannt", () => {
+    const alt = { id: "a", gesellschaftId: "g", kaufpreis: null, kaufdatum: "2020-01-01", verkehrswerte: [{ stichtag: "2023-12-31", wert: dezimal(1_000_000) }], einheiten: [] };
+    const neu = { id: "n", gesellschaftId: "g", kaufpreis: null, kaufdatum: "2025-03-01", verkehrswerte: [{ stichtag: "2025-01-31", wert: dezimal(500_000) }], einheiten: [] };
+    const ohneDatum = { id: "o", gesellschaftId: "g", kaufpreis: null, kaufdatum: null, verkehrswerte: [{ stichtag: "2025-06-30", wert: dezimal(200_000) }], einheiten: [] };
+    const [vorKauf, nachKauf] = zeitreihe([alt, neu], [], ["2024-12-31", "2025-03-31"]);
+    expect(vorKauf.verkehrswert?.toString()).toBe("1000000");
+    expect(nachKauf.verkehrswert?.toString()).toBe("1500000");
+    // ohne Kaufdatum zählt das Haus immer mit: fehlt sein Wert, bleibt die Summe unbekannt
+    expect(zeitreihe([alt, ohneDatum], [], ["2024-12-31"])[0].verkehrswert).toBeNull();
+  });
+
   it("Zinsbindungsprofil verteilt die gesamte Restschuld", () => {
     const profil = zinsbindungsProfil(kredite, STICHTAG);
     const summe = profil.reduce((s, g) => s.plus(g.restschuld), dezimal(0));
