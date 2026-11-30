@@ -86,6 +86,7 @@ model Mandant {
   transaktionsraumDokumente TransaktionsraumDokument[]
   transaktionsfragen        Transaktionsfrage[]
   transaktionsereignisse    Transaktionsereignis[]
+  archivpruefungen          Archivpruefung[]
   mailPostfach              MailPostfach?
   mailAbsender              MailAbsender[]
   eingangMails              EingangMail[]
@@ -1000,6 +1001,11 @@ model Dokument {
   textHinweis         String?
   seitenAnzahl        Int?
   hochgeladenVonId    String?
+  /// GoBD-Archiv: seit wann unveränderbar archiviert (Datei und Prüfsumme bleiben, Löschen gesperrt)
+  archiviertAm        DateTime?
+  archiviertVon       String?
+  /// Ende der Aufbewahrungsfrist (vom Benutzer festgelegt; Vorschlag aus Kategorie und Datum)
+  aufbewahrenBis      DateTime?           @db.Date
   /// Für Investoren der zugeordneten Gesellschaft freigegeben (null = nicht freigegeben)
   investorFreigabeAm  DateTime?
   investorFreigabeVon String?
@@ -2858,4 +2864,20 @@ model Transaktionsereignis {
 
   @@index([mandantId])
   @@index([raumId, zeitpunkt])
+}
+
+/// Prüfung des GoBD-Archivs: Prüfsumme (SHA-256) jeder archivierten Datei neu berechnet und verglichen.
+model Archivpruefung {
+  id         String   @id @default(cuid())
+  mandantId  String
+  zeitpunkt  DateTime @default(now())
+  benutzer   String
+  anzahl     Int
+  /// Dokumente, deren Datei fehlt oder deren Prüfsumme abweicht: [{ dokumentId, titel, grund }]
+  abweichend Json
+  dauerMs    Int
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, zeitpunkt])
 }

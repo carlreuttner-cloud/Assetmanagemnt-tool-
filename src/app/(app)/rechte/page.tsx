@@ -48,9 +48,14 @@ export default async function RechtePage() {
         titel={tr.titel}
         beschreibung={tr.beschreibung}
         aktionen={
-          <Link href="/rechte/api-schluessel" className={knopfKlasse("sekundaer")}>
-            {t.apiSchluessel.link}
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/rechte/anmeldung" className={knopfKlasse("sekundaer")}>
+              {t.anmeldung.link}
+            </Link>
+            <Link href="/rechte/api-schluessel" className={knopfKlasse("sekundaer")}>
+              {t.apiSchluessel.link}
+            </Link>
+          </div>
         }
       />
       <p className="text-xs text-slate-500">

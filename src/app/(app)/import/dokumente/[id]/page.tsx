@@ -6,7 +6,8 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { isoDatum } from "@/lib/datum";
+import { loeschenGesperrt } from "@/lib/archiv";
+import { heute, isoDatum } from "@/lib/datum";
 import { dokumentFilter, ladeZuordnungsKandidaten } from "@/lib/daten/dateien";
 import { MAX_OCR_SEITEN } from "@/lib/dokument-text";
 import { erkenneAbsender, erkenneDatum, erkenneJahr, erkenneKategorie, erkenneObjekt, jahrbezogen, markiere, ueblicheZuordnung } from "@/lib/dokument-vorschlag";
@@ -119,7 +120,8 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
       <Seitenkopf
         titel={
           <>
-            {d.titel} {!d.bestaetigt && <Marke ton="warnung">{td.unbestaetigt}</Marke>}
+            {d.titel} {!d.bestaetigt && <Marke ton="warnung">{td.unbestaetigt}</Marke>}{" "}
+            {d.archiviertAm && <Marke ton="gut">{d.aufbewahrenBis ? fuelle(t.archiv.marke, { datum: f.datum(isoDatum(d.aufbewahrenBis)) }) : t.archiv.markeUnbefristet}</Marke>}
           </>
         }
         beschreibung={`${td.original}: ${d.dateiname}`}
@@ -278,7 +280,9 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
       {schreiben && (
         <div className="flex flex-wrap gap-3" data-nicht-drucken>
           <Formular aktion={textNeuErkennen.bind(null, d.id)} absenden={td.neuErkennen} art="sekundaer" laeuftText={td.laeuft} />
-          <Formular aktion={dokumentLoeschen.bind(null, d.id)} absenden={td.loeschen} art="gefahr" bestaetigen={td.loeschenBestaetigen} />
+          {!loeschenGesperrt({ archiviertAm: d.archiviertAm, aufbewahrenBis: isoDatum(d.aufbewahrenBis) }, heute()) && (!d.archiviertAm || (kontext.rolle === "ADMIN" && !kontext.rechte.nurLesen)) && (
+            <Formular aktion={dokumentLoeschen.bind(null, d.id)} absenden={td.loeschen} art="gefahr" bestaetigen={td.loeschenBestaetigen} />
+          )}
         </div>
       )}
     </div>
