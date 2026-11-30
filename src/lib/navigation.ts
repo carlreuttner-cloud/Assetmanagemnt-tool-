@@ -22,10 +22,12 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "gesellschaften", pfad: "/gesellschaften", textSchluessel: "gesellschaften" },
       { bereich: "gesellschaften", pfad: "/portfolios", textSchluessel: "portfolios" },
       { bereich: "haeuser", pfad: "/bewertung", textSchluessel: "bewertung" },
+      { bereich: "haeuser", pfad: "/marktvergleich", textSchluessel: "marktvergleich" },
       { bereich: "gesellschaften", pfad: "/kapitalkonten", textSchluessel: "kapitalkonten" },
       { bereich: "gesellschaften", pfad: "/renditen", textSchluessel: "renditen" },
       { bereich: "gesellschaften", pfad: "/kapitalabrufe", textSchluessel: "kapitalabrufe" },
       { bereich: "gesellschaften", pfad: "/plan-ist", textSchluessel: "planIst" },
+      { bereich: "gesellschaften", pfad: "/budget", textSchluessel: "budget" },
       { bereich: "uebersicht", pfad: "/fristen", textSchluessel: "fristen" },
       { bereich: "berichte", pfad: "/berichte", textSchluessel: "berichte" },
     ],
@@ -36,6 +38,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "haeuser", pfad: "/haeuser", textSchluessel: "haeuser" },
       { bereich: "haeuser", pfad: "/einheiten", textSchluessel: "einheiten", auch: ["/haeuser/einheiten"] },
       { bereich: "mieter", pfad: "/mieter", textSchluessel: "mieter" },
+      { bereich: "mieter", pfad: "/indexmieten", textSchluessel: "indexmieten" },
       { bereich: "mieter", pfad: "/serienbriefe", textSchluessel: "serienbriefe" },
       { bereich: "haeuser", pfad: "/gewerbe", textSchluessel: "gewerbe" },
       { bereich: "haeuser", pfad: "/stellplaetze", textSchluessel: "stellplaetze" },
@@ -62,6 +65,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "szenarien", pfad: "/szenarien", textSchluessel: "szenarien" },
       { bereich: "szenarien", pfad: "/ankauf", textSchluessel: "ankauf" },
       { bereich: "szenarien", pfad: "/exit", textSchluessel: "exit" },
+      { bereich: "szenarien", pfad: "/dcf", textSchluessel: "dcf" },
       { bereich: "szenarien", pfad: "/ki-vorschlag", textSchluessel: "kiVorschlag" },
     ],
   },
@@ -98,7 +102,7 @@ export const NAVIGATION: NavGruppe[] = [
  * Reiter mit einzelnen Einheiten, Mietern, Mieternamen oder Rückständen; ohne den Schalter
  * „Hausverwaltungsdetails“ sind sie gesperrt (Summen und Kennzahlen bleiben auf den anderen Seiten).
  */
-export const DETAIL_REITER = ["/einheiten", "/mieter", "/serienbriefe", "/gewerbe", "/stellplaetze"];
+export const DETAIL_REITER = ["/einheiten", "/mieter", "/indexmieten", "/serienbriefe", "/gewerbe", "/stellplaetze"];
 
 /** Reiter, die sich nicht abschalten lassen (Verwaltung bleibt beim Bereich Benutzerverwaltung). */
 export const FESTE_REITER = ["/rechte"];

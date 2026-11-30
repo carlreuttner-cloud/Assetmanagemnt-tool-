@@ -53,7 +53,7 @@ export function KennzahlKacheln({ k, t, f, stichtag, mitEinheiten = true }: { k:
           <>
             {tk.erwartetLeer}: <Kennzahl art="erwartetLeerMonat" {...p} /> / {f.betrag(k.erwartetLeerJahr)}
             <div className="mt-2">
-              <LeerstandKreis nachArt={k.nachArt} t={t} f={f} groesse={40} legende />
+              <LeerstandKreis nachArt={k.nachArt} t={t} f={f} groesse={64} legende />
             </div>
           </>
         }

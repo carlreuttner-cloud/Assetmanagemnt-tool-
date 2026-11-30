@@ -2,25 +2,30 @@
  * Alle Farben für Diagramme und Kennzeichnungen an einer Stelle.
  *
  * Nutzungsarten haben in der ganzen App immer dieselbe Farbe: gedeckt, nicht zu hell und auf
- * Weiß gut lesbar. Für die Unterscheidung steht immer zusätzlich der Text daneben.
+ * Weiß gut lesbar. Blau, Ocker und Pflaume sind gedämpfte Töne der für Farbenschwache
+ * unterscheidbaren Okabe-Ito-Reihe (Blau, Orange, Rotviolett) und haben auf Weiß mindestens
+ * 3:1 Kontrast. Für die Unterscheidung steht immer zusätzlich der Text daneben.
  */
 import type { Nutzungsart } from "./nutzungsart";
 
 /** Kräftige, gedeckte Farbe je Nutzungsart (Diagramme, Punkte, Ränder). */
 export const NUTZUNGSART_FARBE: Record<Nutzungsart, string> = {
-  WOHNUNG: "#4f7591", // Schieferblau
-  GEWERBE: "#b07d48", // Ocker
-  STELLPLATZ: "#6f8a6b", // Salbeigrün
+  WOHNUNG: "#3d6f99", // gedecktes Blau
+  GEWERBE: "#a86d2a", // Ocker
+  STELLPLATZ: "#955b84", // Pflaume
 };
 
 /** Helle Tönung derselben Farbe (Hintergrund von Marken). */
 export const NUTZUNGSART_HINTERGRUND: Record<Nutzungsart, string> = {
-  WOHNUNG: "#e7eef3",
-  GEWERBE: "#f5ece2",
-  STELLPLATZ: "#e9efe8",
+  WOHNUNG: "#e6eef5",
+  GEWERBE: "#f6ece0",
+  STELLPLATZ: "#f3e8f0",
 };
 
-/** Farbe für „vermietet“ bzw. den Rest im Kreisdiagramm. */
+/** Ruhige, neutrale Farbe für den vermieteten Teil im Ringdiagramm (deutlich heller als die Nutzungsarten). */
+export const VERMIETET_FARBE = "#d3dae3";
+
+/** Rand bzw. Platzhalter, z. B. Ring ohne bekannte Fläche. */
 export const NEUTRAL_FARBE = "#cbd5e1";
 
 /** Reihenfolge der Farben für allgemeine Diagramme (Kredite, Gesellschaften …). */

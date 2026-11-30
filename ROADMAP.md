@@ -94,6 +94,44 @@ Reihenfolge laut Carl: zuerst Teil A (Eingang und KI-Assistent), dann B2, B4, B5
 - [x] **Phase 54: Hausverwaltungen.** Hausverwaltung als eigener Datensatz, je Haus mit Zeitraum; Filter und Sortierung in allen Listen, Leerstand je Hausverwaltung, Leerstandsentwicklung als Diagramm.
 - [x] **Phase 55: Alte Leerstandslisten importieren.** Dateien mit mehreren Häusern und Stichtagen, Zuordnung mit Vorschau und Bestätigung, Stände „nur Leerstandsdaten“.
 
+## Erweiterungen (ab 28.11. abends)
+
+Arbeitsweise: jeder Teil bzw. jede Phase als eigener Branch mit Pull Request auf Basis von `main` (nicht gestapelt). Lint, Typprüfung, Tests und Build einmal vollständig vor jedem Push. Die App verschickt nie automatisch Nachrichten, E-Mails oder Berichte an Investoren; Berichte entstehen bzw. erscheinen im Investorenportal nur, wenn ein Admin oder Mitarbeiter das ausdrücklich auslöst. Regeln wie immer: jede Zahl mit Quelle und Stichtag, fehlende Werte bleiben unbekannt, die KI macht nur Vorschläge mit Bestätigung, gerechnet wird im Code.
+
+Reihenfolge laut Carl: Teil 1 (Layout), Teil 2 (Rechteverwaltung), aus Teil 3 die Punkte 7, 8, 10, danach 5, 3 und der Rest.
+
+### Teil 1: Layout
+
+- [ ] **Phase 56: Layout-Korrekturen.** Eine gemeinsame Tabellen-Komponente für alle Tabellen: Zahlenspalten (Beträge, %, LTV, DSCR, Flächen) mit Überschrift und Werten rechtsbündig und gleichmäßigen Ziffern, Textspalten linksbündig, Info-Symbole mit fester Breite, sinnvolle Spaltenbreiten. Nie überlappender Text: Umbruch oder Kürzung mit „…“ und vollem Text im Tooltip (z. B. Kategorie in der Warnungsliste). Kennzahl-Kacheln im Raster, das sich der Fensterbreite anpasst, Unterzeilen brechen um, kein waagerechtes Scrollen der Seite. Kreisdiagramme als Ring über die gesamte Fläche: vermietet in neutraler Farbe, Leerstand nach Wohnen, Gewerbe und Stellplatz in eigenen Farben, Leerstandsquote in der Mitte, Legende mit Prozent und Fläche, Tooltip; bei 0 % ein voller Ring „vermietet“ mit Hinweis „kein Leerstand“. Mini-Ringe in den Tabellen mit echtem Anteil. Farben aus der zentralen Palette (`src/lib/farben.ts`), gedeckt, für Farbenschwache unterscheidbar, mit ausreichendem Kontrast. Prüfung aller Seiten bei 1280, 1440 und 1920 px.
+
+### Teil 2: Rechteverwaltung (wer sieht was)
+
+- [ ] **Phase 57: Gruppen und Rechte.** Benutzergruppen (z. B. „Investoren Lindenhof“, „Bank“, „Hausverwaltung X“), ein Benutzer in mehreren Gruppen; Rechte je Gruppe, Einzelfreigaben oder -sperren je Benutzer überschreiben die Gruppe. Vorlagen Investor, Bank, Hausverwaltung, Mitarbeiter, Admin, danach frei anpassbar. Einschränkbar: Daten-Umfang (Portfolios, Gesellschaften, Häuser; neue Häuser einer freigegebenen Gesellschaft kommen automatisch mit), jeder Reiter und jede Gruppe der Seitenleiste, Schalter „Hausverwaltungsdetails“ (Einheiten, Mieter, Mieternamen, Rückstände aus, Summen und Kennzahlen bleiben), sichtbare Dokumenttypen, Lesen oder Bearbeiten je Bereich. Admin-Ansicht als Tabelle (Zeilen Gruppen bzw. Benutzer, Spalten Bereiche) mit Schaltern, Knopf „Ansicht als …“, jede Rechteänderung im Änderungsprotokoll. Prüfung immer auf dem Server, auch in Suche, Exporten (Excel/PDF), Berichten, Dokumentensuche, Benachrichtigungen und KI-Assistent (die KI bekommt nur, was der Benutzer sehen darf), mit Tests. Bestehende Rollen werden überführt, Testdaten um Gruppen ergänzt (Investorengruppe nur mit Kennzahlen und Krediten, Einzelbenutzer mit Sonderfreigabe).
+
+### Teil 3: Weitere Funktionen (Wettbewerbsvergleich)
+
+Zuerst:
+
+- [ ] **Phase 58 (3.7): Vertragsauslese per KI.** Mietverträge (Laufzeit, Indexierung, Staffel, Optionen, Kündigungsfristen) und Kreditverträge (Covenants, Marge, Sondertilgung, Sicherheiten) auslesen, als Vorschlag mit Fundstelle und Bestätigung; übernommene Werte mit Quelle.
+- [ ] **Phase 59 (3.8): Indexmieten.** Verbraucherpreisindex automatisch abrufen (Statistisches Bundesamt) mit Stand und Quelle; fällige Indexanpassungen je Mietverhältnis mit Betrag (im Code gerechnet) anzeigen und in den Fristenkalender übernehmen.
+- [ ] **Phase 60 (3.10): Kreditkontoauszüge automatisch abrufen.** Prüfung, was technisch und rechtlich möglich ist (FinTS/HBCI mit Produktregistrierung, PSD2-Kontoinformationsdienst nur mit BaFin-Erlaubnis oder über einen lizenzierten Anbieter, ob Darlehenskonten überhaupt angeboten werden); Ergebnis als Entscheidungsvorlage, danach Umsetzung des empfohlenen Wegs, abgerufene Salden als belegte Salden mit Quelle.
+
+Danach:
+
+- [ ] **Phase 61 (3.5): Gebühren und NAV.** Asset-Management-Fee und Promote automatisch je Gesellschaft nach hinterlegten Regeln, dazu NAV je Anteil mit Herleitung und Stichtag.
+- [ ] **Phase 62 (3.3): Schnittstellen.** DATEV-Import für GuV und Bilanz, Import aus gängigen Hausverwaltungsprogrammen, offene API mit Schlüsseln je Mandant und denselben Rechten wie in der App.
+
+Rest:
+
+- [ ] **Phase 63 (3.1): DCF-Bewertung je Haus.** Eigene Bewertung neben dem Gutachten, mit nachvollziehbaren Annahmen (Mietentwicklung, Kosten, Diskontierungs- und Exit-Zins) und Herleitung.
+- [ ] **Phase 64 (3.2): Budgetierung.** Budget je Haus und Gesellschaft als Basis für den Plan/Ist-Vergleich.
+- [ ] **Phase 65 (3.4): Marktvergleich.** Eigene Miete, Rendite und Zinsen gegen Marktwerte, jeweils mit Quelle und Stichtag des Marktwerts.
+- [ ] **Phase 66 (3.6): Investoren-CRM.** Beteiligungen, Ansprechpartner und Berichtsempfänger je Investor.
+- [ ] **Phase 67 (3.9): Transaktionsdatenraum.** Unterlagen für Käufer oder Bank freigeben, Fragen beantwortet die KI mit Fundstelle, alles im Protokoll.
+- [ ] **Phase 68 (3.11): SSO und GoBD vorbereiten.** Anmeldung über das Firmenkonto (z. B. Microsoft, Google) und revisionssichere Archivierung vorbereiten.
+- [ ] **Phase 69 (3.12): Branding je Mandant.** Logo und Farben auf Berichten und im Investorenportal.
+- [ ] **Phase 70 (3.13): Aufgaben.** Aus Fristen und Warnungen Aufgaben erzeugen, Personen zuweisen, abhaken.
+
 ## Phase „Produktionsreife“: Pflicht, bevor echte Daten verwendet werden
 
 Kommt nach Phase 25, oder früher, sobald echte Daten eingegeben werden sollen.

@@ -10,6 +10,8 @@ import { formatierer, type Formatierer } from "@/lib/format";
 import { erlaubt } from "./portfolio";
 import { ladeKapitalabrufe } from "./kapitalabruf";
 import { SONDERTILGUNG_FELDER, sondertilgungAusDb } from "./sondertilgung";
+import { indexAnpassung } from "@/lib/indexmiete";
+import { INDEX_FELDER, indexRegelAus, ladeIndexwerte } from "./indexmieten";
 import { laufendesJahr, sondertilgung, sondertilgungRegel } from "@/lib/sondertilgung";
 
 /** Laufendes Sondertilgungsjahr mit offenem Betrag für den Kalender. */
@@ -31,7 +33,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
   const mitKrediten = darf(kontext.rechte, "gesellschaften");
   const mitMietern = darf(kontext.rechte, "mieter");
   const mitHaeusern = darf(kontext.rechte, "haeuser");
-  const [gesellschaften, kredite, mvs, abrufe, ausweise] = await Promise.all([
+  const [gesellschaften, kredite, mvs, abrufe, ausweise, indexwerte] = await Promise.all([
     kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     mitKrediten
       ? kontext.db.kredit.findMany({
@@ -52,9 +54,8 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
           where: { einheit: { hausId: erlaubt(sicht.hausIds) } },
           select: {
             id: true,
-            beginn: true,
             ende: true,
-            letzteMieterhoehung: true,
+            ...INDEX_FELDER,
             mieter: { select: { name: true } },
             einheit: { select: { bezeichnung: true, art: true, haus: { select: { bezeichnung: true, gesellschaftId: true } } } },
           },
@@ -72,7 +73,9 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
           },
         })
       : [],
+    mitMietern ? ladeIndexwerte(kontext) : [],
   ]);
+  const ti = t.indexmieten;
   return {
     energieausweise: ausweise.map((h) => ({
       hausId: h.id,
@@ -126,6 +129,14 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
       beginn: isoDatum(m.beginn),
       ende: isoDatum(m.ende),
       letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
+      index: m.indexmiete
+        ? (() => {
+            const e = indexAnpassung(indexRegelAus(m, m.einheit.art), indexwerte, stichtag);
+            return e.art === "unbekannt"
+              ? { art: "unbekannt" as const, grund: e.luecken.map((l) => ti.luecken[l]).join(", ") }
+              : { art: "berechnet" as const, schwelleErreicht: e.schwelleErreicht, fruehestens: e.fruehestens, wirksamAb: e.wirksamAb, neueMiete: `${f.betrag(e.neueMiete)} (${t.allgemein.jahr} ${f.jahresmiete(e.neueMiete)})`, aenderung: f.prozent(e.aenderungProzent, 2) };
+          })()
+        : null,
     })),
   };
 }

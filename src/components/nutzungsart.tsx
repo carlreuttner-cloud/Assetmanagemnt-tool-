@@ -1,10 +1,10 @@
 /**
- * Darstellung der Nutzungsarten (Wohnen, Gewerbe, Stellplätze): Marke mit Farbpunkt und das
- * kleine Leerstand-Kreisdiagramm. Farben nur aus src/lib/farben.ts, Texte aus src/i18n.
+ * Darstellung der Nutzungsarten (Wohnen, Gewerbe, Stellplätze): Marke mit Farbpunkt und der
+ * Leerstand-Ring. Farben nur aus src/lib/farben.ts, Texte aus src/i18n.
  */
-import type { ReactNode } from "react";
 import { fuelle, type Texte } from "@/i18n";
-import { NEUTRAL_FARBE } from "@/lib/farben";
+import { NEUTRAL_FARBE, VERMIETET_FARBE } from "@/lib/farben";
+import { dezimal, type Decimal } from "@/lib/geld";
 import type { Formatierer } from "@/lib/format";
 import type { ArtSummen } from "@/lib/kennzahlen";
 import { inFlaeche, NUTZUNGSART_FARBE, NUTZUNGSART_HINTERGRUND, NUTZUNGSARTEN, type Nutzungsart } from "@/lib/nutzungsart";
@@ -35,22 +35,90 @@ export function leerText(art: Nutzungsart, a: ArtSummen, t: Texte, f: Formatiere
   return fuelle(t.nutzung.kreisEintrag, { art: t.nutzungsarten[art], leer: a.leereEinheiten, gesamt: a.einheiten, menge });
 }
 
-/** Kurzer Legendentext: „Wohnen: 43 leer · 2.520 m²“ bzw. „Stellplätze: 10 von 217 Stück leer“. */
-function kurzText(art: Nutzungsart, a: ArtSummen, t: Texte, f: Formatierer): string {
-  if (!inFlaeche(art)) return fuelle(t.nutzung.kreisKurzStueck, { art: t.nutzungsarten[art], leer: a.leereEinheiten, gesamt: a.einheiten });
-  return fuelle(t.nutzung.kreisKurz, { art: t.nutzungsarten[art], leer: a.leereEinheiten, menge: `${f.zahl(a.leerFlaeche, 0)} m²` });
-}
+type RingTeil = { schluessel: string; farbe: string; anteil: number; text: string; legende: string };
 
-function bogen(cx: number, cy: number, r: number, von: number, bis: number) {
-  const p = (w: number) => [cx + r * Math.sin(2 * Math.PI * w), cy - r * Math.cos(2 * Math.PI * w)];
-  const [x1, y1] = p(von);
-  const [x2, y2] = p(bis);
-  return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${bis - von > 0.5 ? 1 : 0} 1 ${x2} ${y2} Z`;
+/** Anteil in Prozentpunkten (Decimal) oder null, wenn der Nenner 0 bzw. unbekannt ist. */
+function anteilProzent(zaehler: Decimal, nenner: Decimal): Decimal | null {
+  return nenner.isZero() ? null : zaehler.div(nenner).times(100);
 }
 
 /**
- * Kleines Kreisdiagramm: leere Einheiten je Nutzungsart (Anzahl). Jedes Segment hat einen
- * Tooltip mit Anzahl und Fläche bzw. Stück; ohne Leerstand ein grauer Kreis.
+ * Daten für den Leerstand-Ring: äußerer Ring = gesamte Wohn- und Gewerbefläche (vermietet in
+ * neutraler Farbe, Leerstand je Nutzungsart in ihrer Farbe). Stellplätze zählen in Stück und
+ * haben keine Fläche in der Leerstandsquote; sie stehen deshalb als schmaler innerer Ring
+ * (leer/vermietet nach Stück) daneben, ebenfalls in ihrer festen Farbe.
+ * Die Anteile werden mit Decimal gerechnet; nur die Zeichnung nutzt Gleitkommazahlen.
+ */
+export function leerstandRing(nachArt: Record<Nutzungsart, ArtSummen>, t: Texte, f: Formatierer) {
+  const tn = t.nutzung;
+  const flaechenArten = NUTZUNGSARTEN.filter((a) => inFlaeche(a) && nachArt[a].einheiten > 0);
+  const gesamt = flaechenArten.reduce((s, a) => s.plus(nachArt[a].flaeche), dezimal(0));
+  const leer = flaechenArten.reduce((s, a) => s.plus(nachArt[a].leerFlaeche), dezimal(0));
+  const quote = anteilProzent(leer, gesamt);
+  const aussen: RingTeil[] = [];
+  if (quote) {
+    const vermietet = gesamt.minus(leer);
+    const pv = anteilProzent(vermietet, gesamt)!;
+    const tv = fuelle(tn.ringEintrag, { name: tn.ringVermietet, prozent: f.prozent(pv, 1), menge: f.flaeche(vermietet) });
+    aussen.push({ schluessel: "vermietet", farbe: VERMIETET_FARBE, anteil: pv.toNumber() / 100, text: tv, legende: tv });
+    for (const a of flaechenArten) {
+      const lf = nachArt[a].leerFlaeche;
+      if (lf.isZero()) continue;
+      const p = anteilProzent(lf, gesamt)!;
+      const name = fuelle(tn.ringLeerArt, { art: t.nutzungsarten[a] });
+      const text = fuelle(tn.ringEintrag, { name, prozent: f.prozent(p, 1), menge: f.flaeche(lf) });
+      aussen.push({ schluessel: a, farbe: NUTZUNGSART_FARBE[a], anteil: p.toNumber() / 100, text: `${text} (${leerText(a, nachArt[a], t, f)})`, legende: text });
+    }
+  }
+  const sp = nachArt.STELLPLATZ;
+  let innen: RingTeil[] = [];
+  if (sp.einheiten > 0) {
+    const p = anteilProzent(dezimal(sp.leereEinheiten), dezimal(sp.einheiten))!;
+    const text = fuelle(tn.ringStellplatz, { leer: sp.leereEinheiten, gesamt: sp.einheiten, prozent: f.prozent(p, 1) });
+    innen = [
+      { schluessel: "sp-vermietet", farbe: VERMIETET_FARBE, anteil: 1 - p.toNumber() / 100, text, legende: text },
+      { schluessel: "sp-leer", farbe: NUTZUNGSART_FARBE.STELLPLATZ, anteil: p.toNumber() / 100, text, legende: text },
+    ].filter((x) => x.anteil > 0);
+  }
+  return { quote, aussen, innen, stellplaetze: sp.einheiten > 0 ? innen[0]?.legende ?? null : null, keinLeerstand: quote !== null && leer.isZero() };
+}
+
+/** Ein Ring aus Teilstücken (stroke-dasharray), Start oben, im Uhrzeigersinn; jedes Teilstück mit Tooltip. */
+function Ring({ teile, r, breite, mitte }: { teile: RingTeil[]; r: number; breite: number; mitte: number }) {
+  const umfang = 2 * Math.PI * r;
+  const luecke = teile.length > 1 ? Math.min(1, umfang * 0.004) : 0;
+  const starts = teile.map((_, i) => teile.slice(0, i).reduce((s, x) => s + x.anteil * umfang, 0));
+  return (
+    <g transform={`rotate(-90 ${mitte} ${mitte})`}>
+      {teile.map((x, i) => {
+        const laenge = Math.max(0, x.anteil * umfang - luecke);
+        const el = (
+          <circle
+            key={x.schluessel}
+            cx={mitte}
+            cy={mitte}
+            r={r}
+            fill="none"
+            stroke={x.farbe}
+            strokeWidth={breite}
+            strokeDasharray={`${laenge} ${umfang - laenge}`}
+            strokeDashoffset={-starts[i]}
+            data-ring-teil={x.schluessel}
+          >
+            <title>{x.text}</title>
+          </circle>
+        );
+        return el;
+      })}
+    </g>
+  );
+}
+
+/**
+ * Leerstand als Ring (Donut) über die gesamte Wohn- und Gewerbefläche: vermietet neutral,
+ * leer je Nutzungsart farbig, Leerstandsquote in der Mitte; Stellplätze als innerer Ring nach
+ * Stück. Ohne Leerstand ein voller Ring „vermietet“ mit Hinweis „kein Leerstand“, ohne bekannte
+ * Fläche ein gestrichelter Ring „unbekannt“. Tooltip je Teilstück.
  */
 export function LeerstandKreis({
   nachArt,
@@ -65,58 +133,71 @@ export function LeerstandKreis({
   groesse?: number;
   legende?: boolean;
 }) {
-  const arten = NUTZUNGSARTEN.filter((a) => nachArt[a].einheiten > 0);
-  const summe = arten.reduce((s, a) => s + nachArt[a].leereEinheiten, 0);
-  const titel = [t.nutzung.kreisTitel, ...arten.map((a) => leerText(a, nachArt[a], t, f))].join("\n");
-  const r = groesse / 2;
-  let lauf = 0;
-  const segmente: ReactNode[] = [];
-  for (const a of arten) {
-    const n = nachArt[a].leereEinheiten;
-    if (n === 0) continue;
-    const anteil = n / summe;
-    const inhalt = <title>{leerText(a, nachArt[a], t, f)}</title>;
-    segmente.push(
-      anteil >= 0.9999 ? (
-        <circle key={a} cx={r} cy={r} r={r - 0.5} fill={NUTZUNGSART_FARBE[a]}>
-          {inhalt}
-        </circle>
-      ) : (
-        <path key={a} d={bogen(r, r, r - 0.5, lauf, lauf + anteil)} fill={NUTZUNGSART_FARBE[a]} stroke="#fff" strokeWidth="0.75">
-          {inhalt}
-        </path>
-      ),
-    );
-    lauf += anteil;
-  }
+  const tn = t.nutzung;
+  const d = leerstandRing(nachArt, t, f);
+  const mitte = groesse / 2;
+  const klein = groesse < 32;
+  const breite = klein ? Math.max(3, groesse * 0.22) : groesse * 0.14;
+  const rAussen = mitte - breite / 2 - 0.5;
+  const innenBreite = breite * 0.45;
+  const rInnen = rAussen - breite / 2 - innenBreite / 2 - (klein ? 0.5 : 2);
+  const zeigeInnen = d.innen.length > 0 && !klein;
+  const titel = [
+    tn.ringTitel,
+    d.quote === null ? tn.ringUnbekannt : `${tn.ringMitte}: ${f.prozent(d.quote, 1)}${d.keinLeerstand ? ` (${tn.kreisLeer})` : ""}`,
+    ...d.aussen.map((x) => x.text),
+    ...(d.stellplaetze ? [d.stellplaetze] : []),
+  ].join("\n");
   const kreis = (
     <svg width={groesse} height={groesse} viewBox={`0 0 ${groesse} ${groesse}`} role="img" aria-label={titel} className="shrink-0" data-leerstand-kreis>
-      <title>{summe === 0 ? `${t.nutzung.kreisTitel}: ${t.nutzung.kreisLeer}` : titel}</title>
-      {summe === 0 ? <circle cx={r} cy={r} r={r - 0.5} fill="none" stroke={NEUTRAL_FARBE} strokeWidth="1.5" /> : segmente}
+      <title>{titel}</title>
+      {d.quote === null ? (
+        <circle cx={mitte} cy={mitte} r={rAussen} fill="none" stroke={NEUTRAL_FARBE} strokeWidth={Math.max(1, breite / 3)} strokeDasharray="3 3" />
+      ) : (
+        <Ring teile={d.aussen} r={rAussen} breite={breite} mitte={mitte} />
+      )}
+      {zeigeInnen && <Ring teile={d.innen} r={rInnen} breite={innenBreite} mitte={mitte} />}
+      {!klein && groesse >= 56 && (
+        <text x={mitte} y={mitte} textAnchor="middle" dominantBaseline="central" fontSize={groesse * 0.16} fontWeight={600} fill="#334155" className="tabular-nums">
+          {d.quote === null ? "?" : f.prozent(d.quote, 1)}
+        </text>
+      )}
     </svg>
   );
   if (!legende) return kreis;
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-start gap-3" data-leerstand-ring>
       {kreis}
-      <ul className="space-y-0.5 text-xs text-slate-600">
-        {arten.map((a) => (
-          <li key={a} className="flex items-center gap-1.5 whitespace-nowrap" title={leerText(a, nachArt[a], t, f)}>
-            <NutzungsartPunkt art={a} />
-            {kurzText(a, nachArt[a], t, f)}
+      <ul className="min-w-0 space-y-0.5 text-xs text-slate-600">
+        {groesse < 56 && (
+          <li className="font-medium text-slate-700">
+            {tn.ringMitte}: {d.quote === null ? tn.ringUnbekannt : f.prozent(d.quote, 1)}
+          </li>
+        )}
+        {d.keinLeerstand && <li className="font-medium text-slate-700">{tn.kreisLeer}</li>}
+        {d.aussen.map((x) => (
+          <li key={x.schluessel} className="flex items-start gap-1.5" title={x.text}>
+            <span aria-hidden className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: x.farbe }} />
+            <span className="min-w-0 tabular-nums">{x.legende}</span>
           </li>
         ))}
+        {d.stellplaetze && (
+          <li className="flex items-start gap-1.5" title={`${d.stellplaetze} · ${tn.ringInnen}`}>
+            <span aria-hidden className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: NUTZUNGSART_FARBE.STELLPLATZ }} />
+            <span className="min-w-0 tabular-nums">{d.stellplaetze}</span>
+          </li>
+        )}
       </ul>
     </div>
   );
 }
 
-/** Tabellenzelle Leerstand: Quote (nach Fläche) und ein Mini-Kreis je Nutzungsart. */
+/** Tabellenzelle Leerstand: Quote (nach Fläche) und ein Mini-Ring mit dem echten Anteil. */
 export function LeerstandZelle({ quote, nachArt, t, f }: { quote: string; nachArt: Record<Nutzungsart, ArtSummen>; t: Texte; f: Formatierer }) {
   return (
-    <span className="inline-flex items-center justify-end gap-2">
+    <span className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
       <span>{quote}</span>
-      <LeerstandKreis nachArt={nachArt} t={t} f={f} groesse={18} />
+      <LeerstandKreis nachArt={nachArt} t={t} f={f} groesse={20} />
     </span>
   );
 }

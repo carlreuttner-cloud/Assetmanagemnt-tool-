@@ -4,6 +4,107 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
+
+/*
+ * Gemeinsame Tabelle (Komponente `Tabelle` in src/components/ui.tsx). In @layer components,
+ * damit Hilfsklassen wie `text-right` an einzelnen Zellen immer gewinnen.
+ */
+@layer components {
+  .tabelle {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .tabelle :where(th, td) {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .tabelle :where(th) {
+    font-size: var(--text-xs);
+    line-height: 1.3;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    color: var(--color-slate-500);
+    vertical-align: bottom;
+    /* Überschriften dürfen umbrechen, damit sie Zahlenspalten nicht unnötig breit machen */
+    white-space: normal;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+  .tabelle :where(td) {
+    border-top: 1px solid var(--color-slate-100);
+    /* lange Wörter nur umbrechen, wenn sie allein nicht in die Spalte passen; nie mitten im Wort bei Platz */
+    overflow-wrap: break-word;
+  }
+  /* Erste Spalte (Name, Bezeichnung) nicht zu schmal drücken lassen */
+  .tabelle :where(td:first-child:not(.text-right)) {
+    min-width: 10rem;
+  }
+  .tabelle :where(tfoot td) {
+    border-top: 2px solid var(--color-slate-200);
+    font-weight: 600;
+  }
+  /* Zahlenspalten: nur so breit wie nötig, Werte nie umbrechen, Ziffern gleich breit */
+  .tabelle :where(td.text-right, th.text-right) {
+    width: 1%;
+    font-variant-numeric: tabular-nums;
+  }
+  .tabelle :where(td.text-right) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  /* Überschrift einer Zahlenspalte automatisch rechtsbündig (auch wenn nur die Zellen `rechts` haben) */
+  .tabelle:has(> tbody > tr > td:nth-child(1).text-right) > thead > tr > th:nth-child(1),
+  .tabelle:has(> tbody > tr > td:nth-child(2).text-right) > thead > tr > th:nth-child(2),
+  .tabelle:has(> tbody > tr > td:nth-child(3).text-right) > thead > tr > th:nth-child(3),
+  .tabelle:has(> tbody > tr > td:nth-child(4).text-right) > thead > tr > th:nth-child(4),
+  .tabelle:has(> tbody > tr > td:nth-child(5).text-right) > thead > tr > th:nth-child(5),
+  .tabelle:has(> tbody > tr > td:nth-child(6).text-right) > thead > tr > th:nth-child(6),
+  .tabelle:has(> tbody > tr > td:nth-child(7).text-right) > thead > tr > th:nth-child(7),
+  .tabelle:has(> tbody > tr > td:nth-child(8).text-right) > thead > tr > th:nth-child(8),
+  .tabelle:has(> tbody > tr > td:nth-child(9).text-right) > thead > tr > th:nth-child(9),
+  .tabelle:has(> tbody > tr > td:nth-child(10).text-right) > thead > tr > th:nth-child(10),
+  .tabelle:has(> tbody > tr > td:nth-child(11).text-right) > thead > tr > th:nth-child(11),
+  .tabelle:has(> tbody > tr > td:nth-child(12).text-right) > thead > tr > th:nth-child(12),
+  .tabelle:has(> tbody > tr > td:nth-child(13).text-right) > thead > tr > th:nth-child(13),
+  .tabelle:has(> tbody > tr > td:nth-child(14).text-right) > thead > tr > th:nth-child(14),
+  .tabelle:has(> tbody > tr > td:nth-child(15).text-right) > thead > tr > th:nth-child(15),
+  .tabelle:has(> tbody > tr > td:nth-child(16).text-right) > thead > tr > th:nth-child(16),
+  .tabelle:has(> tbody > tr > td:nth-child(17).text-right) > thead > tr > th:nth-child(17),
+  .tabelle:has(> tbody > tr > td:nth-child(18).text-right) > thead > tr > th:nth-child(18),
+  .tabelle:has(> tbody > tr > td:nth-child(19).text-right) > thead > tr > th:nth-child(19),
+  .tabelle:has(> tbody > tr > td:nth-child(20).text-right) > thead > tr > th:nth-child(20),
+  .tabelle:has(> tbody > tr > td:nth-child(21).text-right) > thead > tr > th:nth-child(21),
+  .tabelle:has(> tbody > tr > td:nth-child(22).text-right) > thead > tr > th:nth-child(22),
+  .tabelle:has(> tbody > tr > td:nth-child(23).text-right) > thead > tr > th:nth-child(23),
+  .tabelle:has(> tbody > tr > td:nth-child(24).text-right) > thead > tr > th:nth-child(24),
+  .tabelle:has(> tbody > tr > td:nth-child(25).text-right) > thead > tr > th:nth-child(25),
+  .tabelle:has(> tbody > tr > td:nth-child(26).text-right) > thead > tr > th:nth-child(26),
+  .tabelle:has(> tbody > tr > td:nth-child(27).text-right) > thead > tr > th:nth-child(27),
+  .tabelle:has(> tbody > tr > td:nth-child(28).text-right) > thead > tr > th:nth-child(28),
+  .tabelle:has(> tbody > tr > td:nth-child(29).text-right) > thead > tr > th:nth-child(29),
+  .tabelle:has(> tbody > tr > td:nth-child(30).text-right) > thead > tr > th:nth-child(30) {
+    text-align: right;
+    width: 1%;
+  }
+  /* Info-Symbol mit fester Breite, damit Werte mit und ohne Symbol untereinander stehen */
+  .info-symbol {
+    display: inline-block;
+    width: 1em;
+    flex: none;
+    text-align: center;
+  }
+  /* Kennzahl-Kacheln: Spaltenzahl passt sich der Breite an (min. 15rem je Kachel, max. 4) */
+  .kacheln {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(max(15rem, calc((100% - 2.25rem) / 4)), 1fr));
+  }
+}
+
 /* Schalter „Stichtage und Quellen“ (QuellenSchalter): Angaben unter belegten Zahlen */
 .quellen-info {
   display: none;

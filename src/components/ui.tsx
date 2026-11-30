@@ -53,15 +53,15 @@ export function Karte({ titel, aktionen, children, className = "" }: { titel?: R
 
 export function Kachel({ titel, wert, unter, ton }: { titel: ReactNode; wert: ReactNode; unter?: ReactNode; ton?: Ton }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4" data-kachel>
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500" data-kachel-titel>
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 break-words" data-kachel>
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-500 hyphens-auto" data-kachel-titel>
         {titel}
       </div>
-      <div className={`mt-1 text-xl font-semibold tabular-nums ${ton ? TON_TEXT[ton] : ""}`} data-kachel-wert>
+      <div className={`mt-1 flex flex-wrap items-baseline text-xl font-semibold tabular-nums ${ton ? TON_TEXT[ton] : ""}`} data-kachel-wert>
         {wert}
       </div>
       {unter && (
-        <div className="mt-1 text-xs text-slate-500" data-kachel-unter>
+        <div className="mt-1 text-xs text-slate-500 [&_summary]:whitespace-normal" data-kachel-unter>
           {unter}
         </div>
       )}
@@ -69,8 +69,12 @@ export function Kachel({ titel, wert, unter, ton }: { titel: ReactNode; wert: Re
   );
 }
 
+/**
+ * Raster für Kennzahl-Kacheln: so viele Spalten, wie bei mindestens 15rem Breite in den
+ * Inhaltsbereich passen (höchstens 4), damit nichts abgeschnitten wird oder seitlich herausläuft.
+ */
 export function Kacheln({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+  return <div className="kacheln">{children}</div>;
 }
 
 /** Zwei Werte untereinander: Monatsmiete und daraus berechnete Jahresmiete. */
@@ -103,17 +107,34 @@ export function Marke({ ton = "neutral", children }: { ton?: Ton; children: Reac
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TON_MARKE[ton]}`}>{children}</span>;
 }
 
-export function Tabelle({ children }: { children: ReactNode }) {
+/**
+ * Gemeinsame Tabelle für die ganze App (Gestaltung in globals.css, Klasse `tabelle`):
+ * - Zahlenspalten (Beträge, %, LTV, DSCR, Flächen): Zellen mit `rechts` (bzw. `zahl`). Die
+ *   Überschrift derselben Spalte wird automatisch ebenfalls rechtsbündig, Ziffern sind
+ *   gleich breit (tabular-nums), Zahlenspalten nehmen nur die nötige Breite ein.
+ * - Textspalten: links; lange Texte brechen um, `Gekuerzt` kürzt mit „…“ und Tooltip.
+ * - Info-Symbole (ⓘ) haben eine feste Breite, damit Werte untereinander stehen.
+ */
+export function Tabelle({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500 [&_tfoot_td]:border-t-2 [&_tfoot_td]:border-slate-200 [&_tfoot_td]:font-semibold">
-        {children}
-      </table>
+    <div className="overflow-x-auto" data-tabelle-rahmen>
+      <table className={`tabelle ${className}`}>{children}</table>
     </div>
   );
 }
 
+/** Klasse für Zahlenzellen und ihre Überschrift: rechtsbündig, gleich breite Ziffern. */
 export const rechts = "text-right tabular-nums";
+export const zahl = rechts;
+
+/** Text, der bei Platzmangel mit „…“ gekürzt wird; der volle Text steht im Tooltip. */
+export function Gekuerzt({ text, className = "" }: { text: string; className?: string }) {
+  return (
+    <span className={`block min-w-0 truncate ${className}`} title={text}>
+      {text}
+    </span>
+  );
+}
 
 const KNOPF = {
   primaer: "bg-slate-900 text-white hover:bg-slate-700",
@@ -170,7 +191,7 @@ export function Feld({
   name: string;
   label: ReactNode;
   hinweis?: ReactNode;
-  typ?: "text" | "date" | "email" | "number" | "file";
+  typ?: "text" | "date" | "month" | "email" | "number" | "file";
   wert?: string | null;
   pflicht?: boolean;
   platzhalter?: string;

@@ -11,6 +11,11 @@ import { erlaubt } from "@/lib/daten/portfolio";
 import { dezimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
 import { mietStatus, monateSeitErhoehung } from "@/lib/mietverhaeltnis";
+import { IndexRegelFormular, IndexStatus, NeueMiete } from "@/components/indexmiete";
+import { indexRegelAus, ladeIndexwerte } from "@/lib/daten/indexmieten";
+import { indexAnpassung } from "@/lib/indexmiete";
+import { VertragsangabenKarte } from "@/components/vertragsangaben";
+import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
 import { mieterhoehungErfassen, mietverhaeltnisBeenden } from "../../aktionen";
 
 /** Felder, die im Änderungsverlauf angezeigt werden, und wie. */
@@ -39,6 +44,9 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
     include: { benutzer: { select: { name: true } } },
     take: 50,
   });
+  const indexRegel = indexRegelAus(mv, mv.einheit.art);
+  const indexErgebnis = mv.indexmiete ? indexAnpassung(indexRegel, await ladeIndexwerte(kontext), stichtag) : null;
+  const vertragsangaben = await ladeVertragsangaben(kontext, { art: "MIETVERTRAG", id });
 
   const beginn = isoDatum(mv.beginn);
   const ende = isoDatum(mv.ende);
@@ -154,6 +162,29 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
           </div>
         )}
       </div>
+
+      <Karte titel={<span id="indexmiete">{t.indexmieten.regel}</span>}>
+        {indexErgebnis && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-sm" data-index-ergebnis>
+            <IndexStatus e={indexErgebnis} t={t} />
+            <span>
+              {t.indexmieten.tabelle.neueMiete}: <NeueMiete e={indexErgebnis} regel={indexRegel} t={t} f={f} />
+            </span>
+            {indexErgebnis.art === "berechnet" && (
+              <span className="text-slate-600">
+                {t.indexmieten.tabelle.neueJahresmiete}: {f.jahresmiete(indexErgebnis.neueMiete)} · {t.indexmieten.tabelle.wirksam} {f.datum(indexErgebnis.wirksamAb)}
+              </span>
+            )}
+          </div>
+        )}
+        <p className="mb-3 text-xs text-slate-500">{t.indexmieten.regelHinweis}</p>
+        {schreiben ? (
+          <IndexRegelFormular id={id} mv={mv} t={t} f={f} />
+        ) : (
+          <p className="text-sm">{mv.indexmiete ? t.indexmieten.istIndexmiete : "–"}</p>
+        )}
+      </Karte>
+      <VertragsangabenKarte art="MIETVERTRAG" zielId={id} daten={vertragsangaben} auslesen={darfAuslesen(kontext, "MIETVERTRAG")} t={t} f={f} />
 
       <Karte titel={tm.verlauf}>
         {verlauf.length === 0 ? (

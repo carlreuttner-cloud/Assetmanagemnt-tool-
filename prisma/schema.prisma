@@ -54,6 +54,7 @@ model Mandant {
   gesellschaften            Gesellschaft[]
   haeuser                   Haus[]
   verkehrswerte             Verkehrswert[]
+  marktdaten                Marktdatum[]
   investoren                Investor[]
   ansprechpartner           Ansprechpartner[]
   investorkontakte          Investorkontakt[]
@@ -75,6 +76,7 @@ model Mandant {
   bankkontostaende          Bankkontostand[]
   zinssicherungen           Zinssicherung[]
   exitrechnungen            Exitrechnung[]
+  dcfRechnungen             DcfRechnung[]
   planpositionen            Planposition[]
   dokumente                 Dokument[]
   eingaenge                 Eingang[]
@@ -97,10 +99,14 @@ model Mandant {
   gesellschafter            Gesellschafter[]
   kapitalbewegungen         Kapitalbewegung[]
   waterfallvertraege        Waterfallvertrag[]
+  gebuehrenregeln           Gebuehrenregel[]
   dokumentnachweise         Dokumentnachweis[]
   kiAnalysen                KiAnalyse[]
   kiFragen                  KiFrage[]
   kiVorschlaege             KiVorschlag[]
+  indexwerte                Indexwert[]
+  vertragsauslesen          Vertragsauslese[]
+  vertragsangaben           Vertragsangabe[]
   benutzergruppen           Benutzergruppe[]
   gruppenmitglieder         Gruppenmitglied[]
   einzelrechte              Einzelrecht[]
@@ -111,12 +117,14 @@ model Mandant {
   kapitalabrufe             Kapitalabruf[]
   kapitalabrufPositionen    KapitalabrufPosition[]
   planjahre                 Planjahr[]
+  hausbudgets               Hausbudget[]
   planerklaerungen          Planerklaerung[]
   energieausweise           Energieausweis[]
   energieverbraeuche        Energieverbrauch[]
   bauteile                  Bauteil[]
   mieterstaende             Mieterstand[]
   hausverwaltungen          Hausverwaltung[]
+  apiSchluessel             ApiSchluessel[]
   hausverwaltungZuordnungen HausverwaltungZuordnung[]
   mieterstandZeilen         MieterstandZeile[]
   briefvorlagen             Briefvorlage[]
@@ -142,6 +150,8 @@ model Benutzer {
   kiAnalysen          KiAnalyse[]
   kiFragen            KiFrage[]
   kiVorschlaege       KiVorschlag[]
+  vertragsauslesen    Vertragsauslese[]
+  bestaetigteAngaben  Vertragsangabe[]
   lesezeichen         Lesezeichen[]
   dokumente           Dokument[]
 }
@@ -161,9 +171,33 @@ model Mitgliedschaft {
   gruppen                 Gruppenmitglied[]
   einzelrecht             Einzelrecht?
   datenfreigaben          Datenfreigabe[]
+  apiSchluessel           ApiSchluessel[]
 
   @@unique([mandantId, benutzerId])
   @@index([benutzerId])
+}
+
+/// Schlüssel für die Lese-API (/api/v1). Er gehört zu einer Mitgliedschaft und hat genau deren
+/// Rechte und Datenumfang. Gespeichert wird nur der SHA-256-Hash; der Schlüssel wird einmal angezeigt.
+model ApiSchluessel {
+  id               String    @id @default(cuid())
+  mandantId        String
+  mitgliedschaftId String
+  name             String
+  /// erste Zeichen des Schlüssels zum Wiedererkennen, z. B. "imk_3f9a"
+  praefix          String
+  hash             String    @unique
+  erstelltAm       DateTime  @default(now())
+  erstelltVonId    String?
+  ablaufAm         DateTime? @db.Date
+  letzteNutzungAm  DateTime?
+  widerrufenAm     DateTime?
+
+  mandant        Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mitgliedschaft Mitgliedschaft @relation(fields: [mitgliedschaftId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([mitgliedschaftId])
 }
 
 /// Welche Häuser eine Hausverwaltung sehen und bearbeiten darf.
@@ -254,6 +288,7 @@ model Gesellschaft {
   kapitalabrufe     Kapitalabruf[]
   planjahre         Planjahr[]
   datenfreigaben    Datenfreigabe[]
+  gebuehrenregeln   Gebuehrenregel[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -277,13 +312,16 @@ model Haus {
   mandant            Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   gesellschaft       Gesellschaft              @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
   verkehrswerte      Verkehrswert[]
+  marktdaten         Marktdatum[]
   gutachten          Gutachten[]
+  budgets            Hausbudget[]
   fotos              Foto[]
   einheiten          Einheit[]
   kredite            KreditHaus[]
   investitionen      Investition[]
   massnahmen         Massnahme[]
   exitrechnungen     Exitrechnung[]
+  dcfRechnungen      DcfRechnung[]
   kiVorschlaege      KiVorschlag[]
   dokumente          Dokument[]
   zuordnungsregeln   Zuordnungsregel[]
@@ -415,6 +453,11 @@ model Foto {
 }
 
 /// Nutzungsart einer Einheit. Farben und Texte zentral in src/lib/nutzungsart.ts bzw. src/i18n.
+enum IndexSchwelleArt {
+  PROZENT // Änderung in Prozent gegenüber dem Ausgangsindex
+  PUNKTE // Änderung in Indexpunkten
+}
+
 enum EinheitArt {
   WOHNUNG
   GEWERBE
@@ -473,29 +516,46 @@ model Mieter {
 }
 
 model Mietverhaeltnis {
-  id                  String    @id @default(cuid())
-  mandantId           String
-  einheitId           String
-  mieterId            String
-  beginn              DateTime  @db.Date
-  ende                DateTime? @db.Date
+  id                        String            @id @default(cuid())
+  mandantId                 String
+  einheitId                 String
+  mieterId                  String
+  beginn                    DateTime          @db.Date
+  ende                      DateTime?         @db.Date
   /// Tatsächlich gezahlte Nettokaltmiete pro Monat.
   /// Die Jahresnettokaltmiete (× 12) wird mit `jahresNettokaltmiete()` aus src/lib/miete.ts berechnet, nie gespeichert.
-  istMiete            Decimal   @db.Decimal(14, 2)
+  istMiete                  Decimal           @db.Decimal(14, 2)
   /// Vertraglich geschuldete Nettokaltmiete pro Monat
-  sollMiete           Decimal   @db.Decimal(14, 2)
-  letzteMieterhoehung DateTime? @db.Date
+  sollMiete                 Decimal           @db.Decimal(14, 2)
+  letzteMieterhoehung       DateTime?         @db.Date
   /// Offener Mietrückstand zum Stichtag
-  rueckstand          Decimal   @default(0) @db.Decimal(14, 2)
-  rueckstandStichtag  DateTime? @db.Date
-  notiz               String?
-  erstelltAm          DateTime  @default(now())
-  geaendertAm         DateTime  @updatedAt
+  rueckstand                Decimal           @default(0) @db.Decimal(14, 2)
+  rueckstandStichtag        DateTime?         @db.Date
+  /// Indexmiete (§ 557b BGB bzw. Wertsicherungsklausel): Anpassung nach dem Verbraucherpreisindex
+  indexmiete                Boolean           @default(false)
+  /// Monat des Ausgangsindex (Vertragsbeginn oder letzte Indexanpassung)
+  indexBasisMonat           DateTime?         @db.Date
+  /// Basisjahr der Indexreihe, z. B. 2020 (2020 = 100)
+  indexBasisjahr            Int?
+  /// Ausgangsindex laut Vertrag; leer = aus der Indexreihe für den Basismonat
+  indexBasisWert            Decimal?          @db.Decimal(9, 2)
+  /// Schwelle, ab der angepasst wird (leer = jede Änderung)
+  indexSchwelle             Decimal?          @db.Decimal(9, 3)
+  indexSchwelleArt          IndexSchwelleArt?
+  /// Weitergabe der Indexänderung in Prozent (meist 100)
+  indexWeitergabeProzent    Decimal?          @db.Decimal(9, 3)
+  /// Mindestabstand zwischen Anpassungen in Monaten (Wohnraum mindestens 12)
+  indexMindestabstandMonate Int?
+  notiz                     String?
+  erstelltAm                DateTime          @default(now())
+  geaendertAm               DateTime          @updatedAt
 
-  mandant   Mandant    @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  einheit   Einheit    @relation(fields: [einheitId], references: [id], onDelete: Cascade)
-  mieter    Mieter     @relation(fields: [mieterId], references: [id], onDelete: Restrict)
-  dokumente Dokument[]
+  mandant          Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  einheit          Einheit           @relation(fields: [einheitId], references: [id], onDelete: Cascade)
+  mieter           Mieter            @relation(fields: [mieterId], references: [id], onDelete: Restrict)
+  dokumente        Dokument[]
+  vertragsauslesen Vertragsauslese[]
+  vertragsangaben  Vertragsangabe[]
 
   @@index([mandantId])
   @@index([einheitId])
@@ -610,6 +670,8 @@ model Kredit {
   bankangebote      Bankangebot[]
   sicherheiten      SicherheitKredit[]
   covenantNachweise CovenantNachweis[]
+  vertragsauslesen  Vertragsauslese[]
+  vertragsangaben   Vertragsangabe[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -783,11 +845,14 @@ model Kreditsaldo {
   quelleText      String?
   status          SaldoStatus @default(BELEGT)
   notiz           String?
+  /// Import des elektronischen Kontoauszugs, aus dem der Saldo stammt
+  importvorgangId String?
   erstelltAm      DateTime    @default(now())
   geaendertAm     DateTime    @updatedAt
 
-  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  kredit  Kredit  @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  mandant       Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  kredit        Kredit         @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  importvorgang Importvorgang? @relation(fields: [importvorgangId], references: [id], onDelete: SetNull)
 
   @@index([mandantId])
   @@index([kreditId, stichtag])
@@ -940,15 +1005,17 @@ model Dokument {
   erstelltAm          DateTime            @default(now())
   geaendertAm         DateTime            @default(now()) @updatedAt
 
-  mandant         Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  hochgeladenVon  Benutzer?        @relation(fields: [hochgeladenVonId], references: [id], onDelete: SetNull)
-  gesellschaft    Gesellschaft?    @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
-  haus            Haus?            @relation(fields: [hausId], references: [id], onDelete: SetNull)
-  briefserie      Briefserie?      @relation(fields: [briefserieId], references: [id], onDelete: SetNull)
-  einheit         Einheit?         @relation(fields: [einheitId], references: [id], onDelete: SetNull)
-  mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: SetNull)
-  kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: SetNull)
-  seiten          DokumentSeite[]
+  mandant          Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  hochgeladenVon   Benutzer?         @relation(fields: [hochgeladenVonId], references: [id], onDelete: SetNull)
+  gesellschaft     Gesellschaft?     @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  haus             Haus?             @relation(fields: [hausId], references: [id], onDelete: SetNull)
+  briefserie       Briefserie?       @relation(fields: [briefserieId], references: [id], onDelete: SetNull)
+  einheit          Einheit?          @relation(fields: [einheitId], references: [id], onDelete: SetNull)
+  mietverhaeltnis  Mietverhaeltnis?  @relation(fields: [mietverhaeltnisId], references: [id], onDelete: SetNull)
+  kredit           Kredit?           @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  seiten           DokumentSeite[]
+  vertragsauslesen Vertragsauslese[]
+  vertragsangaben  Vertragsangabe[]
 
   eingang      Eingang?
   bankangebote Bankangebot[]
@@ -1027,6 +1094,10 @@ enum ImportArt {
   MIETERLISTE
   /// alte Leerstandsliste (mehrere Häuser und Stichtage)
   LEERSTANDSLISTE
+  /// DATEV-Summen- und Saldenliste in GuV und Bilanz eines Geschäftsjahrs
+  DATEV
+  /// elektronischer Kontoauszug (CAMT.053, MT940): Schlusssalden als belegte Salden
+  KONTOAUSZUG
 }
 
 /// Protokoll jedes übernommenen Imports: wer, wann, welche Datei und was sich geändert hat.
@@ -1050,6 +1121,7 @@ model Importvorgang {
   haus     Haus?         @relation(fields: [hausId], references: [id], onDelete: SetNull)
   kredit   Kredit?       @relation(fields: [kreditId], references: [id], onDelete: SetNull)
   staende  Mieterstand[]
+  salden   Kreditsaldo[]
 
   @@index([mandantId, erstelltAm])
 }
@@ -1286,6 +1358,52 @@ model Waterfallvertrag {
   @@index([mandantId])
 }
 
+enum GebuehrArt {
+  /// laufende Asset-Management-Fee
+  VERWALTUNG
+  /// Erfolgsbeteiligung am Gewinn nach Rückzahlung der Einlagen und Vorzugsrendite
+  PROMOTE
+}
+
+enum GebuehrBemessung {
+  VERKEHRSWERT
+  NAV
+  EINGEZAHLTES_KAPITAL
+  SOLLMIETE_JAHR
+  FESTBETRAG
+  /// nur Promote: Gewinnstufe des Waterfalls bei Verkauf zu Verkehrswerten
+  WATERFALL_GEWINN
+}
+
+/// Gebührenregel einer Gesellschaft laut Vertrag (z. B. Asset-Management-Vertrag). Gerechnet wird im Code,
+/// gebucht oder verschickt wird nichts.
+model Gebuehrenregel {
+  id             String           @id @default(cuid())
+  mandantId      String
+  gesellschaftId String
+  bezeichnung    String
+  art            GebuehrArt
+  bemessung      GebuehrBemessung
+  /// Satz in Prozent p. a. der Bemessungsgrundlage (Verwaltung) bzw. Anteil an der Gewinnstufe (Promote)
+  satzProzent    Decimal?         @db.Decimal(9, 6)
+  /// fester Jahresbetrag bei Bemessung FESTBETRAG
+  festbetragJahr Decimal?         @db.Decimal(14, 2)
+  gueltigAb      DateTime         @db.Date
+  gueltigBis     DateTime?        @db.Date
+  abrechnung     Zahlweise        @default(QUARTALSWEISE)
+  empfaenger     String?
+  /// Beleg, z. B. "Asset-Management-Vertrag vom 01.02.2024, § 5"
+  quelle         String
+  notiz          String?
+  erstelltAm     DateTime         @default(now())
+
+  mandant      Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([gesellschaftId])
+}
+
 enum KiAnalyseStatus {
   ERFOLGREICH
   FEHLER
@@ -1443,6 +1561,36 @@ model Exitrechnung {
   notiz           String?
   erstelltAm      DateTime @default(now())
   geaendertAm     DateTime @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([hausId])
+}
+
+/// Gespeicherte DCF-Bewertung eines Hauses: nur die Annahmen; gerechnet wird beim Anzeigen
+/// mit den aktuellen Mieten. Prozentwerte als Prozent (2 = 2 %).
+model DcfRechnung {
+  id                  String   @id @default(cuid())
+  mandantId           String
+  hausId              String
+  name                String
+  haltedauer          Int
+  mietsteigerung      Decimal  @db.Decimal(9, 4)
+  mietausfall         Decimal  @db.Decimal(9, 4)
+  bewirtschaftung     Decimal  @db.Decimal(9, 4)
+  /// Euro je m² und Jahr
+  instandhaltungQm    Decimal  @db.Decimal(9, 2)
+  kostensteigerung    Decimal  @db.Decimal(9, 4)
+  diskontzins         Decimal  @db.Decimal(9, 4)
+  exitRendite         Decimal  @db.Decimal(9, 4)
+  verkaufskosten      Decimal  @db.Decimal(9, 4)
+  leerstandEinrechnen Boolean  @default(true)
+  /// Begründung bzw. Quellen der Annahmen
+  notiz               String?
+  erstelltAm          DateTime @default(now())
+  geaendertAm         DateTime @updatedAt
 
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
@@ -1939,6 +2087,40 @@ model Planjahr {
   @@index([mandantId])
 }
 
+/// Budget eines Hauses für ein Geschäftsjahr (Posten wie in der GuV, dazu Investitionen).
+/// Die Summe der Hausbudgets einer Gesellschaft kann als Vorschlag in deren Plan übernommen werden.
+model Hausbudget {
+  id            String     @id @default(cuid())
+  mandantId     String
+  hausId        String
+  jahr          Int
+  status        PlanStatus @default(ENTWURF)
+  /// z. B. „Wirtschaftsplan der Hausverwaltung vom 15.11.“
+  quelle        String?
+  beschlossenAm DateTime?  @db.Date
+
+  umsatzerloese        Decimal? @db.Decimal(14, 2)
+  sonstigeErtraege     Decimal? @db.Decimal(14, 2)
+  materialaufwand      Decimal? @db.Decimal(14, 2)
+  personalaufwand      Decimal? @db.Decimal(14, 2)
+  sonstigeAufwendungen Decimal? @db.Decimal(14, 2)
+  abschreibungen       Decimal? @db.Decimal(14, 2)
+  zinsaufwendungen     Decimal? @db.Decimal(14, 2)
+  /// geplante Investitionen (aktivierungsfähig, nicht in der GuV)
+  investitionen        Decimal? @db.Decimal(14, 2)
+
+  notiz       String?
+  erstelltVon String?
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@unique([hausId, jahr])
+  @@index([mandantId])
+}
+
 /// Erklärung einer Abweichung zwischen Plan und Ist für eine Zeile (GuV-Posten oder Kennzahl wie EBITDA).
 model Planerklaerung {
   id          String   @id @default(cuid())
@@ -2300,6 +2482,130 @@ model Datenfreigabe {
   @@index([mandantId])
   @@index([gruppeId])
   @@index([mitgliedschaftId])
+}
+
+enum MarktArt {
+  /// Marktmiete Wohnen, Euro je m² und Monat (Nettokaltmiete)
+  MIETE_WOHNEN
+  /// Marktmiete Gewerbe, Euro je m² und Monat (Nettokaltmiete)
+  MIETE_GEWERBE
+  /// Bruttoanfangsrendite am Markt in Prozent (Jahresnettokaltmiete ÷ Kaufpreis)
+  RENDITE
+  /// Bauzins bzw. Darlehenszins am Markt in Prozent, je Zinsbindung
+  ZINS
+}
+
+/// Marktwert zum Vergleich (Mietspiegel, Marktbericht, Bankkondition) mit Quelle und Stichtag.
+/// Gilt für ein Haus, einen Ort oder (ohne beides) allgemein.
+model Marktdatum {
+  id               String   @id @default(cuid())
+  mandantId        String
+  art              MarktArt
+  hausId           String?
+  /// Ort wie beim Haus (Vergleich ohne Groß-/Kleinschreibung)
+  ort              String?
+  wert             Decimal  @db.Decimal(12, 4)
+  stichtag         DateTime @db.Date
+  quelle           String
+  /// nur bei ZINS: Zinsbindung in Jahren; null = variabel
+  zinsbindungJahre Int?
+  notiz            String?
+  erstelltVon      String?
+  erstelltAm       DateTime @default(now())
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus?   @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([hausId])
+}
+
+/// Werte einer Preisindexreihe je Monat, z. B. Verbraucherpreisindex für Deutschland (VPI, Statistisches
+/// Bundesamt, Tabelle 61111-0002) mit Basisjahr. Werte verschiedener Basisjahre werden nie vermischt.
+model Indexwert {
+  id          String   @id @default(cuid())
+  mandantId   String
+  /// Kürzel der Reihe, vorerst nur "VPI"
+  reihe       String   @default("VPI")
+  basisjahr   Int
+  /// Erster Tag des Monats
+  monat       DateTime @db.Date
+  wert        Decimal  @db.Decimal(9, 2)
+  /// Herkunft, z. B. "Statistisches Bundesamt, GENESIS 61111-0002" oder "CSV-Import"
+  quelle      String
+  abgerufenAm DateTime @default(now())
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@unique([mandantId, reihe, basisjahr, monat])
+  @@index([mandantId])
+}
+
+enum VertragsArt {
+  MIETVERTRAG
+  KREDITVERTRAG
+}
+
+/// Auf Knopfdruck gestartete KI-Auslese eines Vertragsdokuments. Gespeichert wird das geprüfte
+/// Ergebnis: Vorschläge je Feld mit Fundstelle (Seite und wörtliches Zitat). Übernommen wird
+/// nur, was ein Benutzer bestätigt (siehe Vertragsangabe).
+model Vertragsauslese {
+  id                String          @id @default(cuid())
+  mandantId         String
+  dokumentId        String
+  art               VertragsArt
+  mietverhaeltnisId String?
+  kreditId          String?
+  benutzerId        String?
+  modell            String
+  status            KiAnalyseStatus
+  ergebnis          Json?
+  fehler            String?
+  tokensEingabe     Int?
+  tokensAusgabe     Int?
+  erstelltAm        DateTime        @default(now())
+
+  mandant         Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  dokument        Dokument         @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+  mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
+  kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  benutzer        Benutzer?        @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
+  angaben         Vertragsangabe[]
+
+  @@index([mandantId])
+  @@index([dokumentId])
+  @@index([mietverhaeltnisId])
+  @@index([kreditId])
+}
+
+/// Bestätigte Vertragsangabe mit Quelle (Dokument, Seite, Zitat), z. B. Indexierung,
+/// Staffel, Kündigungsfrist oder Marge. Felder mit eigener Spalte (Beginn, Sollzins …) werden
+/// zusätzlich dort gespeichert; hier steht, woher der Wert kommt. Je Vertrag und Feld ein Eintrag.
+model Vertragsangabe {
+  id                String   @id @default(cuid())
+  mandantId         String
+  mietverhaeltnisId String?
+  kreditId          String?
+  feld              String
+  /// Wert als Text (Datum JJJJ-MM-TT, Beträge und Prozent mit Punkt, sonst Wortlaut)
+  wert              String
+  dokumentId        String?
+  seite             Int?
+  zitat             String?
+  ausleseId         String?
+  bestaetigtVonId   String?
+  bestaetigtAm      DateTime @default(now())
+
+  mandant         Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
+  kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  dokument        Dokument?        @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  auslese         Vertragsauslese? @relation(fields: [ausleseId], references: [id], onDelete: SetNull)
+  bestaetigtVon   Benutzer?        @relation(fields: [bestaetigtVonId], references: [id], onDelete: SetNull)
+
+  @@unique([mietverhaeltnisId, feld])
+  @@unique([kreditId, feld])
+  @@index([mandantId])
 }
 
 enum InvestorArt {

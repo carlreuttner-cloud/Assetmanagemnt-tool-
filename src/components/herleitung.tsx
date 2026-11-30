@@ -37,7 +37,7 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
       <details className={`group relative ${ausrichtung === "rechts" ? "inline-flex flex-col items-end" : "inline-block"}`}>
         <summary className="inline-flex cursor-pointer list-none items-baseline gap-1 whitespace-nowrap [&::-webkit-details-marker]:hidden" title={th.oeffnen}>
           <span>{wert}</span>
-          <span aria-hidden className="text-xs font-normal text-slate-400 group-open:text-teal-700">ⓘ</span>
+          <span aria-hidden className="info-symbol text-xs font-normal text-slate-400 group-open:text-teal-700">ⓘ</span>
           <span className="sr-only">{th.oeffnen}</span>
         </summary>
         {/* In Tabellen (rechts ausgerichtet) im Fluss, damit Tabellen mit Scrollbereich nichts abschneiden. */}
