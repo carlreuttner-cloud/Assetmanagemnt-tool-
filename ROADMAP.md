@@ -140,8 +140,8 @@ Reihenfolge laut Carl: Teil 3, Teil 1, Teil 2, Teil 4 zuletzt (Abschluss vor ech
 
 ### Teil 3: Hilfe bei unbekannten Zahlen
 
-- [ ] **Phase 71: „So bekommst du diese Zahl“.** Zentrale Tabelle je Feld: bestes Quelldokument (z. B. Verkehrswert → Gutachten, Zinsbindung → Kreditvertrag, Restschuld → Kontoauszug oder Saldenbestätigung, Fläche → Mieterliste, Wohnflächenberechnung oder Grundriss, Bodenwert → Gutachten oder Bodenrichtwert) und wer es meist hat (Bank, Hausverwaltung, Gutachter, Steuerberater, Notar). Überall, wo „unbekannt“ steht, ein Hinweis mit diesen Angaben, Knopf „Dokument hochladen“ an dieser Stelle (KI liest die Zahl aus, Vorschlag mit Bestätigung) und Knopf „Selbst eingeben“ (Quelle „Eingabe am … durch …“), beides nur mit Bearbeiten-Recht.
-- [ ] **Phase 72: Übersicht „Fehlende Daten“.** Je Gesellschaft und Haus alle fehlenden Ausgangswerte, sortiert nach Wichtigkeit (was die meisten Kennzahlen blockiert, zuerst), mit derselben Hilfe.
+- [x] **Phase 71: „So bekommst du diese Zahl“.** Zentrale Tabelle je Feld: bestes Quelldokument (z. B. Verkehrswert → Gutachten, Zinsbindung → Kreditvertrag, Restschuld → Kontoauszug oder Saldenbestätigung, Fläche → Mieterliste, Wohnflächenberechnung oder Grundriss, Bodenwert → Gutachten oder Bodenrichtwert) und wer es meist hat (Bank, Hausverwaltung, Gutachter, Steuerberater, Notar). Überall, wo „unbekannt“ steht, ein Hinweis mit diesen Angaben, Knopf „Dokument hochladen“ an dieser Stelle (KI liest die Zahl aus, Vorschlag mit Bestätigung) und Knopf „Selbst eingeben“ (Quelle „Eingabe am … durch …“), beides nur mit Bearbeiten-Recht.
+- [x] **Phase 72: Übersicht „Fehlende Daten“.** Je Gesellschaft und Haus alle fehlenden Ausgangswerte, sortiert nach Wichtigkeit (was die meisten Kennzahlen blockiert, zuerst), mit derselben Hilfe.
 
 ### Teil 1: Berichte auf Knopfdruck
 

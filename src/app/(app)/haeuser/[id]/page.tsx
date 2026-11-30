@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Merken } from "@/components/merken";
+import { FehlendeDatenHinweis } from "@/components/fehlende-daten-hinweis";
 import { notFound } from "next/navigation";
 import { Liniendiagramm } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
@@ -182,6 +183,8 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
           </>
         }
       />
+
+      <FehlendeDatenHinweis kontext={kontext} t={t} filter={{ hausId: id }} />
 
       <Kacheln>
         <Kachel
