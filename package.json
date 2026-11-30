@@ -20,7 +20,8 @@
     "db:studio": "prisma studio",
     "mail:eingang": "tsx --conditions=react-server scripts/mail-eingang.ts",
     "mail:test": "tsx scripts/mail-test.ts",
-    "admin:anlegen": "tsx scripts/erster-admin.ts"
+    "admin:anlegen": "tsx scripts/erster-admin.ts",
+    "sicherheit:pruefen": "node scripts/sicherheit-pruefen.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
@@ -32,7 +33,7 @@
     "mailparser": "^3.15.0",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^10.6.2",
     "pdf-lib": "1.17.1",
     "pg": "8.23.1",
     "react": "19.3.0",
@@ -62,6 +63,8 @@
   "overrides": {
     "exceljs": {
       "uuid": "11.1.1"
-    }
+    },
+    "nodemailer": "$nodemailer",
+    "effect": "3.22.5"
   }
 }

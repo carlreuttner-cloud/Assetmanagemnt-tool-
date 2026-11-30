@@ -57,7 +57,7 @@ describe("Umgebungsprüfung", () => {
   it("verlangt im Produktionsbetrieb https, keine Demo-Zugänge und einen langen Webhook-Schlüssel", () => {
     expect(pruefeUmgebung(gut)).toEqual({ fehler: [], warnungen: [] });
     expect(pruefeUmgebung({ ...gut, APP_URL: "http://app.example.de" }).fehler).toHaveLength(1);
-    expect(pruefeUmgebung({ ...gut, SEED_PASSWORT: "demo1234" }).fehler).toHaveLength(1);
+    expect(pruefeUmgebung({ ...gut, SEED_PASSWORT: "irgendetwas" }).fehler).toHaveLength(1);
     expect(pruefeUmgebung({ ...gut, EINGANG_MAIL_DOMAIN: "eingang.example.de", EINGANG_MAIL_SCHLUESSEL: "kurz" }).fehler).toHaveLength(1);
   });
 
