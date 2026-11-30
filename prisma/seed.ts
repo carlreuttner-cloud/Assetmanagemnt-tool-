@@ -138,7 +138,8 @@ async function main() {
   await db.gesellschaft.create({ data: { mandantId: m2.id, name: "Nur für Mandant 2 sichtbar GmbH" } });
 
   // --- Mandant 3: CR Demo Immobilien GmbH, größerer Datensatz (ca. 1.200 Einheiten) ----
-  await legeCrDemoAn(db, passwortHash);
+  // admin@demo.local kann per Mandantenwechsel dorthin (Standard bleibt „Demo Immobilien GmbH“)
+  await legeCrDemoAn(db, passwortHash, [admin.id]);
 
   console.log("Testdaten angelegt. Passwort für alle Demo-Benutzer: SEED_PASSWORT aus der .env");
 }
