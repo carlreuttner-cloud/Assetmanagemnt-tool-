@@ -35,7 +35,7 @@ const kredit = (saldo: string | null): KreditDaten =>
     auszahlungsdatum: "2020-01-01",
     zinsbindungBis: "2030-12-31",
     laufzeitBis: null,
-    zahlweise: "MONATLICH",
+    zahlweise: "JAEHRLICH",
     tilgungsart: "ANNUITAET",
     anfaenglicheTilgung: dezimal(2),
     ratenbetrag: null,

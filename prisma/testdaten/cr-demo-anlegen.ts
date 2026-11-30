@@ -240,6 +240,20 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
   });
   const dokumente: Prisma.DokumentCreateManyInput[] = [];
   const seiten: Prisma.DokumentSeiteCreateManyInput[] = [];
+  // Absender je Dokument, damit Listen und Filter „Absender“ in der Demo gefüllt sind
+  const bankVon = new Map(d.kredite.map((k) => [k.schluessel, k.bank]));
+  const absender = (x: (typeof h.dokumente)[number]): { absenderArt: Prisma.DokumentCreateManyInput["absenderArt"]; absenderName: string | null } => {
+    const k = x.kategorie;
+    if (x.kredit) return { absenderArt: "BANK", absenderName: bankVon.get(x.kredit) ?? null };
+    if (k === "Verkehrswertgutachten") return { absenderArt: "GUTACHTER", absenderName: "Sachverständigenbüro Demo" };
+    if (k === "Jahresabschluss") return { absenderArt: "STEUERBERATER", absenderName: "Steuerberatung Demo" };
+    if (["Gesellschaftsvertrag", "Kaufvertrag", "Grundschuldbestellung"].includes(k)) return { absenderArt: "NOTAR", absenderName: "Notariat Demo" };
+    if (["Handelsregisterauszug", "Grundbuchauszug", "Baulastenauskunft"].includes(k)) return { absenderArt: "BEHOERDE", absenderName: k === "Handelsregisterauszug" ? "Amtsgericht (Demo)" : k === "Grundbuchauszug" ? "Grundbuchamt (Demo)" : "Bauaufsichtsamt (Demo)" };
+    if (k === "Nachweis Gebäudeversicherung") return { absenderArt: "VERSICHERUNG", absenderName: "Gebäudeversicherung Demo" };
+    if (k === "Gesellschafterliste") return { absenderArt: "GESELLSCHAFTER", absenderName: null };
+    if (k === "Mieterliste" || k === "Mietvertrag") return { absenderArt: "HAUSVERWALTUNG", absenderName: null };
+    return { absenderArt: "SONSTIGE", absenderName: k === "Energieausweis" ? "Energieberatung Demo" : "Handwerksbetrieb Demo" };
+  };
   for (const x of h.dokumente) {
     const pdf = await demoPdf(x.titel, x.zeilen);
     const speicherPfad = await speichere(mandantId, "dokumente", "pdf", pdf.bytes);
@@ -250,6 +264,7 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
       textQuelle: "PDF_TEXT", seitenAnzahl: pdf.seiten.length, hochgeladenVonId: admin.id,
       gesellschaftId: x.gesellschaft ? gesellschaft.get(x.gesellschaft)! : null, hausId: x.haus ? haus.get(x.haus)! : null,
       kreditId: x.kredit ? kredit.get(x.kredit)! : null, mietverhaeltnisId: x.vertrag ? vertrag.get(x.vertrag)! : null,
+      ...absender(x),
     });
     pdf.seiten.forEach((text, i) => seiten.push({ mandantId, dokumentId, nummer: i + 1, text }));
   }

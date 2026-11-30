@@ -39,7 +39,7 @@ export type CrProblem = "dscr" | "ltv" | "leerstand" | "zinsbindung" | "ruecksta
 /**
  * Vereinzelte, realistische Datenlücken (5 von 69 Häusern, ca. 7 %), damit „Fehlende Daten“ etwas zeigt.
  * Immer vorhanden sind Mieterlisten, die ursprünglichen Kreditverträge und die Gesellschafteranteile.
- * gutachten = kein Gutachten (Verkehrswert, LTV und NAV dort unbekannt, Gesellschaft mit Hinweis);
+ * gutachten = das Gutachten zum 31.12.2025 fehlt noch (letzter Verkehrswert vom 31.12.2024, Stichtag wird angezeigt);
  * tilgungsplan = neuer Tilgungsplan zum zweiten Kreditvertrag fehlt noch; jahresabschluss = 2025 nur als Entwurf;
  * kontoauszuege = Kreditbuchungen der letzten Monate (ab 09/2026) fehlen; energieausweis = Energieausweis fehlt;
  * versicherung = Versicherungsnachweis nur vom Vorjahr.

@@ -92,6 +92,61 @@ describe("Kreditfunktionen", () => {
     expect(kapitaldienstJahr(basis, [], "2025-01-01")).toBeNull();
   });
 
+  describe("Kapitaldienst aus Buchungen nur für ein vollständiges Jahr", () => {
+    const fest: KreditDaten = { ...basis, zinsArt: "FEST", sollzins: dezimal(3), referenzzins: null, marge: null };
+    /** Monatsbuchungen (Zins 2.500, Tilgung 1.000) am Monatsletzten von `von` bis `bis` (JJJJ-MM). */
+    const monate = (von: string, bis: string) => {
+      const b: KreditDaten["buchungen"] = [];
+      let [j, m] = von.split("-").map(Number);
+      let saldo = 1_000_000;
+      while (`${j}-${String(m).padStart(2, "0")}` <= bis) {
+        const tag = new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10);
+        saldo -= 1000;
+        b.push({ datum: tag, art: "ZINS", betrag: dezimal(2500), saldoNach: null }, { datum: tag, art: "TILGUNG", betrag: dezimal(1000), saldoNach: dezimal(saldo) });
+        m++;
+        if (m > 12) { m = 1; j++; }
+      }
+      return b;
+    };
+
+    it("volles Jahr: 12 Monate bis zum Stichtag", () => {
+      const kd = kapitaldienstJahr({ ...fest, buchungen: monate("2023-01", "2025-11") }, [], "2025-11-30")!;
+      expect(kd.quelle).toBe("buchungen");
+      expect(kd.summe.toFixed(2)).toBe("42000.00");
+      expect([kd.von, kd.bis]).toEqual(["2024-12-01", "2025-11-30"]);
+    });
+
+    it("letzter Kontoauszug fehlt noch: die 12 Monate bis zur letzten Buchung, nicht 11 Monate", () => {
+      const kd = kapitaldienstJahr({ ...fest, buchungen: monate("2023-01", "2025-10") }, [], "2025-11-30")!;
+      expect(kd.quelle).toBe("buchungen");
+      expect(kd.summe.toFixed(2)).toBe("42000.00");
+      expect([kd.von, kd.bis]).toEqual(["2024-11-01", "2025-10-31"]);
+    });
+
+    it("Schaltjahr: nie 13 Monate", () => {
+      const kd = kapitaldienstJahr({ ...fest, buchungen: monate("2023-01", "2025-02") }, [], "2025-02-28")!;
+      expect(kd.summe.toFixed(2)).toBe("42000.00");
+    });
+
+    it("Lücke mitten im Jahr: Hochrechnung statt zu niedriger Summe", () => {
+      const buchungen = monate("2023-01", "2025-11").filter((b) => !b.datum.startsWith("2025-05") && !b.datum.startsWith("2025-06"));
+      const kd = kapitaldienstJahr({ ...fest, buchungen }, [], "2025-11-30")!;
+      expect(kd.quelle).toBe("schaetzung");
+      // 3 % auf die belegte Restschuld plus 2 % Tilgung auf 1 Mio. (Annuität aus den Vertragsdaten)
+      expect(kd.summe.greaterThan(40000)).toBe(true);
+    });
+
+    it("Buchungen älter als 3 Monate: Hochrechnung", () => {
+      const kd = kapitaldienstJahr({ ...fest, buchungen: monate("2023-01", "2025-06") }, [], "2025-11-30")!;
+      expect(kd.quelle).toBe("schaetzung");
+    });
+
+    it("Kredit jünger als ein Jahr: Hochrechnung", () => {
+      const kd = kapitaldienstJahr({ ...fest, auszahlungsdatum: "2025-03-15", buchungen: monate("2025-03", "2025-11") }, [], "2025-11-30")!;
+      expect(kd.quelle).toBe("schaetzung");
+    });
+  });
+
   it("Restschuld nur aus belegten Darlehenssalden, nicht aus Entwürfen, Guthaben, unklaren Stichtagen oder Plänen", () => {
     const k: KreditDaten = {
       ...basis,

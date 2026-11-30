@@ -266,7 +266,7 @@ export function baueVorschlagPaket(e: VorschlagEingabe, t: Texte, f: Formatierer
   let bindungsEnde: { datum: IsoDatum; id: string } | null = null;
   const referenzen = new Set<string>();
   for (const { daten: k, name } of kredite) {
-    const href = `/gesellschaften/${k.gesellschaftId}/kredite/${k.id}`;
+    const href = `/gesellschaften/kredite/${k.id}`;
     const anteil = k.haeuser.find((h) => h.hausId === e.haus.id)!.anteilProzent;
     const satz = zinssatz(k, e.referenzwerte, s);
     const b = zinsbindung(k, s);

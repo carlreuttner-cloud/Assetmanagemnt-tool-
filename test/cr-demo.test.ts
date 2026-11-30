@@ -87,8 +87,11 @@ describe("Demo-Mandant CR Demo Immobilien", () => {
     expect(luecken.length / d.haeuser.length).toBeLessThanOrEqual(0.1);
     for (const x of d.haeuser.filter((y) => y.neu)) expect(x.luecken).toEqual([]);
     for (const x of d.haeuser) {
-      // Gutachten vorhanden, außer beim einen Haus mit der Lücke „gutachten“
-      expect(h.bewertungen.some((b) => b.haus === x.schluessel && b.gutachten)).toBe(!x.luecken.includes("gutachten"));
+      // Jedes Haus hat einen Verkehrswert aus einem Gutachten (Portfolio-LTV ist nie „unbekannt“);
+      // beim Haus mit der Lücke „gutachten“ fehlt nur das jüngste Gutachten zum 31.12.2025.
+      const stichtage = h.bewertungen.filter((b) => b.haus === x.schluessel && b.gutachten).map((b) => b.stichtag).sort();
+      expect(stichtage.length).toBeGreaterThan(0);
+      if (!x.neu) expect(stichtage.at(-1)).toBe(x.luecken.includes("gutachten") ? "2024-12-31" : "2025-12-31");
       // Mieterliste für jeden Monat seit dem Ankauf
       const monate = h.mieterstaende.filter((s) => s.haus === x.schluessel).length;
       const kauf = new Date(x.kaufdatum);

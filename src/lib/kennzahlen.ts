@@ -44,6 +44,8 @@ export interface HausDaten {
   id: string;
   gesellschaftId: string;
   kaufpreis: Decimal | null;
+  /** Kaufdatum; null = unbekannt. Vor dem Kauf zählt das Haus in Verläufen nicht mit. */
+  kaufdatum?: IsoDatum | null;
   verkehrswerte: { stichtag: IsoDatum; wert: Decimal }[];
   einheiten: EinheitDaten[];
 }
@@ -360,7 +362,8 @@ export interface ZeitreihenPunkt {
 /**
  * Verlauf von Verkehrswert, belegter Restschuld und Soll-Miete zu den angegebenen Stichtagen.
  * Restschuld nur aus Belegen (jüngster Beleg bis zum Tag); Planwerte stehen je Kredit im
- * Saldenvergleich (`saldenJahresvergleich`). Fehlt ein Wert, ist der Punkt unbekannt (keine Lücke als 0). Die Miete beruht auf den
+ * Saldenvergleich (`saldenJahresvergleich`). Fehlt ein Wert, ist der Punkt unbekannt (keine Lücke als 0). Häuser zählen erst
+ * ab ihrem Kaufdatum mit (ohne Kaufdatum immer). Die Miete beruht auf den
  * heutigen Soll-Mieten der jeweils laufenden Mietverhältnisse (frühere Mieterhöhungen
  * werden nicht zurückgerechnet).
  */
@@ -369,6 +372,8 @@ export function zeitreihe(haeuser: HausDaten[], kredite: KreditDaten[], stichtag
     let verkehrswert: Decimal | null = NULL;
     let sollMonat = NULL;
     for (const h of haeuser) {
+      // Ein Haus, das an diesem Tag noch nicht gekauft war, gehört nicht zum Bestand (kein „unbekannt“ für die Summe).
+      if (h.kaufdatum && h.kaufdatum > datum) continue;
       const vw = verkehrswertAm(h, datum);
       verkehrswert = vw === null || verkehrswert === null ? null : verkehrswert.plus(vw);
       for (const e of h.einheiten) for (const m of e.mietverhaeltnisse) if (istAktiv(m, datum)) sollMonat = sollMonat.plus(m.sollMiete);

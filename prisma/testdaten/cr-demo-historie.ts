@@ -286,18 +286,19 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
       let nk = NULL;
       const zeilen: CrStandZeile[] = h.einheiten.map((e) => {
         const v = e.vertraege.find((x) => aktiv(x, stichtag)) ?? null;
-        const nebenkosten = e.art === "STELLPLATZ" ? null : aufCent(e.flaeche.times(e.art === "GEWERBE" ? "3.8" : nkSatz));
+        // Stellplätze: keine Nebenkosten (bewusste 0, nicht „unbekannt“)
+        const nebenkosten = e.art === "STELLPLATZ" ? dezimal(0) : aufCent(e.flaeche.times(e.art === "GEWERBE" ? "3.8" : nkSatz));
         if (v) {
           const ist = istAm(v, stichtag);
           kalt = kalt.plus(ist);
-          if (nebenkosten) nk = nk.plus(nebenkosten);
+          nk = nk.plus(nebenkosten);
           return {
-            einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.art === "STELLPLATZ" ? null : e.flaeche,
+            einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.flaeche,
             leer: false, mieter: name(v.mieter), beginn: v.beginn, ende: v.ende, sollMiete: sollAm(v, stichtag), istMiete: ist, nebenkosten, erwarteteMiete: null,
           };
         }
         return {
-          einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.art === "STELLPLATZ" ? null : e.flaeche,
+          einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.flaeche,
           leer: true, mieter: null, beginn: null, ende: null, sollMiete: null, istMiete: null, nebenkosten: null,
           erwarteteMiete: e.marktmiete,
         };
@@ -315,8 +316,10 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
     const g = gesellschaftVon.get(h.gesellschaft)!;
     const kaufNr = monatsNummer(h.kaufdatum);
     const ankauf = monatsende(kaufNr - 2);
-    // Lücke „gutachten“: für dieses Haus liegt kein Gutachten vor (Verkehrswert unbekannt)
-    if (h.luecken.includes("gutachten")) continue;
+    // Lücke „gutachten“: Das Gutachten zum 31.12.2025 liegt noch nicht vor, das letzte ist vom 31.12.2024.
+    // Der Verkehrswert bleibt bekannt (mit älterem Stichtag), damit Summen und LTV auf Gesellschafts- und
+    // Portfolioebene Werte zeigen (Carl 30.11.: Lücken nur bei einzelnen Dokumenten, oben immer Werte).
+    const letztesJahr = h.luecken.includes("gutachten") ? 2024 : 2025;
     const termine: Array<{ stichtag: string; wert: Decimal; anlass: string; bodenAnteil: number }> = [];
     if (h.neu) termine.push({ stichtag: h.marktwertStichtag, wert: h.marktwert, anlass: "Ankauf und Beleihung", bodenAnteil: h.bodenwertAnteil });
     else {
@@ -325,7 +328,7 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
       // Ankaufswert zum heutigen Marktwert; im LTV-Fall bis 2024 zum früheren Wert, 2025 Wertverlust um 22 %.
       // Der Bodenwertanteil steigt um ca. 0,4 Prozentpunkte je Jahr (Boden gewinnt, Gebäude altert).
       const jahre: number[] = [];
-      for (let j = jahrVon(ankauf); j <= 2025; j++) if (`${j}-12-31` > ankauf) jahre.push(j);
+      for (let j = jahrVon(ankauf); j <= letztesJahr; j++) if (`${j}-12-31` > ankauf) jahre.push(j);
       const ziel = (j: number) => (g.problem === "ltv" && j < 2025 ? h.marktwert.dividedBy("0.78") : h.marktwert);
       const anteilBoden = (j: number) => Math.max(10, h.bodenwertAnteil - Math.round((2025 - j) * 0.4));
       termine.push({ stichtag: ankauf, wert: ankaufWert, anlass: "Ankauf und Beleihung", bodenAnteil: anteilBoden(jahrVon(ankauf)) });
@@ -411,12 +414,18 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
   };
   const einlagenSumme = new Map<string, Decimal>();
   const ersterKauf = (g: string) => haeuserVon(g).map((h) => h.kaufdatum).sort()[0];
+  // Ausschüttungen: jede gut laufende Gesellschaft ohne neu gekauftes Haus schüttet jährlich im Mai aus,
+  // erstmals im zweiten Jahr nach dem ersten Ankauf (frühestens 2022). Schwach laufende Gesellschaften
+  // (Problemfälle) schütten nicht aus. So zeigen Kapitalkonten, Investorenrenditen und das Portal Rückflüsse.
   const ausschuetter = new Map(
     d.gesellschaften
-      .filter((g) => !g.problem && !haeuserVon(g.schluessel).some((h) => h.neu || h.luecken.length > 0))
-      .sort((a, b) => ersterKauf(a.schluessel).localeCompare(ersterKauf(b.schluessel)) || a.schluessel.localeCompare(b.schluessel))
-      .slice(0, 4)
-      .map((g, i) => [g.schluessel, i < 2 ? [2024, 2025] : [2025]] as const),
+      .filter((g) => !g.problem && !haeuserVon(g.schluessel).some((h) => h.neu))
+      .map((g) => {
+        const start = Math.max(2022, jahrVon(ersterKauf(g.schluessel)) + 2);
+        const jahre: number[] = [];
+        for (let j = start; j <= 2026; j++) jahre.push(j);
+        return [g.schluessel, jahre] as const;
+      }),
   );
   for (const g of d.gesellschaften) {
     const z = zufall(`cr-kapital-${g.schluessel}`);
@@ -430,8 +439,8 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
       gesamt = gesamt.plus(betrag);
     }
     einlagenSumme.set(g.schluessel, gesamt);
-    const satz = dezimal(z.ganz(40, 60)).dividedBy(1000);
-    // Ausschüttungen nur bei wenigen gut laufenden, lange gehaltenen Gesellschaften (1 bis 2 Beschlüsse)
+    // 2,0 bis 3,5 % der Einlagen je Jahr (frei verfügbarer Überschuss nach Kapitaldienst und Bewirtschaftung)
+    const satz = dezimal(z.ganz(20, 35)).dividedBy(1000);
     const jahre = ausschuetter.get(g.schluessel) ?? [];
     for (const jahr of jahre) {
       const stichtag = `${jahr}-05-15`;
