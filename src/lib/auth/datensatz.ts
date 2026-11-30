@@ -44,6 +44,7 @@ const BEZUGSFELDER = {
   bankangebot: ["gesellschaftId", "kreditId"],
   szenario: ["gesellschaftId"],
   quartalsbericht: ["gesellschaftId"],
+  bericht: ["gesellschaftId", "kreditId"],
 } as const satisfies Record<string, readonly (keyof Bezug)[]>;
 
 export type SichtModell = keyof typeof BEZUGSFELDER | "mieter";
