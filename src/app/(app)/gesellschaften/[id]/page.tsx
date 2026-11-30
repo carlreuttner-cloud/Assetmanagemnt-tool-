@@ -7,6 +7,7 @@ import { CovenantMarke, PufferWert, SperrenMarke, ZinsbindungMarke } from "@/com
 import { covenantPuffer, sperrenStatus } from "@/lib/covenant";
 import { Begriff, Glossar, Kennzahl, KapitaldienstWert, RestschuldWert, ZinssatzWert } from "@/components/herleitung";
 import { KennzahlKacheln } from "@/components/kennzahl-kacheln";
+import { FehlendeDatenHinweis } from "@/components/fehlende-daten-hinweis";
 import { Angaben, Karte, KnopfLink, Leer, MieteZelle, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
@@ -127,6 +128,8 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
           </>
         }
       />
+
+      <FehlendeDatenHinweis kontext={kontext} t={t} filter={{ gesellschaftId: id }} />
 
       <KennzahlKacheln k={k} t={t} f={f} stichtag={stichtag} ueberschreiben={{ bezug: "Gesellschaft", bezugId: id, ueberschreibungen: ueber, darf: rb.gesellschaften, angaben }} />
 
