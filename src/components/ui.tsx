@@ -195,7 +195,9 @@ export function Angaben({ eintraege }: { eintraege: Array<[ReactNode, ReactNode]
 // Formularfelder (ohne Zustand; das Formular selbst ist `Formular` in formular.tsx)
 // ---------------------------------------------------------------------------
 
-const EINGABE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm focus:border-slate-500 focus:outline-none";
+/** Grundklasse für Eingabefelder (auch für eigene Felder auf Seiten ohne `Feld`). */
+export const EINGABE_KLASSE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
+const EINGABE = `${EINGABE_KLASSE} focus:border-slate-500 focus:outline-none`;
 
 export function Feld({
   name,

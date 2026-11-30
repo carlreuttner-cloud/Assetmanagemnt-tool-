@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Formular } from "@/components/formular";
 import { MitHerleitung, Unbekannt } from "@/components/herleitung";
-import { Auswahl, Feld, Felder, Karte, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
+import { Auswahl, Feld, Felder, Karte, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, rechts, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -13,7 +13,6 @@ import { dezimal, type Decimal } from "@/lib/geld";
 import { abweichung, alsWerte, BUDGET_POSTEN, hausergebnis, summiereBudgets, type BudgetWerte } from "@/lib/hausbudget";
 import { budgetAnlegen, budgetInPlan } from "./aktionen";
 
-const EINGABE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
 
 export default async function BudgetSeite({ searchParams }: PageProps<"/budget">) {
   const kontext = await pruefeZugriff("gesellschaften");
@@ -61,7 +60,7 @@ export default async function BudgetSeite({ searchParams }: PageProps<"/budget">
       <form method="get" action="/budget" className="flex flex-wrap items-end gap-3">
         <label className="block text-sm">
           <span className="font-medium text-slate-700">{tb.gesellschaft}</span>
-          <select name="gesellschaft" defaultValue={g.id} className={EINGABE}>
+          <select name="gesellschaft" defaultValue={g.id} className={EINGABE_KLASSE}>
             {gesellschaften.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -71,7 +70,7 @@ export default async function BudgetSeite({ searchParams }: PageProps<"/budget">
         </label>
         <label className="block text-sm">
           <span className="font-medium text-slate-700">{tb.jahr}</span>
-          <input name="jahr" defaultValue={jahr} inputMode="numeric" className={`${EINGABE} w-28`} />
+          <input name="jahr" defaultValue={jahr} inputMode="numeric" className={`${EINGABE_KLASSE} w-28`} />
         </label>
         <button type="submit" className={knopfKlasse("sekundaer")}>
           {tb.anzeigen}

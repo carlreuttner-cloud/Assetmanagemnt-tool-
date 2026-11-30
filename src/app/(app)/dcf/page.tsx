@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Jahressaeulen } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
-import { Feld, Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
+import { Feld, Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse, rechts, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -16,7 +16,6 @@ import { hausSummen } from "@/lib/kennzahlen";
 import { jahresNettokaltmiete } from "@/lib/miete";
 import { dcfLoeschen, dcfSpeichern } from "./aktionen";
 
-const EINGABE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
 const SCHRITTE = ["-1", "-0.5", "0", "0.5", "1"].map((s) => dezimal(s));
 
 export default async function DcfSeite({ searchParams }: PageProps<"/dcf">) {
@@ -122,7 +121,7 @@ export default async function DcfSeite({ searchParams }: PageProps<"/dcf">) {
       <form method="get" action="/dcf" className="flex flex-wrap items-end gap-3">
         <label className="block text-sm">
           <span className="font-medium text-slate-700">{td.haus}</span>
-          <select name="h" defaultValue={hausId} className={EINGABE}>
+          <select name="h" defaultValue={hausId} className={EINGABE_KLASSE}>
             {liste.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.bezeichnung} · {h.gesellschaft.name}

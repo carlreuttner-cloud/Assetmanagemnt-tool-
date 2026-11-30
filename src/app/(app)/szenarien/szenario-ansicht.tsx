@@ -1,6 +1,6 @@
 import { Liniendiagramm } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
-import { Feld, Felder, Kachel, Kacheln, Karte, Seitenkopf, Tabelle, Textfeld, knopfKlasse, rechts, type Ton } from "@/components/ui";
+import { Feld, Felder, Kachel, Kacheln, Karte, Seitenkopf, Tabelle, Textfeld, knopfKlasse, rechts, type Ton, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -14,7 +14,6 @@ import { szenarioLoeschen, szenarioSpeichern } from "./aktionen";
 import { VERKAUF_ZEILEN } from "./eingabe";
 
 import { BEDEUTUNG_FARBE } from "@/lib/farben";
-const EINGABE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
 
 /**
  * Eingabe, Ergebnis und Speichern eines Szenarios. Rechnen geht über ein GET-Formular (auch für
@@ -96,7 +95,7 @@ export async function SzenarioAnsicht({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <label className="block text-sm">
               <span className="font-medium text-slate-700">{ts.bereich}</span>
-              <select name="g" defaultValue={gesellschaftId ?? ""} className={EINGABE}>
+              <select name="g" defaultValue={gesellschaftId ?? ""} className={EINGABE_KLASSE}>
                 <option value="">{ts.portfolio}</option>
                 {gesellschaften.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -108,7 +107,7 @@ export async function SzenarioAnsicht({
             <Feld name="jahre" label={ts.jahre} typ="number" wert={String(p.jahre)} />
             <label className="block text-sm">
               <span className="font-medium text-slate-700">{ts.zinsfolge}</span>
-              <select name="zinsfolge" defaultValue={p.zinsfolge} className={EINGABE}>
+              <select name="zinsfolge" defaultValue={p.zinsfolge} className={EINGABE_KLASSE}>
                 {ZINSFOLGEN.map((z) => (
                   <option key={z} value={z}>
                     {ts.zinsfolgen[z]}
@@ -131,7 +130,7 @@ export async function SzenarioAnsicht({
                 <div key={i} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <label className="block text-sm">
                     <span className="sr-only">{ts.verkaufHaus}</span>
-                    <select name="v_haus" defaultValue={v?.hausId ?? ""} className={EINGABE} aria-label={ts.verkaufHaus}>
+                    <select name="v_haus" defaultValue={v?.hausId ?? ""} className={EINGABE_KLASSE} aria-label={ts.verkaufHaus}>
                       <option value="">{ts.keinHaus}</option>
                       {hausNamen.map((h) => (
                         <option key={h.id} value={h.id}>
@@ -140,8 +139,8 @@ export async function SzenarioAnsicht({
                       ))}
                     </select>
                   </label>
-                  <input name="v_datum" type="date" defaultValue={v?.datum ?? ""} aria-label={ts.verkaufDatum} className={EINGABE} />
-                  <input name="v_preis" defaultValue={v?.preis ? f.eingabe(v.preis) : ""} placeholder={ts.verkaufPreis} aria-label={ts.verkaufPreis} inputMode="decimal" className={EINGABE} />
+                  <input name="v_datum" type="date" defaultValue={v?.datum ?? ""} aria-label={ts.verkaufDatum} className={EINGABE_KLASSE} />
+                  <input name="v_preis" defaultValue={v?.preis ? f.eingabe(v.preis) : ""} placeholder={ts.verkaufPreis} aria-label={ts.verkaufPreis} inputMode="decimal" className={EINGABE_KLASSE} />
                 </div>
               ))}
             </div>
