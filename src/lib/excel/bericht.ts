@@ -10,6 +10,7 @@ import { fuelle, type Texte } from "@/i18n";
 import type { BerichtInhalt, BerichtStatusAngabe, Zelle } from "@/lib/bericht";
 import type { Formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
+import { DATEV_SPALTEN, datevBelegdatum } from "@/lib/jahresabschluss";
 
 const FORMAT: Record<string, string> = {
   betrag: '#,##0.00 "€"',
@@ -125,7 +126,22 @@ export async function berichtExcel(inhalt: BerichtInhalt, status: BerichtStatusA
   for (const q of inhalt.quellen) quellen.addRow([q]);
   quellen.getColumn(1).width = 120;
 
-  [...namen, lueckenName, quellenName].forEach((n, i) => {
+  // DATEV-Buchungsstapel: Spaltenaufbau wie beim DATEV-Import (Kopfzeile EXTF ergänzt die Kanzlei mit Berater- und Mandantennummer)
+  const datevName = inhalt.datev ? blattName(t.jahresabschluss.datevBlatt, vergeben) : null;
+  if (inhalt.datev && datevName) {
+    const d = mappe.addWorksheet(datevName);
+    d.addRow([...DATEV_SPALTEN]).font = kopf;
+    for (const z of inhalt.datev.zeilen) {
+      const r = d.addRow([dezimal(z.umsatz).toNumber(), z.sh, "EUR", z.konto, z.gegenkonto, "", datevBelegdatum(z.belegdatum), z.beleg, z.text]);
+      r.getCell(1).numFmt = "0.00";
+      r.getCell(4).numFmt = "@";
+      r.getCell(5).numFmt = "@";
+      r.getCell(7).numFmt = "@";
+    }
+    DATEV_SPALTEN.forEach((_, i) => (d.getColumn(i + 1).width = i === 8 ? 60 : 18));
+  }
+
+  [...namen, lueckenName, quellenName, ...(datevName ? [datevName] : [])].forEach((n, i) => {
     const zeile = info.addRow([`${i + 1}.`, n]);
     zeile.getCell(2).value = { text: n, hyperlink: `#'${n.replace(/'/g, "''")}'!A1` };
     zeile.getCell(2).font = { color: { argb: "FF0369A1" }, underline: true };

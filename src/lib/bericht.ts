@@ -65,6 +65,8 @@ export interface BerichtInhalt {
   quellen: string[];
   /** Belegverzeichnis: Dokumente der Ablage, auf die der Bericht verweist (für das ZIP) */
   belege?: Array<{ id: string; nummer: string; titel: string; dateiname: string; datum: IsoDatum | null; bezug: string }>;
+  /** Buchungsvorschläge im DATEV-Buchungsstapel-Format (eigenes Excel-Blatt) */
+  datev?: { kontenrahmen: string; zeilen: Array<{ umsatz: string; sh: "S" | "H"; konto: string; gegenkonto: string; belegdatum: IsoDatum; beleg: string; text: string }> };
 }
 
 export interface BerichtStatusAngabe {

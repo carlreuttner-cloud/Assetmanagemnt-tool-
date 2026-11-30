@@ -6,8 +6,13 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { freigabeMoeglich } from "@/lib/bericht";
+import { freigabeMoeglich, type Abschnitt, type BerichtInhalt } from "@/lib/bericht";
+import { TEXT_ARTEN, pruefeBerichtstext, berichtstextNachricht, demoBerichtstext, type GeprueftesTextErgebnis } from "@/lib/berichtstext";
 import { baueBankbericht } from "@/lib/daten/bankbericht";
+import { baueJahresabschluss } from "@/lib/daten/jahresabschluss";
+import { formatierer } from "@/lib/format";
+import { fremdeZahlen, KONTENRAHMEN } from "@/lib/jahresabschluss";
+import { fuehreBerichtstextDurch, KiFehler, kiModus } from "@/lib/ki-claude";
 import { bauePruefungsunterlagen } from "@/lib/daten/pruefungsunterlagen";
 import { alsDbDatum, heute } from "@/lib/datum";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
@@ -20,7 +25,7 @@ async function schreibKontext() {
 
 async function entwurf(id: string) {
   const { kontext, db, t } = await schreibKontext();
-  const bericht = await db.bericht.findFirst({ where: { id }, select: { id: true, status: true, erstelltVonId: true } });
+  const bericht = await db.bericht.findFirst({ where: { id }, select: { id: true, art: true, status: true, erstelltVonId: true, inhalt: true, textVorschlag: true, textModell: true } });
   if (!bericht) throw new EingabeFehler(t.berichtswesen.nichtGefunden);
   await pruefeSichtbar(kontext, "bericht", id);
   if (bericht.status !== "ENTWURF") throw new EingabeFehler(t.berichtswesen.nurEntwurf);
@@ -37,7 +42,7 @@ export async function berichtArchivieren(_v: AktionsErgebnis, fd: FormData): Pro
     const { kontext, db, t } = await schreibKontext();
     const tw = t.berichtswesen;
     const f = formularLeser(fd, kontext.mandant.sprache);
-    const art = f.auswahl("art", tw.art, ["BANKBERICHT", "PRUEFUNGSUNTERLAGEN"] as const);
+    const art = f.auswahl("art", tw.art, ["BANKBERICHT", "PRUEFUNGSUNTERLAGEN", "JAHRESABSCHLUSS"] as const);
     const umfang = f.pflicht("umfang", tw.umfang);
     const [typ, id] = [umfang.slice(0, 2), umfang.slice(2)];
     if ((typ !== "g:" && typ !== "k:") || !id) throw new EingabeFehler(t.fehler.unbekannt);
@@ -57,7 +62,11 @@ export async function berichtArchivieren(_v: AktionsErgebnis, fd: FormData): Pro
     } else gesellschaftId = id;
     await pruefeBezug(kontext, { gesellschaftId, kreditId });
 
-    const inhalt = stichtag ? await baueBankbericht(kontext, kreditId ? { kreditId } : { gesellschaftId }, stichtag) : await bauePruefungsunterlagen(kontext, gesellschaftId, jahr!);
+    const inhalt = stichtag
+      ? await baueBankbericht(kontext, kreditId ? { kreditId } : { gesellschaftId }, stichtag)
+      : art === "JAHRESABSCHLUSS"
+        ? await baueJahresabschluss(kontext, gesellschaftId, jahr!, f.auswahl("kontenrahmen", t.jahresabschluss.kontenrahmen, KONTENRAHMEN))
+        : await bauePruefungsunterlagen(kontext, gesellschaftId, jahr!);
     if (!inhalt) throw new EingabeFehler(t.fehler.unbekannt);
     const b = await db.bericht.create({
       data: {
@@ -102,5 +111,71 @@ export async function archivVerwerfen(id: string, _v: AktionsErgebnis, fd: FormD
     await db.bericht.updateMany({ where: { id, status: "ENTWURF" }, data: { status: "VERWORFEN", verworfenGrund: grund } });
     refresh();
     return { ok: t.allgemein.gespeichert };
+  });
+}
+
+async function textEntwurf(id: string) {
+  const k = await entwurf(id);
+  if (k.bericht.art !== "JAHRESABSCHLUSS") throw new EingabeFehler(k.t.jahresabschluss.text.nurJahresabschluss);
+  return { ...k, inhalt: k.bericht.inhalt as unknown as BerichtInhalt };
+}
+
+/** KI-Textentwurf auf Knopfdruck: nur aus den Werten des eingefrorenen Berichts; wird erst nach Prüfung übernommen. */
+export async function textVorschlagen(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { kontext, db, t, inhalt } = await textEntwurf(id);
+    const tt = t.jahresabschluss.text;
+    const art = formularLeser(fd, kontext.mandant.sprache).auswahl("textArt", tt.art, TEXT_ARTEN);
+    const modus = kiModus();
+    if (modus === "aus") throw new EingabeFehler(tt.kiAus);
+    let ergebnis: GeprueftesTextErgebnis;
+    let modell = tt.demoModell;
+    try {
+      if (modus === "claude") {
+        const r = await fuehreBerichtstextDurch(art, inhalt, t);
+        ergebnis = r.ergebnis;
+        modell = r.modell;
+      } else ergebnis = pruefeBerichtstext(demoBerichtstext(art, inhalt), art, berichtstextNachricht(art, inhalt).fakten);
+    } catch (e) {
+      throw new EingabeFehler(e instanceof KiFehler ? e.message : t.ki.fehlerFormat);
+    }
+    await db.bericht.updateMany({ where: { id, status: "ENTWURF" }, data: { textVorschlag: ergebnis as never, textModell: modell } });
+    refresh();
+  });
+}
+
+/** Übernimmt den geprüften (ggf. bearbeiteten) Text als Abschnitt in den Entwurf; ein früherer Text wird ersetzt. */
+export async function textUebernehmen(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { kontext, db, t, bericht, inhalt } = await textEntwurf(id);
+    const tt = t.jahresabschluss.text;
+    const vorschlag = bericht.textVorschlag as unknown as GeprueftesTextErgebnis | null;
+    if (!vorschlag) throw new EingabeFehler(t.fehler.unbekannt);
+    const text = (formularLeser(fd, kontext.mandant.sprache).text("text") ?? "").replace(/\r\n/g, "\n").trim().slice(0, 12_000);
+    if (!text) throw new EingabeFehler(tt.leer);
+    const fakten = berichtstextNachricht(vorschlag.art, inhalt).fakten;
+    const fremd = fremdeZahlen(text, fakten);
+    const herkunft = fuelle(tt.herkunft, { modell: bericht.textModell ?? "–", name: kontext.benutzer.name, datum: formatierer(kontext.mandant).datumZeit(new Date()) });
+    const abschnitt: Abschnitt = {
+      id: "text",
+      titel: fuelle(tt.abschnittTitel, { art: tt.arten[vorschlag.art] }),
+      bloecke: [
+        ...text.split(/\n\s*\n/).map((x) => ({ art: "text" as const, text: x.trim() })),
+        { art: "angaben", zeilen: [{ label: tt.titel, wert: { text: herkunft, typ: "text", pruefen: fremd.length ? fuelle(tt.fremdeZahlen, { zahlen: fremd.join(", ") }) : tt.pruefen, ...(fremd.length ? { ton: "warnung" as const } : {}) } }] },
+      ],
+    };
+    const neu: BerichtInhalt = { ...inhalt, abschnitte: [abschnitt, ...inhalt.abschnitte.filter((a) => a.id !== "text")] };
+    const { count } = await db.bericht.updateMany({ where: { id, status: "ENTWURF" }, data: { inhalt: neu as never, textVorschlag: null as never } });
+    if (count === 0) throw new EingabeFehler(t.berichtswesen.nurEntwurf);
+    refresh();
+    return { ok: t.allgemein.gespeichert };
+  });
+}
+
+export async function textVerwerfen(id: string): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { db } = await textEntwurf(id);
+    await db.bericht.updateMany({ where: { id, status: "ENTWURF" }, data: { textVorschlag: null as never, textModell: null } });
+    refresh();
   });
 }

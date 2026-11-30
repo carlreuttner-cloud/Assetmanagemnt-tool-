@@ -12,6 +12,8 @@ import { ausleseSchema, dokumentAlsText, pruefeAuslese, type GepruefteAuslese, t
 import { ANTWORT_SCHEMA as RAUM_ANTWORT_SCHEMA, dokumenteAlsText, pruefeRaumAntwort, type GepruefteRaumAntwort, type RaumDokument } from "./transaktionsraum";
 import { ZAHLAUSLESE_SCHEMA, pruefeZahl, type GepruefteZahl } from "./zahlauslese";
 import type { HilfeFeld } from "./datenhilfe";
+import { ANWEISUNG_BERICHTSTEXT, BERICHTSTEXT_SCHEMA, berichtstextNachricht, pruefeBerichtstext, type GeprueftesTextErgebnis, type TextArt } from "./berichtstext";
+import type { BerichtInhalt } from "./bericht";
 import { VORSCHLAG_SCHEMA, pruefeVorschlag, vorschlagPaketAlsText, type GepruefterVorschlag, type VorschlagPaket } from "./ki-vorschlag";
 
 /** Modell für die Analyse; über KI_MODELL änderbar. */
@@ -431,4 +433,11 @@ export async function fuehreDatenraumAntwortDurch(frage: string, dokumente: Raum
   const nachricht = `Frage der Gegenpartei:\n${frage}\n\nDokumente:\n\n${text}`;
   const { json, ...rest } = await frageClaude(ANWEISUNG_DATENRAUM, nachricht, RAUM_ANTWORT_SCHEMA, t, "medium");
   return { ergebnis: geprueft(() => pruefeRaumAntwort(json, dokumente, gekuerzt), t), ...rest };
+}
+
+/** Textentwurf (Lagebericht oder Investorenbrief) nur aus den Werten eines eingefrorenen Berichts. */
+export async function fuehreBerichtstextDurch(art: TextArt, inhalt: BerichtInhalt, t: Texte): Promise<{ ergebnis: GeprueftesTextErgebnis; modell: string; tokensEingabe: number; tokensAusgabe: number }> {
+  const { nachricht, fakten } = berichtstextNachricht(art, inhalt);
+  const { json, ...rest } = await frageClaude(ANWEISUNG_BERICHTSTEXT, nachricht, BERICHTSTEXT_SCHEMA, t, "medium");
+  return { ergebnis: geprueft(() => pruefeBerichtstext(json, art, fakten), t), ...rest };
 }
