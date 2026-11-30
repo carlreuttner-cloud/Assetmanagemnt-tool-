@@ -22,16 +22,17 @@ const haus: HausDaten = {
 describe("Nutzungsarten in den Kennzahlen", () => {
   const k = kennzahlenAus(hausSummen(haus, "2026-11-27"));
 
-  it("zählt Stellplätze in Stück, nicht zur Fläche", () => {
+  it("führt Stellplätze in m², aber nicht in der Wohn- und Gewerbefläche", () => {
     expect(k.flaeche.toString()).toBe("200");
     expect(k.leerFlaeche.toString()).toBe("20");
     expect(k.nachArt.STELLPLATZ.einheiten).toBe(2);
-    expect(k.nachArt.STELLPLATZ.flaeche.toString()).toBe("0");
+    expect(k.nachArt.STELLPLATZ.flaeche.toString()).toBe("25");
+    expect(k.nachArt.STELLPLATZ.leerFlaeche.toString()).toBe("12.5");
     expect(k.einheiten).toBe(5);
     expect(k.leereEinheiten).toBe(2);
   });
 
-  it("Leerstand je Art: Wohnen/Gewerbe nach Fläche, Stellplätze nach Stück", () => {
+  it("Leerstand je Art nach Fläche, auch bei Stellplätzen", () => {
     expect(k.leerstandQuote!.toString()).toBe("10");
     expect(k.leerstandQuoteNachArt.WOHNUNG!.toString()).toBe("20");
     expect(k.leerstandQuoteNachArt.GEWERBE!.toString()).toBe("0");

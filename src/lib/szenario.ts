@@ -10,7 +10,10 @@
  *   Anschlusszins (ohne Angabe unverändert). Variable Kredite: heutiger Referenzzins plus
  *   Zinsänderung; laufende Zinssicherungen (Cap, Swap) begrenzen bzw. fixieren den Referenzzins
  *   bis zu ihrem Ende, danach gilt der ungesicherte Satz.
- *   Ändert sich der Zins, bleibt der Tilgungsbetrag je Rate gleich, die Rate passt sich an.
+ *   Ändert sich der Zins eines Annuitätendarlehens, gilt die gewählte Zinsfolge: Standard „Rate
+ *   konstant“ (die Rate bleibt, die Tilgung verschiebt sich; deckt die Rate den Zins nicht mehr,
+ *   wird nur der Zins gezahlt), alternativ „Tilgung konstant“ (der Tilgungsbetrag je Rate bleibt,
+ *   die Rate passt sich an).
  *   Endfällige Kredite werden bei Laufzeitende als verlängert angenommen.
  * - Verkauf: ab dem Verkaufsmonat keine Miete und kein Wert mehr; der Anteil des Hauses an jedem
  *   Kredit wird aus dem Erlös abgelöst (optional mit Vorfälligkeitsentschädigung), Raten sinken
@@ -29,9 +32,19 @@ export interface Verkauf {
   preis: Decimal | null;
 }
 
+/**
+ * Was bei einer Zinsänderung eines Annuitätendarlehens gleich bleibt:
+ * RATE = die Rate (Standard, wie bei einer Anschlussfinanzierung mit gleicher Belastung),
+ * TILGUNG = der Tilgungsbetrag je Rate (die Rate steigt oder sinkt mit dem Zins).
+ */
+export type Zinsfolge = "RATE" | "TILGUNG";
+export const ZINSFOLGEN: Zinsfolge[] = ["RATE", "TILGUNG"];
+
 export interface SzenarioParameter {
   /** Anzahl der ausgewiesenen Jahre (1 bis 10) */
   jahre: number;
+  /** Annuitätendarlehen bei Zinsänderung: Rate oder Tilgung konstant */
+  zinsfolge: Zinsfolge;
   /** Änderung der variablen Zinsen in Prozentpunkten */
   zinsVariabelPP: Decimal;
   /** Zinssatz für Festzinskredite nach Ende der Zinsbindung (Prozent p. a.), null = unverändert */
@@ -51,10 +64,11 @@ export interface SzenarioParameter {
   vorfaelligkeit: Decimal;
 }
 
-export function basisParameter(jahre = 5): SzenarioParameter {
+export function basisParameter(jahre = 5, zinsfolge: Zinsfolge = "RATE"): SzenarioParameter {
   const n = dezimal(0);
   return {
     jahre,
+    zinsfolge,
     zinsVariabelPP: n,
     anschlusszins: null,
     mietsteigerung: n,
@@ -123,6 +137,7 @@ interface KreditZustand {
   restAnteil: Decimal;
   /** Variabel mit Zinssicherungen: Referenzzins im Szenario (heute + Änderung); sonst null */
   referenz: Decimal | null;
+  zinsfolge: Zinsfolge;
 }
 
 function startZustand(
@@ -159,6 +174,7 @@ function startZustand(
     bindungBis: k.zinsArt === "FEST" && k.zinsbindungBis ? monatsNummer(k.zinsbindungBis) : null,
     restAnteil: k.haeuser.reduce((s, h) => s.plus(h.anteilProzent), NULL),
     referenz: null,
+    zinsfolge: p.zinsfolge,
   };
   const ref = k.zinsArt === "VARIABEL" && k.referenzzins ? referenzzinsAm(referenzwerte, k.referenzzins, stichtag) : null;
   if (ref && k.sicherungen?.length) {
@@ -169,10 +185,13 @@ function startZustand(
   return z;
 }
 
-/** Zinsänderung: bei Annuitäten bleibt der Tilgungsbetrag je Rate gleich. */
+/**
+ * Zinsänderung. Annuität mit Zinsfolge RATE: die Rate bleibt, die Tilgung ergibt sich bei jeder
+ * Zahlung als Rate − Zins (mindestens 0). Zinsfolge TILGUNG: der Tilgungsbetrag je Rate bleibt.
+ */
 function neuerSatz(z: KreditZustand, satz: Decimal) {
   const s = Decimal.max(satz, 0);
-  if (z.k.tilgungsart === "ANNUITAET") {
+  if (z.k.tilgungsart === "ANNUITAET" && z.zinsfolge === "TILGUNG") {
     const tilgung = Decimal.max(z.rate.minus(aufCent(z.saldo.times(z.satz).dividedBy(100 * z.n))), 0);
     z.rate = aufCent(z.saldo.times(s).dividedBy(100 * z.n)).plus(tilgung);
   }
@@ -321,6 +340,8 @@ export function rechneSzenario(
 
 export type ParameterJson = {
   jahre: number;
+  /** fehlt in älteren gespeicherten Szenarien: dort galt „Tilgung konstant“ */
+  zinsfolge?: Zinsfolge;
   zinsVariabelPP: string;
   anschlusszins: string | null;
   mietsteigerung: string;
@@ -335,6 +356,7 @@ export type ParameterJson = {
 export function alsJson(p: SzenarioParameter): ParameterJson {
   return {
     jahre: p.jahre,
+    zinsfolge: p.zinsfolge,
     zinsVariabelPP: p.zinsVariabelPP.toString(),
     anschlusszins: p.anschlusszins?.toString() ?? null,
     mietsteigerung: p.mietsteigerung.toString(),
@@ -360,6 +382,8 @@ export function ausJson(j: unknown): SzenarioParameter {
   };
   return {
     jahre: typeof o.jahre === "number" ? Math.min(10, Math.max(1, Math.round(o.jahre))) : b.jahre,
+    // Gespeicherte Szenarien ohne Angabe wurden mit „Tilgung konstant“ gerechnet und bleiben so.
+    zinsfolge: o.zinsfolge === "RATE" || o.zinsfolge === "TILGUNG" ? o.zinsfolge : "TILGUNG",
     zinsVariabelPP: d(o.zinsVariabelPP, b.zinsVariabelPP),
     anschlusszins: o.anschlusszins == null ? null : d(o.anschlusszins, NULL),
     mietsteigerung: d(o.mietsteigerung, b.mietsteigerung),

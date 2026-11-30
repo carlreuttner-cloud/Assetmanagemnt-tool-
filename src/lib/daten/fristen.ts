@@ -4,7 +4,10 @@ import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { heute, isoDatum } from "@/lib/datum";
 import { dezimal, formatProzent } from "@/lib/geld";
-import type { FristEingabe } from "@/lib/fristen";
+import { naechsteMieterhoehung, type FristEingabe } from "@/lib/fristen";
+import { kappungsgrenze, kappungText } from "@/lib/kappungsgrenze";
+import { wirksamAb } from "@/lib/serienbrief";
+import { historieFuer, ladeMiethistorie } from "./miethistorie";
 import { texte, type Texte } from "@/i18n";
 import { formatierer, type Formatierer } from "@/lib/format";
 import { erlaubt } from "./portfolio";
@@ -57,7 +60,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
             ende: true,
             ...INDEX_FELDER,
             mieter: { select: { name: true } },
-            einheit: { select: { bezeichnung: true, art: true, haus: { select: { bezeichnung: true, gesellschaftId: true } } } },
+            einheit: { select: { id: true, bezeichnung: true, art: true, haus: { select: { bezeichnung: true, gesellschaftId: true } } } },
           },
         })
       : [],
@@ -76,6 +79,21 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     mitMietern ? ladeIndexwerte(kontext) : [],
   ]);
   const ti = t.indexmieten;
+  const historie = await ladeMiethistorie(kontext, mvs.filter((m) => m.einheit.art === "WOHNUNG" && !m.indexmiete).map((m) => m.einheit.id));
+  const kappung = (m: (typeof mvs)[number]) => {
+    if (m.indexmiete) return undefined;
+    const beginn = isoDatum(m.beginn);
+    const erh = naechsteMieterhoehung({ einheitArt: m.einheit.art, beginn, letzteMieterhoehung: isoDatum(m.letzteMieterhoehung) });
+    if (erh.art !== "moeglich") return undefined;
+    const k = kappungsgrenze({
+      aktuelleMiete: dezimal(m.sollMiete.toString()),
+      beginn,
+      letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
+      wirksamAb: wirksamAb(erh.wirksamAb, stichtag),
+      historie: historieFuer(historie.get(m.einheit.id), beginn),
+    });
+    return kappungText(k, t.kappung, f);
+  };
   return {
     energieausweise: ausweise.map((h) => ({
       hausId: h.id,
@@ -129,6 +147,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
       beginn: isoDatum(m.beginn),
       ende: isoDatum(m.ende),
       letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
+      kappung: kappung(m),
       index: m.indexmiete
         ? (() => {
             const e = indexAnpassung(indexRegelAus(m, m.einheit.art), indexwerte, stichtag);

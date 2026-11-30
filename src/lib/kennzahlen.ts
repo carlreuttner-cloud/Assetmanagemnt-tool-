@@ -219,17 +219,18 @@ export function hausSummen(h: HausDaten, stichtag: IsoDatum): Summen {
   s.luecken.kaufpreis = teil(h.kaufpreis !== null);
   for (const e of h.einheiten) {
     const art = s.nachArt[e.art];
+    // Stellplätze werden in m² geführt (Fläche je Nutzungsart), zählen aber nicht zur Wohn- und Gewerbefläche.
     const flaeche = inFlaeche(e.art) ? e.flaeche : NULL;
     s.einheiten++;
     art.einheiten++;
     s.flaeche = s.flaeche.plus(flaeche);
-    art.flaeche = art.flaeche.plus(flaeche);
+    art.flaeche = art.flaeche.plus(e.flaeche);
     const aktiv = e.mietverhaeltnisse.filter((m) => istAktiv(m, stichtag));
     if (aktiv.length === 0) {
       s.leereEinheiten++;
       art.leereEinheiten++;
       s.leerFlaeche = s.leerFlaeche.plus(flaeche);
-      art.leerFlaeche = art.leerFlaeche.plus(flaeche);
+      art.leerFlaeche = art.leerFlaeche.plus(e.flaeche);
       s.erwartetLeerMonat = s.erwartetLeerMonat.plus(e.erwarteteMiete ?? 0);
       art.erwartetLeerMonat = art.erwartetLeerMonat.plus(e.erwarteteMiete ?? 0);
       s.luecken.erwarteteMiete = verbinde(s.luecken.erwarteteMiete, teil(e.erwarteteMiete !== null));
@@ -287,9 +288,12 @@ export function kennzahlenAus(s: Summen): Kennzahlen {
   };
 }
 
-/** Leerstand einer Nutzungsart in Prozent: nach Fläche (Wohnen, Gewerbe) bzw. nach Stück (Stellplätze). */
+/**
+ * Leerstand einer Nutzungsart in Prozent nach Fläche. Stellplätze ohne erfasste Fläche (0 m²)
+ * werden ersatzweise nach Stück gezählt.
+ */
 export function leerstandQuoteArt(art: Nutzungsart, a: ArtSummen): Decimal | null {
-  if (inFlaeche(art)) return a.flaeche.isZero() ? null : a.leerFlaeche.times(100).dividedBy(a.flaeche);
+  if (inFlaeche(art) || !a.flaeche.isZero()) return a.flaeche.isZero() ? null : a.leerFlaeche.times(100).dividedBy(a.flaeche);
   return a.einheiten === 0 ? null : dezimal(a.leereEinheiten).times(100).dividedBy(a.einheiten);
 }
 

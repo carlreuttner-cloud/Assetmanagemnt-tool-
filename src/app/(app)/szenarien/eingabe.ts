@@ -6,7 +6,7 @@ import { fuelle, type Texte } from "@/i18n";
 import { istIsoDatum } from "@/lib/datum";
 import type { Formatierer } from "@/lib/format";
 import { parseBetrag, type Decimal } from "@/lib/geld";
-import { basisParameter, type SzenarioParameter } from "@/lib/szenario";
+import { basisParameter, ZINSFOLGEN, type SzenarioParameter, type Zinsfolge } from "@/lib/szenario";
 
 export const VERKAUF_ZEILEN = 3;
 
@@ -42,7 +42,7 @@ export function leseParameter(sp: Werte, sprache: string): { parameter: Szenario
     return n;
   };
 
-  const vorhanden = Object.keys(sp).some((k) => ["jahre", "zins", "anschluss", "miete", "ausfall", "leer", "wert", "v_haus"].includes(k));
+  const vorhanden = Object.keys(sp).some((k) => ["jahre", "zinsfolge", "zins", "anschluss", "miete", "ausfall", "leer", "wert", "v_haus"].includes(k));
   const verkaeufe: SzenarioParameter["verkaeufe"] = [];
   const haeuser = liste("v_haus");
   const daten = liste("v_datum");
@@ -62,6 +62,7 @@ export function leseParameter(sp: Werte, sprache: string): { parameter: Szenario
     fehler,
     parameter: {
       jahre: ganz(eins("jahre"), "jahre", 1, 10) ?? b.jahre,
+      zinsfolge: ZINSFOLGEN.includes(eins("zinsfolge") as Zinsfolge) ? (eins("zinsfolge") as Zinsfolge) : b.zinsfolge,
       zinsVariabelPP: zahl(eins("zins"), "zins") ?? b.zinsVariabelPP,
       anschlusszins: zahl(eins("anschluss"), "anschluss"),
       mietsteigerung: zahl(eins("miete"), "miete") ?? b.mietsteigerung,
@@ -80,6 +81,7 @@ export function kurzText(p: SzenarioParameter, t: Texte, f: Formatierer): string
   const k = t.szenarien.kurz;
   const teile: string[] = [];
   const pp = (d: Decimal) => (d.isPositive() && !d.isZero() ? "+" : "") + f.eingabe(d);
+  if (p.zinsfolge === "TILGUNG") teile.push(k.tilgungKonstant);
   if (!p.zinsVariabelPP.isZero()) teile.push(fuelle(k.zins, { wert: pp(p.zinsVariabelPP) }));
   if (p.anschlusszins) teile.push(fuelle(k.anschluss, { wert: f.prozent(p.anschlusszins, 2) }));
   if (!p.mietsteigerung.isZero()) teile.push(fuelle(k.miete, { wert: f.prozent(p.mietsteigerung, 1) }));

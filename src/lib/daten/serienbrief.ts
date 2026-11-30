@@ -5,7 +5,9 @@ import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, isoDatum, type IsoDatum } from "@/lib/datum";
 import type { Formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
+import { kappungsgrenze, ueberGrenze, type KappungErgebnis } from "@/lib/kappungsgrenze";
 import { jahresNettokaltmiete } from "@/lib/miete";
+import { historieFuer, ladeMiethistorie } from "./miethistorie";
 import { betragAusText, erhoehungMoeglich, fuelleVorlage, prozentAusText, rechneErhoehung, wirksamAb, type EmpfaengerGrund, type Erhoehung, type Platzhalter } from "@/lib/serienbrief";
 
 export interface Empfaenger {
@@ -23,7 +25,7 @@ export interface Empfaenger {
   beginn: IsoDatum;
   letzteMieterhoehung: IsoDatum | null;
   /** nur Mieterhöhung */
-  erhoehung: (Erhoehung & { verlangenAb: IsoDatum; wirksamAb: IsoDatum; basis: "letzteErhoehung" | "mietbeginn" }) | null;
+  erhoehung: (Erhoehung & { verlangenAb: IsoDatum; wirksamAb: IsoDatum; basis: "letzteErhoehung" | "mietbeginn"; kappung: KappungErgebnis }) | null;
   /** Grund, warum kein Mieterhöhungsbrief möglich ist */
   ausgeschlossen: EmpfaengerGrund;
   werte: Partial<Record<Platzhalter, string | null>>;
@@ -75,6 +77,7 @@ export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Fo
       },
     },
   });
+  const historie = p.art === "MIETERHOEHUNG" ? await ladeMiethistorie(kontext, liste.map((m) => m.einheit.id)) : new Map();
   const ergebnis = liste.map((m): Empfaenger => {
     const e = m.einheit;
     const h = e.haus;
@@ -87,7 +90,13 @@ export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Fo
       const mo = erhoehungMoeglich({ einheitArt: e.art, beginn, letzteMieterhoehung: letzte }, stichtag);
       if (!mo.moeglich) ausgeschlossen = mo.grund;
       const vorgabe = p.prozent ? { prozent: p.prozent } : p.betrag ? { betrag: p.betrag } : null;
-      if (vorgabe && mo.ergebnis.art === "moeglich") erhoehung = { ...rechneErhoehung(miete, vorgabe), verlangenAb: mo.ergebnis.verlangenAb, wirksamAb: wirksamAb(mo.ergebnis.wirksamAb, stichtag), basis: mo.ergebnis.basis };
+      if (vorgabe && mo.ergebnis.art === "moeglich") {
+        const e2 = rechneErhoehung(miete, vorgabe);
+        const ab = wirksamAb(mo.ergebnis.wirksamAb, stichtag);
+        // Kappungsgrenze nur als Hinweis (§ 558 Abs. 3 BGB): bezogen auf die Miete drei Jahre vor dem Wirksamwerden.
+        const kappung = kappungsgrenze({ aktuelleMiete: miete, beginn, letzteMieterhoehung: letzte, wirksamAb: ab, historie: historieFuer(historie.get(e.id), beginn) });
+        erhoehung = { ...e2, ueberKappung: ueberGrenze(kappung, e2.neueMiete) ?? e2.ueberKappung, verlangenAb: mo.ergebnis.verlangenAb, wirksamAb: ab, basis: mo.ergebnis.basis, kappung };
+      }
     }
     const anschrift = h.strasse && h.plz && h.ort ? [m.mieter.name, `${h.strasse}${e.lage ? `, ${e.lage}` : ""}`, `${h.plz} ${h.ort}`] : null;
     const flaeche = dezimal(e.flaeche.toString());

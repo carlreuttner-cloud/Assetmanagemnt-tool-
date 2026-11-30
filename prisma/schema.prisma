@@ -424,6 +424,8 @@ model Gutachten {
   mandant             Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   haus                Haus          @relation(fields: [hausId], references: [id], onDelete: Cascade)
   verkehrswertEintrag Verkehrswert? @relation(fields: [verkehrswertId], references: [id], onDelete: SetNull)
+  vertragsauslesen    Vertragsauslese[]
+  vertragsangaben     Vertragsangabe[]
 
   @@index([mandantId])
   @@index([hausId, stichtag])
@@ -2538,6 +2540,8 @@ model Indexwert {
 enum VertragsArt {
   MIETVERTRAG
   KREDITVERTRAG
+  /// Verkehrswertgutachten (Bodenwert, Gebäudewert, Ertragswert …)
+  GUTACHTEN
 }
 
 /// Auf Knopfdruck gestartete KI-Auslese eines Vertragsdokuments. Gespeichert wird das geprüfte
@@ -2550,6 +2554,7 @@ model Vertragsauslese {
   art               VertragsArt
   mietverhaeltnisId String?
   kreditId          String?
+  gutachtenId       String?
   benutzerId        String?
   modell            String
   status            KiAnalyseStatus
@@ -2563,6 +2568,7 @@ model Vertragsauslese {
   dokument        Dokument         @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
   mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
   kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  gutachten       Gutachten?       @relation(fields: [gutachtenId], references: [id], onDelete: Cascade)
   benutzer        Benutzer?        @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
   angaben         Vertragsangabe[]
 
@@ -2570,6 +2576,7 @@ model Vertragsauslese {
   @@index([dokumentId])
   @@index([mietverhaeltnisId])
   @@index([kreditId])
+  @@index([gutachtenId])
 }
 
 /// Bestätigte Vertragsangabe mit Quelle (Dokument, Seite, Zitat), z. B. Indexierung,
@@ -2580,6 +2587,7 @@ model Vertragsangabe {
   mandantId         String
   mietverhaeltnisId String?
   kreditId          String?
+  gutachtenId       String?
   feld              String
   /// Wert als Text (Datum JJJJ-MM-TT, Beträge und Prozent mit Punkt, sonst Wortlaut)
   wert              String
@@ -2593,11 +2601,13 @@ model Vertragsangabe {
   mandant         Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
   kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+  gutachten       Gutachten?       @relation(fields: [gutachtenId], references: [id], onDelete: Cascade)
   dokument        Dokument?        @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
   auslese         Vertragsauslese? @relation(fields: [ausleseId], references: [id], onDelete: SetNull)
   bestaetigtVon   Benutzer?        @relation(fields: [bestaetigtVonId], references: [id], onDelete: SetNull)
 
   @@unique([mietverhaeltnisId, feld])
   @@unique([kreditId, feld])
+  @@unique([gutachtenId, feld])
   @@index([mandantId])
 }

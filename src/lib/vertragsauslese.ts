@@ -13,7 +13,7 @@ import { dezimal, type Decimal } from "./geld";
 
 export const AUSLESE_VERSION = 1;
 
-export type VertragsArt = "MIETVERTRAG" | "KREDITVERTRAG";
+export type VertragsArt = "MIETVERTRAG" | "KREDITVERTRAG" | "GUTACHTEN";
 export type FeldTyp = "datum" | "betrag" | "prozent" | "text";
 
 /**
@@ -42,6 +42,18 @@ export const FELDER: Record<VertragsArt, ReadonlyArray<{ feld: string; typ: Feld
     { feld: "laufzeitBis", typ: "datum", spalte: "laufzeitBis" },
     { feld: "sondertilgung", typ: "text" },
     { feld: "sicherheiten", typ: "text" },
+  ],
+  // Verkehrswertgutachten: Werte „laut Gutachten“; der Verkehrswert selbst wird nur abgeglichen,
+  // weil er mit dem Verkehrswert-Verlauf verknüpft ist und dort gepflegt wird.
+  GUTACHTEN: [
+    { feld: "verkehrswert", typ: "betrag", min: 0, max: 10_000_000_000 },
+    { feld: "bodenwert", typ: "betrag", spalte: "bodenwert", min: 0, max: 10_000_000_000 },
+    { feld: "gebaeudewert", typ: "betrag", spalte: "gebaeudewert", min: 0, max: 10_000_000_000 },
+    { feld: "ertragswert", typ: "betrag", spalte: "ertragswert", min: 0, max: 10_000_000_000 },
+    { feld: "sachwert", typ: "betrag", spalte: "sachwert", min: 0, max: 10_000_000_000 },
+    { feld: "rohertragJahr", typ: "betrag", spalte: "rohertragJahr", min: 0, max: 1_000_000_000 },
+    { feld: "reinertragJahr", typ: "betrag", spalte: "reinertragJahr", min: 0, max: 1_000_000_000 },
+    { feld: "liegenschaftszins", typ: "prozent", spalte: "liegenschaftszins", min: 0, max: 15 },
   ],
 };
 
@@ -326,6 +338,16 @@ const REGELN: Record<VertragsArt, Regel[]> = {
     { feld: "laufzeitBis", stichwort: /laufzeit bis|endfällig am|rückzahlung am/i, wert: "datum" },
     { feld: "sondertilgung", stichwort: /sondertilgung/i, wert: "zeile" },
     { feld: "sicherheiten", stichwort: /grundschuld|sicherheit/i, wert: "zeile" },
+  ],
+  GUTACHTEN: [
+    { feld: "verkehrswert", stichwort: /verkehrswert/i, wert: "zahl" },
+    { feld: "bodenwert", stichwort: /bodenwert/i, wert: "zahl" },
+    { feld: "gebaeudewert", stichwort: /gebäudewert|gebäudeertragswert|sachwert der baulichen anlagen/i, wert: "zahl" },
+    { feld: "ertragswert", stichwort: /^ertragswert|vorläufiger ertragswert/i, wert: "zahl" },
+    { feld: "sachwert", stichwort: /^sachwert|vorläufiger sachwert/i, wert: "zahl" },
+    { feld: "rohertragJahr", stichwort: /rohertrag/i, wert: "zahl" },
+    { feld: "reinertragJahr", stichwort: /reinertrag/i, wert: "zahl" },
+    { feld: "liegenschaftszins", stichwort: /liegenschaftszins/i, wert: "zahl" },
   ],
 };
 

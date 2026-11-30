@@ -16,7 +16,7 @@ export function angabeText(typ: FeldTyp, feld: string, wert: string | null, f: F
   return wert;
 }
 
-/** Karte „Vertragsangaben laut Vertrag“ auf Mietverhältnis- und Kreditseite. */
+/** Karte „Vertragsangaben laut Vertrag“ auf Mietverhältnis- und Kreditseite, „Werte aus dem Gutachten“ beim Gutachten. */
 export function VertragsangabenKarte({
   art,
   zielId,
@@ -35,8 +35,8 @@ export function VertragsangabenKarte({
   const tv = t.vertragsauslese;
   const mitText = daten.dokumente.filter((d) => d.mitText);
   return (
-    <Karte titel={<span id="vertragsangaben">{tv.karte}</span>}>
-      <p className="mb-3 text-xs text-slate-500">{tv.karteHinweis}</p>
+    <Karte titel={<span id="vertragsangaben">{art === "GUTACHTEN" ? tv.karteGutachten : tv.karte}</span>}>
+      <p className="mb-3 text-xs text-slate-500">{art === "GUTACHTEN" ? tv.karteGutachtenHinweis : tv.karteHinweis}</p>
       {daten.angaben.length === 0 ? (
         <Leer>{tv.keineAngaben}</Leer>
       ) : (
