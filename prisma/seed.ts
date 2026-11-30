@@ -36,6 +36,7 @@ import { baueMassnahmen } from "./testdaten/massnahmen";
 import { baueLiquiditaet } from "./testdaten/liquiditaet";
 import { baueZinssicherungen } from "./testdaten/zinssicherungen";
 import { baueRechte } from "./testdaten/rechte";
+import { legeBrandingAn } from "./testdaten/branding";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("Der Seed löscht alle Daten und darf nicht in Produktion laufen.");
@@ -97,6 +98,7 @@ async function main() {
   );
 
   await legeTestdokumenteAn(db, mandantId, admin.id);
+  await legeBrandingAn(db, mandantId);
   await baueIndexmieten(db, mandantId);
   await legeVertragsdokumenteAn(db, mandantId, admin.id);
 

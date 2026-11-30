@@ -4,6 +4,8 @@
  */
 import "server-only";
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { einpassen, farbeAlsRgb } from "@/lib/branding";
+import type { Marke } from "@/lib/daten/branding";
 
 export const A4 = { breite: 595.28, hoehe: 841.89 };
 export const RAND = 48;
@@ -28,6 +30,8 @@ export class Schreiber {
   seiten: PDFPage[] = [];
   seite!: PDFPage;
   y = 0;
+  /** Farbe der Überschriften (Branding des Mandanten) */
+  akzent = DUNKEL;
   constructor(
     private doc: PDFDocument,
     private normal: PDFFont,
@@ -71,7 +75,7 @@ export class Schreiber {
   ueberschrift(text: string) {
     this.platz(40);
     this.y -= 6;
-    this.text(text, { groesse: 12, fett: true, abstand: 4 });
+    this.text(text, { groesse: 12, fett: true, abstand: 4, farbe: this.akzent });
   }
   tabelle(spalten: Spalte[], zeilen: Array<Array<{ text: string; farbe?: ReturnType<typeof rgb>; fett?: boolean }>>) {
     const groesse = 8.5;
@@ -112,9 +116,31 @@ export async function neuesPdf(titel: string, erstellt: Date) {
   return { doc, s, normal };
 }
 
-/** Fußzeile mit Seitenzahl auf jeder Seite; optional „Entwurf“ quer über jede Seite. */
-export function fusszeilen(s: Schreiber, font: PDFFont, text: (seite: number, seiten: number) => string, wasserzeichen?: string) {
+const LOGO_MAX = { breite: 160, hoehe: 36 };
+
+/**
+ * Branding am Anfang des Berichts: Logo oben links (falls hinterlegt) und Akzentfarbe für Überschriften.
+ * Ohne Marke bleibt der Bericht neutral.
+ */
+export async function markenKopf(doc: PDFDocument, s: Schreiber, marke: Marke | null | undefined) {
+  if (!marke) return;
+  if (marke.farbe) {
+    const { r, g, b } = farbeAlsRgb(marke.farbe);
+    s.akzent = rgb(r, g, b);
+  }
+  if (marke.logo) {
+    const bild = marke.logo.mime === "image/png" ? await doc.embedPng(marke.logo.daten) : await doc.embedJpg(marke.logo.daten);
+    const g = einpassen(bild.width, bild.height, LOGO_MAX.breite, LOGO_MAX.hoehe);
+    s.seite.drawImage(bild, { x: RAND, y: s.y - g.hoehe, width: g.breite, height: g.hoehe });
+    s.y -= g.hoehe + 12;
+  }
+}
+
+/** Fußzeile mit Seitenzahl auf jeder Seite; optional „Entwurf“ quer über jede Seite und die Fußzeile der Marke. */
+export function fusszeilen(s: Schreiber, font: PDFFont, text: (seite: number, seiten: number) => string, wasserzeichen?: string, marke?: Marke | null) {
   s.seiten.forEach((p, i) => {
+    if (marke?.farbe) p.drawLine({ start: { x: RAND, y: A4.hoehe - RAND + 14 }, end: { x: A4.breite - RAND, y: A4.hoehe - RAND + 14 }, thickness: 2, color: s.akzent });
+    if (marke?.fusszeile) p.drawText(pdfText(marke.fusszeile).slice(0, 160), { x: RAND, y: RAND - 30, size: 7, font, color: GRAU });
     p.drawText(pdfText(text(i + 1, s.seiten.length)), { x: RAND, y: RAND - 20, size: 7.5, font, color: GRAU });
     if (wasserzeichen) {
       p.drawText(pdfText(wasserzeichen), { x: 140, y: 300, size: 80, font, color: rgb(0.85, 0.3, 0.3), opacity: 0.18, rotate: degrees(35) });

@@ -48,9 +48,14 @@ export default async function RechtePage() {
         titel={tr.titel}
         beschreibung={tr.beschreibung}
         aktionen={
-          <Link href="/rechte/api-schluessel" className={knopfKlasse("sekundaer")}>
-            {t.apiSchluessel.link}
-          </Link>
+          <>
+            <Link href="/rechte/branding" className={knopfKlasse("sekundaer")}>
+              {t.branding.link}
+            </Link>
+            <Link href="/rechte/api-schluessel" className={knopfKlasse("sekundaer")}>
+              {t.apiSchluessel.link}
+            </Link>
+          </>
         }
       />
       <p className="text-xs text-slate-500">

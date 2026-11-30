@@ -3,6 +3,7 @@ import { Auswahl, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabel
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { heute } from "@/lib/datum";
+import { ladeMarke } from "@/lib/daten/branding";
 import { ladeInvestoren, ladePortal } from "@/lib/daten/portal";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
@@ -19,7 +20,7 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
   const sp = await searchParams;
   const istInvestor = kontext.rolle === "INVESTOR";
   const als = !istInvestor && typeof sp.als === "string" ? sp.als : undefined;
-  const [investoren, portal] = await Promise.all([istInvestor ? Promise.resolve([]) : ladeInvestoren(kontext), ladePortal(kontext, als)]);
+  const [investoren, portal, marke] = await Promise.all([istInvestor ? Promise.resolve([]) : ladeInvestoren(kontext), ladePortal(kontext, als), ladeMarke(kontext)]);
   const stichtag = heute();
   const null0 = dezimal(0);
   const summe = (w: (k: NonNullable<typeof portal>["konten"][number]) => ReturnType<typeof dezimal>) => portal?.konten.reduce((s, k) => s.plus(w(k)), null0) ?? null0;
@@ -31,6 +32,17 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
 
   return (
     <div className="max-w-6xl space-y-6">
+      {(marke.farbe || marke.logoVersion) && (
+        <div className="flex items-center gap-4 rounded-md border border-slate-200 bg-white px-4 py-3" style={marke.farbe ? { borderTop: `4px solid ${marke.farbe}` } : undefined} data-marke>
+          {marke.logoVersion && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/branding/logo?v=${marke.logoVersion}`} alt={marke.name} className="h-9 w-auto max-w-40 object-contain" />
+          )}
+          <span className="text-lg font-semibold" style={marke.farbe ? { color: marke.farbe } : undefined}>
+            {marke.name}
+          </span>
+        </div>
+      )}
       <Seitenkopf titel={portal ? fuelle(tp.willkommen, { name: portal.investor }) : t.navigation.portal} beschreibung={t.seiten.portal} />
 
       {!istInvestor && (
