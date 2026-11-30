@@ -65,6 +65,7 @@ Die Gruppen entsprechen der Navigation links. Der Klickpfad nennt erst die Grupp
 | Budget je Haus | Plant Einnahmen und Kosten je Haus und Jahr. | Die Planung beginnt beim einzelnen Haus. | Überblick → Budget je Haus | fertig |
 | Fristen | Zeigt alle Termine: Zinsbindung, Kreditende, Covenant-Test, Sondertilgung, Mietende, Energieausweis. | Keine Frist geht verloren. | Überblick → Fristen | fertig |
 | Aufgaben | Macht aus Warnungen und Fristen Aufgaben mit Zuständigem. | Offene Punkte werden abgearbeitet. | Überblick → Aufgaben | fertig |
+| Notizen und Kommentare | Notizen an Gesellschaft, Haus, Kredit, Mieter und Dokument, auf Wunsch zu einer bestimmten Zahl (kleines Stift-Symbol neben der Zahl), mit Verfasser, Datum, optionaler Fälligkeit (erscheint im Fristen-Kalender), erwähnter Person und Aufgabe; Sichtbarkeit je Notiz: intern oder zusätzlich für gewählte Gruppen. | Absprachen und Erklärungen stehen direkt an der Zahl oder am Objekt und gehen nicht in E-Mails verloren; Investoren und Hausverwaltungen sehen interne Notizen nie. | Karte „Notizen“ unten auf den Seiten von Gesellschaft, Haus, Kredit, Mieter und Dokument; Stift ✎ neben einer Zahl; Überblick → Notizen (Filter Gesellschaft, Art, Textsuche, „An mich“, Fälligkeit) | fertig: Stift-Symbol an den Kennzahl-Kacheln von Haus und Gesellschaft sowie an Restschuld und Zinssatz des Kredits, an anderen Zahlen über die Auswahl „Bezieht sich auf Zahl“; schreiben nur Admins und Mitarbeiter; es wird nichts verschickt, Erwähnte finden die Notiz unter „An mich“; die Übersicht braucht das Recht „Übersicht“ |
 | Fehlende Daten | Listet fehlende Werte und Unterlagen, nach Wichtigkeit, mit Weg zum Nachtragen. | Datenlücken werden gezielt geschlossen. | Überblick → Fehlende Daten | fertig |
 | Berichte | Erzeugt Bankbericht, Quartalsbericht und eigene Vorlagen, eingefroren und mit Vier-Augen-Freigabe. | Berichte sind schnell fertig und später unverändert abrufbar. | Überblick → Berichte | fertig |
 
@@ -295,7 +296,6 @@ Aus `ROADMAP.md` und dem laufenden Auftrag:
 
 | Vorhaben | Was es bringt | Status |
 | --- | --- | --- |
-| Notizen und Kommentare | Notizen an jeder Zahl, jedem Kredit, Haus, Mieter und Dokument, mit Fälligkeit und Aufgabe. | geplant, in Arbeit |
 | Stichtags-Ansicht | Alle Ansichten zu einem früheren Stichtag zeigen und zwei Stichtage vergleichen. | geplant, in Arbeit |
 | Benutzer- und Passwortverwaltung | Benutzer anlegen, einladen, Passwort ändern und zurücksetzen in der Oberfläche. | geplant |
 | Bankabruf (FinTS) | Salden und Umsätze direkt von der Bank holen. | geplant, Registrierung und Rechtsprüfung offen |

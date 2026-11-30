@@ -3,6 +3,7 @@
  * Stichtag, fehlende Angaben), „unbekannt“ statt 0 und erklärte Abkürzungen.
  * Server-Komponenten ohne JavaScript im Browser (<details>, <abbr>).
  */
+import { NotizSymbol, type ZahlNotizen } from "./notiz-symbol";
 import type { ReactNode } from "react";
 import { fuelle, type Texte } from "@/i18n";
 import type { Formatierer } from "@/lib/format";
@@ -210,7 +211,10 @@ export function Kennzahl({
   ausrichtung,
   nachtragen,
   hilfeIds,
+  notizen,
 }: {
+  /** Notizen zum Objekt: kleines Stift-Symbol neben der Zahl (Anzahl, Link zur Liste) */
+  notizen?: ZahlNotizen;
   art: KennzahlArt;
   k: Kennzahlen;
   t: Texte;
@@ -394,7 +398,15 @@ export function Kennzahl({
         {unvollstaendig && <Hinweismarke>{t.allgemein.unvollstaendig}</Hinweismarke>}
       </>
     );
-  return <MitHerleitung wert={anzeige} herleitung={h} t={t} ausrichtung={ausrichtung} />;
+  const mitNotiz = notizen ? (
+    <>
+      {anzeige}
+      <NotizSymbol zahl={art} n={notizen} t={t} />
+    </>
+  ) : (
+    anzeige
+  );
+  return <MitHerleitung wert={mitNotiz} herleitung={h} t={t} ausrichtung={ausrichtung} />;
 }
 
 // ---------------------------------------------------------------------------

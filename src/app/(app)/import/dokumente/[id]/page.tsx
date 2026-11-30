@@ -1,3 +1,4 @@
+import { NotizenKarte } from "@/components/notizen";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
@@ -285,6 +286,8 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
           )}
         </div>
       )}
+
+      <NotizenKarte kontext={kontext} t={t} f={f} art="dokument" id={d.id} gesellschaftId={d.gesellschaftId} />
     </div>
   );
 }

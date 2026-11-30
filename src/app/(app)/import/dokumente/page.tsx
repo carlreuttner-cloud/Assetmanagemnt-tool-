@@ -31,6 +31,8 @@ export default async function DokumenteSeite({ searchParams }: PageProps<"/impor
       take: 300,
       select: {
         id: true,
+        // gefiltert nach Sichtbarkeit der Notiz (mandantDb)
+        notizen: { select: { id: true } },
         titel: true,
         dateiname: true,
         kategorie: true,
@@ -74,6 +76,11 @@ export default async function DokumenteSeite({ searchParams }: PageProps<"/impor
               <Link href={`/import/dokumente/${d.id}`} className="font-medium hover:underline">
                 {d.titel}
               </Link>
+              {d.notizen.length > 0 && (
+                <Link href={`/import/dokumente/${d.id}#notizen`} className="ml-1 text-xs text-amber-700 no-underline hover:text-amber-900" title={t.notizen.dokumentSymbol} data-notiz-symbol="dokument" data-sortierung-ignorieren>
+                  ✎{d.notizen.length}
+                </Link>
+              )}
               {!d.bestaetigt && (
                 <>
                   {" "}

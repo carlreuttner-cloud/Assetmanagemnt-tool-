@@ -1,3 +1,6 @@
+import { NotizenKarte, zaehleJeZahl } from "@/components/notizen";
+import { ladeNotizen } from "@/lib/daten/notizen";
+import { istIntern } from "@/lib/notizen";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Merken } from "@/components/merken";
@@ -69,11 +72,14 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const { kredite, referenzwerte } = grundlage;
   const k = hausKennzahlen(daten, kredite, referenzwerte, stichtag);
   const ersterKredit = haus.kredite[0]?.kredit.id;
+  const notizListe = await ladeNotizen(kontext, { bezug: { art: "haus", id } });
+  const notizen = { art: "haus" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   const p = {
     k,
     t,
     f,
     stichtag,
+    notizen,
     nachtragen: {
       verkehrswert: `/haeuser/${id}#wertentwicklung`,
       kaufpreis: `/haeuser/${id}/bearbeiten`,
@@ -635,6 +641,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       </Karte>
 
       <Glossar begriffe={["Restschuld", "LTV", "DSCR", "JNKM", "NKM", "Leerstand", "BAR", "Kaufpreisfaktor", "Zinsbindung"]} t={t} />
+      <NotizenKarte kontext={kontext} t={t} f={f} art="haus" id={id} vorgeladen={notizListe} gesellschaftId={haus.gesellschaftId} />
     </div>
   );
 }

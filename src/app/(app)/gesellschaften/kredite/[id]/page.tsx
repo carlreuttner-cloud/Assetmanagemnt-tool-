@@ -1,3 +1,6 @@
+import { NotizSymbol, NotizenKarte, zaehleJeZahl } from "@/components/notizen";
+import { ladeNotizen } from "@/lib/daten/notizen";
+import { istIntern } from "@/lib/notizen";
 import Link from "next/link";
 import { Bearbeitbar } from "@/components/bearbeitbar";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
@@ -120,6 +123,8 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const rateDiff = rateAbweichung(daten.ratenbetrag, rateBerechnet.rate);
   const intervallOptionen = TEST_INTERVALLE.map((m) => ({ wert: String(m), text: tk.intervalle[String(m)] }));
 
+  const notizListe = await ladeNotizen(kontext, { bezug: { art: "kredit", id } });
+  const notizen = { art: "kredit" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   return (
     <div className="space-y-6">
       <Seitenkopf
@@ -148,7 +153,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
       <Kacheln>
         <Kachel
           titel={<Begriff k="Restschuld" t={t}>{t.kennzahlen.restschuld}</Begriff>}
-          wert={<RestschuldWert nachweis={nachweis} kreditId={id} t={t} f={f} ausrichtung="links" />}
+          wert={<><RestschuldWert nachweis={nachweis} kreditId={id} t={t} f={f} ausrichtung="links" /><NotizSymbol zahl="restschuld" n={notizen} t={t} /></>}
           unter={
             <>
               {tk.ursprungsbetrag}: <Bearbeitbar {...kb} feld="ursprungsbetrag" wert={kredit.ursprungsbetrag} />
@@ -157,7 +162,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
         />
         <Kachel
           titel={tk.zinssatzAktuell}
-          wert={<ZinssatzWert k={daten} referenzwerte={referenzwerte} stichtag={stichtag} t={t} f={f} ausrichtung="links" />}
+          wert={<><ZinssatzWert k={daten} referenzwerte={referenzwerte} stichtag={stichtag} t={t} f={f} ausrichtung="links" /><NotizSymbol zahl="zinssatz" n={notizen} t={t} /></>}
           unter={kredit.zinsArt === "VARIABEL" ? `${kredit.referenzzins} + ${f.prozent(kredit.marge, 2)}` : t.zinsArten.FEST}
         />
         <Kachel
@@ -869,6 +874,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
           </details>
         )}
       </Karte>
+      <NotizenKarte kontext={kontext} t={t} f={f} art="kredit" id={id} vorgeladen={notizListe} gesellschaftId={kredit.gesellschaft.id} />
     </div>
   );
 }
