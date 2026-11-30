@@ -45,6 +45,8 @@ model Mandant {
   waehrung    String   @default("EUR")
   /// BCP-47-Sprachcode für Oberfläche und Formatierung, vorerst "de-DE".
   sprache     String   @default("de-DE")
+  /// Demo-Mandant zum Vorführen: nur solche Mandanten lassen sich mit „Demo zurücksetzen“ neu aufbauen.
+  istDemo     Boolean  @default(false)
   erstelltAm  DateTime @default(now())
   geaendertAm DateTime @updatedAt
 

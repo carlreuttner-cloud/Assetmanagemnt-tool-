@@ -19,6 +19,7 @@ import { euribor, monatsanfang, monatsNummer } from "./hilfen";
 
 export const CR_SLUG = "cr-demo";
 export const CR_ADMIN_EMAIL = "admin@cr-demo.local";
+export const CR_NAME = "CR Demo Immobilien GmbH";
 
 const tag = (d: string) => new Date(`${d}T00:00:00Z`);
 const geld = (w: { toFixed(stellen: number): string }) => w.toFixed(2);
@@ -32,13 +33,21 @@ async function inBloecken<T>(liste: T[], schreibe: (teil: T[]) => Promise<unknow
 
 /** `weitereAdmins`: bestehende Benutzer (z. B. admin@demo.local), die per Mandantenwechsel ebenfalls Admin hier sind. */
 export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weitereAdmins: string[] = []) {
-  const start = Date.now();
-  const d = erzeugeCrDemo();
-  const h = erzeugeCrHistorie(d);
-  const mandant = await db.mandant.create({ data: { name: "CR Demo Immobilien GmbH", slug: CR_SLUG } });
+  const mandant = await db.mandant.create({ data: { name: CR_NAME, slug: CR_SLUG, istDemo: true } });
   const mandantId = mandant.id;
   const admin = await db.benutzer.create({ data: { email: CR_ADMIN_EMAIL, name: "CR Admin", passwortHash } });
   await db.mitgliedschaft.createMany({ data: [admin.id, ...weitereAdmins].map((benutzerId) => ({ mandantId, benutzerId, rolle: "ADMIN" as const })) });
+  await fuelleCrDemo(db, mandantId, { id: admin.id, name: "CR Admin", email: CR_ADMIN_EMAIL });
+}
+
+/**
+ * Füllt einen bestehenden, leeren Mandanten mit den CR-Demo-Daten (Seed und „Demo zurücksetzen“).
+ * `admin` muss Mitglied des Mandanten sein; er steht als Bearbeiter an den Demo-Dokumenten und -Berichten.
+ */
+export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: { id: string; name: string; email: string }) {
+  const start = Date.now();
+  const d = erzeugeCrDemo();
+  const h = erzeugeCrHistorie(d);
 
   const id = <T extends { schluessel: string }>(liste: T[]) => new Map(liste.map((x) => [x.schluessel, randomUUID()]));
   const portfolio = id(d.portfolios);
@@ -279,9 +288,9 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
     })),
   });
 
-  await ergaenzeCrDemo(db, mandantId, d, h, { id: admin.id, name: "CR Admin" });
-  await baueCrBerichte(db, mandantId, { id: admin.id, name: "CR Admin", email: CR_ADMIN_EMAIL });
-  await ergaenzeCrAuswertung(db, mandantId, { id: admin.id, email: CR_ADMIN_EMAIL });
+  await ergaenzeCrDemo(db, mandantId, d, h, { id: admin.id, name: admin.name });
+  await baueCrBerichte(db, mandantId, admin);
+  await ergaenzeCrAuswertung(db, mandantId, { id: admin.id, email: admin.email });
 
   const summe = (p: "P1" | "P2") => d.haeuser.filter((x) => x.portfolio === p).reduce((s, x) => s.plus(x.marktwert), dezimal(0));
   const nachArt = (a: string) => einheiten.filter((e) => e.art === a).length;

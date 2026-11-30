@@ -574,7 +574,7 @@ export const de = {
     ansichtBeenden: "Ansicht beenden",
     protokoll: "Letzte Rechteänderungen",
     protokollLeer: "Noch keine Änderungen.",
-    protokollTabellen: { Benutzergruppe: "Gruppe", Gruppenmitglied: "Mitglied", Einzelrecht: "Einzelrecht", Datenfreigabe: "Datenfreigabe" },
+    protokollTabellen: { Benutzergruppe: "Gruppe", Gruppenmitglied: "Mitglied", Einzelrecht: "Einzelrecht", Datenfreigabe: "Datenfreigabe", Mandant: "Demo-Mandant" },
     aktionen: { ERSTELLT: "angelegt", GEAENDERT: "geändert", GELOESCHT: "gelöscht" },
     wer: "Wer",
     wann: "Wann",
@@ -1829,6 +1829,24 @@ export const de = {
       statusText: { rot: "Dringender Handlungsbedarf", gelb: "Beobachten", gruen: "Unauffällig: keine Warnung" },
       quelle: "Quellen: Mieterliste, Verkehrswerte (Gutachten), belegte Kreditsalden, Kreditbuchungen und Kreditverträge. Alle Werte berechnet zum Stichtag {datum}; „unbekannt“ bedeutet, dass eine Ausgangszahl fehlt.",
       fusszeile: "{mandant} · One-Pager {name} · erstellt am {datum} · Seite {seite} von {seiten}",
+    },
+  },
+  demoReset: {
+    titel: "Demo zurücksetzen",
+    erklaerung:
+      "Setzt den Demo-Mandanten „{mandant}“ auf den Auslieferungsstand zurück: Alle Daten, Dokumente, Notizen, Aufgaben, Szenarien, Gruppen und Zuweisungen dieses Mandanten werden gelöscht und die Demo-Daten frisch eingespielt. Das lässt sich nicht rückgängig machen.",
+    bleibt: "Andere Mandanten und alle Benutzerkonten bleiben unverändert. Sie bleiben angemeldet.",
+    eingabe: "Zur Sicherheit den Namen des Mandanten eintippen: {mandant}",
+    knopf: "Demo zurücksetzen",
+    laeuft: "Die Demo wird neu aufgebaut. Das dauert etwa eine Minute, bitte die Seite geöffnet lassen.",
+    fertig: "Die Demo ist zurückgesetzt.",
+    protokoll: "zurückgesetzt",
+    ablehnung: {
+      keinAdmin: "Nur Admins dürfen die Demo zurücksetzen.",
+      ansichtAls: "In „Ansicht als …“ lässt sich die Demo nicht zurücksetzen.",
+      keinDemo: "Dieser Mandant ist kein Demo-Mandant und lässt sich nicht zurücksetzen.",
+      keinDatensatz: "Für diesen Demo-Mandanten ist kein Demo-Datensatz hinterlegt.",
+      nameFalsch: "Der eingetippte Name stimmt nicht mit dem Namen des Mandanten überein. Es wurde nichts geändert.",
     },
   },
   hilfe: {
