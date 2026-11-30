@@ -32,9 +32,6 @@ export const PLATZHALTER = [
 ] as const;
 export type Platzhalter = (typeof PLATZHALTER)[number];
 
-/** Platzhalter, die nur bei Mieterhöhungen gefüllt werden */
-export const NUR_MIETERHOEHUNG: readonly Platzhalter[] = ["verlangenAb", "wirksamAb", "neueMiete", "neueJahresmiete", "erhoehungBetrag", "erhoehungProzent"];
-
 /** Kappungsgrenze § 558 Abs. 3 BGB (allgemein; in Gebieten mit Verordnung 15 %) */
 export const KAPPUNGSGRENZE_PROZENT = 20;
 

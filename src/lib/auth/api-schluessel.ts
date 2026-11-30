@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { basisDb } from "@/lib/db/client";
-import { mandantDb } from "@/lib/db/mandant";
+import { ausblendenAus, mandantDb } from "@/lib/db/mandant";
 import type { Kontext } from "./kontext";
 import { ladeRechte } from "./lade-rechte";
 
@@ -53,7 +53,7 @@ export async function kontextAusSchluessel(anfrage: Request): Promise<Kontext | 
     db: mandantDb({
       mandantId: mandant.id,
       benutzerId: b.id,
-      ausblenden: { mieter: !rechte.hausverwaltungsdetails, dokumenttypen: rechte.dokumenttypen === "alle" ? null : rechte.dokumenttypen },
+      ausblenden: ausblendenAus(rechte),
     }),
   };
 }

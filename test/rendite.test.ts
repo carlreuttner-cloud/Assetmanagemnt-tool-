@@ -21,6 +21,22 @@ describe("Investorenrenditen", () => {
     expect(Number(r.irr)).toBeCloseTo(10, 1);
   });
 
+  it("XIRR bleibt bei wiederholtem Aufruf gleich und unterscheidet abweichende Zahlungsströme (Zwischenspeicher)", () => {
+    const strom = (rueck: string) => [
+      { datum: "2021-03-01", betrag: dezimal(-250000) },
+      ...Array.from({ length: 20 }, (_, i) => ({ datum: `${2021 + Math.floor(i / 4)}-${String((i % 4) * 3 + 3).padStart(2, "0")}-15`, betrag: dezimal(4000) })),
+      { datum: "2026-06-30", betrag: dezimal(rueck) },
+    ];
+    const erst = xirr(strom("260000")).irr?.toFixed(10);
+    expect(xirr(strom("260000")).irr?.toFixed(10)).toBe(erst);
+    expect(xirr(strom("270000")).irr?.toFixed(10)).not.toBe(erst);
+    // Vergleich mit dem Kapitalwert: am gefundenen Zins ist der Barwert ≈ 0
+    const r = dezimal(erst!).dividedBy(100).plus(1);
+    const t0 = new Date("2021-03-01").getTime();
+    const barwert = strom("260000").reduce((s, z) => s.plus(z.betrag.dividedBy(r.pow(dezimal((new Date(z.datum).getTime() - t0) / 86400000).dividedBy(365)))), dezimal(0));
+    expect(barwert.abs().lessThan(1)).toBe(true);
+  });
+
   it("nennt den Grund, wenn kein IRR bestimmbar ist", () => {
     expect(xirr([]).grund).toBe("keineZahlungen");
     expect(xirr([{ datum: "2025-01-01", betrag: dezimal(-5) }]).grund).toBe("keinRueckfluss");

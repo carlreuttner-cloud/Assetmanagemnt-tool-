@@ -5,13 +5,14 @@
 import { formatDatum } from "./datum";
 import { dezimal, formatBetrag, formatProzent, type DezimalEingabe } from "./geld";
 import { jahresNettokaltmiete } from "./miete";
+import { datumFormat, zahlFormat } from "./intl";
 
 export type Formatierer = ReturnType<typeof formatierer>;
 
 export function formatierer({ waehrung = "EUR", sprache = "de-DE" }: { waehrung?: string; sprache?: string } = {}) {
   const leer = "–";
   const zahl = (wert: DezimalEingabe, stellen: number) =>
-    new Intl.NumberFormat(sprache, { minimumFractionDigits: stellen, maximumFractionDigits: stellen }).format(
+    zahlFormat(sprache, { minimumFractionDigits: stellen, maximumFractionDigits: stellen }).format(
       dezimal(wert).toDecimalPlaces(stellen).toFixed(stellen) as unknown as number,
     );
   return {
@@ -22,14 +23,14 @@ export function formatierer({ waehrung = "EUR", sprache = "de-DE" }: { waehrung?
     betragGanz: (wert: DezimalEingabe | null | undefined) =>
       wert == null
         ? leer
-        : new Intl.NumberFormat(sprache, { style: "currency", currency: waehrung, maximumFractionDigits: 0 }).format(
+        : zahlFormat(sprache, { style: "currency", currency: waehrung, maximumFractionDigits: 0 }).format(
             dezimal(wert).toDecimalPlaces(0).toFixed(0) as unknown as number,
           ),
     /** Kurzform für Achsen, z. B. "16,9 Mio. €" */
     betragKurz: (wert: DezimalEingabe | null | undefined) =>
       wert == null
         ? leer
-        : new Intl.NumberFormat(sprache, { style: "currency", currency: waehrung, notation: "compact", maximumSignificantDigits: 3 }).format(
+        : zahlFormat(sprache, { style: "currency", currency: waehrung, notation: "compact", maximumSignificantDigits: 3 }).format(
             dezimal(wert).toDecimalPlaces(0).toFixed(0) as unknown as number,
           ),
     /** Monats-Nettokaltmiete und daraus berechnete Jahresmiete */
@@ -43,7 +44,7 @@ export function formatierer({ waehrung = "EUR", sprache = "de-DE" }: { waehrung?
     datum: (wert: string | Date | null | undefined) => formatDatum(wert, sprache),
     /** Datum mit Uhrzeit (Ortszeit Deutschland), z. B. "28.11.2026, 14:05" */
     datumZeit: (wert: Date | null | undefined) =>
-      wert == null ? leer : new Intl.DateTimeFormat(sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(wert),
+      wert == null ? leer : datumFormat(sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(wert),
     /** Wert für ein Eingabefeld in deutscher Schreibweise ohne Tausenderpunkte, z. B. "1234,56" */
     eingabe: (wert: DezimalEingabe | null | undefined, stellen?: number) => {
       if (wert == null) return "";

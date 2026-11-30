@@ -65,14 +65,6 @@ export const KENNZAHL_FELDER: Feld[] = ["sollJahr", "istJahr", "leerstandQuote",
 export const KREDIT_FELDER: Feld[] = ["bank", "zinsbindungBis", "zinssatz", "restschuld", "kapitaldienstJahr"];
 export const VERLAUF_FELDER: Feld[] = ["verkehrswert", "restschuld", "sollJahr"];
 
-export const ABFRAGE_FELDER: Record<AbfrageArt, Feld[]> = {
-  KENNZAHLEN: KENNZAHL_FELDER,
-  GESELLSCHAFTEN: KENNZAHL_FELDER,
-  HAEUSER: KENNZAHL_FELDER,
-  KREDITE: KREDIT_FELDER,
-  VERLAUF: VERLAUF_FELDER,
-};
-
 /** Abkürzungen der Felder für das Glossar in der Ansicht. */
 export const FELD_BEGRIFFE: Partial<Record<Feld, "JNKM" | "LTV" | "DSCR" | "ICR" | "Restschuld" | "Kapitaldienst" | "Leerstand" | "Zinsbindung">> = {
   sollJahr: "JNKM",

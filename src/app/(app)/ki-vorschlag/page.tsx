@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Formular } from "@/components/formular";
 import { Glossar } from "@/components/herleitung";
-import { Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, type Ton } from "@/components/ui";
+import { Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, type Ton, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -24,7 +24,6 @@ import {
 import { Belege, DatenpaketAnsicht, LueckenListe, zeitpunkt } from "../ki-assistent/ki-bausteine";
 import { vorschlagGenerieren, vorschlagLoeschen } from "./aktionen";
 
-const EINGABE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
 const STATUS_TON: Record<WertStatus, Ton> = { ok: "gut", unbekannt: "warnung", ohneBeleg: "schlecht", ungueltig: "schlecht", fehlt: "neutral" };
 
 /** Vorgeschlagener Wert in Normalform als Anzeige. */
@@ -164,7 +163,7 @@ export default async function KiVorschlagSeite({ searchParams }: PageProps<"/ki-
       <form method="get" action="/ki-vorschlag" className="flex flex-wrap items-end gap-3">
         <label className="block text-sm">
           <span className="font-medium text-slate-700">{tv.haus}</span>
-          <select name="h" defaultValue={hausId} className={EINGABE}>
+          <select name="h" defaultValue={hausId} className={EINGABE_KLASSE}>
             {liste.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.bezeichnung} · {h.gesellschaft.name}

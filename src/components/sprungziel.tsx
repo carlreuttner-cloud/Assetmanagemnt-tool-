@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { SPRUNGZIEL_FARBE } from "@/lib/farben";
 
 /**
  * Springt nach einer Navigation zum Element aus dem Anker (#…) und hebt es kurz hervor,
@@ -20,7 +21,7 @@ export function Sprungziel() {
       const flaechen = ziel.tagName === "TR" ? Array.from(ziel.children) : [ziel];
       for (const el of flaechen) {
         (el as HTMLElement).style.transition = "background-color 1.5s";
-        (el as HTMLElement).style.backgroundColor = "#fef9c3";
+        (el as HTMLElement).style.backgroundColor = SPRUNGZIEL_FARBE;
       }
       setTimeout(() => flaechen.forEach((el) => ((el as HTMLElement).style.backgroundColor = "")), 4000);
     };

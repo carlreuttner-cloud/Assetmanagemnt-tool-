@@ -171,7 +171,9 @@ Gelten für alle bestehenden und künftigen Ansichten (auch in `CLAUDE.md`).
 
 **Mandanten.** Fachliche Daten immer über `kontext.db` lesen und schreiben (aus `getKontext()` oder `pruefeZugriff()`). Dieser Zugriff setzt die `mandantId` automatisch, lehnt fremde Mandanten ab, prüft dass verknüpfte Datensätze (z. B. `hausId`) zum selben Mandanten gehören, und schreibt jede Änderung ins Änderungsprotokoll. `basisDb` ohne Filter ist nur für Anmeldung und Verwaltung gedacht. Verschachteltes Anlegen (`create` mit `einheiten: { create: … }`) wird nicht unterstützt; Datensätze einzeln anlegen.
 
-**Rollen.** Jede Seite und jede Server-Aktion beginnt mit `pruefeZugriff("<bereich>", "lesen" | "schreiben")`. Für Hausverwaltung und Investoren zusätzlich `sichtbarkeit(kontext)` als Filter verwenden, damit sie nur ihre zugewiesenen Häuser bzw. Gesellschaften sehen.
+**Rollen.** Jede Seite und jede Server-Aktion beginnt mit `pruefeZugriff("<bereich>", "lesen" | "schreiben")`. Für Hausverwaltung und Investoren zusätzlich `sichtbarkeit(kontext)` als Filter verwenden, damit sie nur ihre zugewiesenen Häuser bzw. Gesellschaften sehen. Schreibaktionen und Bearbeiten-Seiten prüfen außerdem den einzelnen Datensatz mit `pruefeSichtbar(kontext, "<modell>", id)` bzw. bei neuen Datensätzen die Bezüge aus dem Formular mit `pruefeBezug(kontext, { hausId, gesellschaftId, … })` (`src/lib/auth/datensatz.ts`): Das Bereichsrecht allein reicht nicht, Datenfreigaben und -sperren gelten auch beim Ändern.
+
+**Formate und Farben.** Zahl- und Datumsformate über `zahlFormat()`/`datumFormat()` aus `src/lib/intl.ts` (zwischengespeichert, nie `new Intl.NumberFormat` in Schleifen); Farben für Diagramme und Kennzeichnungen nur aus `src/lib/farben.ts`.
 
 **Beträge.** Geld als `Decimal(14, 2)`, Zinssätze und Prozentanteile als `Decimal(9, 6)` in Prozentpunkten (3,125 % wird als `3.125` gespeichert). Im Code mit `dezimal()` aus `@/lib/geld` rechnen, Eingaben mit `parseBetrag()` lesen, mit `formatBetrag()` anzeigen und mit `zuText()` an den Browser geben. `parseFloat` ist per Lint-Regel gesperrt.
 

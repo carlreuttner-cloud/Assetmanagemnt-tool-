@@ -40,3 +40,23 @@ export const AENDERUNG_FARBE = {
   schlechter: { text: "#9a4038", hintergrund: "#f7e7e4", rand: "#deb3ac" }, // gedämpftes Ziegelrot
   neutral: { text: "#3f5f7f", hintergrund: "#e7edf4", rand: "#b3c3d6" }, // Schieferblau
 } as const;
+
+/** Achsen und Raster in Diagrammen. */
+export const ACHSE_FARBE = { raster: "#e2e8f0", null: "#94a3b8", text: "#64748b" } as const;
+
+/** Bedeutungsfarben in Diagrammen (gleiche Töne wie die ersten Diagrammfarben bzw. Tailwind-Paletten). */
+export const BEDEUTUNG_FARBE = {
+  negativ: "#be123c", // z. B. negativer Wert, Abzug, fällige Zinsbindung
+  gut: "#0f766e",
+  warnung: "#b45309", // z. B. Mindestliquidität
+  variabel: "#7c3aed",
+  summe: "#334155", // dunkles Schiefer für Summen und Gesamtlinien
+  unbekannt: "#94a3b8",
+  vergleich: "#64748b", // gestrichelte Vergleichslinie (Basis)
+} as const;
+
+/** Entwurf (Schraffur bzw. Legende). */
+export const ENTWURF_FARBE = { schraffur: "#ccfbf1", legende: "#99f6e4" } as const;
+
+/** Kurzes Hervorheben eines Sprungziels. */
+export const SPRUNGZIEL_FARBE = "#fef9c3";

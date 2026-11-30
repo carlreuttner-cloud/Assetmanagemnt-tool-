@@ -10,6 +10,7 @@ import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { STATUS_TON } from "./ton";
 
+import { BEDEUTUNG_FARBE } from "@/lib/farben";
 export default async function EnergieSeite() {
   const kontext = await pruefeZugriff("haeuser");
   const t = texte(kontext.mandant.sprache);
@@ -106,7 +107,7 @@ export default async function EnergieSeite() {
 
       <Karte titel={te.klassenDiagramm}>
         <Balkendiagramm
-          balken={klassen.map((k) => ({ name: k.klasse === "unbekannt" ? te.unbekannteKlasse : k.klasse, wert: dezimal(k.anzahl), farbe: k.klasse === "unbekannt" ? "#94a3b8" : undefined }))}
+          balken={klassen.map((k) => ({ name: k.klasse === "unbekannt" ? te.unbekannteKlasse : k.klasse, wert: dezimal(k.anzahl), farbe: k.klasse === "unbekannt" ? BEDEUTUNG_FARBE.unbekannt : undefined }))}
           format={(w) => f.zahl(w, 0)}
         />
       </Karte>

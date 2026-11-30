@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { fuelle, type Texte } from "@/i18n";
 import { ERGEBNIS_SCHEMA, datenpaketAlsText, pruefeErgebnis, type Datenpaket, type GeprueftesErgebnis } from "./ki-analyse";
-import { ANTWORT_SCHEMA, PLAN_SCHEMA, ergebnisseAlsText, katalogAlsText, pruefeAntwort, pruefePlan, type FrageDaten, type GepruefteAntwort, type Objekte, type PlanEintrag } from "./ki-antwort";
+import { ANTWORT_SCHEMA, PLAN_SCHEMA, ergebnisseAlsText, katalogAlsText, pruefeAntwort, pruefePlan, type FrageDaten, type Objekte } from "./ki-antwort";
 import type { Formatierer } from "./format";
 import { ANGEBOT_KI_SCHEMA } from "@/lib/bankangebot";
 import { EINGANG_KI_SCHEMA, type KiErkennung } from "./eingang";
@@ -218,14 +218,6 @@ Regeln:
 4. Werte mit unterschiedlichem Stand nicht vermischen; unvollständige Summen als unvollständig bezeichnen.
 5. Abkürzungen beim ersten Vorkommen im Text erklären (JNKM = Jahresnettokaltmiete, LTV, DSCR, ICR).
 6. Wenn die Daten die Frage nicht beantworten, sage das im TEXT und nenne, welche Daten fehlen.`;
-
-export interface FrageAntwort {
-  plan: PlanEintrag[];
-  antwort: GepruefteAntwort;
-  modell: string;
-  tokensEingabe: number;
-  tokensAusgabe: number;
-}
 
 /** Schritt 1: Die KI wählt Abfragen aus dem Katalog (geprüft gegen die sichtbaren Objekte). */
 export async function waehleKiAbfragen(frage: string, stichtag: IsoDatum, objekte: Objekte, t: Texte) {

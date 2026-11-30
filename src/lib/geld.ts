@@ -7,6 +7,7 @@
  * - Zum Browser: als Text (`zuText`), nie als JavaScript-Zahl.
  */
 import Decimal from "decimal.js";
+import { zahlFormat } from "./intl";
 
 // Genug Stellen für Zwischenergebnisse; gerundet wird erst bei der Ausgabe bzw. Speicherung.
 Decimal.set({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
@@ -78,7 +79,7 @@ export function formatBetrag(
   { waehrung = "EUR", sprache = "de-DE" }: { waehrung?: string; sprache?: string } = {},
 ): string {
   // Intl.NumberFormat akzeptiert Dezimaltext ohne Umweg über eine Gleitkommazahl.
-  return new Intl.NumberFormat(sprache, { style: "currency", currency: waehrung }).format(
+  return zahlFormat(sprache, { style: "currency", currency: waehrung }).format(
     aufCent(wert).toFixed(2) as unknown as number,
   );
 }
@@ -92,7 +93,7 @@ export function formatProzent(
   { sprache = "de-DE", stellen = 2 }: { sprache?: string; stellen?: number } = {},
 ): string {
   const anteil = dezimal(prozentpunkte).dividedBy(100).toFixed();
-  return new Intl.NumberFormat(sprache, {
+  return zahlFormat(sprache, {
     style: "percent",
     minimumFractionDigits: stellen,
     maximumFractionDigits: Math.max(stellen, 4),
@@ -100,7 +101,7 @@ export function formatProzent(
 }
 
 function trennzeichen(sprache: string) {
-  const teile = new Intl.NumberFormat(sprache).formatToParts(12345.6);
+  const teile = zahlFormat(sprache).formatToParts(12345.6);
   return {
     dezimalTrenner: teile.find((t) => t.type === "decimal")?.value ?? ",",
     gruppenTrenner: teile.find((t) => t.type === "group")?.value ?? ".",

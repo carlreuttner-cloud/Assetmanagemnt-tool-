@@ -5,7 +5,7 @@ import { darf } from "@/lib/auth/rechte";
 import { heute, isoDatum } from "@/lib/datum";
 import { dezimal, formatProzent } from "@/lib/geld";
 import { naechsteMieterhoehung, type FristEingabe } from "@/lib/fristen";
-import { kappungsgrenze, kappungText } from "@/lib/kappungsgrenze";
+import { brauchtHistorie, kappungsgrenze, kappungText } from "@/lib/kappungsgrenze";
 import { wirksamAb } from "@/lib/serienbrief";
 import { historieFuer, ladeMiethistorie } from "./miethistorie";
 import { texte, type Texte } from "@/i18n";
@@ -79,19 +79,23 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     mitMietern ? ladeIndexwerte(kontext) : [],
   ]);
   const ti = t.indexmieten;
-  const historie = await ladeMiethistorie(kontext, mvs.filter((m) => m.einheit.art === "WOHNUNG" && !m.indexmiete).map((m) => m.einheit.id));
+  /** Eingaben für die Kappungsgrenze; beendete Verträge zeigt der Kalender nicht (sammleFristen überspringt sie). */
+  const kappungBasis = new Map(
+    mvs.flatMap((m) => {
+      if (m.indexmiete || (m.ende && isoDatum(m.ende)! < stichtag)) return [];
+      const beginn = isoDatum(m.beginn);
+      const letzteMieterhoehung = isoDatum(m.letzteMieterhoehung);
+      const erh = naechsteMieterhoehung({ einheitArt: m.einheit.art, beginn, letzteMieterhoehung });
+      if (erh.art !== "moeglich") return [];
+      return [[m.id, { beginn, letzteMieterhoehung, wirksamAb: wirksamAb(erh.wirksamAb, stichtag) }] as const];
+    }),
+  );
+  // Die Mieterlisten-Historie (oft zehntausende Zeilen) nur für Verträge laden, bei denen sie gebraucht wird.
+  const historie = await ladeMiethistorie(kontext, [...new Set(mvs.filter((m) => { const b = kappungBasis.get(m.id); return !!b && brauchtHistorie(b); }).map((m) => m.einheit.id))]);
   const kappung = (m: (typeof mvs)[number]) => {
-    if (m.indexmiete) return undefined;
-    const beginn = isoDatum(m.beginn);
-    const erh = naechsteMieterhoehung({ einheitArt: m.einheit.art, beginn, letzteMieterhoehung: isoDatum(m.letzteMieterhoehung) });
-    if (erh.art !== "moeglich") return undefined;
-    const k = kappungsgrenze({
-      aktuelleMiete: dezimal(m.sollMiete.toString()),
-      beginn,
-      letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
-      wirksamAb: wirksamAb(erh.wirksamAb, stichtag),
-      historie: historieFuer(historie.get(m.einheit.id), beginn),
-    });
+    const b = kappungBasis.get(m.id);
+    if (!b) return undefined;
+    const k = kappungsgrenze({ aktuelleMiete: dezimal(m.sollMiete.toString()), ...b, historie: historieFuer(historie.get(m.einheit.id), b.beginn) });
     return kappungText(k, t.kappung, f);
   };
   return {

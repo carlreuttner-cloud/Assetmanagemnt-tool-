@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Karte, Seitenkopf } from "@/components/ui";
 import { texte } from "@/i18n";
+import { pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { gesellschaftLoeschen } from "../../aktionen";
 import { GesellschaftFormular } from "../../gesellschaft-formular";
@@ -9,6 +10,7 @@ import { GesellschaftFormular } from "../../gesellschaft-formular";
 export default async function GesellschaftBearbeitenSeite({ params }: PageProps<"/gesellschaften/[id]/bearbeiten">) {
   const { id } = await params;
   const kontext = await pruefeZugriff("gesellschaften", "schreiben");
+  await pruefeSichtbar(kontext, "gesellschaft", id);
   const t = texte(kontext.mandant.sprache);
   const [g, portfolios] = await Promise.all([
     kontext.db.gesellschaft.findUnique({ where: { id } }),

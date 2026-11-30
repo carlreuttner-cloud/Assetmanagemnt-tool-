@@ -13,7 +13,7 @@ import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
 import { ladeHausBestand, ladeZuordnungen } from "@/lib/daten/hausverwaltung";
 import { ladeStandSummen } from "@/lib/daten/mieterstand";
-import { DIAGRAMM_FARBEN } from "@/lib/farben";
+import { BEDEUTUNG_FARBE, DIAGRAMM_FARBEN } from "@/lib/farben";
 import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { entwicklung, haeuserAm, type EntwicklungsPunkt } from "@/lib/hausverwaltung";
@@ -56,7 +56,7 @@ export default async function HausverwaltungSeite({ params }: PageProps<"/hausve
   const gesamt = entwicklung(staende, { zuordnungen: alleZuordnungen, hausverwaltungId: id });
   const jeHaus = jemals.map((hausId) => ({ hausId, punkte: entwicklung(staende, { zuordnungen: alleZuordnungen, hausverwaltungId: id, hausId }) }));
   const reihen = (wert: (p: EntwicklungsPunkt) => Decimal | null): Reihe[] => [
-    ...geteilteReihen(th.gesamt, "#334155", gesamt.map((p) => ({ x: p.stichtag, y: wert(p), nurLeerstand: p.nurLeerstand })), tm.arten.NUR_LEERSTAND),
+    ...geteilteReihen(th.gesamt, BEDEUTUNG_FARBE.summe, gesamt.map((p) => ({ x: p.stichtag, y: wert(p), nurLeerstand: p.nurLeerstand })), tm.arten.NUR_LEERSTAND),
     ...jeHaus.map((h, i) => ({ name: hausName.get(h.hausId) ?? h.hausId, farbe: DIAGRAMM_FARBEN[i % DIAGRAMM_FARBEN.length], punkte: h.punkte.map((p) => ({ x: p.stichtag, y: wert(p) })) })),
   ];
   const monat = (d: string) => f.datum(d).slice(3);

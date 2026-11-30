@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Wasserfall } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
-import { Feld, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
+import { Feld, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, rechts, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -15,7 +15,6 @@ import { formatierer } from "@/lib/format";
 import { dezimal, parseBetrag, type Decimal } from "@/lib/geld";
 import { exitLoeschen, exitSpeichern } from "./aktionen";
 
-const EINGABE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
 
 export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
   const kontext = await pruefeZugriff("szenarien");
@@ -159,7 +158,7 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
       <form method="get" action="/exit" className="flex flex-wrap items-end gap-3">
         <label className="block text-sm">
           <span className="font-medium text-slate-700">{te.haus}</span>
-          <select name="h" defaultValue={hausId} className={EINGABE}>
+          <select name="h" defaultValue={hausId} className={EINGABE_KLASSE}>
             {liste.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.bezeichnung} · {h.gesellschaft.name}
@@ -230,7 +229,7 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
             <Feld name="datum" label={te.verkaufsdatum} typ="date" wert={p.verkaufsdatum} hinweis={te.verkaufsdatumHinweis} pflicht />
             <label className="block text-sm">
               <span className="font-medium text-slate-700">{te.basis}</span>
-              <select name="basis" defaultValue={p.basis} className={EINGABE}>
+              <select name="basis" defaultValue={p.basis} className={EINGABE_KLASSE}>
                 {PREIS_BASEN.map((b) => (
                   <option key={b} value={b}>
                     {te.basen[b]}

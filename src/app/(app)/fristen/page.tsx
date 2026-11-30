@@ -12,6 +12,7 @@ import { darf } from "@/lib/auth/rechte";
 import { fristSchluessel } from "@/lib/aufgaben";
 import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
 import { AufgabeKnopf } from "../aufgaben/aufgabe-knopf";
+import { datumFormat } from "@/lib/intl";
 
 /** Aufgaben-Knöpfe nur mit Schreibrecht in der Übersicht */
 type AufgabenInfo = { offen: Map<string, string> } | null;
@@ -38,7 +39,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   const nachG = filter.g ? alle.filter((x) => x.gesellschaftId === filter.g) : alle;
   const fristen = art ? nachG.filter((x) => x.art === art) : nachG;
   const { faellig, monate } = nachMonat(fristen, stichtag);
-  const monatsName = new Intl.DateTimeFormat(f.sprache, { timeZone: "UTC", month: "long", year: "numeric" });
+  const monatsName = datumFormat(f.sprache, { timeZone: "UTC", month: "long", year: "numeric" });
   const anzahl = (a: FristArt) => nachG.filter((x) => x.art === a && x.datum >= stichtag).length;
 
   return (

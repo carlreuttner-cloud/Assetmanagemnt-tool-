@@ -2,6 +2,7 @@
 
 import { notFound, redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
+import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { alsDbDatum, isoDatum } from "@/lib/datum";
 import { zuText } from "@/lib/geld";
@@ -33,10 +34,12 @@ async function pruefeZeitraum(
 export async function mietverhaeltnisSpeichern(id: string | null, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   let ziel = id;
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "mietverhaeltnis", id);
     const f = formularLeser(fd, sprache);
     const m = t.mieter;
     const einheitId = f.pflicht("einheitId", m.einheit);
+    await pruefeBezug(kontext, { einheitId });
     const beginn = f.datum("beginn", m.beginn);
     const ende = f.datumOptional("ende", m.ende);
     if (ende && ende < beginn) throw new EingabeFehler(m.endeVorBeginn);
@@ -49,6 +52,7 @@ export async function mietverhaeltnisSpeichern(id: string | null, _v: AktionsErg
     await pruefeZeitraum(db, m.ueberschneidung, einheitId, { beginn, ende }, id);
 
     let mieterId = f.text("mieterId");
+    if (mieterId) await pruefeSichtbar(kontext, "mieter", mieterId);
     const neuerName = f.text("mieterName");
     if (!mieterId && !neuerName) throw new EingabeFehler(m.mieterFehlt);
     if (!mieterId) {
@@ -76,7 +80,8 @@ export async function mietverhaeltnisSpeichern(id: string | null, _v: AktionsErg
 
 export async function mieterhoehungErfassen(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "mietverhaeltnis", id);
     const f = formularLeser(fd, sprache);
     const m = t.mieter;
     const datum = f.datum("datum", m.wirksamAb);
@@ -93,7 +98,8 @@ export async function mieterhoehungErfassen(id: string, _v: AktionsErgebnis, fd:
 
 export async function mietverhaeltnisBeenden(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "mietverhaeltnis", id);
     const f = formularLeser(fd, sprache);
     const ende = f.datum("ende", t.mieter.ende);
     const mv = await db.mietverhaeltnis.findUnique({ where: { id }, select: { beginn: true } });
@@ -108,7 +114,8 @@ export async function mietverhaeltnisBeenden(id: string, _v: AktionsErgebnis, fd
 export async function mietverhaeltnisLoeschen(id: string): Promise<AktionsErgebnis> {
   let mieterId = "";
   const ergebnis = await fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "mietverhaeltnis", id);
     const mv = await db.mietverhaeltnis.delete({ where: { id } });
     mieterId = mv.mieterId;
   });
@@ -118,7 +125,8 @@ export async function mietverhaeltnisLoeschen(id: string): Promise<AktionsErgebn
 
 export async function mieterSpeichern(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "mieter", id);
     const f = formularLeser(fd, sprache);
     await db.mieter.update({
       where: { id },
@@ -136,7 +144,8 @@ export async function mieterSpeichern(id: string, _v: AktionsErgebnis, fd: FormD
 
 export async function mieterLoeschen(id: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db, t } = await schreibKontext();
+    const { kontext, db, t } = await schreibKontext();
+    await pruefeSichtbar(kontext, "mieter", id);
     if ((await db.mietverhaeltnis.count({ where: { mieterId: id } })) > 0) throw new EingabeFehler(t.mieter.loeschenNichtMoeglich);
     await db.mieter.delete({ where: { id } });
   });

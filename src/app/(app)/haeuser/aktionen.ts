@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
@@ -27,7 +28,8 @@ async function schreibKontext() {
 export async function hausSpeichern(id: string | null, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   let ziel = id;
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", id);
     const f = formularLeser(fd, sprache);
     const h = t.haeuser;
     const kaufdatum = f.datumOptional("kaufdatum", h.kaufdatum);
@@ -41,6 +43,7 @@ export async function hausSpeichern(id: string | null, _v: AktionsErgebnis, fd: 
       kaufdatum: kaufdatum ? alsDbDatum(kaufdatum) : null,
       notiz: f.text("notiz"),
     };
+    await pruefeBezug(kontext, { gesellschaftId: daten.gesellschaftId });
     if (id) await db.haus.update({ where: { id }, data: daten });
     else ziel = (await db.haus.create({ data: daten as never })).id;
   });
@@ -50,7 +53,8 @@ export async function hausSpeichern(id: string | null, _v: AktionsErgebnis, fd: 
 
 export async function hausLoeschen(id: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db, t } = await schreibKontext();
+    const { kontext, db, t } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", id);
     const [einheiten, kredite] = await Promise.all([db.einheit.count({ where: { hausId: id } }), db.kreditHaus.count({ where: { hausId: id } })]);
     if (einheiten + kredite > 0) throw new EingabeFehler(t.haeuser.loeschenNichtMoeglich);
     const fotos = await db.foto.findMany({ where: { hausId: id }, select: { speicherPfad: true } });
@@ -75,7 +79,9 @@ export async function einheitSpeichern(
   fd: FormData,
 ): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", ort.hausId);
+    await pruefeSichtbar(kontext, "einheit", ort.id);
     const f = formularLeser(fd, sprache);
     const e = t.einheiten;
     const daten = {
@@ -95,7 +101,8 @@ export async function einheitSpeichern(
 
 export async function einheitLoeschen(id: string, hausId: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db, t } = await schreibKontext();
+    const { kontext, db, t } = await schreibKontext();
+    await pruefeSichtbar(kontext, "einheit", id);
     if ((await db.mietverhaeltnis.count({ where: { einheitId: id } })) > 0) throw new EingabeFehler(t.einheiten.loeschenNichtMoeglich);
     await db.investition.updateMany({ where: { einheitId: id }, data: { einheitId: null } });
     await db.einheit.delete({ where: { id } });
@@ -110,7 +117,8 @@ export async function einheitLoeschen(id: string, hausId: string): Promise<Aktio
 
 export async function verkehrswertHinzufuegen(hausId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", hausId);
     const f = formularLeser(fd, sprache);
     await db.verkehrswert.create({
       data: {
@@ -128,7 +136,8 @@ export async function verkehrswertHinzufuegen(hausId: string, _v: AktionsErgebni
 
 export async function verkehrswertLoeschen(id: string): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "verkehrswert", id);
     await db.verkehrswert.delete({ where: { id } });
     refresh();
   });
@@ -136,9 +145,11 @@ export async function verkehrswertLoeschen(id: string): Promise<AktionsErgebnis>
 
 export async function investitionHinzufuegen(hausId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", hausId);
     const f = formularLeser(fd, sprache);
     const h = t.haeuser;
+    await pruefeBezug(kontext, { einheitId: f.text("einheitId") });
     await db.investition.create({
       data: {
         hausId,
@@ -156,7 +167,8 @@ export async function investitionHinzufuegen(hausId: string, _v: AktionsErgebnis
 
 export async function investitionLoeschen(id: string): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "investition", id);
     await db.investition.delete({ where: { id } });
     refresh();
   });
@@ -165,6 +177,7 @@ export async function investitionLoeschen(id: string): Promise<AktionsErgebnis> 
 export async function fotoHochladen(hausId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
     const { db, t, kontext } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", hausId);
     const h = t.haeuser;
     const datei = fd.get("datei");
     if (!(datei instanceof File) || datei.size === 0) throw new EingabeFehler(h.fotoFehlt);
@@ -194,7 +207,8 @@ export async function fotoHochladen(hausId: string, _v: AktionsErgebnis, fd: For
 
 export async function fotoLoeschen(id: string): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "foto", id);
     const foto = await db.foto.delete({ where: { id } });
     await entferne(foto.speicherPfad);
     refresh();

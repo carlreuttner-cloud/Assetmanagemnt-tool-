@@ -6,7 +6,7 @@ import type { Decimal } from "@/lib/geld";
 import { alsDbDatum, type IsoDatum } from "@/lib/datum";
 
 /** Allgemeine Diagrammfarben, zentral in src/lib/farben.ts. */
-import { DIAGRAMM_FARBEN } from "@/lib/farben";
+import { ACHSE_FARBE, BEDEUTUNG_FARBE, DIAGRAMM_FARBEN, ENTWURF_FARBE } from "@/lib/farben";
 export const FARBEN = DIAGRAMM_FARBEN;
 
 /** Punkte mit y = null sind unbekannt: die Linie wird dort unterbrochen statt auf 0 gezogen. */
@@ -67,17 +67,17 @@ export function Liniendiagramm({
       <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
         {linien.map((w, i) => (
           <g key={i}>
-            <line x1={RAND.l} x2={B - RAND.r} y1={px(w, yMin, yMax)} y2={px(w, yMin, yMax)} stroke="#e2e8f0" />
-            <text x={RAND.l - 6} y={px(w, yMin, yMax) + 4} textAnchor="end" fontSize="11" fill="#64748b">
+            <line x1={RAND.l} x2={B - RAND.r} y1={px(w, yMin, yMax)} y2={px(w, yMin, yMax)} stroke={ACHSE_FARBE.raster} />
+            <text x={RAND.l - 6} y={px(w, yMin, yMax) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
               {formatY(w)}
             </text>
           </g>
         ))}
         {nullLinie && yMin.lessThan(0) && yMax.greaterThan(0) && (
-          <line x1={RAND.l} x2={B - RAND.r} y1={px(yMin.times(0), yMin, yMax)} y2={px(yMin.times(0), yMin, yMax)} stroke="#94a3b8" />
+          <line x1={RAND.l} x2={B - RAND.r} y1={px(yMin.times(0), yMin, yMax)} y2={px(yMin.times(0), yMin, yMax)} stroke={ACHSE_FARBE.null} />
         )}
         {xTicks.map((d) => (
-          <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748b">
+          <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="11" fill={ACHSE_FARBE.text}>
             {formatX(d)}
           </text>
         ))}
@@ -201,19 +201,19 @@ export function Jahressaeulen({
       <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
         <defs>
           <pattern id="schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" fill="#ccfbf1" />
+            <rect width="6" height="6" fill={ENTWURF_FARBE.schraffur} />
             <line x1="0" y1="0" x2="0" y2="6" stroke={farbe} strokeWidth="2" />
           </pattern>
         </defs>
         {linien.map((w, i) => (
           <g key={i}>
-            <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke="#e2e8f0" />
-            <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill="#64748b">
+            <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
+            <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
               {formatKurz(w)}
             </text>
           </g>
         ))}
-        {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke="#94a3b8" />}
+        {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke={ACHSE_FARBE.null} />}
         {jahre.map((j, i) => {
           const x0 = RAND.l + i * breite + breite * 0.2;
           const b = breite * 0.6;
@@ -225,18 +225,18 @@ export function Jahressaeulen({
                   y={Math.min(y(j.wert), y(null0))}
                   width={b}
                   height={Math.abs(y(null0) - y(j.wert))}
-                  fill={j.entwurf ? "url(#schraffur)" : j.wert.isNegative() ? "#be123c" : farbe}
-                  stroke={j.wert.isNegative() ? "#be123c" : farbe}
+                  fill={j.entwurf ? "url(#schraffur)" : j.wert.isNegative() ? BEDEUTUNG_FARBE.negativ : farbe}
+                  stroke={j.wert.isNegative() ? BEDEUTUNG_FARBE.negativ : farbe}
                 >
                   <title>{`${j.jahr}: ${format(j.wert)}${j.titel ? ` · ${j.titel}` : ""}`}</title>
                 </rect>
               ) : (
-                <text x={x0 + b / 2} y={y(null0) - 4} textAnchor="middle" fontSize="12" fill="#94a3b8">
+                <text x={x0 + b / 2} y={y(null0) - 4} textAnchor="middle" fontSize="12" fill={ACHSE_FARBE.null}>
                   –
                 </text>
               )}
               {j.plan && <line x1={x0 - 4} x2={x0 + b + 4} y1={y(j.plan)} y2={y(j.plan)} stroke={FARBEN[2]} strokeWidth="2" strokeDasharray="4 3" />}
-              <text x={x0 + b / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748b">
+              <text x={x0 + b / 2} y={H - 8} textAnchor="middle" fontSize="11" fill={ACHSE_FARBE.text}>
                 {j.jahr}
               </text>
             </g>
@@ -246,7 +246,7 @@ export function Jahressaeulen({
       <Legende
         eintraege={[
           { name: legende.beleg, farbe },
-          ...(mitEntwurf ? [{ name: legende.entwurf, farbe: "#99f6e4" }] : []),
+          ...(mitEntwurf ? [{ name: legende.entwurf, farbe: ENTWURF_FARBE.legende }] : []),
           ...(mitPlan ? [{ name: legende.plan, farbe: FARBEN[2] }] : []),
         ]}
       />
@@ -298,25 +298,25 @@ export function Wasserfall({ schritte, format, formatKurz, unbekannt }: { schrit
   const y = (w: Decimal) => RAND.o + hoehe - (spanne.isZero() ? 0 : w.minus(min).dividedBy(spanne).toNumber()) * hoehe;
   const breite = (B - RAND.l - RAND.r) / balken.length;
   const linien = [0, 1, 2, 3, 4].map((i) => min.plus(spanne.times(i).dividedBy(4)));
-  const farbe = (art: WasserfallSchritt["art"]) => (art === "abzug" ? "#be123c" : art === "summe" ? "#334155" : art === "verteilung" ? FARBEN[1] : FARBEN[0]);
+  const farbe = (art: WasserfallSchritt["art"]) => (art === "abzug" ? BEDEUTUNG_FARBE.negativ : art === "summe" ? BEDEUTUNG_FARBE.summe : art === "verteilung" ? FARBEN[1] : FARBEN[0]);
   return (
     <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
       {linien.map((w, i) => (
         <g key={i}>
-          <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke="#e2e8f0" />
-          <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill="#64748b">
+          <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
+          <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
             {formatKurz(w)}
           </text>
         </g>
       ))}
-      {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke="#94a3b8" />}
+      {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke={ACHSE_FARBE.null} />}
       {balken.map((b, i) => {
         const x0 = RAND.l + i * breite + breite * 0.15;
         const bb = breite * 0.7;
         return (
           <g key={b.s.name}>
             {b.von === null ? (
-              <text x={x0 + bb / 2} y={y(null0) - 6} textAnchor="middle" fontSize="14" fill="#b45309">
+              <text x={x0 + bb / 2} y={y(null0) - 6} textAnchor="middle" fontSize="14" fill={BEDEUTUNG_FARBE.warnung}>
                 ?<title>{`${b.s.titel}: ${unbekannt}`}</title>
               </text>
             ) : (
@@ -324,7 +324,7 @@ export function Wasserfall({ schritte, format, formatKurz, unbekannt }: { schrit
                 <title>{`${b.s.titel}: ${format(b.s.wert!)}`}</title>
               </rect>
             )}
-            <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill="#64748b">
+            <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
               {b.s.name}
             </text>
           </g>

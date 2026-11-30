@@ -5,6 +5,8 @@
 - Sprache: Code-Bezeichner für Fachbegriffe auf Deutsch ohne Umlaute (`Mietverhaeltnis`, `flaeche`), Oberflächentexte nur über `src/i18n`.
 - Fachliche Daten nur über `kontext.db` (siehe `src/lib/db/mandant.ts`), nie über `basisDb`.
 - Jede Seite und Server-Aktion beginnt mit `pruefeZugriff(bereich, aktion)`; für HAUSVERWALTUNG und INVESTOR zusätzlich `sichtbarkeit()` filtern.
+- Schreibaktionen und Bearbeiten-Seiten prüfen den Datensatz zusätzlich mit `pruefeSichtbar()` bzw. neue Bezüge mit `pruefeBezug()` (`src/lib/auth/datensatz.ts`), damit Datenfreigaben und -sperren auch beim Ändern gelten.
+- Zahl-/Datumsformate über `src/lib/intl.ts`, Farben nur aus `src/lib/farben.ts`.
 - Beträge nur als Decimal (`src/lib/geld.ts`), nie `number`/`parseFloat`. An den Browser als Text.
 - Mieten: gespeichert wird nur die Monats-Nettokaltmiete; überall zusätzlich die Jahresnettokaltmiete mit `jahresNettokaltmiete()` (`src/lib/miete.ts`) anzeigen, nie speichern.
 - Keine Geheimnisse committen (.env, Schlüssel); nur `.env.example` mit Platzhaltern.

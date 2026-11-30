@@ -1,17 +1,16 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { DOKUMENT_TYPEN, MAX_DOKUMENT_MB, dokumentTypAusInhalt, entferne, pfadAufDisk, speichere } from "@/lib/dateispeicher";
+import { entferne, pfadAufDisk } from "@/lib/dateispeicher";
 import { loeschenGesperrt } from "@/lib/archiv";
 import { alsDbDatum, heute, isoDatum } from "@/lib/datum";
 import { dokumentFilter, ladeZuordnungsKandidaten } from "@/lib/daten/dateien";
 import { erkenneText } from "@/lib/dokument-text";
-import { ABSENDER_ARTEN, DOKUMENT_KATEGORIEN, einheitlicherName, erkenneAbsender, type AbsenderArt, erkenneDatum, erkenneJahr, erkenneKategorie, erkenneObjekt, jahrbezogen, ueblicheZuordnung } from "@/lib/dokument-vorschlag";
+import { ABSENDER_ARTEN, DOKUMENT_KATEGORIEN, type AbsenderArt } from "@/lib/dokument-vorschlag";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 
 async function schreibKontext() {
@@ -33,71 +32,6 @@ async function speichereText(kontext: Kontext, dokumentId: string, speicherPfad:
     data: { textQuelle: ergebnis.quelle, textHinweis: ergebnis.hinweis, seitenAnzahl: ergebnis.seitenAnzahl },
   });
   return ergebnis;
-}
-
-/**
- * Speichert die Datei, erkennt den Text und legt einen Vorschlag für Name, Kategorie, Jahr und
- * Zuordnung an (unbestätigt). Danach bestätigt der Benutzer auf der Dokumentseite.
- */
-export async function dokumentHochladen(_v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
-  let ziel: string | null = null;
-  const ergebnis = await fuehreAus(async () => {
-    const { kontext, db, t } = await schreibKontext();
-    const td = t.dateien;
-    const datei = fd.get("datei");
-    if (!(datei instanceof File) || datei.size === 0) throw new EingabeFehler(td.keineDatei);
-    if (datei.size > MAX_DOKUMENT_MB * 1024 * 1024) throw new EingabeFehler(fuelle(td.zuGross, { mb: MAX_DOKUMENT_MB }));
-    const daten = new Uint8Array(await datei.arrayBuffer());
-    const mimeType = dokumentTypAusInhalt(daten);
-    if (!mimeType) throw new EingabeFehler(td.falscherTyp);
-    const pruefsumme = createHash("sha256").update(daten).digest("hex");
-    const doppelt = await db.dokument.findFirst({ where: { pruefsumme }, select: { titel: true } });
-    if (doppelt) throw new EingabeFehler(fuelle(td.doppelt, { titel: doppelt.titel }));
-
-    const speicherPfad = await speichere(kontext.mandant.id, "dokumente", DOKUMENT_TYPEN[mimeType], daten);
-    const dateiname = (datei.name || "Dokument").slice(0, 255);
-    const dokument = await db.dokument.create({
-      data: {
-        titel: dateiname,
-        speicherPfad,
-        dateiname,
-        mimeType,
-        groesseBytes: daten.length,
-        pruefsumme,
-        hochgeladenVonId: kontext.benutzer.id,
-      } as never,
-    });
-    try {
-      const text = await speichereText(kontext, dokument.id, speicherPfad, mimeType);
-      const volltext = text.seiten.join("\n");
-      const kategorie = erkenneKategorie(volltext, dateiname)?.kategorie ?? null;
-      const jahr = jahrbezogen(kategorie) ? erkenneJahr(volltext, dateiname) : null;
-      const datum = jahr ? null : erkenneDatum(volltext);
-      const objekt = erkenneObjekt(volltext, await ladeZuordnungsKandidaten(kontext), ueblicheZuordnung(kategorie))?.objekt ?? null;
-      const banken = await db.kredit.findMany({ where: { bank: { not: null } }, distinct: ["bank"], select: { bank: true } });
-      const absender = erkenneAbsender(volltext, kategorie, banken.map((b) => b.bank!));
-      await db.dokument.update({
-        where: { id: dokument.id },
-        data: {
-          kategorie,
-          jahr,
-          dokumentDatum: datum ? alsDbDatum(datum) : null,
-          titel: einheitlicherName({ kategorie, jahr, datum, objekt: objekt?.name ?? null }, td.ohneKategorie),
-          gesellschaftId: objekt?.art === "gesellschaft" ? objekt.id : null,
-          hausId: objekt?.art === "haus" ? objekt.id : null,
-          kreditId: objekt?.art === "kredit" ? objekt.id : null,
-          absenderArt: absender?.art ?? null,
-          absenderName: absender?.name ?? null,
-        },
-      });
-    } catch (fehler) {
-      // Datei bleibt gespeichert; der Benutzer kann den Text später neu erkennen lassen.
-      console.error("Texterkennung fehlgeschlagen", fehler);
-    }
-    ziel = dokument.id;
-  });
-  if (ergebnis.fehler || !ziel) return ergebnis;
-  redirect(`/import/dokumente/${ziel}`);
 }
 
 /** Bestätigt (bzw. ändert) Name, Kategorie, Jahr, Datum und Zuordnung. */

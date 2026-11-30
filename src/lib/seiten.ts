@@ -37,10 +37,6 @@ export function leseSortierung(text: string | undefined): SortZustand {
   return m ? { spalte: Number(m[1]), richtung: m[2] as Richtung } : null;
 }
 
-export function sortierungText(z: SortZustand): string | undefined {
-  return z ? `${z.spalte}-${z.richtung}` : undefined;
-}
-
 /** Sortiert (falls gewünscht) und schneidet die Seite aus der ganzen Liste. */
 export function seitenweise<T>(liste: T[], sp: Suche, spalten: Spalten<T> = [], proSeite = PRO_SEITE): Seite<T> {
   let sortierung = leseSortierung(ein(sp.sortierung));

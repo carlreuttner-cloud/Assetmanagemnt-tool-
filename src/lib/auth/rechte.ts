@@ -218,15 +218,6 @@ export function startseite(rolle: Rolle): string {
   return rolle === "HAUSVERWALTUNG" ? "/import" : rolle === "INVESTOR" ? "/portal" : "/";
 }
 
-/**
- * Ob die Rolle nur einen Ausschnitt des Mandanten sieht.
- * - HAUSVERWALTUNG: nur zugewiesene Häuser
- * - INVESTOR: nur zugewiesene Gesellschaften, und dort nur das Investorenportal
- */
-export function istEingeschraenkt(rolle: Rolle): boolean {
-  return rolle === "HAUSVERWALTUNG" || rolle === "INVESTOR";
-}
-
 /** Einlesen der gespeicherten Gruppen-Json (robust gegen alte oder fehlerhafte Werte). */
 export function gruppenRechteAus(g: {
   bereiche: unknown;

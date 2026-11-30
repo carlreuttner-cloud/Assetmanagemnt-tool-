@@ -24,17 +24,49 @@ export function zahlungsstrom(bewegungen: Bewegung[], bis: IsoDatum): { zahlunge
   return { zahlungen, ohneDatum: bewegungen.filter((b) => b.datum === null).length };
 }
 
+/**
+ * Abzinsungsfaktoren (1 + r)^(Tage/365), zwischengespeichert: Die Bisektion beginnt für jeden
+ * Zahlungsstrom mit denselben Zinssätzen, und viele Zahlungen liegen gleich weit vom ersten
+ * Zahlungstag entfernt. Das Ergebnis ist genau dasselbe wie bei der Rechnung je Zahlung.
+ */
+const FAKTOREN = new Map<string, Decimal>();
+const MAX_FAKTOREN = 100_000;
+function abzinsung(basis: Decimal, schluesselBasis: string, t: number): Decimal {
+  const schluessel = `${schluesselBasis}|${t}`;
+  let f = FAKTOREN.get(schluessel);
+  if (!f) {
+    if (FAKTOREN.size >= MAX_FAKTOREN) FAKTOREN.clear();
+    FAKTOREN.set(schluessel, (f = basis.pow(dezimal(t).dividedBy(365))));
+  }
+  return f;
+}
+
 /** Kapitalwert der Zahlungen zum ersten Zahlungstag bei Zins r (als Dezimalbruch). */
 function kapitalwert(z: Zahlung[], r: Decimal): Decimal {
   const start = z[0].datum;
   const basis = r.plus(1);
-  return z.reduce((s, x) => s.plus(x.betrag.dividedBy(basis.pow(dezimal(tage(start, x.datum)).dividedBy(365)))), dezimal(0));
+  const schluessel = basis.toFixed();
+  return z.reduce((s, x) => s.plus(x.betrag.dividedBy(abzinsung(basis, schluessel, tage(start, x.datum)))), dezimal(0));
 }
 
 export type IrrGrund = "keineZahlungen" | "keineEinlage" | "keinRueckfluss" | "keineLoesung";
 
+/** Ergebnisse je Zahlungsstrom (z. B. Investor mit nur einer Beteiligung = derselbe Strom wie der Gesellschafter). */
+const ERGEBNISSE = new Map<string, { irr: Decimal | null; grund: IrrGrund | null }>();
+const MAX_ERGEBNISSE = 10_000;
+
 /** Interner Zinsfuß p. a. in Prozent (Bisektion zwischen −99,99 % und 1.000 %); null mit Grund, wenn nicht bestimmbar. */
 export function xirr(zahlungen: Zahlung[]): { irr: Decimal | null; grund: IrrGrund | null } {
+  const schluessel = zahlungen.map((z) => `${z.datum}:${z.betrag.toFixed()}`).join(";");
+  const bekannt = ERGEBNISSE.get(schluessel);
+  if (bekannt) return bekannt;
+  const ergebnis = rechneXirr(zahlungen);
+  if (ERGEBNISSE.size >= MAX_ERGEBNISSE) ERGEBNISSE.clear();
+  ERGEBNISSE.set(schluessel, ergebnis);
+  return ergebnis;
+}
+
+function rechneXirr(zahlungen: Zahlung[]): { irr: Decimal | null; grund: IrrGrund | null } {
   if (zahlungen.length === 0) return { irr: null, grund: "keineZahlungen" };
   if (!zahlungen.some((z) => z.betrag.isNegative())) return { irr: null, grund: "keineEinlage" };
   if (!zahlungen.some((z) => z.betrag.greaterThan(0))) return { irr: null, grund: "keinRueckfluss" };
