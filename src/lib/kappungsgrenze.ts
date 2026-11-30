@@ -52,9 +52,18 @@ export type KappungErgebnis =
     }
   | { art: "unbekannt"; zeitraumAb: IsoDatum; grund: "ausgangsmiete" };
 
+/**
+ * true, wenn im Zeitraum schon erhöht wurde und die Ausgangsmiete deshalb aus den Mieterlisten kommt
+ * (nur dann wird `historie` gebraucht).
+ */
+export function brauchtHistorie(e: Pick<KappungEingabe, "beginn" | "letzteMieterhoehung" | "wirksamAb">): boolean {
+  const zeitraumAb = plusMonate(e.wirksamAb, -KAPPUNG_ZEITRAUM_MONATE);
+  return e.letzteMieterhoehung !== null && e.letzteMieterhoehung > e.beginn && e.letzteMieterhoehung > zeitraumAb;
+}
+
 export function kappungsgrenze(e: KappungEingabe): KappungErgebnis {
   const zeitraumAb = plusMonate(e.wirksamAb, -KAPPUNG_ZEITRAUM_MONATE);
-  const erhoeht = e.letzteMieterhoehung !== null && e.letzteMieterhoehung > e.beginn && e.letzteMieterhoehung > zeitraumAb;
+  const erhoeht = brauchtHistorie(e);
   let ausgangsmiete: Decimal | null = null;
   let herkunft: "unveraendert" | "mieterliste" = "unveraendert";
   let quelle: string | null = null;
