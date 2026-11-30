@@ -92,7 +92,7 @@ Passwort für alle: der Wert von `SEED_PASSWORT` aus deiner `.env`.
 
 ### Demo-Mandant „CR Demo Immobilien GmbH“
 
-Großer, frei erfundener Datensatz (Generator `prisma/testdaten/cr-demo.ts`, Historie und Dokumente in `cr-demo-historie.ts`, reproduzierbar). Neu anlegen ohne die anderen Mandanten anzufassen: `npm run db:seed:cr` (Docker: `docker compose run --rm migrate npm run db:seed:cr`); `npm run db:seed` legt ihn ebenfalls mit an.
+Großer, frei erfundener Datensatz (Generator `prisma/testdaten/cr-demo.ts`, Historie und Dokumente in `cr-demo-historie.ts`, reproduzierbar). Neu anlegen ohne die anderen Mandanten anzufassen: `npm run db:seed:cr` (Docker: `docker compose run --rm migrate npm run db:seed:cr`); `npm run db:seed` legt ihn ebenfalls mit an. In der App setzt ein Admin denselben Stand mit Verwaltung → Benutzer und Rechte → „Demo zurücksetzen“ wieder her: nur für Mandanten mit dem Kennzeichen `Mandant.istDemo` (der Server lehnt alle anderen ab), nur nach Eintippen des Mandantennamens, nur dieser eine Mandant (`src/lib/demo/zuruecksetzen.ts`); Mitgliedschaften behalten ihre IDs, daher bleiben alle angemeldet, und der Vorgang steht im Änderungsprotokoll.
 
 - 2 Portfolios, 45 Gesellschaften, 69 Häuser, 1.200 Einheiten, 76 Kredite mit monatlichen Buchungen seit Auszahlung, 51 Investoren
 - Haltedauer meist 5 bis 8 Jahre, 4 Häuser in den letzten 2 Jahren gekauft (kürzere Historie, gilt nicht als Lücke)

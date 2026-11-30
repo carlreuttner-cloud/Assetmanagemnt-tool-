@@ -53,7 +53,7 @@ export async function ladeRechteverwaltung(kontext: Kontext) {
     db.gesellschaft.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, portfolioId: true } }),
     db.haus.findMany({ orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, gesellschaftId: true } }),
     db.aenderungsprotokoll.findMany({
-      where: { tabelle: { in: ["Benutzergruppe", "Gruppenmitglied", "Einzelrecht", "Datenfreigabe"] } },
+      where: { tabelle: { in: ["Benutzergruppe", "Gruppenmitglied", "Einzelrecht", "Datenfreigabe", "Mandant"] } },
       orderBy: { zeitpunkt: "desc" },
       take: 30,
       select: { id: true, zeitpunkt: true, tabelle: true, aktion: true, datensatzId: true, alteWerte: true, neueWerte: true, benutzer: { select: { name: true } } },

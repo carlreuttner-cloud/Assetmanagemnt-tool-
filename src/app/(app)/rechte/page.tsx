@@ -6,7 +6,10 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { BEREICHE, VORLAGEN, type Bereich } from "@/lib/auth/rechte";
 import { ladeRechteverwaltung, type GruppenZeile } from "@/lib/daten/rechte";
 import { formatierer } from "@/lib/format";
+import { DEMO_DATENSAETZE } from "@/lib/demo/pruefung";
+import { ladeDemoMandant } from "@/lib/demo/zuruecksetzen";
 import { ansichtStarten, gruppeAnlegen } from "./aktionen";
+import { demoZuruecksetzen } from "./demo-aktion";
 import { BenutzerZelle, DetailsZelle, GruppenZelle } from "./zellen";
 
 /** Spalten der Rechte-Tabelle (die Rechteverwaltung selbst bleibt Admins vorbehalten). */
@@ -26,6 +29,10 @@ export default async function RechtePage() {
   const tr = t.rechte;
   const f = formatierer(kontext.mandant);
   const v = await ladeRechteverwaltung(kontext);
+  const mandant = await ladeDemoMandant(kontext.mandant.id);
+  const td = t.demoReset;
+  // Nur für Demo-Mandanten mit hinterlegtem Datensatz und nur für Admins (nicht in „Ansicht als …“)
+  const demoReset = mandant.istDemo && (DEMO_DATENSAETZE as readonly string[]).includes(mandant.slug) && kontext.rolle === "ADMIN" && !kontext.ansichtAls;
   const gruppeName = new Map(v.gruppen.map((g) => [g.id, g.name]));
   const kopf = (
     <tr>
@@ -179,6 +186,18 @@ export default async function RechtePage() {
         </div>
       </Karte>
 
+      {demoReset && (
+        <Karte titel={td.titel}>
+          <div className="max-w-2xl space-y-3 text-sm text-slate-700">
+            <p>{fuelle(td.erklaerung, { mandant: mandant.name })}</p>
+            <p>{td.bleibt}</p>
+            <Formular aktion={demoZuruecksetzen} absenden={td.knopf} art="gefahr" laeuftText={td.laeuft} zuruecksetzen>
+              <Feld name="mandantName" label={fuelle(td.eingabe, { mandant: mandant.name })} pflicht />
+            </Formular>
+          </div>
+        </Karte>
+      )}
+
       <Karte titel={tr.protokoll}>
         {v.protokoll.length === 0 ? (
           <Leer>{tr.protokollLeer}</Leer>
@@ -201,7 +220,7 @@ export default async function RechtePage() {
                     <td>{p.benutzer?.name ?? "–"}</td>
                     <td>
                       {tr.protokollTabellen[p.tabelle as keyof typeof tr.protokollTabellen] ?? p.tabelle}
-                      {name} {tr.aktionen[p.aktion]}
+                      {name} {p.tabelle === "Mandant" ? td.protokoll : tr.aktionen[p.aktion]}
                     </td>
                   </tr>
                 );

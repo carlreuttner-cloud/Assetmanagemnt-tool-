@@ -163,6 +163,7 @@ Die App verschickt nie automatisch etwas an Investoren. Berichte werden erst nac
 | --- | --- | --- | --- | --- |
 | Benutzer und Rechte | Legt Gruppen fest, schaltet Bereiche und Reiter frei und gibt Daten frei. | Jeder sieht nur, was er sehen soll. | Verwaltung → Benutzer und Rechte | teilweise: Benutzer anlegen und Passwort ändern fehlt noch in der Oberfläche |
 | Ansicht als … | Zeigt die App so, wie ein anderer Benutzer sie sieht. | Rechte lassen sich sicher prüfen. | Verwaltung → Benutzer und Rechte → „Ansicht als“ | fertig |
+| Demo zurücksetzen | Baut den Demo-Mandanten mit einem Knopf neu auf (Daten, Dokumente, Notizen, Aufgaben, Szenarien); der Mandantenname muss zur Sicherheit eingetippt werden. | Nach jeder Vorführung ist die Demo wieder im Ausgangszustand, andere Mandanten und Benutzerkonten bleiben unberührt. | Verwaltung → Benutzer und Rechte → „Demo zurücksetzen“ | fertig: nur für Admins und nur im Mandanten „CR Demo Immobilien GmbH“ (als Demo gekennzeichnet), dauert etwa eine Minute |
 | Anmeldeprotokoll | Zeigt Anmeldungen und gesperrte Zugänge. | Fehlversuche fallen auf. | Verwaltung → Benutzer und Rechte → Anmeldeprotokoll | fertig |
 | Änderungsprotokoll | Zeigt, wer wann was geändert hat. | Jede Änderung ist nachvollziehbar. | Verwaltung → Änderungsprotokoll | fertig |
 | Bearbeiten-Modus | Macht Ausgangswerte in der Ansicht änderbar, mit Quelle und Verlauf. | Korrekturen gehen schnell und bleiben nachvollziehbar. | Schalter „Bearbeiten“ oben rechts | fertig |
@@ -296,7 +297,6 @@ Aus `ROADMAP.md` und dem laufenden Auftrag:
 | Rechte je Bereich und Ausschnitt | Je Gruppe und Bereich festlegen, was sichtbar ist und für welchen Ausschnitt (Portfolio, Gesellschaft, Haus, Häuser einer Hausverwaltung). | geplant, in Arbeit |
 | Notizen und Kommentare | Notizen an jeder Zahl, jedem Kredit, Haus, Mieter und Dokument, mit Fälligkeit und Aufgabe. | geplant, in Arbeit |
 | Stichtags-Ansicht | Alle Ansichten zu einem früheren Stichtag zeigen und zwei Stichtage vergleichen. | geplant, in Arbeit |
-| Demo zurücksetzen | Den Demo-Mandanten mit einem Knopf in den Ausgangszustand bringen. | geplant, in Arbeit |
 | Benutzer- und Passwortverwaltung | Benutzer anlegen, einladen, Passwort ändern und zurücksetzen in der Oberfläche. | geplant |
 | Bankabruf (FinTS) | Salden und Umsätze direkt von der Bank holen. | geplant, Registrierung und Rechtsprüfung offen |
 | Betrieb auf einem Server in Deutschland | HTTPS, tägliche verschlüsselte Backups, gehärteter Server. | geplant, vorbereitet |
