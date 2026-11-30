@@ -13,7 +13,7 @@ import { GutachtenFormular } from "../gutachten-formular";
 
 export default async function GutachtenBearbeitenSeite({ params }: PageProps<"/haeuser/[id]/gutachten/[gutachtenId]">) {
   const { id, gutachtenId } = await params;
-  const kontext = await pruefeZugriff("haeuser", "schreiben");
+  const kontext = await pruefeZugriff("bewertung", "schreiben");
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const sicht = await sichtbarkeit(kontext);

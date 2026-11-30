@@ -12,7 +12,7 @@ import { formatierer, type Formatierer } from "@/lib/format";
 import type { Decimal } from "@/lib/geld";
 
 export default async function BewertungSeite() {
-  const kontext = await pruefeZugriff("haeuser");
+  const kontext = await pruefeZugriff("bewertung");
   const t = texte(kontext.mandant.sprache);
   const tb = t.bewertung;
   const f = formatierer(kontext.mandant);

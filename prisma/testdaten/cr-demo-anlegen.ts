@@ -20,6 +20,11 @@ import { euribor, monatsanfang, monatsNummer } from "./hilfen";
 export const CR_SLUG = "cr-demo";
 export const CR_ADMIN_EMAIL = "admin@cr-demo.local";
 export const CR_NAME = "CR Demo Immobilien GmbH";
+/** Demo-Nutzer zum Zeigen der Rechteverwaltung: Rechte nur über ihre Gruppe (Grundrolle „Extern“). */
+export const CR_DEMO_NUTZER = [
+  { email: "gutachter@cr-demo.local", name: "Gabi Gutachterin" },
+  { email: "sued@cr-demo.local", name: "Rita Obermaier (Süd Hausverwaltung)" },
+] as const;
 
 const tag = (d: string) => new Date(`${d}T00:00:00Z`);
 const geld = (w: { toFixed(stellen: number): string }) => w.toFixed(2);
@@ -37,6 +42,11 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
   const mandantId = mandant.id;
   const admin = await db.benutzer.create({ data: { email: CR_ADMIN_EMAIL, name: "CR Admin", passwortHash } });
   await db.mitgliedschaft.createMany({ data: [admin.id, ...weitereAdmins].map((benutzerId) => ({ mandantId, benutzerId, rolle: "ADMIN" as const })) });
+  // Zwei Demo-Nutzer mit eingeschränktem Ausschnitt (Gruppen dazu legt cr-demo-berichte.ts an)
+  for (const n of CR_DEMO_NUTZER) {
+    const b = await db.benutzer.create({ data: { email: n.email, name: n.name, passwortHash } });
+    await db.mitgliedschaft.create({ data: { mandantId, benutzerId: b.id, rolle: "EXTERN" } });
+  }
   await fuelleCrDemo(db, mandantId, { id: admin.id, name: "CR Admin", email: CR_ADMIN_EMAIL });
 }
 

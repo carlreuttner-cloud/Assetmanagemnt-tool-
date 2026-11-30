@@ -19,7 +19,7 @@ const opt = (w: { toFixed(): string } | null) => (w === null ? null : dezimal(w)
 
 export default async function GutachtenSeite({ params }: PageProps<"/haeuser/[id]/gutachten">) {
   const { id } = await params;
-  const kontext = await pruefeZugriff("haeuser");
+  const kontext = await pruefeZugriff("bewertung");
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tg = t.gutachten;

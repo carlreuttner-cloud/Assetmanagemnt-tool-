@@ -89,6 +89,8 @@ Passwort für alle: der Wert von `SEED_PASSWORT` aus deiner `.env`.
 | partner@demo.local | Investor (Gruppe „Investoren Lindenhof (eingeschränkt)“ + Sonderfreigabe) | nur Kennzahlen und Kredite der „Lindenhof Wohnen GmbH & Co. KG“, keine Einheiten und Mieter; zusätzlich Jahresabschlüsse und die „Rheinblick Immobilien GmbH“ |
 | bank@demo.local | Extern (Gruppe „Bank Testbank Nord“) | nur „Elbufer Grundbesitz GmbH & Co. KG“: Kennzahlen, Kredite, bankrelevante Dokumente |
 | admin@cr-demo.local | Admin | nur Mandant „CR Demo Immobilien GmbH“: großer Demo-Datensatz, siehe unten |
+| gutachter@cr-demo.local | Extern (Gruppe „Gutachter Nord“) | CR Demo: sieht alle Häuser, Bewertungen nur für die Häuser der Hausverwaltung Nordhaus |
+| sued@cr-demo.local | Extern (Gruppe „Süd Hausverwaltung“) | CR Demo: nur die Häuser, die die Süd Hausverwaltung betreut |
 
 ### Demo-Mandant „CR Demo Immobilien GmbH“
 
@@ -208,6 +210,13 @@ Gelten für alle bestehenden und künftigen Ansichten (auch in `CLAUDE.md`).
 **Mandanten.** Fachliche Daten immer über `kontext.db` lesen und schreiben (aus `getKontext()` oder `pruefeZugriff()`). Dieser Zugriff setzt die `mandantId` automatisch, lehnt fremde Mandanten ab, prüft dass verknüpfte Datensätze (z. B. `hausId`) zum selben Mandanten gehören, und schreibt jede Änderung ins Änderungsprotokoll. `basisDb` ohne Filter ist nur für Anmeldung und Verwaltung gedacht. Verschachteltes Anlegen (`create` mit `einheiten: { create: … }`) wird nicht unterstützt; Datensätze einzeln anlegen.
 
 **Rollen.** Jede Seite und jede Server-Aktion beginnt mit `pruefeZugriff("<bereich>", "lesen" | "schreiben")`. Für Hausverwaltung und Investoren zusätzlich `sichtbarkeit(kontext)` als Filter verwenden, damit sie nur ihre zugewiesenen Häuser bzw. Gesellschaften sehen. Schreibaktionen und Bearbeiten-Seiten prüfen außerdem den einzelnen Datensatz mit `pruefeSichtbar(kontext, "<modell>", id)` bzw. bei neuen Datensätzen die Bezüge aus dem Formular mit `pruefeBezug(kontext, { hausId, gesellschaftId, … })` (`src/lib/auth/datensatz.ts`): Das Bereichsrecht allein reicht nicht, Datenfreigaben und -sperren gelten auch beim Ändern.
+
+**Ausschnitt je Bereich.** Die Grundeinstellung (Daten-Umfang einer Gruppe oder eines Benutzers) kennt vier Ebenen: Portfolio, Gesellschaft, Haus und „alle Häuser einer Hausverwaltung“ (`Datenfreigabe.hausverwaltungId`, aufgelöst über die Zuordnung am heutigen Tag, folgt also einem Wechsel ab dem Wechseldatum). Zusätzlich lässt sich jeder Bereich enger fassen (`Datenfreigabe.bereich`, Auswahl unter Verwaltung → Benutzer und Rechte → Klick auf „alles“/„Ausschnitt“ unter dem Schalter). Regeln (`src/lib/auth/umfang.ts`, Tests `test/rechte-ausschnitt*.test.ts`):
+- Die engere Regel gewinnt: Ausschnitt = Grundeinstellung ∩ Einschränkung. Mehrere Gruppen mit Recht im Bereich: Vereinigung ihrer Einschränkungen, eine Gruppe ohne Einschränkung lässt den Bereich offen; eine Einschränkung am Benutzer engt danach weiter ein.
+- `pruefeZugriff(bereich)` merkt sich den Bereich im Kontext; `sichtbarkeit(kontext)` liefert damit automatisch den Ausschnitt dieses Bereichs. Für Angaben eines anderen Bereichs auf einer Seite: `sichtbarkeitFuer(kontext, bereich)` bzw. `imAusschnitt(...)`.
+- Bewertungen (Verkehrswert, Gutachten, DCF- und Exit-Rechnung; eigener Bereich `bewertung`) und Dokumente werden in `mandantDb` schon beim Lesen begrenzt, auch in verschachtelten Abfragen. Das gilt damit überall (Suche, Exporte, Berichte, KI); außerhalb des Ausschnitts bleibt z. B. der Verkehrswert „unbekannt“.
+- Übersicht, Suche, Berichte, Szenarien und KI-Assistent zeigen zusätzlich nur, was auch in den Bereichen Gesellschaften/Kredite, Häuser und Mieter erlaubt ist. Bekannte Grenze: Listen der Einheiten, Gewerbe und Stellplätze folgen dem Ausschnitt „Häuser“, nicht „Mieter“.
+- Ist ein Ausschnitt aktiv, zeigt jede Ansicht oben „Ausschnitt: …“. Demo-Nutzer im CR-Mandanten: `gutachter@cr-demo.local` (Bewertungen nur Hausverwaltung Nordhaus) und `sued@cr-demo.local` (Grundeinstellung: alle Häuser der Süd Hausverwaltung).
 
 **Formate und Farben.** Zahl- und Datumsformate über `zahlFormat()`/`datumFormat()` aus `src/lib/intl.ts` (zwischengespeichert, nie `new Intl.NumberFormat` in Schleifen); Farben für Diagramme und Kennzeichnungen nur aus `src/lib/farben.ts`.
 

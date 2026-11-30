@@ -162,6 +162,7 @@ Die App verschickt nie automatisch etwas an Investoren. Berichte werden erst nac
 | Funktion | Was sie tut | Nutzen | Klickpfad | Status |
 | --- | --- | --- | --- | --- |
 | Benutzer und Rechte | Legt Gruppen fest, schaltet Bereiche und Reiter frei und gibt Daten frei. | Jeder sieht nur, was er sehen soll. | Verwaltung → Benutzer und Rechte | teilweise: Benutzer anlegen und Passwort ändern fehlt noch in der Oberfläche |
+| Ausschnitt je Bereich | Legt je Gruppe oder Benutzer und je Bereich fest, für welchen Ausschnitt die Rechte gelten: alles, bestimmte Portfolios, Gesellschaften, Häuser oder alle Häuser einer Hausverwaltung. | Zum Beispiel sieht ein Gutachter alle Häuser, Bewertungen aber nur für die Häuser einer Hausverwaltung; die engere Regel gewinnt, ein Wechsel der Hausverwaltung wirkt ab dem Wechseldatum. | Verwaltung → Benutzer und Rechte → unter dem Schalter auf „alles“ oder „Ausschnitt“ klicken | fertig: Bewertungen und Dokumente werden überall begrenzt (auch Suche, Exporte, Berichte, KI). Bei den übrigen Bereichen gilt der Ausschnitt für deren Ansichten sowie für Übersicht, Suche, Berichte und KI; Listen der Einheiten, Gewerbe und Stellplätze folgen dem Ausschnitt „Häuser“. Demo-Nutzer: gutachter@cr-demo.local und sued@cr-demo.local |
 | Ansicht als … | Zeigt die App so, wie ein anderer Benutzer sie sieht. | Rechte lassen sich sicher prüfen. | Verwaltung → Benutzer und Rechte → „Ansicht als“ | fertig |
 | Demo zurücksetzen | Baut den Demo-Mandanten mit einem Knopf neu auf (Daten, Dokumente, Notizen, Aufgaben, Szenarien); der Mandantenname muss zur Sicherheit eingetippt werden. | Nach jeder Vorführung ist die Demo wieder im Ausgangszustand, andere Mandanten und Benutzerkonten bleiben unberührt. | Verwaltung → Benutzer und Rechte → „Demo zurücksetzen“ | fertig: nur für Admins und nur im Mandanten „CR Demo Immobilien GmbH“ (als Demo gekennzeichnet), dauert etwa eine Minute |
 | Anmeldeprotokoll | Zeigt Anmeldungen und gesperrte Zugänge. | Fehlversuche fallen auf. | Verwaltung → Benutzer und Rechte → Anmeldeprotokoll | fertig |
@@ -189,7 +190,7 @@ Die App verschickt nie automatisch etwas an Investoren. Berichte werden erst nac
 | Investoren (CRM) | alles | alles | nein | nein | nein |
 | Benutzer und Rechte | alles | nein | nein | nein | nein |
 
-Die Tabelle zeigt die Grundrollen. Über Gruppen lassen sich Bereiche, einzelne Reiter, Dokumenttypen und Daten (Portfolios, Gesellschaften, Häuser) feiner freigeben oder sperren. Geprüft wird immer auf dem Server, auch bei Suche und Export.
+Die Tabelle zeigt die Grundrollen. Über Gruppen lassen sich Bereiche, einzelne Reiter, Dokumenttypen und Daten (Portfolios, Gesellschaften, Häuser, alle Häuser einer Hausverwaltung) feiner freigeben oder sperren, auch je Bereich mit eigenem Ausschnitt. Ist ein Ausschnitt aktiv, steht oben in jeder Ansicht „Ausschnitt: …“, und Summen zeigen nur diese Daten. Bewertungen sind ein eigener Bereich. Geprüft wird immer auf dem Server, auch bei Suche und Export.
 
 ---
 
@@ -294,7 +295,6 @@ Aus `ROADMAP.md` und dem laufenden Auftrag:
 
 | Vorhaben | Was es bringt | Status |
 | --- | --- | --- |
-| Rechte je Bereich und Ausschnitt | Je Gruppe und Bereich festlegen, was sichtbar ist und für welchen Ausschnitt (Portfolio, Gesellschaft, Haus, Häuser einer Hausverwaltung). | geplant, in Arbeit |
 | Notizen und Kommentare | Notizen an jeder Zahl, jedem Kredit, Haus, Mieter und Dokument, mit Fälligkeit und Aufgabe. | geplant, in Arbeit |
 | Stichtags-Ansicht | Alle Ansichten zu einem früheren Stichtag zeigen und zwei Stichtage vergleichen. | geplant, in Arbeit |
 | Benutzer- und Passwortverwaltung | Benutzer anlegen, einladen, Passwort ändern und zurücksetzen in der Oberfläche. | geplant |

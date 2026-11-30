@@ -16,8 +16,9 @@ import { NUTZUNGSARTEN } from "@/lib/nutzungsart";
 const EINHEIT_ARTEN = NUTZUNGSARTEN;
 const VERFAHREN = ["ERTRAGSWERT", "SACHWERT", "VERGLEICHSWERT", "SONSTIGES"] as const;
 
-async function schreibKontext() {
-  const kontext = await pruefeZugriff("haeuser", "schreiben");
+/** `bewertung` für Verkehrswerte und Gutachten: dort gilt der Ausschnitt des Bereichs „Bewertungen“. */
+async function schreibKontext(bereich: "haeuser" | "bewertung" = "haeuser") {
+  const kontext = await pruefeZugriff(bereich, "schreiben");
   return { kontext, db: kontext.db, t: texte(kontext.mandant.sprache), sprache: kontext.mandant.sprache };
 }
 
@@ -123,7 +124,7 @@ export async function einheitLoeschen(id: string, hausId: string): Promise<Aktio
 
 export async function verkehrswertHinzufuegen(hausId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { kontext, db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext("bewertung");
     await pruefeSichtbar(kontext, "haus", hausId);
     const f = formularLeser(fd, sprache);
     await db.verkehrswert.create({
@@ -142,7 +143,7 @@ export async function verkehrswertHinzufuegen(hausId: string, _v: AktionsErgebni
 
 export async function verkehrswertLoeschen(id: string): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { kontext, db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext("bewertung");
     await pruefeSichtbar(kontext, "verkehrswert", id);
     await db.verkehrswert.delete({ where: { id } });
     refresh();
@@ -239,7 +240,7 @@ function ganzeZahl(wert: string | null, feld: string, meldung: string): number |
 
 export async function gutachtenSpeichern(ort: { id: string | null; hausId: string }, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { kontext, db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext("bewertung");
     await pruefeHaus(kontext, ort.hausId);
     const f = formularLeser(fd, sprache);
     const g = t.gutachten;
@@ -303,7 +304,7 @@ export async function gutachtenSpeichern(ort: { id: string | null; hausId: strin
 
 export async function gutachtenLoeschen(id: string, hausId: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { kontext, db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext("bewertung");
     await pruefeHaus(kontext, hausId);
     const g = await db.gutachten.findFirst({ where: { id, hausId }, select: { verkehrswertId: true } });
     if (!g) notFound();

@@ -131,6 +131,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </form>
           </div>
         )}
+        {kontext.umfang.hinweise.length > 0 && (
+          <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900" data-ausschnitt-hinweis>
+            <span className="font-semibold">{t.rechte.ausschnitt.hinweis}</span>{" "}
+            {kontext.umfang.hinweise.map((h) => fuelle(t.rechte.ausschnitt.hinweisTeil, { bereich: t.rechte.bereiche[h.bereich], ziele: h.ziele.join(", ") })).join("; ")}. {t.rechte.ausschnitt.hinweisSummen}
+          </div>
+        )}
         <BearbeitenBereich
           texte={bearbeitenTexte(t)}
           kopf={

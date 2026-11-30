@@ -12,6 +12,7 @@ import { Begriff, Glossar, Hinweismarke, Kennzahl, RestschuldWert, Unbekannt, Zi
 import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { imAusschnitt } from "@/lib/auth/sichtbarkeit";
 import { darf } from "@/lib/auth/rechte";
 import { MAX_BILD_MB } from "@/lib/dateispeicher";
 import { formatMonat, heute, isoDatum } from "@/lib/datum";
@@ -83,7 +84,10 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   };
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
-  const darfMieter = darf(kontext.rechte, "mieter");
+  // Einzelne Einheiten und Mieter nur, wenn das Haus auch im Ausschnitt des Bereichs „Mieter“ liegt.
+  const imMieterAusschnitt = imAusschnitt(kontext, "mieter", { hausId: id });
+  const darfMieter = darf(kontext.rechte, "mieter") && imMieterAusschnitt;
+  const mieterDetails = kontext.rechte.hausverwaltungsdetails && imMieterAusschnitt;
   const dokumente = darf(kontext.rechte, "dokumente") ? await ladeCheckliste(kontext, { bezug: "HAUS", id }) : null;
   const summeInvestitionen = haus.investitionen.reduce((s, i) => s.plus(dezimal(i.betrag)), dezimal(0));
   const vollvermietung = k.sollMonat.plus(k.erwartetLeerMonat);
@@ -275,7 +279,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
             </>
           }
         />
-        {kontext.rechte.hausverwaltungsdetails ? (
+        {mieterDetails ? (
           <Kachel titel={tk.rueckstand} wert={f.betrag(k.rueckstand)} ton={k.rueckstand.greaterThan(0) ? "schlecht" : undefined} unter={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} waagerecht />} />
         ) : (
           <Kachel titel={t.nutzung.flaecheJeArt} wert={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} />} />
@@ -317,7 +321,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       </Karte>
 
       {/* Einzelne Einheiten und Mieter nur mit „Hausverwaltungsdetails“ */}
-      {kontext.rechte.hausverwaltungsdetails && (
+      {mieterDetails && (
       <Karte titel={<span id="einheiten">{th.einheiten}</span>}>
           {haus.einheiten.length === 0 ? (
             <Leer>{th.keineEinheiten}</Leer>

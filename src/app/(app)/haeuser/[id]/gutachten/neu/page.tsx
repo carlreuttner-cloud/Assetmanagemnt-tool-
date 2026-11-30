@@ -9,7 +9,7 @@ import { GutachtenFormular } from "../gutachten-formular";
 
 export default async function GutachtenNeuSeite({ params }: PageProps<"/haeuser/[id]/gutachten/neu">) {
   const { id } = await params;
-  const kontext = await pruefeZugriff("haeuser", "schreiben");
+  const kontext = await pruefeZugriff("bewertung", "schreiben");
   const t = texte(kontext.mandant.sprache);
   const sicht = await sichtbarkeit(kontext);
   const haus = await kontext.db.haus.findFirst({ where: { id: erlaubt(sicht.hausIds, id) }, select: { bezeichnung: true } });

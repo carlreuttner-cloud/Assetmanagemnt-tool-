@@ -4,10 +4,10 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { basisDb } from "@/lib/db/client";
-import { ausblendenAus, mandantDb } from "@/lib/db/mandant";
+import { ausblendenAus, ausschnittAus, mandantDb } from "@/lib/db/mandant";
 import type { Rolle } from "@/generated/prisma/enums";
 import { reiterErlaubt } from "@/lib/navigation";
-import { ladeRechte } from "./lade-rechte";
+import { ladeRechte, type Umfaenge } from "./lade-rechte";
 import { darf, startseite, type Aktion, type Bereich, type Rechte } from "./rechte";
 import type { Freigabe } from "./umfang";
 
@@ -29,8 +29,10 @@ export type Kontext = {
   mitgliedschaftId: string;
   /** Wirksame Rechte aus Grundrolle, Gruppen und Einzelrechten */
   rechte: Rechte;
-  /** Datenfreigaben und -sperren (Gruppen, Benutzer, bisherige Zuweisungen); siehe sichtbarkeit.ts */
-  umfang: { freigaben: Freigabe[] };
+  /** Datenfreigaben und -sperren sowie der aufgelöste Umfang (Grundeinstellung, Ausschnitt je Bereich); siehe sichtbarkeit.ts */
+  umfang: { freigaben: Freigabe[] } & Umfaenge;
+  /** Bereich, den `pruefeZugriff` für diese Seite oder Aktion geprüft hat; bestimmt den Ausschnitt in `sichtbarkeit()` */
+  bereich: Bereich | null;
   /** Gesetzt, wenn ein Admin die App als ein anderer Benutzer ansieht (nur lesen). */
   ansichtAls: { mitgliedschaftId: string; name: string; email: string } | null;
   /** Alle Mandanten des Benutzers, für den Mandantenwechsel. */
@@ -85,7 +87,7 @@ export const getKontext = cache(async (): Promise<Kontext> => {
       ansichtAls = { mitgliedschaftId: ziel.id, name: ziel.benutzer.name, email: ziel.benutzer.email };
     }
   }
-  const { rechte, freigaben } = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
+  const { rechte, freigaben, umfang } = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
 
   return {
     benutzer: { id: benutzer.id, name: benutzer.name, email: benutzer.email },
@@ -98,7 +100,8 @@ export const getKontext = cache(async (): Promise<Kontext> => {
     rolle: wirksam.rolle,
     mitgliedschaftId: wirksam.id,
     rechte,
-    umfang: { freigaben },
+    umfang: { freigaben, ...umfang },
+    bereich: null,
     ansichtAls,
     mandanten: benutzer.mitgliedschaften.map((m) => ({
       id: m.mandantId,
@@ -109,9 +112,13 @@ export const getKontext = cache(async (): Promise<Kontext> => {
       mandantId: mandant.id,
       benutzerId: benutzer.id,
       ausblenden: ausblendenAus(rechte),
+      ausschnitt: ausschnittAus(umfang),
     }),
   };
 });
+
+/** Derselbe Kontext mit gemerktem Bereich (je Anfrage und Bereich ein Objekt). */
+const mitBereich = cache((kontext: Kontext, bereich: Bereich): Kontext => ({ ...kontext, bereich }));
 
 /**
  * Für Seiten und Server-Aktionen: bricht ab, wenn die Rechte den Bereich nicht erlauben oder
@@ -124,5 +131,5 @@ export async function pruefeZugriff(bereich: Bereich, aktion: Aktion = "lesen"):
     const start = startseite(kontext.rolle);
     redirect(pfad === start ? "/kein-zugriff" : start);
   }
-  return kontext;
+  return mitBereich(kontext, bereich);
 }

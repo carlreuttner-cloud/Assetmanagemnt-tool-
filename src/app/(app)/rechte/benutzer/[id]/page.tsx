@@ -8,6 +8,7 @@ import { ladeRechteverwaltung } from "@/lib/daten/rechte";
 import { DOKUMENT_KATEGORIEN } from "@/lib/dokument-vorschlag";
 import { FESTE_REITER, NAVIGATION, reiterSichtbar } from "@/lib/navigation";
 import { ansichtStarten, benutzerSpeichern, freigabeHinzufuegen, freigabeLoeschen } from "../../aktionen";
+import { AusschnittTabelle } from "../../ausschnitt-teile";
 import { Haken } from "../../felder";
 
 const AUSWAHL = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm";
@@ -23,8 +24,8 @@ export default async function BenutzerRechtePage({ params }: PageProps<"/rechte/
   const e = b.einzel;
   const name = (art: "p" | "g" | "h", oid: string) =>
     art === "p" ? v.portfolios.find((x) => x.id === oid)?.name : art === "g" ? v.gesellschaften.find((x) => x.id === oid)?.name : v.haeuser.find((x) => x.id === oid)?.bezeichnung;
-  const objektName = (f: { portfolioId: string | null; gesellschaftId: string | null; hausId: string | null }) =>
-    f.portfolioId ? `${tr.portfolios}: ${name("p", f.portfolioId)}` : f.gesellschaftId ? `${tr.gesellschaften}: ${name("g", f.gesellschaftId)}` : `${tr.haeuser}: ${name("h", f.hausId!)}`;
+  const objektName = (f: { portfolioId: string | null; gesellschaftId: string | null; hausId: string | null; hausverwaltungId: string | null }) =>
+    f.hausverwaltungId ? `${tr.ausschnitt.hausverwaltung}: ${v.hausverwaltungen.find((x) => x.id === f.hausverwaltungId)?.name}` : f.portfolioId ? `${tr.portfolios}: ${name("p", f.portfolioId)}` : f.gesellschaftId ? `${tr.gesellschaften}: ${name("g", f.gesellschaftId)}` : `${tr.haeuser}: ${name("h", f.hausId!)}`;
 
   return (
     <div className="space-y-6">
@@ -202,6 +203,13 @@ export default async function BenutzerRechtePage({ params }: PageProps<"/rechte/
                   <option value="" disabled>
                     –
                   </option>
+                  <optgroup label={tr.ausschnitt.hausverwaltungen}>
+                    {v.hausverwaltungen.map((h) => (
+                      <option key={h.id} value={`v:${h.id}`}>
+                        {h.name}
+                      </option>
+                    ))}
+                  </optgroup>
                   <optgroup label={tr.portfolios}>
                     {v.portfolios.map((p) => (
                       <option key={p.id} value={`p:${p.id}`}>
@@ -236,6 +244,13 @@ export default async function BenutzerRechtePage({ params }: PageProps<"/rechte/
           </Formular>
         </div>
       </Karte>
+
+      {b.rolle !== "ADMIN" && (
+        <Karte titel={tr.ausschnitt.karte}>
+          <p className="mb-3 text-xs text-slate-500">{tr.ausschnitt.karteHinweis}</p>
+          <AusschnittTabelle ausschnitte={b.ausschnitte} v={v} t={t} link={(x) => `/rechte/ausschnitt?benutzer=${b.mitgliedschaftId}&bereich=${x}`} />
+        </Karte>
+      )}
     </div>
   );
 }

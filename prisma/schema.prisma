@@ -2463,6 +2463,7 @@ model Hausverwaltung {
   mandant     Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   zuordnungen HausverwaltungZuordnung[]
   mails       Mailversand[]
+  datenfreigaben Datenfreigabe[]
 
   @@index([mandantId])
 }
@@ -2563,9 +2564,14 @@ model Datenfreigabe {
   gruppeId         String?
   mitgliedschaftId String?
   freigabe         Boolean  @default(true)
+  /// null = Grundeinstellung (Daten-Umfang). Gesetzt = Ausschnitt nur für diesen Bereich
+  /// (engt die Grundeinstellung ein; siehe src/lib/auth/umfang.ts `berechneAusschnitte`).
+  bereich          String?
   portfolioId      String?
   gesellschaftId   String?
   hausId           String?
+  /// Alle Häuser, die diese Hausverwaltung am Stichtag betreut (folgt einem Wechsel der Hausverwaltung)
+  hausverwaltungId String?
   erstelltAm       DateTime @default(now())
 
   mandant        Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
@@ -2574,6 +2580,7 @@ model Datenfreigabe {
   portfolio      Portfolio?      @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
   gesellschaft   Gesellschaft?   @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
   haus           Haus?           @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  hausverwaltung Hausverwaltung? @relation(fields: [hausverwaltungId], references: [id], onDelete: Cascade)
 
   @@index([mandantId])
   @@index([gruppeId])

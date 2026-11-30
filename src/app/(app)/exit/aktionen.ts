@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
-import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import { imAusschnitt, sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { PREIS_BASEN } from "@/lib/exit";
@@ -16,7 +16,8 @@ async function schreibKontext(hausId: string) {
   const sicht = await sichtbarkeit(kontext);
   const t = texte(kontext.mandant.sprache);
   const h = await kontext.db.haus.findFirst({ where: { id: erlaubt(sicht.hausIds, hausId), gesellschaftId: erlaubt(sicht.gesellschaftIds) }, select: { id: true } });
-  if (!h) throw new EingabeFehler(t.exit.hausFehlt);
+  // Rechnungen zählen zu den Bewertungen: außerhalb dieses Ausschnitts nichts anlegen oder ändern.
+  if (!h || !imAusschnitt(kontext, "bewertung", { hausId })) throw new EingabeFehler(t.exit.hausFehlt);
   return { db: kontext.db, t, sprache: kontext.mandant.sprache };
 }
 

@@ -32,18 +32,21 @@ export async function baueCrBerichte(db: PrismaClient, mandantId: string, admin:
     if (g.mitglieder.length) await db.gruppenmitglied.createMany({ data: g.mitglieder.map((m) => ({ mandantId, gruppeId: gruppe.id, mitgliedschaftId: m })) });
   }
 
+  await baueAusschnittGruppen(db, mandantId);
+
   await baueArchiv(db, mandantId, admin.name);
 
   // Quartalsberichte mit der Rechnung der App (Kontext wie bei einer Anmeldung als CR Admin)
   const mandant = await db.mandant.findUniqueOrThrow({ where: { id: mandantId }, select: { id: true, name: true, waehrung: true, sprache: true } });
-  const { rechte, freigaben } = await ladeRechte(mandantId, mitgliedschaft.id, "ADMIN");
+  const { rechte, freigaben, umfang } = await ladeRechte(mandantId, mitgliedschaft.id, "ADMIN");
   const kontext: Kontext = {
     benutzer: admin,
     mandant,
     rolle: "ADMIN",
     mitgliedschaftId: mitgliedschaft.id,
     rechte,
-    umfang: { freigaben },
+    umfang: { freigaben, ...umfang },
+      bereich: null,
     ansichtAls: null,
     mandanten: [{ id: mandantId, name: mandant.name, rolle: "ADMIN" }],
     db: mandantDb({ mandantId, benutzerId: admin.id, ausblenden: ausblendenAus(rechte) }),
@@ -76,4 +79,48 @@ export async function baueCrBerichte(db: PrismaClient, mandantId: string, admin:
     n++;
   }
   console.log(`CR Demo Berichte: ${n} Quartalsberichte, ${gruppen.length} Rechtegruppen.`);
+}
+
+/**
+ * Zwei Gruppen zum Zeigen des Ausschnitts je Bereich, mit je einem Demo-Nutzer (falls angelegt):
+ * - „Gutachter Nord“: sieht alle Häuser, Bewertungen aber nur für die Häuser der Hausverwaltung Nordhaus.
+ * - „Süd Hausverwaltung“: Grundeinstellung „alle Häuser der Süd Hausverwaltung“ (folgt einem Wechsel).
+ */
+async function baueAusschnittGruppen(db: PrismaClient, mandantId: string) {
+  const hv = async (anfang: string) => db.hausverwaltung.findFirst({ where: { mandantId, name: { startsWith: anfang } }, select: { id: true } });
+  const mitglied = async (email: string) => db.mitgliedschaft.findFirst({ where: { mandantId, benutzer: { email } }, select: { id: true } });
+  const [nord, sued] = [await hv("Hausverwaltung Nordhaus"), await hv("Süd Hausverwaltung")];
+  if (!nord || !sued) return;
+
+  const gutachter = await db.benutzergruppe.create({
+    data: {
+      mandantId,
+      name: "Gutachter Nord",
+      beschreibung: "Sieht alle Häuser, Bewertungen nur für die Häuser der Hausverwaltung Nordhaus (Demo)",
+      alleDaten: true,
+      bereiche: { uebersicht: "lesen", haeuser: "lesen", bewertung: "lesen", dokumente: "lesen", suche: "lesen" },
+      reiterAus: [],
+      hausverwaltungsdetails: false,
+    },
+  });
+  await db.datenfreigabe.create({ data: { mandantId, gruppeId: gutachter.id, bereich: "bewertung", hausverwaltungId: nord.id } });
+
+  const region = await db.benutzergruppe.create({
+    data: {
+      mandantId,
+      name: "Süd Hausverwaltung (alle ihre Häuser)",
+      beschreibung: "Häuser und Mieter lesen, Mieterlisten hochladen: für alle Häuser, die die Süd Hausverwaltung betreut (Demo)",
+      vorlage: "HAUSVERWALTUNG",
+      alleDaten: false,
+      bereiche: { haeuser: "lesen", mieter: "lesen", import: "schreiben", suche: "lesen" },
+      reiterAus: [],
+      hausverwaltungsdetails: true,
+    },
+  });
+  await db.datenfreigabe.create({ data: { mandantId, gruppeId: region.id, hausverwaltungId: sued.id } });
+
+  for (const [email, gruppeId] of [["gutachter@cr-demo.local", gutachter.id], ["sued@cr-demo.local", region.id]] as const) {
+    const m = await mitglied(email);
+    if (m) await db.gruppenmitglied.create({ data: { mandantId, gruppeId, mitgliedschaftId: m.id } });
+  }
 }
