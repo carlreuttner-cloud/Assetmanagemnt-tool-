@@ -150,6 +150,14 @@ export const de = {
     mandant: "Mandant",
     keinMandant: "Ihrem Konto ist noch kein Mandant zugeordnet. Bitte wenden Sie sich an Ihren Administrator.",
   },
+  blaettern: {
+    bereich: "Einträge {von}–{bis} von {gesamt}",
+    zurueck: "Zurück",
+    weiter: "Weiter",
+    seite: "Seite {seite}",
+    navigation: "Seiten",
+    hinweis: "{proSeite} Einträge je Seite; Summen und Kacheln gelten für alle Einträge der Auswahl, die Sortierung per Spaltenklick für alle Seiten.",
+  },
   tabelle: {
     sortieren: "Sortieren: Zahlen und Daten zuerst absteigend, Text A–Z; erneut klicken kehrt um, ein dritter Klick stellt die ursprüngliche Reihenfolge wieder her. „Unbekannt“ steht immer am Ende.",
   },
@@ -3039,7 +3047,7 @@ export const de = {
     suche: "Suchen",
     kacheln: { investoren: "Investoren", beteiligungen: "Beteiligungen", empfaenger: "Berichtsempfänger", wiedervorlagen: "Fällige Wiedervorlagen", ohneInvestor: "Kapitalkonten ohne Investor" },
     spalten: { name: "Name", art: "Art", beteiligungen: "Beteiligungen", nettoEinlagen: "Netto-Einlagen", hauptkontakt: "Hauptkontakt", letzterKontakt: "Letzter Kontakt", wiedervorlage: "Wiedervorlage" },
-    arten: { PERSON: "Person", UNTERNEHMEN: "Unternehmen" },
+    arten: { PERSON: "Person", STIFTUNG: "Stiftung", UNTERNEHMEN: "Unternehmen" },
     neu: "Investor anlegen",
     name: "Name",
     art: "Art",
@@ -4299,7 +4307,7 @@ export const de = {
   beteiligte: {
     titel: "Beteiligte",
     beschreibung: "Wer an welcher Gesellschaft wie hoch beteiligt ist, was jeder eingezahlt und zurückerhalten hat und was bei einem Exit heute an ihn ausgezahlt würde.",
-    reiter: { PERSON: "Natürliche Personen ({anzahl})", UNTERNEHMEN: "Unternehmen ({anzahl})", OHNE_ZUORDNUNG: "Ohne Investor-Zuordnung ({anzahl})" },
+    reiter: { PERSON: "Natürliche Personen ({anzahl})", STIFTUNG: "Stiftungen ({anzahl})", UNTERNEHMEN: "Unternehmen ({anzahl})", OHNE_ZUORDNUNG: "Ohne Investor-Zuordnung ({anzahl})" },
     ohneZuordnungHinweis: "Diese Gesellschafter sind keinem Investor im CRM zugeordnet; ob es natürliche Personen sind, ist daher unbekannt. Zuordnen unter Gesellschaft → Gesellschafter.",
     kachelAnzahl: "Beteiligte",
     kachelEinlagen: "Eingezahlt",

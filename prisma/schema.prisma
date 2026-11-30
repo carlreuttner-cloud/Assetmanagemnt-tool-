@@ -2686,6 +2686,8 @@ model Vertragsangabe {
 
 enum InvestorArt {
   PERSON
+  /// Stiftung (eigene Rechtsperson, z. B. Familien- oder gemeinnützige Stiftung)
+  STIFTUNG
   UNTERNEHMEN
 }
 

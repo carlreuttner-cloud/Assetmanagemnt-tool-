@@ -24,6 +24,8 @@ import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { istAktiv, leerstandQuoteArt, type ArtSummen } from "@/lib/kennzahlen";
 import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus, type Nutzungsart } from "@/lib/nutzungsart";
+import { Seitennavigation } from "@/components/seitennavigation";
+import { seitenweise, zahlWert } from "@/lib/seiten";
 
 type Suche = Record<string, string | string[] | undefined>;
 
@@ -87,11 +89,21 @@ export async function EinheitenListe({
   const zeilen = filter.status === "leer" ? alleZeilen.filter((z) => z.leer) : [...alleZeilen];
   // Sortierung nach Hausverwaltung (ohne zuletzt), innerhalb wie bisher
   if (filter.sort === "hv") zeilen.sort((a, b) => (hvJeHaus.get(a.e.hausId)?.name ?? "\uffff").localeCompare(hvJeHaus.get(b.e.hausId)?.name ?? "\uffff", "de"));
+  // Seitenweise Ausgabe (100 je Seite), Sortierung per Spaltenklick auf dem Server über alle Seiten
+  const seite = seitenweise(zeilen, sp, [
+    (z) => z.e.bezeichnung,
+    (z) => z.e.haus.bezeichnung,
+    (z) => z.e.lage,
+    (z) => zahlWert(z.e.flaeche),
+    (z) => (z.leer ? tl.leerstehend : t.haeuser.vermietet),
+    (z) => z.aktiv.map((m) => m.mieter.name).join(", ") || null,
+    (z) => (z.leer ? zahlWert(z.e.erwarteteMiete) : zahlWert(z.soll)),
+  ]);
   // Bearbeiten-Modus (Grundregel 3)
   const rb = bearbeitenRechte(kontext);
   const [qEinheit, qMv] = await Promise.all([
-    ladeWertquellen(kontext, "Einheit", zeilen.map((z) => z.e.id)),
-    ladeWertquellen(kontext, "Mietverhaeltnis", zeilen.flatMap((z) => z.aktiv.map((m) => m.id))),
+    ladeWertquellen(kontext, "Einheit", seite.zeilen.map((z) => z.e.id)),
+    ladeWertquellen(kontext, "Mietverhaeltnis", seite.zeilen.flatMap((z) => z.aktiv.map((m) => m.id))),
   ]);
   const eb = (id: string) => ({ tabelle: "Einheit" as const, id, darf: rb.haeuser, quellen: qEinheit, t, f });
   const mb = (id: string) => ({ tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f });
@@ -223,7 +235,8 @@ export async function EinheitenListe({
             <Leer>{festeArt ? tn.keineEinheiten : t.allgemein.keineDaten}</Leer>
           </div>
         ) : (
-          <Tabelle>
+          <>
+          <Tabelle seite={seite}>
             <thead>
               <tr>
                 <th>{tl.einheit}</th>
@@ -238,7 +251,7 @@ export async function EinheitenListe({
               </tr>
             </thead>
             <tbody>
-              {zeilen.map(({ e, aktiv, soll, leer }) => (
+              {seite.zeilen.map(({ e, aktiv, soll, leer }) => (
                 <tr key={e.id} className={leer ? "bg-amber-50/40" : "hover:bg-slate-50"}>
                   <td className="font-medium">
                     <Bearbeitbar {...eb(e.id)} feld="bezeichnung" wert={e.bezeichnung} />
@@ -364,6 +377,8 @@ export async function EinheitenListe({
               </tfoot>
             )}
           </Tabelle>
+          <Seitennavigation seite={seite} pfad={pfad} sp={sp} t={t} f={f} />
+          </>
         )}
       </div>
       {ohneErwartet > 0 && <p className="mt-2 text-xs text-amber-800">{fuelle(tl.summeErwartetFehlt, { anzahl: ohneErwartet })}</p>}

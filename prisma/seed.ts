@@ -41,6 +41,7 @@ import { baueZinssicherungen } from "./testdaten/zinssicherungen";
 import { baueRechte } from "./testdaten/rechte";
 import { legeBrandingAn } from "./testdaten/branding";
 import { legeAufgabenAn } from "./testdaten/aufgaben";
+import { legeCrDemoAn } from "./testdaten/cr-demo-anlegen";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("Der Seed löscht alle Daten und darf nicht in Produktion laufen.");
@@ -135,6 +136,9 @@ async function main() {
   const m2 = await db.mandant.create({ data: { name: "Zweite Kunde AG", slug: "zweite-kunde" } });
   await db.mitgliedschaft.create({ data: { mandantId: m2.id, benutzerId: admin.id, rolle: "ADMIN" } });
   await db.gesellschaft.create({ data: { mandantId: m2.id, name: "Nur für Mandant 2 sichtbar GmbH" } });
+
+  // --- Mandant 3: CR Demo Immobilien GmbH, größerer Datensatz (ca. 1.200 Einheiten) ----
+  await legeCrDemoAn(db, passwortHash);
 
   console.log("Testdaten angelegt. Passwort für alle Demo-Benutzer: SEED_PASSWORT aus der .env");
 }

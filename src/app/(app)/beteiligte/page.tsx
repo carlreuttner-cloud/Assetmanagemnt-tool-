@@ -30,7 +30,7 @@ import { heute } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 
-const ARTEN: BeteiligtenArt[] = ["PERSON", "UNTERNEHMEN", "OHNE_ZUORDNUNG"];
+const ARTEN: BeteiligtenArt[] = ["PERSON", "STIFTUNG", "UNTERNEHMEN", "OHNE_ZUORDNUNG"];
 
 export default async function BeteiligteSeite({
   searchParams,

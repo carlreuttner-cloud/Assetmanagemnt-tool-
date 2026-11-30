@@ -10,7 +10,7 @@ import { investorFilter } from "@/lib/daten/investoren";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 
-const ARTEN = ["PERSON", "UNTERNEHMEN"] as const;
+const ARTEN = ["PERSON", "STIFTUNG", "UNTERNEHMEN"] as const;
 const KONTAKT_ARTEN = ["GESPRAECH", "TELEFON", "EMAIL", "TERMIN", "SONSTIGES"] as const;
 
 async function schreibKontext() {

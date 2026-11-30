@@ -12,6 +12,8 @@ import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { kontosummen } from "@/lib/kapitalkonto";
+import { Seitennavigation } from "@/components/seitennavigation";
+import { seitenweise, zahlWert } from "@/lib/seiten";
 import { investorAnlegen } from "./aktionen";
 
 export default async function InvestorenSeite({ searchParams }: PageProps<"/investoren">) {
@@ -39,6 +41,25 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
   const empfaenger = investoren.flatMap((i) => i.ansprechpartner.filter((a) => a.berichtsempfaenger).map((a) => ({ i, a })));
   const offeneWv = investoren.flatMap((i) => i.kontakte.filter((k) => k.wiedervorlageAm && !k.erledigtAm).map((k) => ({ i, k })));
   const faellig = offeneWv.filter((x) => isoDatum(x.k.wiedervorlageAm!) <= stichtag);
+  const zeilen = investoren.map((i) => ({
+    i,
+    netto: i.beteiligungen.reduce(
+      (s, b) => s.plus(kontosummen(b.bewegungen.map((x) => ({ art: x.art, datum: x.datum ? isoDatum(x.datum) : null, betrag: dezimal(x.betrag) })), stichtag).nettoEinlagen),
+      dezimal(0),
+    ),
+    haupt: i.ansprechpartner.find((a) => a.hauptkontakt),
+    letzter: i.kontakte[0],
+    wv: i.kontakte.filter((k) => k.wiedervorlageAm && !k.erledigtAm).sort((a, b) => a.wiedervorlageAm!.getTime() - b.wiedervorlageAm!.getTime())[0],
+  }));
+  // Seitenweise Ausgabe (100 je Seite), Sortierung per Spaltenklick auf dem Server über alle Seiten
+  const seite = seitenweise(zeilen, sp, [
+    (z) => z.i.name,
+    (z) => z.i.beteiligungen.map((b) => b.gesellschaft.name).join(", ") || null,
+    (z) => (z.i.beteiligungen.length ? zahlWert(z.netto) : null),
+    (z) => z.haupt?.name ?? null,
+    (z) => (z.letzter ? isoDatum(z.letzter.datum) : null),
+    (z) => (z.wv ? isoDatum(z.wv.wiedervorlageAm!) : null),
+  ]);
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -59,7 +80,8 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
         {investoren.length === 0 ? (
           <Leer>{ti.keine}</Leer>
         ) : (
-          <Tabelle>
+          <>
+          <Tabelle seite={seite}>
             <thead>
               <tr>
                 <th>{ti.spalten.name}</th>
@@ -73,14 +95,7 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
               </tr>
             </thead>
             <tbody>
-              {investoren.map((i) => {
-                const netto = i.beteiligungen.reduce(
-                  (s, b) => s.plus(kontosummen(b.bewegungen.map((x) => ({ art: x.art, datum: x.datum ? isoDatum(x.datum) : null, betrag: dezimal(x.betrag) })), stichtag).nettoEinlagen),
-                  dezimal(0),
-                );
-                const haupt = i.ansprechpartner.find((a) => a.hauptkontakt);
-                const letzter = i.kontakte[0];
-                const wv = i.kontakte.filter((k) => k.wiedervorlageAm && !k.erledigtAm).sort((a, b) => a.wiedervorlageAm!.getTime() - b.wiedervorlageAm!.getTime())[0];
+              {seite.zeilen.map(({ i, netto, haupt, letzter, wv }) => {
                 return (
                   <tr key={i.id} data-investor={i.name}>
                     <td>
@@ -99,6 +114,8 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
               })}
             </tbody>
           </Tabelle>
+          <Seitennavigation seite={seite} pfad="/investoren" sp={sp} t={t} f={f} />
+          </>
         )}
       </Karte>
 
@@ -142,7 +159,7 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
           <Formular aktion={investorAnlegen} absenden={ti.neu}>
             <Felder>
               <Feld name="name" label={ti.name} pflicht />
-              <Auswahl name="art" label={ti.art} pflicht optionen={(["PERSON", "UNTERNEHMEN"] as const).map((a) => ({ wert: a, text: ti.arten[a] }))} />
+              <Auswahl name="art" label={ti.art} pflicht optionen={(["PERSON", "STIFTUNG", "UNTERNEHMEN"] as const).map((a) => ({ wert: a, text: ti.arten[a] }))} />
               <Feld name="email" label={ti.email} typ="email" />
               <Feld name="telefon" label={ti.telefon} />
               <Feld name="strasse" label={ti.strasse} />
