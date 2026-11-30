@@ -101,6 +101,8 @@ Rechte stellt der Admin unter „Verwaltung → Benutzer und Rechte“ ein; dort
 | `npm run testdaten:ki-import` | Testdateien unter `testdaten/ki-import/` neu schreiben |
 | `npm run testdaten:csv` | Beispiel-CSVs unter `testdaten/` neu schreiben (nach Änderungen am Generator) |
 | `npm run db:studio` | Datenbank im Browser ansehen |
+| `npm run sicherheit:pruefen` | Automatische Sicherheitsprüfungen (Abhängigkeiten, Geheimnisse, Kopfzeilen), Ergebnis in `docs/sicherheit/pruefprotokoll.md` |
+| `npm run admin:anlegen` | Ersten Mandanten mit Administrator im Produktionsbetrieb anlegen (siehe `docs/betrieb/server-einrichten.md`) |
 
 ## Aufbau
 
@@ -233,6 +235,14 @@ Für den Server gibt es einen eigenen Aufbau in `deploy/` (HTTPS über Caddy, Da
 **Backup.** `deploy/backup/backup.sh` sichert Datenbank und hochgeladene Dateien in eine mit AES-256 verschlüsselte Datei, `deploy/backup/wiederherstellen.sh` spielt sie zurück (nur mit `WIEDERHERSTELLEN=ja`).
 
 **Zustandsprüfung.** `/api/gesund` antwortet ohne Anmeldung mit 200, wenn die Datenbank erreichbar ist, sonst 503; es gibt keine Daten aus.
+
+## Sicherheitsnachweis und Datenschutz
+
+Der [Sicherheitsnachweis](docs/sicherheit/sicherheitsnachweis.md) (auch als PDF) ist eine **Selbstprüfung**, kein unabhängiges Testat: Selbstprüfung nach OWASP Top 10 und ASVS, Ergebnisse der automatischen Prüfungen, Tests zur Rechte- und Mandantentrennung, die durchgespielte [Wiederherstellung](docs/sicherheit/backup-uebung.md) und die offenen Punkte. Die Datenschutz-Entwürfe (TOM, Verzeichnis der Verarbeitungstätigkeiten, Dienstleister, Löschregeln) liegen in [docs/datenschutz](docs/datenschutz/README.md).
+
+- `npm run sicherheit:pruefen` prüft Abhängigkeiten (`npm audit`), Geheimnisse in Dateien und Git-Historie und, mit `PRUEF_URL=http://localhost:3000`, die Sicherheits-Kopfzeilen der laufenden App. Ergebnis: `docs/sicherheit/pruefprotokoll.md`. Braucht git und läuft deshalb auf dem Rechner, nicht im App-Container.
+- `test/sicherheitsnachweis.test.ts` schlägt fehl, wenn eine neue Seite, Server-Aktion oder API-Route keine Zugriffsprüfung hat, wenn ein neues Datenmodell keinen Mandantenbezug hat oder wenn `basisDb` an einer neuen Stelle in `src/app` verwendet wird. Bewusste Ausnahmen werden dort mit Begründung eingetragen.
+- Nach größeren Änderungen: Tests, Prüfskript und Wiederherstellungsübung wiederholen und den Nachweis fortschreiben.
 
 ## Geheimnisse
 

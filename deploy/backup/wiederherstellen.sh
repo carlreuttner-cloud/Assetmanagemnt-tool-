@@ -19,9 +19,14 @@ trap 'rm -rf "$ARBEIT"' EXIT
 umask 077
 
 echo "[$(date -Iseconds)] entschlüssele $DATEI"
-gpg --batch --yes --quiet --pinentry-mode loopback --decrypt --passphrase-fd 3 "$DATEI" 3<<PASSWORT | tar -xf - -C "$ARBEIT"
+if ! gpg --batch --yes --quiet --pinentry-mode loopback --decrypt --passphrase-fd 3 --output "$ARBEIT/backup.tar" "$DATEI" 3<<PASSWORT
 $BACKUP_PASSWORT
 PASSWORT
+then
+  echo "Abgebrochen: Entschlüsselung fehlgeschlagen. Stimmt BACKUP_PASSWORT? Die Datenbank wurde nicht verändert." >&2
+  exit 1
+fi
+tar -xf "$ARBEIT/backup.tar" -C "$ARBEIT" && rm -f "$ARBEIT/backup.tar"
 (cd "$ARBEIT" && sha256sum -c SHA256SUMS)
 
 echo "[$(date -Iseconds)] spiele Datenbank „$PGDATABASE“ zurück"
