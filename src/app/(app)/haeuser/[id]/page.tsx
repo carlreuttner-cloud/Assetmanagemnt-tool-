@@ -342,11 +342,8 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                           <Bearbeitbar {...eb(e.id)} feld="lage" wert={e.lage} anzeige={e.lage ?? ""} />
                         </td>
                         <td className={rechts}>
-                          {inFlaeche(e.art) ? (
-                            <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
-                          ) : (
-                            <span className="text-xs text-slate-500">1 {t.nutzung.stueck}</span>
-                          )}
+                          <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
+                          {!inFlaeche(e.art) && <div className="text-xs text-slate-500">1 {t.nutzung.stueck}</div>}
                         </td>
                         <td>{leer ? <Marke ton="warnung">{th.leer}</Marke> : <Marke ton="gut">{th.vermietet}</Marke>}</td>
                         <td>

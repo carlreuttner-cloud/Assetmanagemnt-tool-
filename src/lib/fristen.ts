@@ -95,6 +95,8 @@ export type FristEingabe = {
     beginn: IsoDatum;
     ende: IsoDatum | null;
     letzteMieterhoehung: IsoDatum | null;
+    /** Hinweis zur Kappungsgrenze (§ 558 Abs. 3 BGB), schon formuliert; fehlt = nicht gezeigt */
+    kappung?: string;
     /** Indexmiete (§ 557b BGB): statt § 558 gilt die Indexregel; null = keine Indexmiete */
     index?: { art: "berechnet"; schwelleErreicht: boolean; fruehestens: IsoDatum; wirksamAb: IsoDatum; neueMiete: string; aenderung: string } | { art: "unbekannt"; grund: string } | null;
   }>;
@@ -240,6 +242,7 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
         grundlage: fuelle(t.grundMieterhoehung, {
           basis: fuelle(erh.basis === "letzteErhoehung" ? t.basisLetzte : t.basisBeginn, { datum: datum(erh.basisDatum) }),
           wirksam: datum(erh.wirksamAb),
+          kappung: m.kappung ? ` ${m.kappung}` : "",
         }),
       });
     }

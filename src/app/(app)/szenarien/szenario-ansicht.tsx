@@ -9,7 +9,7 @@ import { alsDbDatum, heute, type IsoDatum } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import type { Decimal } from "@/lib/geld";
-import { alsJson, basisParameter, rechneSzenario, type SzenarioJahr, type SzenarioParameter } from "@/lib/szenario";
+import { alsJson, basisParameter, rechneSzenario, ZINSFOLGEN, type SzenarioJahr, type SzenarioParameter } from "@/lib/szenario";
 import { szenarioLoeschen, szenarioSpeichern } from "./aktionen";
 import { VERKAUF_ZEILEN } from "./eingabe";
 
@@ -46,7 +46,7 @@ export async function SzenarioAnsicht({
   ]);
   const p = { ...parameter, verkaeufe: parameter.verkaeufe.filter((v) => haeuser.some((h) => h.id === v.hausId)) };
   const szenario = rechneSzenario(haeuser, kredite, referenzwerte, stichtag, p);
-  const basis = rechneSzenario(haeuser, kredite, referenzwerte, stichtag, basisParameter(p.jahre));
+  const basis = rechneSzenario(haeuser, kredite, referenzwerte, stichtag, basisParameter(p.jahre, p.zinsfolge));
   const schreiben = darf(kontext.rechte, "szenarien", "schreiben");
   const erstes = szenario.jahre[0]?.jahr;
   const letztes = szenario.jahre.at(-1)?.jahr;
@@ -105,6 +105,17 @@ export async function SzenarioAnsicht({
               </select>
             </label>
             <Feld name="jahre" label={ts.jahre} typ="number" wert={String(p.jahre)} />
+            <label className="block text-sm">
+              <span className="font-medium text-slate-700">{ts.zinsfolge}</span>
+              <select name="zinsfolge" defaultValue={p.zinsfolge} className={EINGABE}>
+                {ZINSFOLGEN.map((z) => (
+                  <option key={z} value={z}>
+                    {ts.zinsfolgen[z]}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">{ts.zinsfolgeHinweis}</span>
+            </label>
             <Feld name="zins" label={ts.zins} wert={f.eingabe(p.zinsVariabelPP)} inputMode="decimal" hinweis={ts.zinsHinweis} />
             <Feld name="anschluss" label={ts.anschluss} wert={p.anschlusszins ? f.eingabe(p.anschlusszins) : ""} inputMode="decimal" hinweis={ts.anschlussHinweis} />
             <Feld name="miete" label={ts.miete} wert={f.eingabe(p.mietsteigerung)} inputMode="decimal" hinweis={ts.mieteHinweis} />

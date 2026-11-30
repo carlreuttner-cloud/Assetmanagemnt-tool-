@@ -27,9 +27,19 @@ export function NutzungsartMarke({ art, t, mehrzahl = false }: { art: Nutzungsar
   );
 }
 
-/** Text zum Leerstand einer Nutzungsart: „3 von 40 leer (180 m² von 2.500 m²)“ bzw. Stück. */
+/**
+ * Menge einer Nutzungsart: Fläche in m²; bei Stellplätzen zusätzlich die Stückzahl („180 m² · 12 Stück“),
+ * ohne erfasste Fläche nur die Stückzahl.
+ */
+export function mengeText(art: Nutzungsart, flaeche: Decimal, anzahl: number, t: Texte, f: Formatierer): string {
+  if (inFlaeche(art)) return f.flaeche(flaeche);
+  if (flaeche.isZero()) return `${anzahl} ${t.nutzung.stueck}`;
+  return fuelle(t.nutzung.stellplatzMenge, { flaeche: f.flaeche(flaeche), anzahl });
+}
+
+/** Text zum Leerstand einer Nutzungsart: „3 von 40 leer (180 m² von 2.500 m²)“. */
 export function leerText(art: Nutzungsart, a: ArtSummen, t: Texte, f: Formatierer): string {
-  const menge = inFlaeche(art)
+  const menge = inFlaeche(art) || !a.flaeche.isZero()
     ? fuelle(t.nutzung.leerFlaecheMenge, { leer: f.flaeche(a.leerFlaeche), gesamt: f.flaeche(a.flaeche) })
     : fuelle(t.nutzung.leerStueckMenge, { leer: a.leereEinheiten, gesamt: a.einheiten });
   return fuelle(t.nutzung.kreisEintrag, { art: t.nutzungsarten[art], leer: a.leereEinheiten, gesamt: a.einheiten, menge });
@@ -73,8 +83,13 @@ export function leerstandRing(nachArt: Record<Nutzungsart, ArtSummen>, t: Texte,
   const sp = nachArt.STELLPLATZ;
   let innen: RingTeil[] = [];
   if (sp.einheiten > 0) {
-    const p = anteilProzent(dezimal(sp.leereEinheiten), dezimal(sp.einheiten))!;
-    const text = fuelle(tn.ringStellplatz, { leer: sp.leereEinheiten, gesamt: sp.einheiten, prozent: f.prozent(p, 1) });
+    // nach m²; Stellplätze ohne erfasste Fläche ersatzweise nach Stück
+    const nachFlaeche = !sp.flaeche.isZero();
+    const p = nachFlaeche ? anteilProzent(sp.leerFlaeche, sp.flaeche)! : anteilProzent(dezimal(sp.leereEinheiten), dezimal(sp.einheiten))!;
+    const menge = nachFlaeche
+      ? `${fuelle(tn.leerFlaecheMenge, { leer: f.flaeche(sp.leerFlaeche), gesamt: f.flaeche(sp.flaeche) })} · ${fuelle(tn.leerStueckMenge, { leer: sp.leereEinheiten, gesamt: sp.einheiten })}`
+      : fuelle(tn.leerStueckMenge, { leer: sp.leereEinheiten, gesamt: sp.einheiten });
+    const text = fuelle(tn.ringStellplatz, { menge, prozent: f.prozent(p, 1) });
     innen = [
       { schluessel: "sp-vermietet", farbe: VERMIETET_FARBE, anteil: 1 - p.toNumber() / 100, text, legende: text },
       { schluessel: "sp-leer", farbe: NUTZUNGSART_FARBE.STELLPLATZ, anteil: p.toNumber() / 100, text, legende: text },
@@ -202,7 +217,7 @@ export function LeerstandZelle({ quote, nachArt, t, f }: { quote: string; nachAr
   );
 }
 
-/** Flächen je Nutzungsart als kurze Zeilen: „Wohnen 2.500 m²“, „Gewerbe 320 m²“, „Stellplätze 12 Stück“. */
+/** Flächen je Nutzungsart als kurze Zeilen: „Wohnen 2.500 m²“, „Gewerbe 320 m²“, „Stellplätze 150 m² · 12 Stück“. */
 export function FlaechenJeArt({ nachArt, t, f, waagerecht = false }: { nachArt: Record<Nutzungsart, ArtSummen>; t: Texte; f: Formatierer; waagerecht?: boolean }) {
   const arten = NUTZUNGSARTEN.filter((a) => nachArt[a].einheiten > 0);
   return (
@@ -211,7 +226,7 @@ export function FlaechenJeArt({ nachArt, t, f, waagerecht = false }: { nachArt: 
         <span key={a} className="inline-flex items-center gap-1.5 whitespace-nowrap" title={t.nutzungsarten[a]}>
           <NutzungsartPunkt art={a} />
           {waagerecht && `${t.nutzungsarten[a]} `}
-          {inFlaeche(a) ? f.flaeche(nachArt[a].flaeche) : `${nachArt[a].einheiten} ${t.nutzung.stueck}`}
+          {mengeText(a, nachArt[a].flaeche, nachArt[a].einheiten, t, f)}
         </span>
       ))}
     </span>

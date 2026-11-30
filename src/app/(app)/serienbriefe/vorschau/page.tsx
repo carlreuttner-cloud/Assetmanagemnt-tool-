@@ -1,3 +1,4 @@
+import { kappungText } from "@/lib/kappungsgrenze";
 import { Fragment } from "react";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung } from "@/components/herleitung";
@@ -103,7 +104,12 @@ export default async function SerienbriefVorschau({ searchParams }: PageProps<"/
                           [ts.platzhalter.erhoehungBetrag, f.betrag(e.erhoehung.betrag)],
                         ],
                         stichtag: f.datum(parameter.datum),
-                        hinweis: e.erhoehung.ueberKappung ? fuelle(ts.kappung, { grenze: KAPPUNGSGRENZE_PROZENT }) : undefined,
+                        hinweis: [
+                          e.erhoehung.ueberKappung ? fuelle(ts.kappung, { grenze: KAPPUNGSGRENZE_PROZENT }) : null,
+                          kappungText(e.erhoehung.kappung, t.kappung, f),
+                        ]
+                          .filter(Boolean)
+                          .join(" "),
                       }}
                       t={t}
                       ausrichtung="rechts"

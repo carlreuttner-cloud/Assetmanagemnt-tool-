@@ -5,6 +5,8 @@ import { texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { erlaubt } from "@/lib/daten/portfolio";
+import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
+import { VertragsangabenKarte } from "@/components/vertragsangaben";
 import { formatierer } from "@/lib/format";
 import { gutachtenLoeschen } from "../../../aktionen";
 import { GutachtenFormular } from "../gutachten-formular";
@@ -30,6 +32,7 @@ export default async function GutachtenBearbeitenSeite({ params }: PageProps<"/h
       <Karte>
         <GutachtenFormular t={t} f={f} hausId={id} g={g} />
       </Karte>
+      <VertragsangabenKarte art="GUTACHTEN" zielId={g.id} daten={await ladeVertragsangaben(kontext, { art: "GUTACHTEN", id: g.id })} auslesen={darfAuslesen(kontext, "GUTACHTEN")} t={t} f={f} />
       <Formular aktion={gutachtenLoeschen.bind(null, gutachtenId, id)} absenden={t.allgemein.loeschen} art="gefahr" bestaetigen={t.allgemein.loeschenBestaetigen} />
     </div>
   );

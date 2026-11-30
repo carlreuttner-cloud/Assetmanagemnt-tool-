@@ -10,7 +10,7 @@ import { erlaubt } from "./portfolio";
 export type Vertragsziel = { art: VertragsArt; id: string };
 
 /** Bereich, dessen Rechte für die Vertragsart gelten. */
-export const AUSLESE_BEREICH: Record<VertragsArt, Bereich> = { MIETVERTRAG: "mieter", KREDITVERTRAG: "gesellschaften" };
+export const AUSLESE_BEREICH: Record<VertragsArt, Bereich> = { MIETVERTRAG: "mieter", KREDITVERTRAG: "gesellschaften", GUTACHTEN: "haeuser" };
 
 /** Darf der Benutzer auslesen (KI und Bearbeiten des Vertrags)? */
 export function darfAuslesen(kontext: Kontext, art: VertragsArt) {
@@ -21,7 +21,7 @@ export function darfAuslesen(kontext: Kontext, art: VertragsArt) {
  * Prüft, ob der Vertrag (Mietverhältnis oder Kredit) sichtbar ist, und liefert die gespeicherten
  * Werte der Felder mit eigener Spalte als Text (Datum JJJJ-MM-TT, Zahlen mit Punkt; null = leer).
  */
-export async function ladeVertrag(kontext: Kontext, ziel: Vertragsziel): Promise<{ titel: string; href: string; werte: Record<string, string | null> } | null> {
+export async function ladeVertrag(kontext: Kontext, ziel: Vertragsziel): Promise<{ titel: string; href: string; hausId?: string; werte: Record<string, string | null> } | null> {
   const { db } = kontext;
   const sicht = await sichtbarkeit(kontext);
   if (ziel.art === "MIETVERTRAG") {
@@ -31,6 +31,28 @@ export async function ladeVertrag(kontext: Kontext, ziel: Vertragsziel): Promise
     });
     if (!mv) return null;
     return { titel: `${mv.einheit.haus.bezeichnung} · ${mv.einheit.bezeichnung}`, href: `/mieter/vertraege/${mv.id}`, werte: { beginn: isoDatum(mv.beginn), ende: isoDatum(mv.ende) } };
+  }
+  if (ziel.art === "GUTACHTEN") {
+    const g = await db.gutachten.findFirst({
+      where: { id: ziel.id, hausId: erlaubt(sicht.hausIds) },
+      select: { id: true, hausId: true, stichtag: true, gutachter: true, verkehrswert: true, bodenwert: true, gebaeudewert: true, ertragswert: true, sachwert: true, rohertragJahr: true, reinertragJahr: true, liegenschaftszins: true, haus: { select: { bezeichnung: true } } },
+    });
+    if (!g) return null;
+    return {
+      titel: `${g.haus.bezeichnung} · ${isoDatum(g.stichtag)}${g.gutachter ? ` · ${g.gutachter}` : ""}`,
+      href: `/haeuser/${g.hausId}/gutachten/${g.id}`,
+      hausId: g.hausId,
+      werte: {
+        verkehrswert: zuText(g.verkehrswert),
+        bodenwert: zuText(g.bodenwert),
+        gebaeudewert: zuText(g.gebaeudewert),
+        ertragswert: zuText(g.ertragswert),
+        sachwert: zuText(g.sachwert),
+        rohertragJahr: zuText(g.rohertragJahr),
+        reinertragJahr: zuText(g.reinertragJahr),
+        liegenschaftszins: zuText(g.liegenschaftszins),
+      },
+    };
   }
   const k = await db.kredit.findFirst({
     where: { id: ziel.id, gesellschaftId: erlaubt(sicht.gesellschaftIds) },
@@ -51,14 +73,28 @@ export async function ladeVertrag(kontext: Kontext, ziel: Vertragsziel): Promise
   };
 }
 
-const bezugFeld = (ziel: Vertragsziel) => (ziel.art === "MIETVERTRAG" ? { mietverhaeltnisId: ziel.id } : { kreditId: ziel.id });
+/** Bezug der Auslesen und Angaben auf den Vertrag bzw. das Gutachten. */
+export const bezugFeld = (ziel: Vertragsziel): { mietverhaeltnisId: string } | { kreditId: string } | { gutachtenId: string } =>
+  ziel.art === "MIETVERTRAG" ? { mietverhaeltnisId: ziel.id } : ziel.art === "KREDITVERTRAG" ? { kreditId: ziel.id } : { gutachtenId: ziel.id };
+
+/**
+ * Dokumente, die ausgelesen werden können: beim Vertrag die verknüpften Dokumente, beim Gutachten
+ * die Dokumente des Hauses (Gutachten liegen als Hausdokument ab).
+ */
+export async function dokumentBezug(kontext: Kontext, ziel: Vertragsziel): Promise<{ mietverhaeltnisId: string } | { kreditId: string } | { hausId: string } | null> {
+  if (ziel.art === "MIETVERTRAG") return { mietverhaeltnisId: ziel.id };
+  if (ziel.art === "KREDITVERTRAG") return { kreditId: ziel.id };
+  const g = await kontext.db.gutachten.findFirst({ where: { id: ziel.id }, select: { hausId: true } });
+  return g ? { hausId: g.hausId } : null;
+}
 
 /** Karte auf der Vertragsseite: verknüpfte Dokumente, bestätigte Angaben mit Quelle, bisherige Läufe. */
 export async function ladeVertragsangaben(kontext: Kontext, ziel: Vertragsziel) {
   const { db } = kontext;
+  const dokBezug = (await dokumentBezug(kontext, ziel)) ?? { id: "-" };
   const [dokumente, angaben, laeufe] = await Promise.all([
     db.dokument.findMany({
-      where: bezugFeld(ziel),
+      where: dokBezug,
       orderBy: { erstelltAm: "desc" },
       select: { id: true, titel: true, kategorie: true, seitenAnzahl: true, textQuelle: true },
     }),
@@ -94,12 +130,13 @@ export async function ladeAuslese(kontext: Kontext, id: string) {
       dokumentId: true,
       mietverhaeltnisId: true,
       kreditId: true,
+      gutachtenId: true,
       benutzer: { select: { name: true } },
       angaben: { select: { feld: true } },
     },
   });
   if (!a) return null;
-  const ziel: Vertragsziel = { art: a.art, id: (a.art === "MIETVERTRAG" ? a.mietverhaeltnisId : a.kreditId) ?? "" };
+  const ziel: Vertragsziel = { art: a.art, id: (a.art === "MIETVERTRAG" ? a.mietverhaeltnisId : a.art === "KREDITVERTRAG" ? a.kreditId : a.gutachtenId) ?? "" };
   // Dokument über die gefilterte Tabelle laden: Dokumenttyp-Rechte gelten auch hier.
   const [vertrag, dokument, angaben, covenants] = await Promise.all([
     ladeVertrag(kontext, ziel),

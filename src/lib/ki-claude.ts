@@ -348,7 +348,18 @@ Felder Kreditvertrag:
 - laufzeitBis: Ende der Laufzeit bzw. Fälligkeit, JJJJ-MM-TT.
 - sondertilgung: Sondertilgungsrechte (Höhe je Jahr, Fristen, Entgelt), kurz im Wortlaut.
 - sicherheiten: Sicherheiten (Grundschulden mit Betrag und Objekt, Bürgschaften, Abtretungen), kurz im Wortlaut.
-- covenants: Finanzkennzahlen-Auflagen nur für LTV (Beleihungsauslauf, in Prozent, z. B. 65), DSCR und ICR (als Faktor, z. B. 1.2), mit "HOECHSTENS" oder "MINDESTENS".
+- covenants (nur Kreditvertrag): Finanzkennzahlen-Auflagen nur für LTV (Beleihungsauslauf, in Prozent, z. B. 65), DSCR und ICR (als Faktor, z. B. 1.2), mit "HOECHSTENS" oder "MINDESTENS".
+
+Felder Gutachten (Verkehrswertgutachten), alle in Euro bzw. Prozent, Zahl mit Punkt:
+- verkehrswert: ermittelter Verkehrswert (Marktwert) zum Wertermittlungsstichtag.
+- bodenwert: Bodenwert des Grundstücks.
+- gebaeudewert: Gebäudewert, wenn das Gutachten ihn ausweist (z. B. Gebäudeertragswert oder Sachwert der baulichen Anlagen). Nicht selbst als Verkehrswert − Bodenwert rechnen.
+- ertragswert: (vorläufiger) Ertragswert.
+- sachwert: (vorläufiger) Sachwert.
+- rohertragJahr: jährlicher Rohertrag.
+- reinertragJahr: jährlicher Reinertrag.
+- liegenschaftszins: Liegenschaftszinssatz in Prozent.
+Für Gutachten "covenants" immer leer lassen.
 
 Regeln:
 1. Jeder Vorschlag braucht eine Fundstelle: die Seitennummer aus der Markierung "=== Seite n ===" und ein wörtliches Zitat (eine Zeile oder ein Satz, höchstens 300 Zeichen) genau so, wie es im Text steht. Die Software prüft, dass das Zitat dort steht, und verwirft den Vorschlag sonst.
@@ -366,7 +377,7 @@ export interface VertragsAntwort {
 
 export async function fuehreVertragsausleseDurch(art: VertragsArt, seiten: string[], t: Texte): Promise<VertragsAntwort> {
   const { text, gekuerzt } = dokumentAlsText(seiten);
-  const nachricht = `Vertragsart: ${art === "MIETVERTRAG" ? "Mietvertrag" : "Kreditvertrag"}\n\n${text}`;
+  const nachricht = `Vertragsart: ${art === "MIETVERTRAG" ? "Mietvertrag" : art === "KREDITVERTRAG" ? "Kreditvertrag" : "Gutachten"}\n\n${text}`;
   const { json, ...rest } = await frageClaude(ANWEISUNG_VERTRAG, nachricht, ausleseSchema(art), t, "medium");
   return { ergebnis: geprueft(() => pruefeAuslese(json, art, seiten, gekuerzt), t), ...rest };
 }

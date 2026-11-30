@@ -165,7 +165,10 @@ export function StandVergleich({
             "–"
           )}
         </td>
-        <td className={rechts}>{z.art === "STELLPLATZ" ? `1 ${t.nutzung.stueck}` : zahlZelle(z.flaeche, "flaeche", flaeche, false, flaecheDiff)}</td>
+        <td className={rechts}>
+          {zahlZelle(z.flaeche, "flaeche", flaeche, false, flaecheDiff)}
+          {z.art === "STELLPLATZ" && <div className="text-xs text-slate-500">1 {t.nutzung.stueck}</div>}
+        </td>
         <td className={rechts}>
           {leer === true ? (
             z.erwarteteMiete ? (
@@ -182,7 +185,7 @@ export function StandVergleich({
           )}
         </td>
         <td className={rechts}>{leer === false ? zahlZelle(z.istMiete, "istMiete", betrag, true) : leer === true ? "–" : <Unbekannt t={t} />}</td>
-        <td className={rechts}>{leer === false && z.art !== "STELLPLATZ" ? zahlZelle(mieteJeQm(z), "mieteJeQm", betrag) : "–"}</td>
+        <td className={rechts}>{leer === false ? zahlZelle(mieteJeQm(z), "mieteJeQm", betrag) : "–"}</td>
         <td className={rechts}>{leer === false ? zahlZelle(z.nebenkosten, "nebenkosten", betrag) : "–"}</td>
       </tr>
     );

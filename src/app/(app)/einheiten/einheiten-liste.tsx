@@ -8,7 +8,7 @@ import { Bearbeitbar } from "@/components/bearbeitbar";
 import { Begriff } from "@/components/herleitung";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { StandVergleich } from "@/components/mieterstand";
-import { LeerstandKreis, NutzungsartMarke, NutzungsartPunkt } from "@/components/nutzungsart";
+import { LeerstandKreis, mengeText, NutzungsartMarke, NutzungsartPunkt } from "@/components/nutzungsart";
 import { Kachel, Kacheln, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
@@ -104,7 +104,7 @@ export async function EinheitenListe({
   const nachArt = Object.fromEntries(
     NUTZUNGSARTEN.map((a) => {
       const z = alleZeilen.filter((x) => x.e.art === a);
-      const fl = (liste: typeof z) => liste.reduce((s, x) => s.plus(inFlaeche(a) ? dezimal(x.e.flaeche) : 0), dezimal(0));
+      const fl = (liste: typeof z) => liste.reduce((s, x) => s.plus(dezimal(x.e.flaeche)), dezimal(0));
       const summe = (liste: typeof z, feld: "sollMiete" | "istMiete") => liste.reduce((s, x) => x.aktiv.reduce((y, m) => y.plus(dezimal(m[feld])), s), dezimal(0));
       const leerListe = z.filter((x) => x.leer);
       const werte: ArtSummen = {
@@ -120,7 +120,8 @@ export async function EinheitenListe({
     }),
   ) as Record<Nutzungsart, ArtSummen>;
   const sichtbareArten = NUTZUNGSARTEN.filter((a) => nachArt[a].einheiten > 0);
-  const mitFlaeche = !art || inFlaeche(art);
+  // Alle Nutzungsarten in m² (Stellplätze mit eigener Fläche, nicht in der Wohn- und Gewerbefläche)
+  const mitFlaeche = true;
 
   const optionenGesellschaft = [
     { href: filterHref(pfad, { ...filter, h: undefined }, "g", undefined), text: tl.alleGesellschaften, aktiv: !filter.g },
@@ -157,7 +158,7 @@ export async function EinheitenListe({
                   {t.nutzungsarten[a]}
                 </span>
               }
-              wert={inFlaeche(a) ? f.flaeche(x.flaeche) : `${x.einheiten} ${tn.stueck}`}
+              wert={mengeText(a, x.flaeche, x.einheiten, t, f)}
               unter={
                 <>
                   {fuelle(tn.einheitenWert, { anzahl: x.einheiten })} · {x.leereEinheiten} {tn.leer} (<Begriff k="Leerstand" t={t}>{t.kennzahlen.leerstand}</Begriff>{" "}
@@ -257,11 +258,8 @@ export async function EinheitenListe({
                   </td>
                   {mitFlaeche && (
                     <td className={rechts}>
-                      {inFlaeche(e.art) ? (
-                        <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
-                      ) : (
-                        <span className="text-xs text-slate-500">1 {tn.stueck}</span>
-                      )}
+                      <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
+                      {!inFlaeche(e.art) && <div className="text-xs text-slate-500">1 {tn.stueck}</div>}
                     </td>
                   )}
                   <td>{leer ? <Marke ton="warnung">{tl.leerstehend}</Marke> : <Marke ton="gut">{t.haeuser.vermietet}</Marke>}</td>
@@ -322,7 +320,12 @@ export async function EinheitenListe({
                             {t.nutzungsarten[a]} ({z.length})
                           </span>
                         </td>
-                        {mitFlaeche && <td className={rechts}>{inFlaeche(a) ? f.zahl(fl, 1) : `${z.length} ${tn.stueck}`}</td>}
+                        {mitFlaeche && (
+                          <td className={rechts}>
+                            {f.zahl(fl, 1)}
+                            {!inFlaeche(a) && <div className="text-xs font-normal text-slate-500">{`${z.length} ${tn.stueck}`}</div>}
+                          </td>
+                        )}
                         <td colSpan={2} />
                         <td className={rechts}>
                           <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
@@ -337,7 +340,7 @@ export async function EinheitenListe({
                   {mitFlaeche && (
                     <td className={rechts}>
                       {f.zahl(
-                        zeilen.reduce((s, z) => s.plus(inFlaeche(z.e.art) ? dezimal(z.e.flaeche) : 0), dezimal(0)),
+                        zeilen.reduce((s, z) => s.plus(art || inFlaeche(z.e.art) ? dezimal(z.e.flaeche) : 0), dezimal(0)),
                         1,
                       )}
                       {!art && <div className="text-xs font-normal text-slate-500">{tn.wohnflaeche} + {tn.gewerbeflaeche}</div>}

@@ -4,12 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { alsDbDatum, type IsoDatum } from "@/lib/datum";
-import { AUSLESE_BEREICH, darfAuslesen, ladeAuslese, ladeVertrag, type Vertragsziel } from "@/lib/daten/vertragsauslese";
+import { AUSLESE_BEREICH, bezugFeld, darfAuslesen, dokumentBezug, ladeAuslese, ladeVertrag, type Vertragsziel } from "@/lib/daten/vertragsauslese";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 import { KI_MODELL, KiFehler, fuehreVertragsausleseDurch, kiModus } from "@/lib/ki-claude";
 import { demoAuslese, feldDefinition, pruefeAuslese, spaltenWert, type VertragsArt } from "@/lib/vertragsauslese";
 
-const ARTEN: readonly VertragsArt[] = ["MIETVERTRAG", "KREDITVERTRAG"];
+const ARTEN: readonly VertragsArt[] = ["MIETVERTRAG", "KREDITVERTRAG", "GUTACHTEN"];
 
 /**
  * Liest ein Vertragsdokument aus (nur auf Knopfdruck) und speichert das geprüfte Ergebnis,
@@ -29,8 +29,10 @@ export async function vertragAuslesen(_v: AktionsErgebnis, fd: FormData): Promis
 
     const vertrag: Vertragsziel = { art, id: lies.pflicht("zielId", tv.feld) };
     if (!(await ladeVertrag(kontext, vertrag))) notFound();
-    const bezug = art === "MIETVERTRAG" ? { mietverhaeltnisId: vertrag.id } : { kreditId: vertrag.id };
-    const dokument = await kontext.db.dokument.findFirst({ where: { id: lies.pflicht("dokumentId", tv.dokument), ...bezug }, select: { id: true } });
+    const bezug = bezugFeld(vertrag);
+    const dokBezug = await dokumentBezug(kontext, vertrag);
+    if (!dokBezug) notFound();
+    const dokument = await kontext.db.dokument.findFirst({ where: { id: lies.pflicht("dokumentId", tv.dokument), ...dokBezug }, select: { id: true } });
     if (!dokument) notFound();
     const seitenZeilen = await kontext.db.dokumentSeite.findMany({ where: { dokumentId: dokument.id }, orderBy: { nummer: "asc" }, select: { nummer: true, text: true } });
     if (seitenZeilen.length === 0) throw new EingabeFehler(tv.keinDokument);
@@ -81,7 +83,7 @@ export async function angabenUebernehmen(id: string, _v: AktionsErgebnis, fd: Fo
     if (vorschlaege.length + covenants.length === 0) throw new EingabeFehler(tv.nichtsAusgewaehlt);
 
     const { db } = kontext;
-    const bezug = art === "MIETVERTRAG" ? { mietverhaeltnisId: daten.ziel.id } : { kreditId: daten.ziel.id };
+    const bezug = bezugFeld(daten.ziel);
     const spalten: Record<string, unknown> = {};
     for (const v of vorschlaege) {
       const def = feldDefinition(art, v.feld);
@@ -97,7 +99,10 @@ export async function angabenUebernehmen(id: string, _v: AktionsErgebnis, fd: Fo
     }
     if (Object.keys(spalten).length > 0) {
       if (art === "MIETVERTRAG") await db.mietverhaeltnis.update({ where: { id: daten.ziel.id }, data: spalten });
-      else await db.kredit.update({ where: { id: daten.ziel.id }, data: spalten });
+      else if (art === "KREDITVERTRAG") await db.kredit.update({ where: { id: daten.ziel.id }, data: spalten });
+      // Gutachten: Werte gelten danach als „laut Gutachten“ (Quelle in der Vertragsangabe); der Gebäudewert
+      // ersetzt damit die Ableitung Verkehrswert − Bodenwert.
+      else await db.gutachten.update({ where: { id: daten.ziel.id }, data: spalten });
     }
     for (const c of covenants) {
       const gleich = daten.covenants.some((x) => x.kennzahl === c.kennzahl && x.vergleich === c.vergleich && x.schwellenwert === c.schwellenwert);

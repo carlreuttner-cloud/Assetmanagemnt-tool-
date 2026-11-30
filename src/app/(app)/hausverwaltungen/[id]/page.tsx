@@ -124,7 +124,10 @@ export default async function HausverwaltungSeite({ params }: PageProps<"/hausve
                       <NutzungsartMarke art={l.art} t={t} />
                     </div>
                   </td>
-                  <td className={rechts}>{inFlaeche(l.art) ? f.flaeche(l.flaeche) : `1 ${t.nutzung.stueck}`}</td>
+                  <td className={rechts}>
+                    {f.flaeche(l.flaeche)}
+                    {!inFlaeche(l.art) && <div className="text-xs text-slate-500">1 {t.nutzung.stueck}</div>}
+                  </td>
                   <td>
                     {l.seit ? (
                       <MitHerleitung
