@@ -88,7 +88,7 @@ function QuellenZeile({ herleitung, t, ausrichtung }: { herleitung: HerleitungDa
 /** Anzeige für einen fehlenden Wert. */
 export function Unbekannt({ t, grund }: { t: Texte; grund?: string }) {
   return (
-    <span className="italic text-slate-400" title={grund ?? t.herleitung.unbekanntGrund}>
+    <span className="italic text-slate-400" title={grund ?? t.herleitung.unbekanntGrund} data-unbekannt>
       {t.allgemein.unbekannt}
     </span>
   );
@@ -96,7 +96,7 @@ export function Unbekannt({ t, grund }: { t: Texte; grund?: string }) {
 
 /** Kleine Marke für unvollständige Summen und Entwürfe. */
 export function Hinweismarke({ children }: { children: ReactNode }) {
-  return <span className="ml-1 rounded bg-amber-50 px-1 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-amber-800">{children}</span>;
+  return <span data-sortierung-ignorieren className="ml-1 rounded bg-amber-50 px-1 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-amber-800">{children}</span>;
 }
 
 export type GlossarBegriff = Exclude<keyof Texte["glossar"], "titel">;

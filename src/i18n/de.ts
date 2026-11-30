@@ -135,6 +135,9 @@ export const de = {
     mandant: "Mandant",
     keinMandant: "Ihrem Konto ist noch kein Mandant zugeordnet. Bitte wenden Sie sich an Ihren Administrator.",
   },
+  tabelle: {
+    sortieren: "Sortieren: Zahlen und Daten zuerst absteigend, Text A–Z; erneut klicken kehrt um, ein dritter Klick stellt die ursprüngliche Reihenfolge wieder her. „Unbekannt“ steht immer am Ende.",
+  },
   allgemein: {
     speichern: "Speichern",
     abbrechen: "Abbrechen",

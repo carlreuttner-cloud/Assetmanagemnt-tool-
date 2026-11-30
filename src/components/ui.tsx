@@ -3,6 +3,8 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { texte } from "@/i18n";
+import { TabellenRahmen } from "./tabellen-sortierung";
 
 export function Seitenkopf({
   titel,
@@ -114,12 +116,17 @@ export function Marke({ ton = "neutral", children }: { ton?: Ton; children: Reac
  *   gleich breit (tabular-nums), Zahlenspalten nehmen nur die nötige Breite ein.
  * - Textspalten: links; lange Texte brechen um, `Gekuerzt` kürzt mit „…“ und Tooltip.
  * - Info-Symbole (ⓘ) haben eine feste Breite, damit Werte untereinander stehen.
+ * - Sortieren (Grundregel 2): Klick auf eine Spaltenüberschrift, siehe `TabellenRahmen` und
+ *   src/lib/sortierung.ts. Eigener Sortierwert einer Zelle mit `data-sortwert` (Zahl als
+ *   „1234.56“, Datum als „JJJJ-MM-TT“, leer = unbekannt); ausschalten mit `sortierbar={false}`.
  */
-export function Tabelle({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Tabelle({ children, className = "", sortierbar = true }: { children: ReactNode; className?: string; sortierbar?: boolean }) {
   return (
-    <div className="overflow-x-auto" data-tabelle-rahmen>
-      <table className={`tabelle ${className}`}>{children}</table>
-    </div>
+    <TabellenRahmen hinweis={texte().tabelle.sortieren}>
+      <table className={`tabelle ${className}`} data-nicht-sortieren={sortierbar ? undefined : ""}>
+        {children}
+      </table>
+    </TabellenRahmen>
   );
 }
 

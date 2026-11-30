@@ -5,7 +5,7 @@
 import { Fragment, type ReactNode } from "react";
 import { MitHerleitung } from "@/components/herleitung";
 import { NutzungsartMarke } from "@/components/nutzungsart";
-import { Karte, Leer, Marke, knopfKlasse, rechts } from "@/components/ui";
+import { Karte, Leer, Marke, knopfKlasse, rechts, Tabelle } from "@/components/ui";
 import { fuelle, type Texte } from "@/i18n";
 import type { HausVergleich, StandAnsicht } from "@/lib/daten/mieterstand";
 import { AENDERUNG_FARBE } from "@/lib/farben";
@@ -348,8 +348,8 @@ export function StandVergleich({
         {sichtbar.length === 0 ? (
           <Leer>{nurAenderungen ? tm.keineAenderungen : tm.keineZeilen}</Leer>
         ) : (
-          <div className="mt-2 overflow-x-auto">
-            <table className="tabelle">
+          <div className="mt-2">
+            <Tabelle>
               <thead>
                 <tr>
                   <th>{tm.spalten.einheit}</th>
@@ -371,7 +371,7 @@ export function StandVergleich({
                 {sichtbar}
                 {ansicht.haeuser.length > 1 && ansicht.summen && summenZeilen(ansicht.summen, ansicht.summenVergleich, tm.summeAlle, f.datum(ansicht.stichtag), null)}
               </tbody>
-            </table>
+            </Tabelle>
           </div>
         )}
       </details>

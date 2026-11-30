@@ -34,6 +34,38 @@
     overflow-wrap: normal;
     hyphens: manual;
   }
+  /* Sortieren per Klick auf die Überschrift (Grundregel 2); Pfeil zeigt die aktive Sortierung */
+  .tabelle th[data-sortierbar] {
+    cursor: pointer;
+    user-select: none;
+  }
+  .tabelle th[data-sortierbar]:hover {
+    color: var(--color-slate-800);
+  }
+  .tabelle th[data-sortierbar]:focus-visible {
+    outline: 2px solid var(--color-teal-600);
+    outline-offset: -2px;
+  }
+  .tabelle th[data-sortierbar]::after {
+    content: "\2195";
+    display: inline-block;
+    margin-left: 0.25rem;
+    opacity: 0;
+    font-size: 0.85em;
+  }
+  .tabelle th[data-sortierbar]:hover::after {
+    opacity: 0.4;
+  }
+  .tabelle th[aria-sort="descending"]::after {
+    content: "\2193";
+    opacity: 1;
+    color: var(--color-teal-700);
+  }
+  .tabelle th[aria-sort="ascending"]::after {
+    content: "\2191";
+    opacity: 1;
+    color: var(--color-teal-700);
+  }
   .tabelle :where(td) {
     border-top: 1px solid var(--color-slate-100);
     /* lange Wörter nur umbrechen, wenn sie allein nicht in die Spalte passen; nie mitten im Wort bei Platz */
