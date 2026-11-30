@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Angaben, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf } from "@/components/ui";
@@ -57,6 +59,10 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
   const schreiben = darf(kontext.rechte, "mieter", "schreiben");
   const darfHaeuser = darf(kontext.rechte, "haeuser");
   const tk = t.kennzahlen;
+  // Bearbeiten-Modus (Grundregel 3)
+  const rb = bearbeitenRechte(kontext);
+  const qMv = await ladeWertquellen(kontext, "Mietverhaeltnis", [id]);
+  const mb = { tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f };
 
   const feldName: Record<(typeof VERLAUF_FELDER)[number], string> = {
     sollMiete: tm.sollMiete,
@@ -104,10 +110,10 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
       />
 
       <Kacheln>
-        <Kachel titel={tk.sollMieteMonat} wert={f.betrag(soll)} unter={`${tk.sollMieteJahr}: ${f.jahresmiete(soll)}`} />
+        <Kachel titel={tk.sollMieteMonat} wert={<Bearbeitbar {...mb} feld="sollMiete" wert={soll} />} unter={`${tk.sollMieteJahr}: ${f.jahresmiete(soll)}`} />
         <Kachel
           titel={tk.istMieteMonat}
-          wert={f.betrag(ist)}
+          wert={<Bearbeitbar {...mb} feld="istMiete" wert={ist} />}
           unter={`${tk.istMieteJahr}: ${f.jahresmiete(ist)} · ${tm.differenz}: ${f.betrag(ist.minus(soll))}`}
           ton={ist.lessThan(soll) ? "warnung" : undefined}
         />
@@ -128,10 +134,10 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
         <Karte titel={tm.vertragsdaten}>
           <Angaben
             eintraege={[
-              [tm.beginn, f.datum(mv.beginn)],
-              [tm.ende, f.datum(mv.ende)],
-              [tm.sollMiete, `${f.betrag(soll)} (${t.allgemein.jahr} ${f.jahresmiete(soll)})`],
-              [tm.istMiete, `${f.betrag(ist)} (${t.allgemein.jahr} ${f.jahresmiete(ist)})`],
+              [tm.beginn, <Bearbeitbar key="b" {...mb} feld="beginn" wert={mv.beginn} />],
+              [tm.ende, <Bearbeitbar key="e" {...mb} feld="ende" wert={mv.ende} />],
+              [tm.sollMiete, <Bearbeitbar key="s" {...mb} feld="sollMiete" wert={soll} anzeige={`${f.betrag(soll)} (${t.allgemein.jahr} ${f.jahresmiete(soll)})`} />],
+              [tm.istMiete, <Bearbeitbar key="i" {...mb} feld="istMiete" wert={ist} anzeige={`${f.betrag(ist)} (${t.allgemein.jahr} ${f.jahresmiete(ist)})`} />],
               [tm.letzteMieterhoehung, f.datum(mv.letzteMieterhoehung)],
               [tm.rueckstand, f.betrag(rueckstand)],
               [t.allgemein.notiz, mv.notiz],

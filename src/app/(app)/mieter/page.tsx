@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { StandVergleich } from "@/components/mieterstand";
 import { LeerstandKreis, NutzungsartMarke, NutzungsartPunkt } from "@/components/nutzungsart";
 import { Kachel, Kacheln, KnopfLink, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
@@ -131,6 +133,15 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
     return `/mieter?${p.toString()}`;
   };
   const tk = t.kennzahlen;
+  // Bearbeiten-Modus (Grundregel 3)
+  const rb = bearbeitenRechte(kontext);
+  const [qMv, qMieter, qEinheit] = await Promise.all([
+    ladeWertquellen(kontext, "Mietverhaeltnis", auswahl.map((v) => v.id)),
+    ladeWertquellen(kontext, "Mieter", auswahl.map((v) => v.mieter.id)),
+    ladeWertquellen(kontext, "Einheit", leere.map((x) => x.e.id)),
+  ]);
+  const mb = (id: string) => ({ tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f });
+  const eb = (id: string) => ({ tabelle: "Einheit" as const, id, darf: rb.haeuser, quellen: qEinheit, t, f });
 
   return (
     <div className="space-y-6">
@@ -265,10 +276,18 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                           <NutzungsartMarke art={e.art} t={t} />
                         </div>
                       </td>
-                      <td className={rechts}>{inFlaeche(e.art) ? `${f.zahl(e.flaeche, 1)} m²` : `1 ${t.nutzung.stueck}`}</td>
+                      <td className={rechts}>
+                        {inFlaeche(e.art) ? <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={`${f.zahl(e.flaeche, 1)} m²`} rechts /> : `1 ${t.nutzung.stueck}`}
+                      </td>
                       <td>{f.datum(leerSeit)}</td>
                       <td className={rechts}>
-                        {e.erwarteteMiete ? <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} /> : "–"}
+                        <Bearbeitbar
+                          {...eb(e.id)}
+                          feld="erwarteteMiete"
+                          wert={e.erwarteteMiete}
+                          rechts
+                          anzeige={e.erwarteteMiete ? <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} /> : "–"}
+                        />
                       </td>
                       <td className="text-slate-500">{e.notiz}</td>
                       {schreiben && (
@@ -320,9 +339,21 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                 {auswahl.map((v) => (
                   <tr key={v.id} className="hover:bg-slate-50">
                     <td>
-                      <Link href={`/mieter/vertraege/${v.id}`} className="font-medium hover:underline">
-                        {v.mieter.name}
-                      </Link>
+                      <Bearbeitbar
+                        tabelle="Mieter"
+                        id={v.mieter.id}
+                        feld="name"
+                        wert={v.mieter.name}
+                        darf={rb.mieterDetails}
+                        quellen={qMieter}
+                        t={t}
+                        f={f}
+                        anzeige={
+                          <Link href={`/mieter/vertraege/${v.id}`} className="font-medium hover:underline">
+                            {v.mieter.name}
+                          </Link>
+                        }
+                      />
                       {v.notiz && <div className="max-w-xs truncate text-xs text-slate-500">{v.notiz}</div>}
                     </td>
                     <td>
@@ -333,14 +364,16 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                       </div>
                     </td>
                     <td className="tabular-nums">
-                      {f.datum(v.beginn)}
-                      {v.ende && <div className="text-xs text-slate-500">– {f.datum(v.ende)}</div>}
+                      <Bearbeitbar {...mb(v.id)} feld="beginn" wert={v.beginn} />
+                      <div className="text-xs text-slate-500">
+                        <Bearbeitbar {...mb(v.id)} feld="ende" wert={v.ende} anzeige={v.ende ? `– ${f.datum(v.ende)}` : ""} />
+                      </div>
                     </td>
                     <td className={rechts}>
-                      <MieteZelle monat={f.betrag(v.soll)} jahr={f.jahresmiete(v.soll)} />
+                      <Bearbeitbar {...mb(v.id)} feld="sollMiete" wert={v.soll} rechts anzeige={<MieteZelle monat={f.betrag(v.soll)} jahr={f.jahresmiete(v.soll)} />} />
                     </td>
                     <td className={`${rechts} ${v.ist.lessThan(v.soll) ? "text-red-700" : ""}`}>
-                      <MieteZelle monat={f.betrag(v.ist)} jahr={f.jahresmiete(v.ist)} />
+                      <Bearbeitbar {...mb(v.id)} feld="istMiete" wert={v.ist} rechts anzeige={<MieteZelle monat={f.betrag(v.ist)} jahr={f.jahresmiete(v.ist)} />} />
                     </td>
                     <td className={`${rechts} ${v.rueckstand.greaterThan(0) ? "font-medium text-red-700" : "text-slate-400"}`}>{f.betrag(v.rueckstand)}</td>
                     <td className={rechts} title={v.letzteMieterhoehung ? f.datum(v.letzteMieterhoehung) : undefined}>

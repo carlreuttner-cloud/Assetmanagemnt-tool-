@@ -70,12 +70,31 @@ export const STUFEN_TEILE: Record<Stufe, Array<[1 | -1, PlanZeile]>> = {
   ],
 };
 
-/** Werte aller Zeilen einschließlich Zwischensummen; eine Zwischensumme ist unbekannt, sobald ein Teil fehlt. */
+/** Jahresergebnis = EBT − Steuern (Grundregel 1: berechnet, nie eingegeben). */
+export const ERGEBNIS_TEILE: Array<[1 | -1, PlanZeile]> = [
+  [1, "ebt"],
+  [-1, "steuern"],
+];
+
+/**
+ * Werte aller Zeilen einschließlich Zwischensummen; eine Zwischensumme ist unbekannt, sobald ein Teil fehlt.
+ * Das Jahresergebnis wird immer aus den Posten berechnet; ein erfasster Wert (laut Abschluss oder Beschluss)
+ * dient nur dem Abgleich, siehe `ergebnisAbgleich`.
+ */
 export function zeilenwerte(w: PlanWerte): Record<PlanZeile, Decimal | null> {
   const r = { ...w } as Record<PlanZeile, Decimal | null>;
   for (const s of STUFEN)
     r[s] = rechne(STUFEN_TEILE[s].map(([v, z]) => [v, r[z]]));
+  r.jahresergebnis = rechne(ERGEBNIS_TEILE.map(([v, z]) => [v, r[z]]));
   return r;
+}
+
+/** Erfasstes Jahresergebnis laut Quelle im Vergleich zum berechneten; Abweichung ab 1 €. */
+export function ergebnisAbgleich(w: PlanWerte): { lautQuelle: Decimal | null; berechnet: Decimal | null; abweichung: Decimal | null } {
+  const berechnet = zeilenwerte(w).jahresergebnis;
+  const lautQuelle = w.jahresergebnis;
+  const d = lautQuelle && berechnet ? lautQuelle.minus(berechnet) : null;
+  return { lautQuelle, berechnet, abweichung: d && d.abs().greaterThanOrEqualTo(1) ? d : null };
 }
 
 export type Wirkung = "guenstig" | "unguenstig" | "keine";

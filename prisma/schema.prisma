@@ -126,6 +126,8 @@ model Mandant {
   mieterstandZeilen         MieterstandZeile[]
   briefvorlagen             Briefvorlage[]
   briefserien               Briefserie[]
+  wertquellen               Wertquelle[]
+  ueberschreibungen         Ueberschreibung[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -1086,6 +1088,52 @@ model Aenderungsprotokoll {
 
   @@index([mandantId, zeitpunkt])
   @@index([tabelle, datensatzId])
+}
+
+/// Herkunft eines im Bearbeiten-Modus geänderten Werts (Grundregel 3). Je Änderung ein Eintrag; der
+/// jüngste ist die aktuelle Quelle („Eingabe am … durch …“), ältere bilden den Verlauf mit vorherigem Wert.
+/// Wird nur von src/app/(app)/bearbeiten-aktion.ts geschrieben.
+model Wertquelle {
+  id           String   @id @default(cuid())
+  mandantId    String
+  /// Prisma-Modell, z. B. "Haus", "Einheit", "Mietverhaeltnis"
+  tabelle      String
+  datensatzId  String
+  feld         String
+  /// Werte in Rohform: Dezimalzahl mit Punkt, Datum JJJJ-MM-TT oder Text; null = leer
+  alterWert    String?
+  neuerWert    String?
+  benutzerId   String?
+  benutzerName String
+  zeitpunkt    DateTime @default(now())
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, tabelle, datensatzId])
+}
+
+/// Bewusst manuell überschriebener berechneter Wert (Grundregel 3). Der berechnete Wert bleibt daneben
+/// sichtbar; „zurück zur Berechnung“ setzt aufgehobenAm. Gilt nur für die Anzeige dieser Kennzahl,
+/// Summen und abhängige Kennzahlen rechnen weiter mit dem berechneten Wert.
+model Ueberschreibung {
+  id            String    @id @default(cuid())
+  mandantId     String
+  /// "Haus", "Gesellschaft" oder "Kredit"
+  bezug         String
+  bezugId       String
+  /// Schlüssel der Kennzahl, z. B. "ltv", "dscr", "icr"
+  kennzahl      String
+  /// in der Einheit der Kennzahl (Prozentpunkte, Faktor oder Betrag)
+  wert          Decimal   @db.Decimal(18, 6)
+  benutzerId    String?
+  benutzerName  String
+  erstelltAm    DateTime  @default(now())
+  aufgehobenAm  DateTime?
+  aufgehobenVon String?
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, bezug, bezugId])
 }
 
 enum ImportArt {

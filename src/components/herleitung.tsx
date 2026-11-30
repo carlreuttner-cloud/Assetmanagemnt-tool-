@@ -20,6 +20,8 @@ export interface HerleitungDaten {
   stichtag?: ReactNode;
   fehlt?: ReactNode[];
   hinweis?: ReactNode;
+  /** Links zum Nachtragen fehlender Angaben */
+  nachtragen?: Array<{ href: string; text: ReactNode }>;
 }
 
 /** Wert mit aufklappbarer Herleitung. */
@@ -32,6 +34,13 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
   if (herleitung.stichtag) zeilen.push([th.stichtag, herleitung.stichtag]);
   for (const l of herleitung.fehlt ?? []) zeilen.push([th.fehlt, <span key="fehlt" className="text-amber-700">{l}</span>]);
   if (herleitung.hinweis) zeilen.push([th.hinweis, herleitung.hinweis]);
+  for (const n of herleitung.nachtragen ?? [])
+    zeilen.push([
+      th.nachtragen,
+      <a key={n.href} href={n.href} className="text-sky-700 underline">
+        {n.text}
+      </a>,
+    ]);
   return (
     <>
       <details className={`group relative ${ausrichtung === "rechts" ? "inline-flex flex-col items-end" : "inline-block"}`}>
@@ -88,7 +97,7 @@ function QuellenZeile({ herleitung, t, ausrichtung }: { herleitung: HerleitungDa
 /** Anzeige für einen fehlenden Wert. */
 export function Unbekannt({ t, grund }: { t: Texte; grund?: string }) {
   return (
-    <span className="italic text-slate-400" title={grund ?? t.herleitung.unbekanntGrund}>
+    <span className="italic text-slate-400" title={grund ?? t.herleitung.unbekanntGrund} data-unbekannt>
       {t.allgemein.unbekannt}
     </span>
   );
@@ -96,7 +105,7 @@ export function Unbekannt({ t, grund }: { t: Texte; grund?: string }) {
 
 /** Kleine Marke für unvollständige Summen und Entwürfe. */
 export function Hinweismarke({ children }: { children: ReactNode }) {
-  return <span className="ml-1 rounded bg-amber-50 px-1 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-amber-800">{children}</span>;
+  return <span data-sortierung-ignorieren className="ml-1 rounded bg-amber-50 px-1 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-amber-800">{children}</span>;
 }
 
 export type GlossarBegriff = Exclude<keyof Texte["glossar"], "titel">;
@@ -185,6 +194,7 @@ export function Kennzahl({
   stichtag,
   ganz = false,
   ausrichtung,
+  nachtragen,
 }: {
   art: KennzahlArt;
   k: Kennzahlen;
@@ -194,6 +204,8 @@ export function Kennzahl({
   /** Beträge ohne Nachkommastellen */
   ganz?: boolean;
   ausrichtung?: "links" | "rechts";
+  /** Wo fehlende Angaben nachgetragen werden (Link je Art der Lücke) */
+  nachtragen?: Partial<Record<LueckenArt, string>>;
 }) {
   const th = t.herleitung;
   const b = (w: Parameters<Formatierer["betrag"]>[0]) => (ganz ? f.betragGanz(w) : f.betrag(w));
@@ -343,9 +355,20 @@ export function Kennzahl({
       break;
   }
 
+  // Grundregel 1: fehlt eine Ausgangszahl, nennt die Kennzahl die fehlende Angabe und verlinkt zum Nachtragen.
+  const fehlend = grundlagen.filter((g) => k.luecken[g].fehlend > 0);
+  const links = fehlend.flatMap((g) => (nachtragen?.[g] ? [{ href: nachtragen[g]!, text: th.fehltKurz[g] }] : []));
+  if (links.length) h.nachtragen = links;
   const anzeige =
     wert === null ? (
-      <Unbekannt t={t} />
+      <>
+        <Unbekannt t={t} grund={fehlend.map((g) => th.fehltKurz[g]).join(", ") || undefined} />
+        {fehlend.length > 0 && (
+          <span className="ml-1 text-xs font-normal text-amber-700" data-sortierung-ignorieren data-fehlt>
+            ({fehlend.map((g) => th.fehltKurz[g]).join(", ")})
+          </span>
+        )}
+      </>
     ) : (
       <>
         {wert}

@@ -91,7 +91,10 @@ export const NAVIGATION: NavGruppe[] = [
   },
   {
     schluessel: "verwaltung",
-    reiter: [{ bereich: "benutzerverwaltung", pfad: "/rechte", textSchluessel: "rechte" }],
+    reiter: [
+      { bereich: "benutzerverwaltung", pfad: "/rechte", textSchluessel: "rechte" },
+      { bereich: "benutzerverwaltung", pfad: "/aenderungen", textSchluessel: "aenderungen" },
+    ],
   },
 ];
 

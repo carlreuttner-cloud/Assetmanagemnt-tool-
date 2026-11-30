@@ -391,6 +391,31 @@ function tilgungAusProzent(k: Pick<KreditDaten, "anfaenglicheTilgung" | "ursprun
   return aufCent(k.ursprungsbetrag.times(k.anfaenglicheTilgung).dividedBy(100 * PERIODEN_PRO_JAHR[k.zahlweise]));
 }
 
+/**
+ * Rate je Zahlung aus den Vertragsdaten (Grundregel 1: berechnen statt eingeben):
+ * Annuität mit festem Sollzins: Ursprungsbetrag × (Sollzins + anfängliche Tilgung) ÷ 100 ÷ Zahlungen je Jahr;
+ * Ratentilgung: Ursprungsbetrag × anfängliche Tilgung ÷ 100 ÷ Zahlungen je Jahr. Fehlt eine Angabe: null.
+ */
+export function vertragsrate(
+  k: Pick<KreditDaten, "tilgungsart" | "zinsArt" | "sollzins" | "anfaenglicheTilgung" | "ursprungsbetrag" | "zahlweise">,
+): { rate: Decimal | null; fehlt: Array<"sollzins" | "anfaenglicheTilgung"> } {
+  const fehlt: Array<"sollzins" | "anfaenglicheTilgung"> = [];
+  if (k.tilgungsart === "ENDFAELLIG") return { rate: null, fehlt };
+  if (!k.anfaenglicheTilgung) fehlt.push("anfaenglicheTilgung");
+  if (k.tilgungsart === "ANNUITAET" && (k.zinsArt !== "FEST" || !k.sollzins)) fehlt.push("sollzins");
+  if (fehlt.length > 0) return { rate: null, fehlt };
+  const n = PERIODEN_PRO_JAHR[k.zahlweise];
+  const prozent = k.tilgungsart === "ANNUITAET" ? k.sollzins!.plus(k.anfaenglicheTilgung!) : k.anfaenglicheTilgung!;
+  return { rate: aufCent(k.ursprungsbetrag.times(prozent).dividedBy(100 * n)), fehlt };
+}
+
+/** Abweichung der Rate laut Vertrag von der berechneten Rate; ab 1 € gilt sie als Abweichung. */
+export function rateAbweichung(lautVertrag: Decimal | null, berechnet: Decimal | null): Decimal | null {
+  if (!lautVertrag || !berechnet) return null;
+  const d = lautVertrag.minus(berechnet);
+  return d.abs().greaterThanOrEqualTo(1) ? d : null;
+}
+
 export type ZinsbindungStufe = "abgelaufen" | "unter12" | "unter24" | "spaeter" | "keine";
 
 /** Wie dringend das Ende der Zinsbindung ist (bei variablen Krediten: keine Bindung). */

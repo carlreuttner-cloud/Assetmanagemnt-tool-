@@ -126,6 +126,26 @@ test/                    Tests
 testdaten/               Beispiel-CSVs (Kreditbuchungen in 3 Bankformaten) und Übersichten, siehe testdaten/README.md
 ```
 
+## Drei Grundregeln für alle Ansichten
+
+Gelten für alle bestehenden und künftigen Ansichten (auch in `CLAUDE.md`).
+
+**1. Berechnen statt eingeben.** Mit so wenig Daten wie möglich so viel Information wie möglich zeigen.
+- Gespeichert werden nur Ausgangsdaten (Buchungen, Kreditvertrag, Mieterliste, Gutachtenwert, Kaufpreis …). Alles, was sich daraus berechnen lässt (LTV, DSCR, ICR, Debt Yield, Restschuld, Jahresmieten, Leerstandsquote, Renditen, Eigenkapital, NAV, IRR, Headroom, Beleihungsreserve …), rechnet der Code und es gibt dafür kein Eingabefeld.
+- Steht eine berechenbare Zahl zusätzlich in einem Dokument (z. B. LTV laut Bank, Jahresergebnis laut Abschluss, Rate laut Vertrag, Ertragswert laut Gutachten), wird sie getrennt als „laut Quelle“ gespeichert und mit dem eigenen Ergebnis verglichen; bei Abweichung erscheint ein Hinweis.
+- Fehlt eine Ausgangszahl, zeigt die Kennzahl „unbekannt“ und nennt die fehlende Angabe (z. B. „LTV unbekannt (Verkehrswert fehlt)“), mit Link zum Nachtragen (`nachtragen` an `Kennzahl` in `src/components/herleitung.tsx`).
+- Jede berechnete Zahl zeigt per ⓘ Formel, verwendete Werte, Quellen und Stichtage.
+- Prüfliste der bisherigen Eingabefelder: [`docs/berechnen-statt-eingeben.md`](docs/berechnen-statt-eingeben.md).
+
+**2. Sortieren in allen Listen und Tabellen.** In der gemeinsamen Komponente `Tabelle` (`src/components/ui.tsx` → `TabellenRahmen` in `src/components/tabellen-sortierung.tsx`, Regeln in `src/lib/sortierung.ts`): Klick auf die Spaltenüberschrift sortiert. Zahlen und Daten: 1. Klick absteigend, 2. Klick aufsteigend; Text: 1. Klick A–Z, 2. Klick Z–A; 3. Klick: ursprüngliche Reihenfolge. Ein Pfeil zeigt die aktive Sortierung, „unbekannt“ (leer, „–“, „unbekannt“) steht immer am Ende. Die Sortierung wird je Ansicht und Tabelle im Browser gemerkt und bleibt beim Filtern erhalten. Erkannt werden deutsche Zahlen, Beträge, Prozente, Flächen und Daten; ein eigener Sortierwert geht mit `data-sortwert` (Zahl „1234.56“, Datum „JJJJ-MM-TT“, leer = unbekannt). Neue Tabellen immer mit `Tabelle` bauen, dann sortieren sie ohne Zusatzaufwand.
+
+**3. Bearbeiten-Modus in jeder Ansicht.** Oben rechts der Schalter „Bearbeiten“, nur sichtbar, wenn die Ansicht Felder enthält, die der Benutzer im Bereich bearbeiten darf (Rechteverwaltung, „Ansicht als …“ ist immer nur lesen). Im normalen Modus ist nichts direkt änderbar.
+- Ausgangswerte werden mit `Bearbeitbar` (`src/components/bearbeitbar.tsx`) ausgegeben; welche Felder das sind, steht in `BEARBEITBAR` (`src/lib/bearbeiten.ts`, nur Ausgangsdaten). Neue Felder dort eintragen und in der Ansicht mit `<Bearbeitbar tabelle=… id=… feld=… darf={bearbeitenRechte(kontext).…} quellen={…} />` ausgeben.
+- Geänderte Felder sind bis zum Speichern hervorgehoben; „Speichern“, „Verwerfen“ und „Rückgängig“ (letzte Änderung) gelten für alle Änderungen gemeinsam. Gespeichert wird in `speichereAenderungen` (`src/app/(app)/bearbeiten-aktion.ts`): erst alles prüfen (Recht, Sichtbarkeit, Eingabe), dann an der Quelle speichern. Danach rechnet der Server die Ansicht neu, alle abhängigen Kennzahlen verwenden sofort den neuen Wert.
+- Quelle: „Eingabe am [Datum, Uhrzeit] durch [Name]“ in `Wertquelle` (je Änderung ein Eintrag mit altem und neuem Wert), angezeigt beim ⓘ samt Verlauf. Ein neuer Verkehrswert wird als eigener Eintrag mit Stichtag heute angelegt, der bisherige bleibt.
+- Berechnete Werte (`Ueberschreibbar`, erlaubt laut `UEBERSCHREIBBAR`): „Angaben ändern“ zeigt, woraus der Wert entsteht, mit änderbaren Feldern bzw. Links. „Überschreiben“ speichert einen bewusst manuellen Wert (`Ueberschreibung`), markiert als „manuell überschrieben“, der berechnete Wert bleibt daneben sichtbar; „Zurück zur Berechnung“ hebt ihn auf. Die Überschreibung gilt nur für die Anzeige an dieser Stelle; Summen und andere Kennzahlen rechnen weiter mit dem berechneten Wert.
+- Jede Änderung steht im Änderungsprotokoll (automatisch durch `kontext.db`), einsehbar unter Verwaltung → Änderungsprotokoll (`/aenderungen`) mit altem und neuem Wert, Zeitpunkt und Benutzer.
+
 ## Wichtige Regeln für die Weiterentwicklung
 
 **Mandanten.** Fachliche Daten immer über `kontext.db` lesen und schreiben (aus `getKontext()` oder `pruefeZugriff()`). Dieser Zugriff setzt die `mandantId` automatisch, lehnt fremde Mandanten ab, prüft dass verknüpfte Datensätze (z. B. `hausId`) zum selben Mandanten gehören, und schreibt jede Änderung ins Änderungsprotokoll. `basisDb` ohne Filter ist nur für Anmeldung und Verwaltung gedacht. Verschachteltes Anlegen (`create` mit `einheiten: { create: … }`) wird nicht unterstützt; Datensätze einzeln anlegen.

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { RestschuldWert, ZinssatzWert } from "@/components/herleitung";
 import { aktiveSicherungen } from "@/lib/kredit";
 import { ZinsbindungMarke } from "@/components/kredit-marken";
@@ -49,6 +51,10 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
   ]);
   const nachId = new Map(daten.map((k) => [k.id, k]));
   const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
+
+  // Bearbeiten-Modus (Grundregel 3)
+  const qKredit = await ladeWertquellen(kontext, "Kredit", kredite.map((k) => k.id));
+  const kb = (id: string) => ({ tabelle: "Kredit" as const, id, darf: bearbeitenRechte(kontext).gesellschaften, quellen: qKredit, t, f });
 
   return (
     <div>
@@ -101,10 +107,19 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
                 return (
                   <tr key={k.id} className="hover:bg-slate-50">
                     <td>
-                      <Link href={`/gesellschaften/kredite/${k.id}`} className="font-medium hover:underline">
-                        {k.bezeichnung}
-                      </Link>
-                      {k.kreditnummer && <div className="text-xs text-slate-500">{k.kreditnummer}</div>}
+                      <Bearbeitbar
+                        {...kb(k.id)}
+                        feld="bezeichnung"
+                        wert={k.bezeichnung}
+                        anzeige={
+                          <Link href={`/gesellschaften/kredite/${k.id}`} className="font-medium hover:underline">
+                            {k.bezeichnung}
+                          </Link>
+                        }
+                      />
+                      <div className="text-xs text-slate-500">
+                        <Bearbeitbar {...kb(k.id)} feld="kreditnummer" wert={k.kreditnummer} anzeige={k.kreditnummer ?? ""} />
+                      </div>
                       {k.kreditart !== "BANK" && <Marke ton="warnung">{t.kreditarten[k.kreditart]}</Marke>}
                     </td>
                     <td>
@@ -112,7 +127,9 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
                         {k.gesellschaft.name}
                       </Link>
                     </td>
-                    <td>{k.bank}</td>
+                    <td>
+                      <Bearbeitbar {...kb(k.id)} feld="bank" wert={k.bank} anzeige={k.bank ?? ""} />
+                    </td>
                     <td className="whitespace-nowrap font-mono text-xs">{k.iban && ibanLesbar(k.iban)}</td>
                     <td>
                       {t.zinsArten[k.zinsArt]}
@@ -123,7 +140,9 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
                         </div>
                       ))}
                     </td>
-                    <td className={rechts}>{f.betrag(k.ursprungsbetrag)}</td>
+                    <td className={rechts}>
+                      <Bearbeitbar {...kb(k.id)} feld="ursprungsbetrag" wert={k.ursprungsbetrag} rechts />
+                    </td>
                     <td className={rechts}>{d && <ZinssatzWert k={d} referenzwerte={referenzwerte} stichtag={stichtag} t={t} f={f} />}</td>
                     <td className={rechts}>{d && <RestschuldWert nachweis={restschuldNachweis(d, stichtag)} t={t} f={f} />}</td>
                     <td>{d && <ZinsbindungMarke zb={zinsbindung(d, stichtag)} t={t} f={f} />}</td>
