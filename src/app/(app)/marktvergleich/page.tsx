@@ -93,7 +93,7 @@ export default async function MarktvergleichSeite() {
   const fmtM2 = (w: Decimal) => `${f.betrag(w)}/m²`;
   const fmtPp = (w: Decimal) => fuelle(tm.prozentpunkte, { wert: f.faktor(w, 2) });
   const artName = (a: MarktArt) => tm.artenKurz[a];
-  const zeigeWert = (d: { art: MarktArt; wert: Decimal }): ReactNode => (d.art === "MIETE_WOHNEN" || d.art === "MIETE_GEWERBE" ? fmtM2(d.wert) : f.prozent(d.wert, 2));
+  const zeigeWert = (d: { art: MarktArt; wert: Decimal }): ReactNode => (d.art === "MIETE_WOHNEN" || d.art === "MIETE_GEWERBE" ? fmtM2(d.wert) : d.art === "KAUFPREISFAKTOR" ? f.faktor(d.wert, 1) : f.prozent(d.wert, 2));
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -312,6 +312,11 @@ export default async function MarktvergleichSeite() {
                 <Feld name="quelle" label={tm.quelle} pflicht platzhalter={tm.quellePlatzhalter} />
                 <Auswahl name="hausId" label={tm.haus} leerText="" optionen={stamm.map((h) => ({ wert: h.id, text: h.bezeichnung }))} />
                 <Feld name="ort" label={tm.ort} />
+                <Feld name="stadtteil" label={tm.stadtteil} />
+                <Feld name="wertVon" label={tm.wertVon} inputMode="decimal" />
+                <Feld name="wertBis" label={tm.wertBis} inputMode="decimal" />
+                <Feld name="link" label={tm.link} platzhalter="https://" />
+                <Feld name="abgerufenAm" label={tm.abgerufenAm} typ="date" />
                 <Feld name="zinsbindungJahre" label={tm.zinsbindung} inputMode="numeric" />
               </Felder>
             </Formular>

@@ -25,6 +25,7 @@ export const BEARBEITBAR = {
       strasse: { typ: "text", label: (t) => t.haeuser.strasse },
       plz: { typ: "text", label: (t) => t.haeuser.plz },
       ort: { typ: "text", label: (t) => t.haeuser.ort },
+      stadtteil: { typ: "text", label: (t) => t.haeuser.stadtteil },
       kaufpreis: { typ: "betrag", label: (t) => t.haeuser.kaufpreis },
       kaufdatum: { typ: "datum", label: (t) => t.haeuser.kaufdatum },
     },

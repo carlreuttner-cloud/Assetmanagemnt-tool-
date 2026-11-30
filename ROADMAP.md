@@ -154,7 +154,7 @@ Alle Berichte: einheitliches Layout mit Mandanten-Branding (falls keine eigene V
 
 ### Teil 2: Marktfenster je Stadt
 
-- [ ] **Phase 77: Ansicht „Märkte“.** Alle Städte (und wo sinnvoll Stadtteile) mit Häusern, Karte, Anzahl Häuser, Fläche, Wert und Miete je m² im eigenen Bestand; daneben die gespeicherten Marktwerte mit Spanne, Quelle und Stichtag: eigene Miete je m² gegen Markt, Mietsteigerungspotenzial je Haus, eigener Wert gegen Marktfaktor. Marktdaten überschreiben nie eigene Daten.
+- [x] **Phase 77: Ansicht „Märkte“.** Alle Städte (und wo sinnvoll Stadtteile) mit Häusern, Karte, Anzahl Häuser, Fläche, Wert und Miete je m² im eigenen Bestand; daneben die gespeicherten Marktwerte mit Spanne, Quelle und Stichtag: eigene Miete je m² gegen Markt, Mietsteigerungspotenzial je Haus, eigener Wert gegen Marktfaktor. Marktdaten überschreiben nie eigene Daten. Stand: umgesetzt; Karte als einfache Deutschland-Übersicht ohne fremde Kartendienste (Lage aus Hauskoordinaten, sonst Stadtmitte).
 - [ ] **Phase 78: Marktdaten per KI-Recherche.** Je Stadt Knopf „Marktdaten aktualisieren“ (nur auf Knopfdruck, Anzeige „zuletzt aktualisiert“): die KI recherchiert öffentlich zugängliche, seriöse Quellen (Mietspiegel, Gutachterausschüsse/BORIS, veröffentlichte Maklerberichte, Statistikämter), keine Portale, deren Nutzungsbedingungen das verbieten. Jeder Wert mit Quelle, Link, Abrufdatum und Spanne als Vorschlag mit Bestätigung, gespeichert als Historie. Liste bezahlter bzw. lizenzierter Datenquellen mit Kosten als Entscheidungsvorlage.
 
 ### Teil 4: Produktionsreife mit Sicherheitsnachweis (zuletzt, vor echten Daten)

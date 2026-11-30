@@ -12,6 +12,9 @@ type Haus = {
   strasse: string | null;
   plz: string | null;
   ort: string | null;
+  stadtteil: string | null;
+  breitengrad: { toFixed(n?: number): string } | null;
+  laengengrad: { toFixed(n?: number): string } | null;
   kaufpreis: { toFixed(): string } | null;
   kaufdatum: Date | null;
   notiz: string | null;
@@ -45,6 +48,9 @@ export function HausFormular({
         <Feld name="strasse" label={h.strasse} wert={haus?.strasse} breit />
         <Feld name="plz" label={h.plz} wert={haus?.plz} />
         <Feld name="ort" label={h.ort} wert={haus?.ort} />
+        <Feld name="stadtteil" label={h.stadtteil} wert={haus?.stadtteil} />
+        <Feld name="breitengrad" label={h.breitengrad} wert={haus?.breitengrad?.toFixed(6).replace(".", ",")} inputMode="decimal" hinweis={h.koordinatenHinweis} />
+        <Feld name="laengengrad" label={h.laengengrad} wert={haus?.laengengrad?.toFixed(6).replace(".", ",")} inputMode="decimal" />
         <Feld name="kaufpreis" label={h.kaufpreis} wert={f.eingabe(haus?.kaufpreis, 2)} inputMode="decimal" />
         <Feld name="kaufdatum" label={h.kaufdatum} typ="date" wert={isoDatum(haus?.kaufdatum)} />
         <Textfeld name="notiz" label={t.allgemein.notiz} wert={haus?.notiz} />

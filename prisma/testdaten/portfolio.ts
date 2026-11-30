@@ -65,6 +65,11 @@ interface HausVorgabe {
   ltv: number;
 }
 
+/** Stadtteil je Postleitzahl der Testhäuser (für die Ansicht „Märkte“); Häuser anderer Orte bleiben ohne Stadtteil. */
+export const STADTTEIL_JE_PLZ: Record<string, string> = {
+  "10969": "Kreuzberg", "10245": "Friedrichshain", "13353": "Wedding", "20457": "HafenCity", "22085": "Uhlenhorst", "81541": "Au-Haidhausen", "80639": "Neuhausen-Nymphenburg",
+};
+
 /** Verkehrswerte gleichmäßig von 8,0 bis 20,0 Mio. € verteilt (Schritte von ca. 0,86 Mio. €). */
 export const HAUS_VORGABEN: HausVorgabe[] = [
   { schluessel: "H01", gesellschaft: "G1", strasse: "Lindenhofstraße 12", plz: "10969", ort: "Berlin", verkehrswert: 123, kaufabschlag: 8, kaufdatum: "2017-03-15", mietniveau: 1350, faktor: 240, leerstand: 0, gewerbe: 0, ltv: 62 },

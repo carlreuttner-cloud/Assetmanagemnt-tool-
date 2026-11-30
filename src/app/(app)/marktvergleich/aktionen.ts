@@ -28,12 +28,21 @@ export async function marktdatumAnlegen(_v: AktionsErgebnis, fd: FormData): Prom
     const hausId = f.text("hausId");
     const ort = f.text("ort");
     if (hausId && ort) throw new EingabeFehler(tm.nichtBeides);
+    const stadtteil = f.text("stadtteil");
+    if (stadtteil && !ort) throw new EingabeFehler(tm.stadtteilOhneOrt);
+    const wertVon = f.zahlOptional("wertVon", tm.wertVon);
+    const wertBis = f.zahlOptional("wertBis", tm.wertBis);
+    if ((wertVon && wertVon.greaterThan(wert)) || (wertBis && wertBis.lessThan(wert))) throw new EingabeFehler(tm.spanneFehler);
+    const link = f.text("link");
+    if (link && !/^https:\/\/[^\s]+$/.test(link)) throw new EingabeFehler(tm.linkFehler);
+    const abgerufenAm = f.datumOptional("abgerufenAm", tm.abgerufenAm);
+    if (abgerufenAm && abgerufenAm > heute()) throw new EingabeFehler(tm.datumZukunft);
     if (hausId && !(await kontext.db.haus.findFirst({ where: { id: erlaubt(sicht.hausIds, hausId) }, select: { id: true } }))) throw new EingabeFehler(tm.hausFehlt);
     const bindungText = art === "ZINS" ? f.text("zinsbindungJahre") : null;
     const zinsbindungJahre = bindungText ? Number(bindungText) : null;
     if (zinsbindungJahre !== null && (!Number.isInteger(zinsbindungJahre) || zinsbindungJahre < 1 || zinsbindungJahre > 40)) throw new EingabeFehler(fuelle(t.fehler.zahl, { feld: tm.zinsbindung }));
     await kontext.db.marktdatum.create({
-      data: { art, wert: zuText(wert)!, stichtag: alsDbDatum(stichtag), quelle: f.pflicht("quelle", tm.quelle).slice(0, 300), hausId, ort, zinsbindungJahre, notiz: f.text("notiz"), erstelltVon: kontext.benutzer.name } as never,
+      data: { art, wert: zuText(wert)!, stichtag: alsDbDatum(stichtag), quelle: f.pflicht("quelle", tm.quelle).slice(0, 300), hausId, ort, stadtteil, wertVon: zuText(wertVon), wertBis: zuText(wertBis), link: link?.slice(0, 500) ?? null, abgerufenAm: abgerufenAm ? alsDbDatum(abgerufenAm) : null, zinsbindungJahre, notiz: f.text("notiz"), erstelltVon: kontext.benutzer.name } as never,
     });
     refresh();
     return { ok: tm.angelegt };
