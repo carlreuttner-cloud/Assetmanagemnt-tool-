@@ -58,7 +58,7 @@ Passwort für alle: der Wert von `SEED_PASSWORT` aus deiner `.env`.
 
 | E-Mail | Rolle | Sieht |
 |---|---|---|
-| admin@demo.local | Admin | alles; gehört zusätzlich zum Mandanten „Zweite Kunde AG“ (Wechsel unten in der Seitenleiste) |
+| admin@demo.local | Admin | alles; gehört zusätzlich zu den Mandanten „CR Demo Immobilien GmbH“ und „Zweite Kunde AG“ (Wechsel unten in der Seitenleiste; nach der Anmeldung zuerst „Demo Immobilien GmbH“) |
 | mitarbeiter@demo.local | Mitarbeiter | alles außer Benutzerverwaltung |
 | hausverwaltung@demo.local | Hausverwaltung | nur Import, nur für die Häuser Lindenhofstraße 12 (Berlin) und Rheinuferweg 18 (Köln) |
 | investor@demo.local | Investor (Gruppe „Investoren“) | nur lesen, alles der „Lindenhof Wohnen GmbH & Co. KG“ einschließlich Einheiten und Mieter |

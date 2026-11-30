@@ -67,7 +67,8 @@ export const getKontext = cache(async (): Promise<Kontext> => {
   const gewuenscht = keks.get(MANDANT_COOKIE)?.value;
   const mitgliedschaft =
     benutzer.mitgliedschaften.find((m) => m.mandantId === gewuenscht) ??
-    benutzer.mitgliedschaften[0];
+    // ohne Auswahl: der zuerst zugeordnete Mandant (die Liste selbst ist nach Namen sortiert)
+    [...benutzer.mitgliedschaften].sort((a, b) => a.erstelltAm.getTime() - b.erstelltAm.getTime())[0];
   const mandant = mitgliedschaft.mandant;
 
   // „Ansicht als …“: nur ein Admin, nur innerhalb des aktiven Mandanten, nie als er selbst.

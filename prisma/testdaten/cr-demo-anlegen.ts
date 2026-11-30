@@ -1,7 +1,7 @@
 /**
  * Schreibt den Demo-Mandanten „CR Demo Immobilien GmbH“ (prisma/testdaten/cr-demo.ts) mit
  * Massen-Inserts und eigenen IDs in die Datenbank. Die übrigen Demo-Mandanten bleiben unberührt.
- * Anmeldung: admin@cr-demo.local mit dem SEED_PASSWORT aus der .env.
+ * Anmeldung: admin@cr-demo.local oder admin@demo.local (Mandantenwechsel) mit dem SEED_PASSWORT aus der .env.
  */
 import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../../src/generated/prisma/client";
@@ -13,12 +13,13 @@ const tag = (d: string) => new Date(`${d}T00:00:00Z`);
 const geld = (w: { toFixed(stellen: number): string }) => w.toFixed(2);
 const prozent = (w: { toFixed(stellen: number): string }) => w.toFixed(6);
 
-export async function legeCrDemoAn(db: PrismaClient, passwortHash: string) {
+/** `weitereAdmins`: bestehende Benutzer (z. B. admin@demo.local), die per Mandantenwechsel ebenfalls Admin hier sind. */
+export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weitereAdmins: string[] = []) {
   const d = erzeugeCrDemo();
   const mandant = await db.mandant.create({ data: { name: "CR Demo Immobilien GmbH", slug: "cr-demo" } });
   const mandantId = mandant.id;
   const admin = await db.benutzer.create({ data: { email: "admin@cr-demo.local", name: "CR Admin", passwortHash } });
-  await db.mitgliedschaft.create({ data: { mandantId, benutzerId: admin.id, rolle: "ADMIN" } });
+  await db.mitgliedschaft.createMany({ data: [admin.id, ...weitereAdmins].map((benutzerId) => ({ mandantId, benutzerId, rolle: "ADMIN" as const })) });
 
   const id = <T extends { schluessel: string }>(liste: T[]) => new Map(liste.map((x) => [x.schluessel, randomUUID()]));
   const portfolio = id(d.portfolios);
@@ -128,6 +129,6 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string) {
     `CR Demo Immobilien GmbH: ${d.gesellschaften.length} Gesellschaften, ${d.haeuser.length} Häuser, ${einheiten.length} Einheiten ` +
       `(${nachArt("WOHNUNG")} Wohnen, ${nachArt("GEWERBE")} Gewerbe, ${nachArt("STELLPLATZ")} Stellplätze), ${vertraege.length} Mietverhältnisse, ` +
       `${d.kredite.length} Kredite, ${d.investoren.length} Investoren. Marktwert P1 ${summe("P1").toFixed(0)} €, P2 ${summe("P2").toFixed(0)} €. ` +
-      `Anmeldung: admin@cr-demo.local`,
+      `Anmeldung: admin@cr-demo.local oder admin@demo.local (Mandantenwechsel)`,
   );
 }
