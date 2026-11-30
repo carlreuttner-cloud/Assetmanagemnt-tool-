@@ -1,3 +1,4 @@
+import { ladeMarke } from "@/lib/daten/branding";
 import { texte, fuelle } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
@@ -16,7 +17,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/cove
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const inhalt = n.inhalt as unknown as NachweisInhalt;
-  const pdf = await covenantNachweisPdf(inhalt, t, f);
+  const pdf = await covenantNachweisPdf(inhalt, t, f, await ladeMarke(kontext, true));
   const name = fuelle(t.covenantNachweis.pdf.dateiname, { kredit: inhalt.kredit.bezeichnung, datum: inhalt.stichtag });
   return new Response(new Uint8Array(pdf), {
     headers: {

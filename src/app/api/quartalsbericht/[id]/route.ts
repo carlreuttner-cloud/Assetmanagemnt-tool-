@@ -1,3 +1,4 @@
+import { ladeMarke } from "@/lib/daten/branding";
 import { fuelle, texte } from "@/i18n";
 import { getKontext, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -19,7 +20,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/quar
   const f = formatierer(kontext.mandant);
   const inhalt = b.inhalt as unknown as QuartalsberichtInhalt;
   const freigabe = b.freigegebenAm ? fuelle(t.quartalsbericht.freigegebenVon, { name: b.freigegebenVonName ?? "", datum: f.datumZeit(b.freigegebenAm) }) : null;
-  const pdf = await quartalsberichtPdf(inhalt, { status: b.status, kommentar: b.kommentar, freigabe }, t, f);
+  const pdf = await quartalsberichtPdf(inhalt, { status: b.status, kommentar: b.kommentar, freigabe }, t, f, await ladeMarke(kontext, true));
   const name = fuelle(t.quartalsbericht.dateiname, { umfang: inhalt.umfang.name, quartal: inhalt.quartal, jahr: inhalt.jahr });
   return new Response(new Uint8Array(pdf), {
     headers: {

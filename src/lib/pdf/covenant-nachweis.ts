@@ -2,15 +2,17 @@
  * PDF des Covenant-Nachweises aus dem eingefrorenen Inhalt (`NachweisInhalt`).
  */
 import "server-only";
-import { DUNKEL, GRUEN, ROT, GRAU, fusszeilen, neuesPdf } from "./schreiber";
+import type { Marke } from "@/lib/daten/branding";
+import { DUNKEL, GRUEN, ROT, GRAU, fusszeilen, markenKopf, neuesPdf } from "./schreiber";
 import { fuelle, type Texte } from "@/i18n";
 import { alsDezimal, gesamtErgebnis, type NachweisInhalt } from "@/lib/covenant-nachweis";
 import type { Formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 
-export async function covenantNachweisPdf(inhalt: NachweisInhalt, t: Texte, f: Formatierer): Promise<Uint8Array> {
+export async function covenantNachweisPdf(inhalt: NachweisInhalt, t: Texte, f: Formatierer, marke?: Marke | null): Promise<Uint8Array> {
   const tp = t.covenantNachweis.pdf;
   const { doc, s, normal } = await neuesPdf(`${t.covenantNachweis.titel} ${inhalt.kredit.bezeichnung} ${f.datum(inhalt.stichtag)}`, new Date(inhalt.erstelltAm));
+  await markenKopf(doc, s, marke);
   const unbekannt = tp.unbekannt;
   const betrag = (x: string | null) => (x === null ? unbekannt : f.betrag(dezimal(x)));
   const istProzent = (k: string) => k.trim().toUpperCase() === "LTV";
@@ -126,6 +128,6 @@ export async function covenantNachweisPdf(inhalt: NachweisInhalt, t: Texte, f: F
   s.y -= 8;
   s.text(tp.hinweis, { groesse: 8.5, farbe: GRAU });
 
-  fusszeilen(s, normal, (seite, seiten) => `${t.covenantNachweis.titel} · ${inhalt.kredit.bezeichnung} · ${f.datum(inhalt.stichtag)}    ${fuelle(tp.seite, { seite, seiten })}`);
+  fusszeilen(s, normal, (seite, seiten) => `${t.covenantNachweis.titel} · ${inhalt.kredit.bezeichnung} · ${f.datum(inhalt.stichtag)}    ${fuelle(tp.seite, { seite, seiten })}`, undefined, marke);
   return doc.save();
 }

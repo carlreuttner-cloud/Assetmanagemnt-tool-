@@ -87,6 +87,7 @@ model Mandant {
   transaktionsfragen        Transaktionsfrage[]
   transaktionsereignisse    Transaktionsereignis[]
   archivpruefungen          Archivpruefung[]
+  marke                     Mandantmarke?
   mailPostfach              MailPostfach?
   mailAbsender              MailAbsender[]
   eingangMails              EingangMail[]
@@ -2880,4 +2881,24 @@ model Archivpruefung {
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
 
   @@index([mandantId, zeitpunkt])
+}
+
+/// Branding je Mandant: Logo, Akzentfarbe und Angaben für Berichte (PDF) und das Investorenportal.
+/// Fehlende Angaben bedeuten: neutrale Standardgestaltung.
+model Mandantmarke {
+  id          String   @id @default(cuid())
+  mandantId   String   @unique
+  /// Name auf Berichten und im Portal; leer = Name des Mandanten
+  anzeigename String?
+  /// Akzentfarbe als #rrggbb (Kontrast zu Weiß mindestens 4,5 : 1)
+  farbe       String?
+  /// Zusätzliche Fußzeile auf Berichten, z. B. Anschrift oder Registerangaben
+  fusszeile   String?
+  logoPfad    String?
+  /// image/png oder image/jpeg
+  logoMime    String?
+  logoName    String?
+  geaendertAm DateTime @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
 }
