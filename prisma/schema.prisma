@@ -79,6 +79,10 @@ model Mandant {
   eingaenge                 Eingang[]
   zuordnungsregeln          Zuordnungsregel[]
   uploadLinks               UploadLink[]
+  transaktionsraeume        Transaktionsraum[]
+  transaktionsraumDokumente TransaktionsraumDokument[]
+  transaktionsfragen        Transaktionsfrage[]
+  transaktionsereignisse    Transaktionsereignis[]
   mailPostfach              MailPostfach?
   mailAbsender              MailAbsender[]
   eingangMails              EingangMail[]
@@ -264,28 +268,29 @@ model Gesellschaft {
   erstelltAm         DateTime @default(now())
   geaendertAm        DateTime @updatedAt
 
-  mandant           Mandant                 @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  portfolio         Portfolio?              @relation(fields: [portfolioId], references: [id], onDelete: SetNull)
-  haeuser           Haus[]
-  kredite           Kredit[]
-  dokumente         Dokument[]
-  zuordnungsregeln  Zuordnungsregel[]
-  zuweisungen       GesellschaftZuweisung[]
-  szenarien         Szenario[]
-  abschluesse       Geschaeftsjahr[]
-  dokumentnachweise Dokumentnachweis[]
-  gesellschafter    Gesellschafter[]
-  waterfallvertrag  Waterfallvertrag?
-  kiAnalysen        KiAnalyse[]
-  kontostaende      Bankkontostand[]
-  planpositionen    Planposition[]
-  bankangebote      Bankangebot[]
-  sicherheiten      Sicherheit[]
-  quartalsberichte  Quartalsbericht[]
-  kapitalabrufe     Kapitalabruf[]
-  planjahre         Planjahr[]
-  datenfreigaben    Datenfreigabe[]
-  gebuehrenregeln   Gebuehrenregel[]
+  mandant            Mandant                 @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  portfolio          Portfolio?              @relation(fields: [portfolioId], references: [id], onDelete: SetNull)
+  haeuser            Haus[]
+  kredite            Kredit[]
+  dokumente          Dokument[]
+  transaktionsraeume Transaktionsraum[]
+  zuordnungsregeln   Zuordnungsregel[]
+  zuweisungen        GesellschaftZuweisung[]
+  szenarien          Szenario[]
+  abschluesse        Geschaeftsjahr[]
+  dokumentnachweise  Dokumentnachweis[]
+  gesellschafter     Gesellschafter[]
+  waterfallvertrag   Waterfallvertrag?
+  kiAnalysen         KiAnalyse[]
+  kontostaende       Bankkontostand[]
+  planpositionen     Planposition[]
+  bankangebote       Bankangebot[]
+  sicherheiten       Sicherheit[]
+  quartalsberichte   Quartalsbericht[]
+  kapitalabrufe      Kapitalabruf[]
+  planjahre          Planjahr[]
+  datenfreigaben     Datenfreigabe[]
+  gebuehrenregeln    Gebuehrenregel[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -321,6 +326,7 @@ model Haus {
   dcfRechnungen      DcfRechnung[]
   kiVorschlaege      KiVorschlag[]
   dokumente          Dokument[]
+  transaktionsraeume Transaktionsraum[]
   zuordnungsregeln   Zuordnungsregel[]
   zuweisungen        HausZuweisung[]
   importe            Importvorgang[]
@@ -1002,17 +1008,18 @@ model Dokument {
   erstelltAm          DateTime            @default(now())
   geaendertAm         DateTime            @default(now()) @updatedAt
 
-  mandant          Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  hochgeladenVon   Benutzer?         @relation(fields: [hochgeladenVonId], references: [id], onDelete: SetNull)
-  gesellschaft     Gesellschaft?     @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
-  haus             Haus?             @relation(fields: [hausId], references: [id], onDelete: SetNull)
-  briefserie       Briefserie?       @relation(fields: [briefserieId], references: [id], onDelete: SetNull)
-  einheit          Einheit?          @relation(fields: [einheitId], references: [id], onDelete: SetNull)
-  mietverhaeltnis  Mietverhaeltnis?  @relation(fields: [mietverhaeltnisId], references: [id], onDelete: SetNull)
-  kredit           Kredit?           @relation(fields: [kreditId], references: [id], onDelete: SetNull)
-  seiten           DokumentSeite[]
-  vertragsauslesen Vertragsauslese[]
-  vertragsangaben  Vertragsangabe[]
+  mandant            Mandant                    @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  hochgeladenVon     Benutzer?                  @relation(fields: [hochgeladenVonId], references: [id], onDelete: SetNull)
+  gesellschaft       Gesellschaft?              @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  haus               Haus?                      @relation(fields: [hausId], references: [id], onDelete: SetNull)
+  briefserie         Briefserie?                @relation(fields: [briefserieId], references: [id], onDelete: SetNull)
+  einheit            Einheit?                   @relation(fields: [einheitId], references: [id], onDelete: SetNull)
+  mietverhaeltnis    Mietverhaeltnis?           @relation(fields: [mietverhaeltnisId], references: [id], onDelete: SetNull)
+  kredit             Kredit?                    @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  seiten             DokumentSeite[]
+  transaktionsraeume TransaktionsraumDokument[]
+  vertragsauslesen   Vertragsauslese[]
+  vertragsangaben    Vertragsangabe[]
 
   eingang      Eingang?
   bankangebote Bankangebot[]
@@ -2600,4 +2607,122 @@ model Vertragsangabe {
   @@unique([mietverhaeltnisId, feld])
   @@unique([kreditId, feld])
   @@index([mandantId])
+}
+
+enum TransaktionsArt {
+  VERKAUF
+  FINANZIERUNG
+  SONSTIGES
+}
+
+enum TransaktionsfrageStatus {
+  /// gestellt, noch keine Antwort
+  OFFEN
+  /// KI-Entwurf liegt vor, noch nicht freigegeben
+  ENTWURF
+  /// von einem Mitarbeiter freigegebene Antwort, für die Gegenpartei sichtbar
+  BEANTWORTET
+  /// nicht beantwortet (z. B. außerhalb des Datenraums), mit Begründung
+  ABGELEHNT
+}
+
+/// Transaktionsdatenraum: Unterlagen einer Gesellschaft oder eines Hauses für eine Gegenpartei
+/// (Käufer, Bank) über einen persönlichen, widerrufbaren Link. Sichtbar sind nur ausdrücklich
+/// freigegebene Dokumente. Gespeichert wird nur der SHA-256-Hash des Schlüssels.
+model Transaktionsraum {
+  id             String          @id @default(cuid())
+  mandantId      String
+  name           String
+  art            TransaktionsArt
+  /// Für wen der Raum ist, z. B. „Käufer Nordwert Invest“ oder „Hypothekenbank“
+  gegenpartei    String
+  /// Bezug: genau eines von beiden
+  gesellschaftId String?
+  hausId         String?
+  schluesselHash String          @unique
+  schluesselEnde String
+  gueltigBis     DateTime
+  widerrufenAm   DateTime?
+  /// Fragen der Gegenpartei zulassen
+  fragenErlaubt  Boolean         @default(true)
+  zuletztGenutzt DateTime?
+  erstelltVon    String?
+  erstelltAm     DateTime        @default(now())
+  geaendertAm    DateTime        @updatedAt
+
+  mandant      Mandant                    @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft?              @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+  haus         Haus?                      @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  dokumente    TransaktionsraumDokument[]
+  fragen       Transaktionsfrage[]
+  ereignisse   Transaktionsereignis[]
+
+  @@index([mandantId])
+}
+
+/// Freigabe eines Dokuments in einem Transaktionsraum
+model TransaktionsraumDokument {
+  id             String   @id @default(cuid())
+  mandantId      String
+  raumId         String
+  dokumentId     String
+  freigegebenAm  DateTime @default(now())
+  freigegebenVon String?
+
+  mandant  Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  raum     Transaktionsraum @relation(fields: [raumId], references: [id], onDelete: Cascade)
+  dokument Dokument         @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+
+  @@unique([raumId, dokumentId])
+  @@index([mandantId])
+}
+
+/// Frage der Gegenpartei. Die KI schreibt nur einen Entwurf mit Fundstellen aus den freigegebenen
+/// Dokumenten; sichtbar wird eine Antwort erst nach Freigabe durch einen Mitarbeiter.
+model Transaktionsfrage {
+  id             String                  @id @default(cuid())
+  mandantId      String
+  raumId         String
+  frage          String
+  /// Name, den die Gegenpartei angegeben hat
+  gestelltVon    String
+  gestelltAm     DateTime                @default(now())
+  status         TransaktionsfrageStatus @default(OFFEN)
+  /// Geprüfter KI-Entwurf: Text, Fundstellen (Dokument, Seite, Zitat), verworfene Zitate
+  kiEntwurf      Json?
+  kiModell       String?
+  kiFehler       String?
+  /// Freigegebene Antwort bzw. Begründung der Ablehnung
+  antwort        String?
+  /// Fundstellen der freigegebenen Antwort
+  fundstellen    Json?
+  beantwortetVon String?
+  beantwortetAm  DateTime?
+
+  mandant Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  raum    Transaktionsraum @relation(fields: [raumId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([raumId])
+}
+
+/// Protokoll eines Transaktionsraums: jede Freigabe, jeder Aufruf, jeder Download, jede Frage und Antwort.
+model Transaktionsereignis {
+  id         String   @id @default(cuid())
+  mandantId  String
+  raumId     String
+  /// z. B. ANGELEGT, DOKUMENT_FREIGEGEBEN, AUFGERUFEN, DOKUMENT_GELADEN, FRAGE_GESTELLT, ANTWORT_FREIGEGEBEN
+  art        String
+  /// Wer: Benutzername intern, sonst „Gegenpartei“
+  wer        String
+  dokumentId String?
+  frageId    String?
+  detail     String?
+  zeitpunkt  DateTime @default(now())
+
+  mandant Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  raum    Transaktionsraum @relation(fields: [raumId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([raumId, zeitpunkt])
 }
