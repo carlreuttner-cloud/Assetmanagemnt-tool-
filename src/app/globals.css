@@ -149,6 +149,21 @@
 .druckkopf {
   display: none;
 }
+/* Präsentationsmodus: groß, ohne Seitenleiste, Werkzeugleiste und Bearbeiten-Elemente */
+[data-praesentation="an"] > aside,
+[data-praesentation="an"] [data-werkzeugleiste],
+[data-praesentation="an"] [data-aktionen],
+[data-praesentation="an"] [data-ansicht-als],
+[data-praesentation="an"] main form[method="post" i],
+[data-praesentation="an"] main a[href$="/bearbeiten"],
+[data-praesentation="an"] main a[href$="/neu"] {
+  display: none !important;
+}
+[data-praesentation="an"] > main {
+  zoom: 1.2;
+  padding: 1.5rem 2.5rem;
+}
+
 @media print {
   @page {
     size: A4 landscape;

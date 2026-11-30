@@ -8,6 +8,7 @@ import { ExportLeiste } from "@/components/export-leiste";
 import { GlobaleSuche } from "@/components/globale-suche";
 import { Merkliste } from "@/components/lesezeichen";
 import { PortfolioAuswahl } from "@/components/portfolio-auswahl";
+import { PraesentationSchalter } from "@/components/praesentation-schalter";
 import { QuellenSchalter } from "@/components/quellen-schalter";
 import { Sprungziel } from "@/components/sprungziel";
 import { Reiterzeile, SeitenleistenNavigation, type NavGruppeMitText } from "@/components/seitenleiste";
@@ -18,6 +19,7 @@ import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { formatDatum, heute } from "@/lib/datum";
 import { erlaubteNavigation } from "@/lib/navigation";
+import { PRAESENTATION_COOKIE, PRAESENTATION_RAHMEN } from "@/lib/praesentation";
 import { QUELLEN_COOKIE } from "@/lib/quellen";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -40,11 +42,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       })
     : [];
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
+  const praesentationAn = (await cookies()).get(PRAESENTATION_COOKIE)?.value === "an";
   const auswahlWert = auswahl?.art === "portfolio" ? auswahl.id : auswahl?.art === "ohne" ? AUSWAHL_OHNE : "";
   const auswahlName = auswahl?.art === "portfolio" ? auswahl.name : auswahl?.art === "ohne" ? t.auswahl.ohne : null;
 
   return (
-    <div className="flex min-h-screen">
+    <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} className="flex min-h-screen">
       {/* Volle Fensterhöhe, bleibt beim Scrollen stehen. Nur der mittlere Teil scrollt; Suche und Konto bleiben unten. */}
       <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-slate-900 text-white">
         <div className="shrink-0 px-7 pb-4 pt-4">
@@ -135,7 +138,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <div className="min-w-0 flex-1">
             <Reiterzeile gruppen={gruppen} />
           </div>
-          <div className="mb-4 ml-auto flex flex-wrap items-center gap-2" data-nicht-drucken>
+          <div className="mb-4 ml-auto flex flex-wrap items-center gap-2" data-nicht-drucken data-werkzeugleiste>
             <ExportLeiste
               texte={{
                 excel: t.export.excel,
@@ -166,6 +169,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             />
             <QuellenSchalter an={quellenAn} texte={{ schalter: t.quellen.schalter, an: t.quellen.an, aus: t.quellen.aus, hinweis: t.quellen.hinweis }} />
             <BearbeitenSchalter />
+          </div>
+          <div className="mb-4" data-nicht-drucken>
+            <PraesentationSchalter an={praesentationAn} texte={{ schalter: t.praesentation.schalter, starten: t.praesentation.starten, beenden: t.praesentation.beenden }} />
           </div>
                     </>
           }

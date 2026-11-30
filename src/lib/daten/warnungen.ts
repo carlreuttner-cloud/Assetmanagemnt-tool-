@@ -69,7 +69,7 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
     return { gesellschaftId: hausGesellschaft.get(w.hausId) ?? null, hausId: w.hausId };
   };
   const covenantDaten = covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null }));
-  return { warnungen, arten, gesellschaften, link, zuordnung, grundlage: { haeuser, kredite, referenzwerte }, covenants: covenantDaten, details };
+  return { warnungen, arten, gesellschaften, link, zuordnung, grundlage: { haeuser, kredite, referenzwerte }, covenants: covenantDaten, details, liquiditaet };
 }
 
 /** Ampel je Gesellschaft (Gesellschaftsübersicht) aus denselben Warnungen wie in der Übersicht. */

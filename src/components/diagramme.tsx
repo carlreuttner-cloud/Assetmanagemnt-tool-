@@ -34,7 +34,10 @@ export function Liniendiagramm({
   formatX,
   nullLinie = false,
   ab0 = false,
+  grenzen = [],
 }: {
+  /** waagerechte Grenzlinien (z. B. Covenant-Grenze), gestrichelt mit Beschriftung */
+  grenzen?: { name: string; wert: Decimal; farbe?: string }[];
   reihen: Reihe[];
   formatY: (w: Decimal) => string;
   formatX: (d: IsoDatum) => string;
@@ -49,6 +52,10 @@ export function Liniendiagramm({
   const xMax = Math.max(...xs);
   let yMin = alle.reduce((m, p) => (p.y.lessThan(m) ? p.y : m), alle[0].y);
   let yMax = alle.reduce((m, p) => (p.y.greaterThan(m) ? p.y : m), alle[0].y);
+  for (const g of grenzen) {
+    if (g.wert.lessThan(yMin)) yMin = g.wert;
+    if (g.wert.greaterThan(yMax)) yMax = g.wert;
+  }
   if (ab0 && yMin.greaterThan(0)) yMin = yMin.times(0);
   ({ min: yMin, max: yMax } = rundeSkala(yMin, yMax));
   if (ab0 && yMin.lessThan(0) && alle.every((p) => p.y.greaterThanOrEqualTo(0))) yMin = yMin.times(0);
@@ -80,6 +87,14 @@ export function Liniendiagramm({
           <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="11" fill={ACHSE_FARBE.text}>
             {formatX(d)}
           </text>
+        ))}
+        {grenzen.map((g) => (
+          <g key={g.name} data-grenzlinie>
+            <line x1={RAND.l} x2={B - RAND.r} y1={px(g.wert, yMin, yMax)} y2={px(g.wert, yMin, yMax)} stroke={g.farbe ?? BEDEUTUNG_FARBE.negativ} strokeWidth="1.5" strokeDasharray="6 4" />
+            <text x={B - RAND.r} y={px(g.wert, yMin, yMax) - 4} textAnchor="end" fontSize="10" fill={g.farbe ?? BEDEUTUNG_FARBE.negativ}>
+              {`${g.name}: ${formatY(g.wert)}`}
+            </text>
+          </g>
         ))}
         {reihen.map((r, i) => {
           const farbe = r.farbe ?? FARBEN[i % FARBEN.length];
@@ -251,6 +266,59 @@ export function Jahressaeulen({
         ]}
       />
     </div>
+  );
+}
+
+/** Einfache Säulen mit Beschriftung je Säule (z. B. Fälligkeiten je Jahr). Unbekannte Werte erscheinen als „?“. */
+export function Saeulen({ saeulen, format, formatKurz, unbekannt }: { saeulen: { name: string; wert: Decimal | null; farbe?: string; titel?: string }[]; format: (w: Decimal) => string; formatKurz: (w: Decimal) => string; unbekannt: string }) {
+  const bekannt = saeulen.flatMap((s) => (s.wert === null ? [] : [s.wert]));
+  if (saeulen.length === 0 || bekannt.length === 0) return null;
+  const null0 = bekannt[0].times(0);
+  const max = bekannt.reduce((m, w) => (w.greaterThan(m) ? w : m), null0);
+  const min = bekannt.reduce((m, w) => (w.lessThan(m) ? w : m), null0);
+  const spanne = max.minus(min);
+  const hoehe = H - RAND.o - RAND.u - 14;
+  const y = (w: Decimal) => RAND.o + 14 + hoehe - (spanne.isZero() ? 0 : w.minus(min).dividedBy(spanne).toNumber()) * hoehe;
+  const breite = (B - RAND.l - RAND.r) / saeulen.length;
+  const linien = [0, 1, 2, 3, 4].map((i) => min.plus(spanne.times(i).dividedBy(4)));
+  return (
+    <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
+      {linien.map((w, i) => (
+        <g key={i}>
+          <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
+          <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
+            {formatKurz(w)}
+          </text>
+        </g>
+      ))}
+      {saeulen.map((s, i) => {
+        const bb = Math.min(72, breite * 0.7);
+        const x0 = RAND.l + i * breite + (breite - bb) / 2;
+        return (
+          <g key={s.name}>
+            {s.wert === null ? (
+              <text x={x0 + bb / 2} y={y(null0) - 6} textAnchor="middle" fontSize="14" fill={BEDEUTUNG_FARBE.warnung}>
+                ?<title>{`${s.titel ?? s.name}: ${unbekannt}`}</title>
+              </text>
+            ) : (
+              <>
+                <rect x={x0} y={Math.min(y(s.wert), y(null0))} width={bb} height={Math.max(1, Math.abs(y(s.wert) - y(null0)))} fill={s.farbe ?? FARBEN[0]}>
+                  <title>{`${s.titel ?? s.name}: ${format(s.wert)}`}</title>
+                </rect>
+                {saeulen.length <= 12 && (
+                  <text x={x0 + bb / 2} y={Math.min(y(s.wert), y(null0)) - 4} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
+                    {formatKurz(s.wert)}
+                  </text>
+                )}
+              </>
+            )}
+            <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
+              {s.name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Wasserfall, type WasserfallSchritt } from "@/components/diagramme";
+import { DIAGRAMM_FARBEN } from "@/lib/farben";
+import { Saeulen, Wasserfall, type WasserfallSchritt } from "@/components/diagramme";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
@@ -311,6 +312,18 @@ export default async function WaterfallSeite({ params, searchParams }: PageProps
               ))}
             </tbody>
           </Tabelle>
+        </Karte>
+      )}
+
+      {e.gesellschafter.length > 0 && e.gesellschafter.some((gs) => gs.gesamt !== null) && (
+        <Karte titel={tw.gesellschafterDiagramm}>
+          <Saeulen
+            saeulen={e.gesellschafter.map((gs, i) => ({ name: gs.name.length > 18 ? `${gs.name.slice(0, 17)}…` : gs.name, titel: gs.name, wert: gs.gesamt, farbe: DIAGRAMM_FARBEN[i % DIAGRAMM_FARBEN.length] }))}
+            format={(w) => f.betragGanz(w)}
+            formatKurz={(w) => f.betragKurz(w)}
+            unbekannt={t.allgemein.unbekannt}
+          />
+          <p className="mt-2 text-xs text-slate-500">{tw.gesellschafterDiagrammQuelle}</p>
         </Karte>
       )}
 
