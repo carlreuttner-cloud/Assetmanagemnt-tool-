@@ -55,6 +55,8 @@ model Mandant {
   haeuser                   Haus[]
   verkehrswerte             Verkehrswert[]
   marktdaten                Marktdatum[]
+  marktrecherchen           Marktrecherche[]
+  marktquellenAngebote      MarktquelleAngebot[]
   investoren                Investor[]
   ansprechpartner           Ansprechpartner[]
   investorkontakte          Investorkontakt[]
@@ -3122,4 +3124,50 @@ model Berichtsvorlage {
 
   @@index([mandantId, name])
   @@index([gesellschaftId])
+}
+
+/// KI-Recherche öffentlicher Marktdaten für eine Stadt, nur auf Knopfdruck. Die Vorschläge werden
+/// erst nach Bestätigung je Wert als Marktdatum gespeichert (Verlauf, nie überschrieben).
+enum MarktrechercheStatus {
+  OFFEN
+  ERLEDIGT
+}
+
+model Marktrecherche {
+  id              String               @id @default(cuid())
+  mandantId       String
+  ort             String
+  status          MarktrechercheStatus @default(OFFEN)
+  /// Geprüfte Vorschläge mit Quelle, Link, Zitat und Entscheidung je Wert
+  vorschlaege     Json
+  /// Vom Code verworfene Angaben der KI mit Grund
+  verworfen       Json?
+  /// Hinweise der KI (z. B. keine öffentliche Quelle gefunden)
+  hinweise        Json?
+  modell          String
+  gestartetVon    String
+  erstelltAm      DateTime             @default(now())
+  abgeschlossenAm DateTime?
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, ort, erstelltAm])
+}
+
+/// Eigene Angabe zu den Kosten einer bezahlten Marktdatenquelle (laut Angebot des Anbieters).
+model MarktquelleAngebot {
+  id             String   @id @default(cuid())
+  mandantId      String
+  /// Schlüssel der Quelle aus src/lib/marktquellen.ts
+  quelle         String
+  kosten         String
+  /// Datum des Angebots bzw. der Preisauskunft
+  stand          DateTime @db.Date
+  notiz          String?
+  eingetragenVon String
+  erstelltAm     DateTime @default(now())
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, quelle, stand])
 }
