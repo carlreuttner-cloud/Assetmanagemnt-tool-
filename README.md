@@ -73,7 +73,9 @@ Großer, frei erfundener Datensatz (Generator `prisma/testdaten/cr-demo.ts`, His
 
 - 2 Portfolios, 45 Gesellschaften, 69 Häuser, 1.200 Einheiten, 76 Kredite mit monatlichen Buchungen seit Auszahlung, 51 Investoren
 - Haltedauer meist 5 bis 8 Jahre, 4 Häuser in den letzten 2 Jahren gekauft (kürzere Historie, gilt nicht als Lücke)
-- ca. 70 % vollständig (monatliche Mieterlisten, Gutachten mit Boden- und Gebäudewert, Tilgungspläne, Salden, Kapitalkonten, Kontostände, Geschäftsjahre, Datenraum), ca. 30 % mit Lücken (Gutachten, Verkehrswert, Tilgungsplan, Mieterliste, Jahresabschluss, Flächen, Kontoauszüge, Kapitalkonto), sichtbar als „unbekannt“ und in der Dokumenten-Checkliste
+- Leerstand nach Fläche insgesamt ca. 4,4 %, verteilt auf rund 37 Häuser (meist einzelne Wohnungen), dazu der Leerstandsfall
+- Immer vorhanden: monatliche Mieterlisten seit Ankauf, Gutachten mit Boden- und Gebäudewert (Marktwert immer berechenbar), ursprüngliche Kreditverträge mit Tilgungsplan, Gesellschafteranteile und Kapitalkonten, Kontostände, Geschäftsjahre, Datenraum
+- Wenige kleine Lücken (10 Häuser): neuer Tilgungsplan zum zweiten Kreditvertrag fehlt noch, Jahresabschluss 2025 nur als Entwurf, Kreditbuchungen ab 09/2026 fehlen, Energieausweis fehlt, Versicherungsnachweis veraltet; sichtbar als „unbekannt“ bzw. in der Dokumenten-Checkliste
 - 8 schwache Gesellschaften (je 4 in Portfolio 1 und 2: DSCR, LTV, Leerstand, Zinsbindung, Rückstand, Liquidität, sinkende Ist-Miete, Zinsrisiko), in der Gesellschaftsübersicht mit Status „kritisch“ zuerst
 - Datenraum mit über 1.400 PDF-Dokumenten, jede Seite als DEMO gekennzeichnet
 - Testdateien für den KI-Import (nicht im Seed): `testdaten/ki-import/`

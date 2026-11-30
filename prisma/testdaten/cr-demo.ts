@@ -15,7 +15,7 @@
  * - Haltedauer: die meisten Häuser seit 5 bis 8 Jahren, 4 Häuser (ca. 5 %) seit weniger als 2 Jahren.
  * - Mietverträge mit Vormietern, Mieterhöhungen und Minderungen (Grundlage der monatlichen Mieterlisten).
  * - Kredite mit monatlichen Buchungen (Kontoauszug), Saldenbestätigungen zum 31.12. und Tilgungsplan.
- * - 8 Gesellschaften mit Problemen (siehe `PROBLEME`), ca. 30 % der Häuser mit Datenlücken (`CrLuecke`).
+ * - 8 Gesellschaften mit Problemen (siehe `PROBLEME`), wenige Häuser mit kleinen Datenlücken (`CrLuecke`).
  * - Beteiligungen je Gesellschaft summieren sich auf 100 % (Schritte von 2,5 %); Pool-Investoren
  *   sind an höchstens 2 Gesellschaften beteiligt.
  *
@@ -37,13 +37,13 @@ export type CrInvestorArt = "PERSON" | "STIFTUNG" | "UNTERNEHMEN";
 export type CrProblem = "dscr" | "ltv" | "leerstand" | "zinsbindung" | "rueckstand" | "liquiditaet" | "istmiete" | "zinsrisiko";
 
 /**
- * Datenlücken eines Hauses (bewusst, ca. 30 % der Häuser):
- * gutachten = nur Bankbewertung, kein Gutachten; verkehrswert = gar kein Wert; tilgungsplan = Kredite ohne Plan;
- * mieterliste = Monate ohne Mieterliste; jahresabschluss = Abschluss der Gesellschaft fehlt bzw. nur Entwurf;
- * flaechen = Mieterlisten ohne Flächen, leere Einheiten ohne erwartete Miete; kontoauszuege = Kreditbuchungen
- * seit 07/2025 und Saldenbestätigung 2025 fehlen; kapitalkonto = keine Einzahlungen der Gesellschafter erfasst.
+ * Kleine, realistische Datenlücken (ca. 15 % der Häuser). Immer vorhanden sind Mieterlisten, Gutachten,
+ * die ursprünglichen Kreditverträge und die Gesellschafteranteile; der Marktwert ist also immer berechenbar.
+ * tilgungsplan = neuer Tilgungsplan zum zweiten Kreditvertrag fehlt noch; jahresabschluss = 2025 nur als Entwurf;
+ * kontoauszuege = Kreditbuchungen der letzten Monate (ab 09/2026) fehlen; energieausweis = Energieausweis fehlt;
+ * versicherung = Versicherungsnachweis nur vom Vorjahr.
  */
-export type CrLuecke = "gutachten" | "verkehrswert" | "tilgungsplan" | "mieterliste" | "jahresabschluss" | "flaechen" | "kontoauszuege" | "kapitalkonto";
+export type CrLuecke = "tilgungsplan" | "jahresabschluss" | "kontoauszuege" | "energieausweis" | "versicherung";
 
 export interface CrPortfolio {
   schluessel: "P1" | "P2";
@@ -541,13 +541,11 @@ export function erzeugeCrDemo(): CrDemo {
     g.gruendung = gruendung < `${erster.slice(0, 4)}-01-01` ? `${erster.slice(0, 4)}-01-01` : gruendung;
   }
 
-  // --- Datenlücken: ca. 30 % der Häuser (nur gesunde, nicht neu gekaufte) ----------
+  // --- Datenlücken: wenige Häuser mit kleinen Lücken (nur gesunde, nicht neu gekaufte) --
+  // dazu kommen unten 3 Häuser, deren neuer Tilgungsplan zum zweiten Kreditvertrag noch fehlt
   const kandidaten = z.mische(roh.filter((h) => !problemVon.get(h.gesellschaft) && !h.neu && h.gesellschaft !== "CR1-G01"));
   const LUECKEN_REIHE: CrLuecke[][] = [
-    ["gutachten"], ["tilgungsplan"], ["mieterliste"], ["jahresabschluss"], ["flaechen"], ["kontoauszuege"], ["verkehrswert"],
-    ["gutachten", "mieterliste"], ["tilgungsplan", "kapitalkonto"], ["mieterliste"], ["jahresabschluss", "kapitalkonto"],
-    ["flaechen", "tilgungsplan"], ["kontoauszuege"], ["gutachten"], ["verkehrswert", "jahresabschluss"], ["mieterliste", "flaechen"],
-    ["tilgungsplan"], ["kapitalkonto", "gutachten"], ["kontoauszuege", "mieterliste"], ["flaechen"], ["jahresabschluss"],
+    ["jahresabschluss"], ["kontoauszuege"], ["energieausweis"], ["versicherung"], ["jahresabschluss"], ["kontoauszuege"], ["versicherung", "energieausweis"],
   ];
   const lueckenVon = new Map<string, CrLuecke[]>();
   LUECKEN_REIHE.forEach((l, i) => lueckenVon.set(kandidaten[i].schluessel, l));
@@ -628,7 +626,7 @@ export function erzeugeCrDemo(): CrDemo {
     let spIndex = 0;
     const marktmieten = einheitenRoh.map((e) => (e.art === "STELLPLATZ" ? sp[spIndex++] : aufCent(e.flaeche.times(proM2).times(e.art === "GEWERBE" ? "1.15" : 1))));
 
-    // Leerstand heute: gesund unter 7 % der Fläche; Leerstandsfall ca. 22 % (steigend seit 2025)
+    // Leerstand heute: gesund unter 9 % der Fläche, verteilt auf viele Häuser; Leerstandsfall ca. 18 bis 22 % (steigend seit 2025)
     const leer = einheitenRoh.map((e) => z.chance(e.art === "WOHNUNG" ? 4 : e.art === "GEWERBE" ? 8 : 7));
     const flaecheVon = (i: number) => (einheitenRoh[i].art === "STELLPLATZ" ? dezimal(0) : einheitenRoh[i].flaeche);
     const gesamtFlaeche = einheitenRoh.reduce((s, _, i) => s.plus(flaecheVon(i)), dezimal(0));
@@ -636,21 +634,27 @@ export function erzeugeCrDemo(): CrDemo {
     const leerSeit: Array<string | null> = einheitenRoh.map(() => null);
     if (problem === "leerstand") {
       for (const i of z.mische(einheitenRoh.map((_, i) => i).filter((i) => einheitenRoh[i].art !== "STELLPLATZ" && !leer[i]))) {
-        if (leerQuote().greaterThanOrEqualTo(z.ganz(20, 24))) break;
+        if (leerQuote().greaterThanOrEqualTo(z.ganz(16, 19))) break;
         leer[i] = true;
         leerSeit[i] = monatsende(z.ganz(monatsNr("2025-01-01"), monatsNr("2026-10-01")));
       }
     } else {
-      // größte leere Einheiten zuerst wieder vermieten, bis die Quote unter 7 % liegt
+      // größte leere Einheiten zuerst wieder vermieten, bis die Quote unter 9 % liegt
       const leere = einheitenRoh.map((_, i) => i).filter((i) => leer[i] && einheitenRoh[i].art !== "STELLPLATZ").sort((a, b) => flaecheVon(b).comparedTo(flaecheVon(a)));
       for (const i of leere) {
-        if (leerQuote().lessThan(7)) break;
+        if (leerQuote().lessThan(9)) break;
         leer[i] = false;
+      }
+      // Leerstand auf viele Häuser verteilen: oft eine einzelne leere Wohnung (Mieterwechsel), solange unter 9 %
+      const wohnungen = einheitenRoh.map((_, i) => i).filter((i) => einheitenRoh[i].art === "WOHNUNG" && !leer[i]);
+      if (!leer.some((l, i) => l && einheitenRoh[i].art !== "STELLPLATZ") && wohnungen.length > 0 && z.chance(60)) {
+        const i = z.waehle(wohnungen);
+        leer[i] = true;
+        if (leerQuote().greaterThanOrEqualTo(9)) leer[i] = false;
       }
     }
 
     let wohnungsMieter: number[] = [];
-    const ohneErwartung = (lueckenVon.get(h.schluessel) ?? []).includes("flaechen");
     const einheiten: CrEinheit[] = einheitenRoh.map((e, i) => {
       const marktmiete = marktmieten[i];
       const vertraege: CrVertrag[] = [];
@@ -713,7 +717,7 @@ export function erzeugeCrDemo(): CrDemo {
         if (e.art === "WOHNUNG") wohnungsMieter.push(v.mieter);
         vertraege.push(v);
       }
-      return { ...e, marktmiete, erwarteteMiete: leer[i] && !ohneErwartung ? marktmiete : null, vertraege };
+      return { ...e, marktmiete, erwarteteMiete: leer[i] ? marktmiete : null, vertraege };
     });
     wohnungsMieter = [];
 
@@ -737,7 +741,7 @@ export function erzeugeCrDemo(): CrDemo {
   const neuerKredit = (k: {
     gesellschaft: string; bezeichnung: string; haeuser: Array<{ haus: string; anteilProzent: Decimal }>;
     betrag: Decimal; auszahlung: string; variabel?: boolean; tilgungBp?: number; zinsbindungBis?: string; laufzeitJahre?: number;
-    notiz?: string; ohneSicherung?: boolean; luecken: CrLuecke[];
+    notiz?: string; ohneSicherung?: boolean; ohneTilgungsplan?: boolean; luecken: CrLuecke[];
   }) => {
     const bank = z.waehle(CR_BANKEN);
     const lfd = (kontoNr.get(bank.kuerzel) ?? 0) + 1;
@@ -777,11 +781,11 @@ export function erzeugeCrDemo(): CrDemo {
       const tag = monatsende(m);
       if (!variabel && m <= planEnde) plan.push({ faelligAm: tag, zins, tilgung: tilg, rate: zins.plus(tilg), restschuld: rest });
       if (m > HEUTE_NR) continue;
-      if (!(ohneAuszuege && tag > "2025-06-30")) {
+      if (!(ohneAuszuege && tag > "2026-08-31")) {
         buchungen.push({ datum: tag, art: "ZINS", betrag: zins, saldoNach: vorher });
         buchungen.push({ datum: tag, art: "TILGUNG", betrag: tilg, saldoNach: rest });
       }
-      if (m % 12 === 11 && tag <= "2025-12-31" && !(ohneAuszuege && tag === "2025-12-31")) {
+      if (m % 12 === 11 && tag <= "2025-12-31") {
         salden.push({ stichtag: tag, betrag: rest, quelleText: `Saldenbestätigung ${bank.name} zum 31.12.${tag.slice(0, 4)}` });
       }
     }
@@ -797,7 +801,7 @@ export function erzeugeCrDemo(): CrDemo {
       referenzzins: variabel ? "3M-EURIBOR" : null, marge, zinsbindungBis, laufzeitBis,
       tilgungsart: variabel ? "RATENTILGUNG" : "ANNUITAET", anfaenglicheTilgung: tilgung, ratenbetrag, notiz: k.notiz ?? null,
       haeuser: k.haeuser, buchungen, salden,
-      tilgungsplan: variabel || k.luecken.includes("tilgungsplan") ? null : plan,
+      tilgungsplan: variabel || k.ohneTilgungsplan ? null : plan,
       zinssicherung, covenants: [],
     });
   };
@@ -809,6 +813,7 @@ export function erzeugeCrDemo(): CrDemo {
     ...z.mische(zweiKandidaten("P2")).slice(0, 7).map((h) => h.schluessel),
   ]);
 
+  let ohnePlan = 0;
   for (const g of gesellschaften) {
     const hs = haeuser.filter((h) => h.gesellschaft === g.schluessel);
     if (g.schluessel === "CR1-G01") {
@@ -839,12 +844,19 @@ export function erzeugeCrDemo(): CrDemo {
         });
       } else neuerKredit({ ...basis, variabel: g.problem ? false : undefined });
       if (zwei) {
-        // zweiter Kreditvertrag: Modernisierungs- oder Nachfinanzierungsdarlehen bei einer anderen Bank
+        // zweiter Kreditvertrag: Modernisierungs- oder Nachfinanzierungsdarlehen bei einer anderen Bank;
+        // bei den ersten 3 (ohne andere Lücke) liegt der neue Tilgungsplan noch nicht vor
+        const ohneTilgungsplan = h.luecken.length === 0 && ohnePlan < 3;
+        if (ohneTilgungsplan) {
+          ohnePlan++;
+          h.luecken.push("tilgungsplan");
+        }
         const datumZwei = zufallsMonat(z, Math.max(monatsNr("2021-01-01"), monatsNr(h.kaufdatum) + 18), monatsNr("2024-10-01"));
         neuerKredit({
           gesellschaft: g.schluessel, bezeichnung: `${z.waehle(["Modernisierungsdarlehen", "Nachfinanzierung"])} ${h.strasse}`,
           haeuser: [{ haus: h.schluessel, anteilProzent: dezimal(100) }], betrag: runde(h.marktwert.times(z.ganz(8, 12)).dividedBy(100)),
-          auszahlung: datumZwei, variabel: false, luecken: h.luecken,
+          auszahlung: datumZwei, variabel: false, ohneTilgungsplan, luecken: h.luecken,
+          notiz: ohneTilgungsplan ? "Neuer Tilgungsplan bei der Bank angefordert, liegt noch nicht vor (Demo)." : undefined,
         });
       }
     });
