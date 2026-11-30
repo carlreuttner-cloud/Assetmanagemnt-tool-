@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { basisDb } from "@/lib/db/client";
-import { mandantDb } from "@/lib/db/mandant";
+import { ausblendenAus, mandantDb } from "@/lib/db/mandant";
 import type { Rolle } from "@/generated/prisma/enums";
 import { reiterErlaubt } from "@/lib/navigation";
 import { ladeRechte } from "./lade-rechte";
@@ -108,10 +108,7 @@ export const getKontext = cache(async (): Promise<Kontext> => {
     db: mandantDb({
       mandantId: mandant.id,
       benutzerId: benutzer.id,
-      ausblenden: {
-        mieter: !rechte.hausverwaltungsdetails,
-        dokumenttypen: rechte.dokumenttypen === "alle" ? null : rechte.dokumenttypen,
-      },
+      ausblenden: ausblendenAus(rechte),
     }),
   };
 });

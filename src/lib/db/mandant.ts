@@ -131,6 +131,11 @@ function istRelationsObjekt(wert: unknown): wert is Daten {
   );
 }
 
+/** Ausblendungen aus den Rechten eines Benutzers (Hausverwaltungsdetails, Dokumenttypen); gleich für Anmeldung und API-Schlüssel. */
+export function ausblendenAus(rechte: { hausverwaltungsdetails: boolean; dokumenttypen: string[] | "alle" }): NonNullable<DbKontext["ausblenden"]> {
+  return { mieter: !rechte.hausverwaltungsdetails, dokumenttypen: rechte.dokumenttypen === "alle" ? null : rechte.dokumenttypen };
+}
+
 export function mandantDb(ctx: DbKontext) {
   const { mandantId, benutzerId, ausblenden } = ctx;
   if (!mandantId) throw new Error("mandantDb ohne mandantId aufgerufen");
