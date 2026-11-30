@@ -16,7 +16,7 @@ import { z } from "zod";
 import { fuelle, type Texte } from "@/i18n";
 import { istIsoDatum, monateZwischen, plusMonate, type IsoDatum } from "./datum";
 import type { Formatierer } from "./format";
-import { dezimal, type Decimal } from "./geld";
+import { Decimal, dezimal } from "./geld";
 import type { Fakt, Luecke, Thema } from "./ki-analyse";
 import { hausSummen, istAktiv, type HausDaten } from "./kennzahlen";
 import { referenzzinsAm, restschuldNachweis, zinsbindung, zinssatz, type KreditDaten, type ReferenzWert } from "./kredit";
@@ -205,9 +205,10 @@ export function baueVorschlagPaket(e: VorschlagEingabe, t: Texte, f: Formatierer
     }
   }
   if (luecken_monate.length > 0) {
-    const schnitt = luecken_monate.reduce((x, y) => x + y, 0) / luecken_monate.length;
+    // Durchschnitt als Decimal: die Formatierung nimmt keine Gleitkommazahlen an (z. B. 7 / 2 = 3,5 Monate).
+    const schnitt = dezimal(luecken_monate.reduce((x, y) => x + y, 0)).dividedBy(luecken_monate.length);
     const id = fakt("VERMIETUNG", tf.wechsel, fuelle(tf.wechselWert, { anzahl: luecken_monate.length, schnitt: f.faktor(schnitt, 1), max: Math.max(...luecken_monate) }), null, tf.quelleBerechnetWechsel);
-    demo.leerVermietenMonate = { wert: String(Math.round(schnitt)), quellen: [id] };
+    demo.leerVermietenMonate = { wert: schnitt.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0), quellen: [id] };
   } else luecke("VERMIETUNG", tf.keineWechsel);
 
   // --- Bewertung -------------------------------------------------------------------

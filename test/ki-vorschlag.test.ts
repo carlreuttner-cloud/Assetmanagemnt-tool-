@@ -89,6 +89,21 @@ describe("Datenpaket für KI-Vorschläge", () => {
     expect(paket.demo.leerVermietenMonate?.wert).toBe("3");
   });
 
+  it("rechnet die Ø Leerstandszeit ohne Gleitkommazahl (Absturz der Seite KI-Vorschlag)", () => {
+    // WE 1: 3 Monate, WE 3: 0 Monate → Ø 1,5 Monate; vorher brach f.faktor(1.5) die Seite mit einem Fehler ab
+    const mitZweiWechseln = eingabe({
+      einheiten: [
+        ...eingabe().einheiten,
+        { id: "E3", bezeichnung: "WE 3", art: "WOHNUNG", flaeche: dezimal(60), erwarteteMiete: null, vertraege: [vertrag("2019-01-01", "2021-06-30", 500), vertrag("2021-06-15", null, 550)] },
+      ],
+    });
+    const p = baueVorschlagPaket(mitZweiWechseln, t, f);
+    const wechsel = p.fakten.find((x) => x.name === "Leerstandszeit zwischen zwei Mietverträgen")!;
+    expect(wechsel.wert).toContain("2 Mieterwechsel");
+    expect(wechsel.wert).toContain("1,5");
+    expect(p.demo.leerVermietenMonate?.wert).toBe("2");
+  });
+
   it("leitet Wertentwicklung, Rohertragsfaktor und Verkaufszeitpunkt aus Fakten ab", () => {
     // (1,2 Mio ÷ 1,0 Mio)^(1/5) − 1 ≈ 3,7 %
     expect(paket.demo.wertentwicklung?.wert).toBe("3.7");
