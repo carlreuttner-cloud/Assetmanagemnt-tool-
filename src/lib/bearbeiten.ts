@@ -45,6 +45,7 @@ export const BEARBEITBAR = {
       sollMiete: { typ: "betrag", pflicht: true, label: (t) => t.mieter.sollMiete },
       beginn: { typ: "datum", pflicht: true, label: (t) => t.mieter.beginn },
       ende: { typ: "datum", label: (t) => t.mieter.ende },
+      kaution: { typ: "betrag", label: (t) => t.mieter.kaution },
     },
   },
   Mieter: {

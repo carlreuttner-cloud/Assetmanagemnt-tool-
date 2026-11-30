@@ -552,6 +552,8 @@ model Mietverhaeltnis {
   /// Offener Mietrückstand zum Stichtag
   rueckstand                Decimal           @default(0) @db.Decimal(14, 2)
   rueckstandStichtag        DateTime?         @db.Date
+  /// Vereinbarte Mietsicherheit (Kaution) laut Mietvertrag; null = unbekannt
+  kaution                   Decimal?          @db.Decimal(14, 2)
   /// Indexmiete (§ 557b BGB bzw. Wertsicherungsklausel): Anpassung nach dem Verbraucherpreisindex
   indexmiete                Boolean           @default(false)
   /// Monat des Ausgangsindex (Vertragsbeginn oder letzte Indexanpassung)

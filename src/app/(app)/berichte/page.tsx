@@ -54,7 +54,7 @@ export default async function BerichteSeite() {
           </p>
           <Formular aktion={berichtArchivieren} absenden={tw.erstellen} laeuftText={tw.laeuft}>
             <Felder>
-              <Auswahl name="art" label={tw.art} wert="BANKBERICHT" pflicht optionen={[{ wert: "BANKBERICHT", text: tw.arten.BANKBERICHT }]} />
+              <Auswahl name="art" label={tw.art} wert="BANKBERICHT" pflicht optionen={(["BANKBERICHT", "PRUEFUNGSUNTERLAGEN"] as const).map((a) => ({ wert: a, text: tw.arten[a] }))} />
               <Auswahl
                 name="umfang"
                 label={tw.umfang}
@@ -65,7 +65,14 @@ export default async function BerichteSeite() {
                   ...kredite.map((k) => ({ wert: `k:${k.id}`, text: fuelle(tw.umfangKredit, { name: `${[k.bezeichnung, k.kreditnummer].filter(Boolean).join(" · ")} (${k.gesellschaft.name})` }) })),
                 ]}
               />
-              <Feld name="stichtag" label={tw.stichtag} typ="date" wert={heute()} pflicht />
+              <Feld name="stichtag" label={tw.stichtag} typ="date" wert={heute()} hinweis={tw.stichtagHinweis} />
+              <Auswahl
+                name="geschaeftsjahr"
+                label={t.pruefungsunterlagen.geschaeftsjahr}
+                hinweis={tw.jahrHinweis}
+                wert={String(Number(heute().slice(0, 4)) - 1)}
+                optionen={Array.from({ length: 8 }, (_, i) => String(Number(heute().slice(0, 4)) - i)).map((j) => ({ wert: j, text: j }))}
+              />
             </Felder>
           </Formular>
         </Karte>

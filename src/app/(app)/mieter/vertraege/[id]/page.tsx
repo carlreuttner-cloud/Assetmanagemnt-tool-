@@ -22,7 +22,7 @@ import { mieterhoehungErfassen, mietverhaeltnisBeenden } from "../../aktionen";
 import { datumFormat } from "@/lib/intl";
 
 /** Felder, die im Änderungsverlauf angezeigt werden, und wie. */
-const VERLAUF_FELDER = ["sollMiete", "istMiete", "beginn", "ende", "letzteMieterhoehung", "rueckstand", "rueckstandStichtag"] as const;
+const VERLAUF_FELDER = ["sollMiete", "istMiete", "beginn", "ende", "letzteMieterhoehung", "rueckstand", "rueckstandStichtag", "kaution"] as const;
 
 export default async function MietverhaeltnisSeite({ params }: PageProps<"/mieter/vertraege/[id]">) {
   const { id } = await params;
@@ -73,11 +73,12 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
     letzteMieterhoehung: tm.letzteMieterhoehung,
     rueckstand: tm.rueckstand,
     rueckstandStichtag: tm.rueckstandStichtag,
+    kaution: tm.kaution,
   };
   const wertText = (feld: string, wert: unknown) => {
     if (wert === null || wert === undefined) return "–";
     if (typeof wert === "string" && /^\d{4}-\d{2}-\d{2}T/.test(wert)) return f.datum(wert.slice(0, 10));
-    if (["sollMiete", "istMiete", "rueckstand"].includes(feld)) return f.betrag(String(wert));
+    if (["sollMiete", "istMiete", "rueckstand", "kaution"].includes(feld)) return f.betrag(String(wert));
     return String(wert);
   };
 
@@ -141,6 +142,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
               [tm.istMiete, <Bearbeitbar key="i" {...mb} feld="istMiete" wert={ist} anzeige={`${f.betrag(ist)} (${t.allgemein.jahr} ${f.jahresmiete(ist)})`} />],
               [tm.letzteMieterhoehung, f.datum(mv.letzteMieterhoehung)],
               [tm.rueckstand, f.betrag(rueckstand)],
+              [tm.kaution, <Bearbeitbar key="k" {...mb} feld="kaution" wert={mv.kaution} />],
               [t.allgemein.notiz, mv.notiz],
             ]}
           />

@@ -558,7 +558,7 @@ export function erstelleBankbericht(e: BankberichtEingabe, t: Texte, f: Formatie
     erstelltVon: e.erstelltVon,
     kennzeichnung: null,
     abschnitte,
-    luecken: sammleLuecken(abschnitte, tb.unbekannt),
+    luecken: sammleLuecken(abschnitte, tb.unbekannt, (anzahl, beispiele) => fuelle(t.berichtswesen.gebuendelt, { anzahl, beispiele })),
     quellen: [...quellen],
   };
 }

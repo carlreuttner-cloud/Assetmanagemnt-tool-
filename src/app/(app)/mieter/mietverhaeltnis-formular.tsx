@@ -17,6 +17,7 @@ type Mietverhaeltnis = {
   letzteMieterhoehung: Date | null;
   rueckstand: Dez;
   rueckstandStichtag: Date | null;
+  kaution?: Dez | null;
   notiz: string | null;
 };
 
@@ -65,6 +66,7 @@ export function MietverhaeltnisFormular({
         <div />
         <Feld name="rueckstand" label={m.rueckstand} wert={f.eingabe(mv?.rueckstand, 2)} inputMode="decimal" />
         <Feld name="rueckstandStichtag" label={m.rueckstandStichtag} typ="date" wert={isoDatum(mv?.rueckstandStichtag)} />
+        <Feld name="kaution" label={m.kaution} hinweis={m.kautionHinweis} wert={f.eingabe(mv?.kaution, 2)} inputMode="decimal" />
         <Textfeld name="notiz" label={t.allgemein.notiz} wert={mv?.notiz} />
       </Felder>
     </Formular>

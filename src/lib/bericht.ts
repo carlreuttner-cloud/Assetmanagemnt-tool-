@@ -63,6 +63,8 @@ export interface BerichtInhalt {
   luecken: Array<{ abschnitt: string; text: string }>;
   /** verwendete Quellen (Dokumente, Datenbestände) */
   quellen: string[];
+  /** Belegverzeichnis: Dokumente der Ablage, auf die der Bericht verweist (für das ZIP) */
+  belege?: Array<{ id: string; nummer: string; titel: string; dateiname: string; datum: IsoDatum | null; bezug: string }>;
 }
 
 export interface BerichtStatusAngabe {
@@ -96,17 +98,31 @@ export function zellen(f: Formatierer, unbekannt: string) {
   };
 }
 
-/** Sammelt die unbekannten Zellen eines Abschnitts als Datenlücken (mit Zeilenbezeichnung). */
-export function sammleLuecken(abschnitte: Abschnitt[], fehlt: string): Array<{ abschnitt: string; text: string }> {
+/**
+ * Sammelt die unbekannten Zellen als Datenlücken (mit Zeilenbezeichnung). Fehlt dieselbe Spalte
+ * in vielen Zeilen einer Tabelle, wird sie zu einem Eintrag mit Anzahl und Beispielen gebündelt.
+ */
+export function sammleLuecken(abschnitte: Abschnitt[], fehlt: string, buendeln: (anzahl: number, beispiele: string) => string = (n, b) => `${n}: ${b}`): Array<{ abschnitt: string; text: string }> {
   const liste: Array<{ abschnitt: string; text: string }> = [];
   for (const a of abschnitte) {
     for (const b of a.bloecke) {
       if (b.art === "angaben") for (const z of b.zeilen) if (z.wert.unbekannt) liste.push({ abschnitt: a.titel, text: `${z.label}: ${z.wert.hinweis ?? fehlt}` });
-      if (b.art === "tabelle")
-        for (const zeile of b.zeilen)
-          zeile.forEach((z, i) => {
-            if (z.unbekannt) liste.push({ abschnitt: a.titel, text: `${zeile[0]?.text ?? ""} – ${b.spalten[i]?.titel ?? ""}${z.hinweis ? `: ${z.hinweis}` : ""}` });
-          });
+      if (b.art !== "tabelle") continue;
+      const jeSpalte = new Map<number, Array<{ zeile: string; hinweis?: string }>>();
+      for (const zeile of b.zeilen)
+        zeile.forEach((z, i) => {
+          if (!z.unbekannt) return;
+          const l = jeSpalte.get(i) ?? [];
+          l.push({ zeile: zeile[0]?.text ?? "", hinweis: z.hinweis });
+          jeSpalte.set(i, l);
+        });
+      for (const [i, l] of jeSpalte) {
+        const spalte = b.spalten[i]?.titel ?? "";
+        if (l.length > 5) {
+          const beispiele = [...new Set(l.map((x) => x.zeile))].slice(0, 3).join(", ");
+          liste.push({ abschnitt: a.titel, text: `${spalte} – ${buendeln(l.length, `${beispiele} …`)}${l[0].hinweis ? `: ${l[0].hinweis}` : ""}` });
+        } else for (const x of l) liste.push({ abschnitt: a.titel, text: `${x.zeile} – ${spalte}${x.hinweis ? `: ${x.hinweis}` : ""}` });
+      }
     }
   }
   return liste;
