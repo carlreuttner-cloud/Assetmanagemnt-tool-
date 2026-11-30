@@ -6,7 +6,7 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { AUFBEWAHRUNG, fristVorschlag } from "@/lib/archiv";
+import { AUFBEWAHRUNG, VERTRAG_GRUNDLAGE, fristVorschlag } from "@/lib/archiv";
 import { heute, isoDatum } from "@/lib/datum";
 import { dokumentFilter } from "@/lib/daten/dateien";
 import { formatierer } from "@/lib/format";
@@ -21,6 +21,7 @@ export default async function ArchivSeite() {
   const ta = t.archiv;
   const f = formatierer(kontext.mandant);
   const schreiben = darf(kontext.rechte, "dokumente", "schreiben");
+  const admin = kontext.rolle === "ADMIN" && !kontext.rechte.nurLesen;
   const filter = dokumentFilter(await sichtbarkeit(kontext));
   const stichtag = heute();
   const auswahl = { id: true, titel: true, kategorie: true, dokumentDatum: true, jahr: true, pruefsumme: true, archiviertAm: true, archiviertVon: true, aufbewahrenBis: true } as const;
@@ -74,6 +75,11 @@ export default async function ArchivSeite() {
                   <td className="text-xs">{r.grundlage}</td>
                 </tr>
               ))}
+              <tr>
+                <td>{ta.vertraegeZeile}</td>
+                <td>{ta.vertraegeJahre}</td>
+                <td className="text-xs">{VERTRAG_GRUNDLAGE}</td>
+              </tr>
             </tbody>
           </Tabelle>
         </details>
@@ -124,10 +130,15 @@ export default async function ArchivSeite() {
                     <td className="text-sm">{`${f.datum(isoDatum(d.archiviertAm))} · ${d.archiviertVon ?? "–"}`}</td>
                     <td className="text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        {bis ? <Marke ton={bis < stichtag ? "neutral" : "gut"}>{f.datum(bis)}</Marke> : "–"}
-                        {schreiben && (
-                          <Formular aktion={fristVerlaengern.bind(null, d.id)} absenden={ta.verlaengern} art="sekundaer" className="flex flex-wrap items-center gap-2">
-                            <input type="date" name="aufbewahrenBis" defaultValue={bis ?? ""} min={bis ?? undefined} required className={DATUM} aria-label={ta.aufbewahrenBis} />
+                        {bis ? <Marke ton={bis < stichtag ? "neutral" : "gut"}>{f.datum(bis)}</Marke> : <Marke ton="gut">{ta.unbefristet}</Marke>}
+                        {schreiben && (bis || admin) && (
+                          <Formular aktion={fristVerlaengern.bind(null, d.id)} absenden={bis ? ta.verlaengern : ta.fristendeSetzen} art="sekundaer" className="flex flex-wrap items-center gap-2">
+                            <input type="date" name="aufbewahrenBis" defaultValue={bis ?? ""} min={bis ?? stichtag} className={DATUM} aria-label={ta.aufbewahrenBis} />
+                            {bis && (
+                              <label className="flex items-center gap-1 text-xs">
+                                <input type="checkbox" name="unbefristet" /> {ta.unbefristetFeld}
+                              </label>
+                            )}
                           </Formular>
                         )}
                       </div>
@@ -171,7 +182,9 @@ export default async function ArchivSeite() {
                       </td>
                       <td className="text-sm">{d.dokumentDatum ? f.datum(isoDatum(d.dokumentDatum)) : d.jahr ?? "–"}</td>
                       <td className="text-sm">
-                        {"jahre" in v ? (
+                        {"dauerhaft" in v ? (
+                          <span title={v.grundlage}>{v.mindestBis ? fuelle(ta.vorschlagDauerhaft, { datum: f.datum(v.mindestBis) }) : ta.vorschlagDauerhaftOhneDatum}</span>
+                        ) : "jahre" in v ? (
                           <span title={v.grundlage}>{fuelle(ta.vorschlag, { datum: f.datum(v.bis), jahre: v.jahre, beginn: v.beginn })}</span>
                         ) : (
                           <span className="text-amber-700">{ta.ohneVorschlag[v.grund]}</span>
@@ -180,7 +193,10 @@ export default async function ArchivSeite() {
                       <td>
                         {d.pruefsumme ? (
                           <Formular aktion={dokumentArchivieren.bind(null, d.id)} absenden={ta.archivieren} bestaetigen={ta.archivierenFrage} art="sekundaer" className="flex flex-wrap items-center gap-2">
-                            <input type="date" name="aufbewahrenBis" defaultValue={v.bis ?? ""} min={stichtag} required className={DATUM} aria-label={ta.aufbewahrenBis} />
+                            <input type="date" name="aufbewahrenBis" defaultValue={v.bis ?? ""} min={stichtag} className={DATUM} aria-label={ta.aufbewahrenBis} />
+                            <label className="flex items-center gap-1 text-xs">
+                              <input type="checkbox" name="unbefristet" defaultChecked={"dauerhaft" in v} /> {ta.unbefristetFeld}
+                            </label>
                           </Formular>
                         ) : (
                           <span className="text-xs text-amber-700">{ta.ohnePruefsumme}</span>

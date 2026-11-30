@@ -16,15 +16,47 @@ export const AUFBEWAHRUNG: Readonly<Record<string, { jahre: number; grundlage: s
   Saldenbestätigung: { jahre: 8, grundlage: "§ 147 Abs. 1 Nr. 4, Abs. 3 AO (Buchungsbeleg)" },
 };
 
-export type FristVorschlag = { bis: IsoDatum; jahre: number; grundlage: string; beginn: number } | { bis: null; grund: "kategorieOhneRegel" | "datumFehlt" };
+/**
+ * Verträge (jede Kategorie, die auf „vertrag“ endet, z. B. Miet-, Kauf-, Darlehens-, Gesellschaftsvertrag)
+ * werden so lange wie möglich aufbewahrt (Vorgabe Carl, 30.11.): unbefristet, nie automatisch gelöscht.
+ * Mindestens gilt die längste gesetzliche Frist von 10 Jahren; erst danach kann ein Admin ein Fristende setzen.
+ */
+export const VERTRAG_MINDEST_JAHRE = 10;
+export const VERTRAG_GRUNDLAGE = "Vorgabe: so lange wie möglich (unbefristet); Mindestfrist 10 Jahre (§ 147 Abs. 3 AO, § 257 Abs. 4 HGB)";
 
-/** Ende der Aufbewahrungsfrist: 31.12. des Entstehungsjahres + Jahre. */
+export function istVertrag(kategorie: string | null): boolean {
+  return !!kategorie && /vertrag$/i.test(kategorie.trim());
+}
+
+export type FristVorschlag =
+  | { bis: IsoDatum; jahre: number; grundlage: string; beginn: number }
+  | { bis: null; dauerhaft: true; mindestBis: IsoDatum | null; mindestJahre: number; grundlage: string }
+  | { bis: null; grund: "kategorieOhneRegel" | "datumFehlt" };
+
+/** Ende der Mindestfrist: 31.12. des Entstehungsjahres + Jahre (ohne Datum unbekannt). */
+function fristEnde(dokumentDatum: IsoDatum | null, jahre: number): IsoDatum | null {
+  return dokumentDatum ? (`${Number(dokumentDatum.slice(0, 4)) + jahre}-12-31` as IsoDatum) : null;
+}
+
+/** Ende der Aufbewahrungsfrist: 31.12. des Entstehungsjahres + Jahre; Verträge unbefristet. */
 export function fristVorschlag(kategorie: string | null, dokumentDatum: IsoDatum | null): FristVorschlag {
+  if (istVertrag(kategorie)) return { bis: null, dauerhaft: true, mindestBis: fristEnde(dokumentDatum, VERTRAG_MINDEST_JAHRE), mindestJahre: VERTRAG_MINDEST_JAHRE, grundlage: VERTRAG_GRUNDLAGE };
   const regel = kategorie ? AUFBEWAHRUNG[kategorie] : undefined;
   if (!regel) return { bis: null, grund: "kategorieOhneRegel" };
   if (!dokumentDatum) return { bis: null, grund: "datumFehlt" };
   const beginn = Number(dokumentDatum.slice(0, 4));
-  return { bis: `${beginn + regel.jahre}-12-31` as IsoDatum, jahre: regel.jahre, grundlage: regel.grundlage, beginn };
+  return { bis: fristEnde(dokumentDatum, regel.jahre)!, jahre: regel.jahre, grundlage: regel.grundlage, beginn };
+}
+
+/**
+ * Darf für ein unbefristet archiviertes Dokument dieses Fristende gesetzt werden? Nur nicht in der
+ * Vergangenheit und bei Verträgen nicht vor Ende der Mindestfrist; ohne Dokumentdatum ist die
+ * Mindestfrist unbekannt, dann gilt heute + 10 Jahre.
+ */
+export function fruehestesFristende(kategorie: string | null, dokumentDatum: IsoDatum | null, heute: IsoDatum): IsoDatum {
+  if (!istVertrag(kategorie)) return heute;
+  const mindest = fristEnde(dokumentDatum, VERTRAG_MINDEST_JAHRE) ?? fristEnde(heute, VERTRAG_MINDEST_JAHRE)!;
+  return mindest > heute ? mindest : heute;
 }
 
 /** Ob ein archiviertes Dokument noch gesperrt ist (Frist unbekannt oder nicht abgelaufen). */

@@ -121,7 +121,7 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
         titel={
           <>
             {d.titel} {!d.bestaetigt && <Marke ton="warnung">{td.unbestaetigt}</Marke>}{" "}
-            {d.archiviertAm && <Marke ton="gut">{fuelle(t.archiv.marke, { datum: d.aufbewahrenBis ? f.datum(isoDatum(d.aufbewahrenBis)) : "–" })}</Marke>}
+            {d.archiviertAm && <Marke ton="gut">{d.aufbewahrenBis ? fuelle(t.archiv.marke, { datum: f.datum(isoDatum(d.aufbewahrenBis)) }) : t.archiv.markeUnbefristet}</Marke>}
           </>
         }
         beschreibung={`${td.original}: ${d.dateiname}`}
@@ -280,7 +280,7 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
       {schreiben && (
         <div className="flex flex-wrap gap-3" data-nicht-drucken>
           <Formular aktion={textNeuErkennen.bind(null, d.id)} absenden={td.neuErkennen} art="sekundaer" laeuftText={td.laeuft} />
-          {!loeschenGesperrt({ archiviertAm: d.archiviertAm, aufbewahrenBis: isoDatum(d.aufbewahrenBis) }, heute()) && (
+          {!loeschenGesperrt({ archiviertAm: d.archiviertAm, aufbewahrenBis: isoDatum(d.aufbewahrenBis) }, heute()) && (!d.archiviertAm || (kontext.rolle === "ADMIN" && !kontext.rechte.nurLesen)) && (
             <Formular aktion={dokumentLoeschen.bind(null, d.id)} absenden={td.loeschen} art="gefahr" bestaetigen={td.loeschenBestaetigen} />
           )}
         </div>

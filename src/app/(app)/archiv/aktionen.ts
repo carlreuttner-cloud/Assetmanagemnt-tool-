@@ -4,10 +4,11 @@ import { refresh } from "next/cache";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { vergleichePruefsumme } from "@/lib/archiv";
+import { fruehestesFristende, istVertrag, vergleichePruefsumme } from "@/lib/archiv";
 import { lese } from "@/lib/dateispeicher";
-import { alsDbDatum, heute } from "@/lib/datum";
+import { alsDbDatum, heute, isoDatum } from "@/lib/datum";
 import { dokumentFilter } from "@/lib/daten/dateien";
+import { formatierer } from "@/lib/format";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 
 async function schreibKontext() {
@@ -29,6 +30,12 @@ export async function dokumentArchivieren(id: string, _v: AktionsErgebnis, fd: F
     if (d.archiviertAm) throw new EingabeFehler(ta.schonArchiviert);
     if (!d.pruefsumme) throw new EingabeFehler(ta.ohnePruefsumme);
     const f = formularLeser(fd, kontext.mandant.sprache);
+    // Unbefristet: Löschen bleibt gesperrt, bis ein Admin ein Fristende setzt (Verträge: Standard).
+    if (fd.get("unbefristet") === "on") {
+      await db.dokument.update({ where: { id }, data: { archiviertAm: new Date(), archiviertVon: kontext.benutzer.name, aufbewahrenBis: null } });
+      refresh();
+      return { ok: ta.archiviertUnbefristet };
+    }
     const bis = f.datum("aufbewahrenBis", ta.aufbewahrenBis);
     if (bis < heute()) throw new EingabeFehler(ta.fristVergangen);
     await db.dokument.update({ where: { id }, data: { archiviertAm: new Date(), archiviertVon: kontext.benutzer.name, aufbewahrenBis: alsDbDatum(bis) } });
@@ -37,15 +44,28 @@ export async function dokumentArchivieren(id: string, _v: AktionsErgebnis, fd: F
   });
 }
 
-/** Verlängert die Frist eines archivierten Dokuments (verkürzen ist nicht möglich). */
+/**
+ * Verlängert die Frist eines archivierten Dokuments oder macht sie unbefristet (verkürzen ist nicht möglich).
+ * Ausnahme: Für ein unbefristet archiviertes Dokument darf nur ein Admin ein Fristende setzen, bei Verträgen
+ * frühestens zum Ende der Mindestfrist.
+ */
 export async function fristVerlaengern(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
     const { kontext, sicht, db, t } = await schreibKontext();
     const ta = t.archiv;
-    const d = await db.dokument.findFirst({ where: { id, ...dokumentFilter(sicht), archiviertAm: { not: null } }, select: { aufbewahrenBis: true } });
+    const d = await db.dokument.findFirst({ where: { id, ...dokumentFilter(sicht), archiviertAm: { not: null } }, select: { aufbewahrenBis: true, kategorie: true, dokumentDatum: true } });
     if (!d) throw new EingabeFehler(t.fehler.unbekannt);
+    if (fd.get("unbefristet") === "on") {
+      await db.dokument.update({ where: { id }, data: { aufbewahrenBis: null } });
+      refresh();
+      return { ok: t.allgemein.gespeichert };
+    }
     const bis = formularLeser(fd, kontext.mandant.sprache).datum("aufbewahrenBis", ta.aufbewahrenBis);
-    if (d.aufbewahrenBis && alsDbDatum(bis).getTime() < d.aufbewahrenBis.getTime()) throw new EingabeFehler(ta.nichtVerkuerzen);
+    if (!d.aufbewahrenBis) {
+      if (kontext.rolle !== "ADMIN" || kontext.rechte.nurLesen) throw new EingabeFehler(ta.nurAdminFristende);
+      const frueh = fruehestesFristende(d.kategorie, isoDatum(d.dokumentDatum), heute());
+      if (bis < frueh) throw new EingabeFehler(fuelle(istVertrag(d.kategorie) ? ta.vorMindestfrist : ta.fristVergangen, { datum: formatierer(kontext.mandant).datum(frueh) }));
+    } else if (alsDbDatum(bis).getTime() < d.aufbewahrenBis.getTime()) throw new EingabeFehler(ta.nichtVerkuerzen);
     await db.dokument.update({ where: { id }, data: { aufbewahrenBis: alsDbDatum(bis) } });
     refresh();
     return { ok: t.allgemein.gespeichert };

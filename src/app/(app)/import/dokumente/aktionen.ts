@@ -167,6 +167,7 @@ export async function dokumentLoeschen(id: string): Promise<AktionsErgebnis> {
     if (!d) throw new EingabeFehler(t.fehler.unbekannt);
     const bis = isoDatum(d.aufbewahrenBis);
     if (loeschenGesperrt({ archiviertAm: d.archiviertAm, aufbewahrenBis: bis }, heute())) throw new EingabeFehler(bis ? fuelle(t.archiv.loeschenGesperrt, { datum: bis }) : t.archiv.loeschenGesperrtOhneFrist);
+    if (d.archiviertAm && (kontext.rolle !== "ADMIN" || kontext.rechte.nurLesen)) throw new EingabeFehler(t.archiv.loeschenNurAdmin);
     await db.dokument.delete({ where: { id } });
     await entferne(d.speicherPfad);
   });
