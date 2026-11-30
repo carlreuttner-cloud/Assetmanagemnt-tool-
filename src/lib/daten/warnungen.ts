@@ -1,0 +1,129 @@
+import "server-only";
+import type { Texte } from "@/i18n";
+import { fuelle } from "@/i18n";
+import type { Kontext } from "@/lib/auth/kontext";
+import { darf } from "@/lib/auth/rechte";
+import { idFilter } from "@/lib/auth/sichtbarkeit";
+import { formatMonat, type IsoDatum } from "@/lib/datum";
+import { ladeLiquiditaet } from "@/lib/daten/liquiditaet";
+import { ladeRechengrundlage } from "@/lib/daten/portfolio";
+import type { Formatierer } from "@/lib/format";
+import { dezimal } from "@/lib/geld";
+import { ermittleWarnungen, type Warnung } from "@/lib/warnungen";
+
+export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet"] as const;
+
+type Grundlage = Awaited<ReturnType<typeof ladeRechengrundlage>>;
+
+/**
+ * Warnungen der Übersicht für den angemeldeten Benutzer (nur sichtbare Daten; Rückstände nur mit
+ * Hausverwaltungsdetails). Wird von der Übersicht und beim Anlegen von Aufgaben genutzt, damit
+ * eine Aufgabe nur aus einer Warnung entsteht, die der Benutzer selbst sieht.
+ */
+export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundlage?: Grundlage) {
+  const { haeuser, kredite, referenzwerte, sicht } = grundlage ?? (await ladeRechengrundlage(kontext, { bereich: true }));
+  const [gesellschaften, hausNamen, covenants] = await Promise.all([
+    kontext.db.gesellschaft.findMany({ where: { id: idFilter(sicht.gesellschaftIds) }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    kontext.db.haus.findMany({ where: { id: { in: haeuser.map((h) => h.id) } }, select: { id: true, bezeichnung: true, gesellschaftId: true } }),
+    kontext.db.covenant.findMany({
+      where: { kreditId: { in: kredite.map((k) => k.id) } },
+      select: { kreditId: true, kennzahl: true, vergleich: true, schwellenwert: true, folge: true },
+    }),
+  ]);
+  const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
+  const liquiditaet = darfGesellschaften && (haeuser.length > 0 || kredite.length > 0)
+    ? await ladeLiquiditaet(kontext, { haeuser, kredite, referenzwerte }, gesellschaften.map((g) => g.id), stichtag)
+    : [];
+  // Rückstände gehören zu den Hausverwaltungsdetails und erscheinen ohne den Schalter nicht.
+  const details = kontext.rechte.hausverwaltungsdetails;
+  const arten = WARNUNG_ARTEN.filter((a) => details || a !== "rueckstand");
+  const warnungen = ermittleWarnungen(
+    haeuser,
+    kredite,
+    covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null })),
+    referenzwerte,
+    stichtag,
+    liquiditaet.map((l) => ({ gesellschaftId: l.id, plan: l.plan })),
+  ).filter((w) => details || w.art !== "rueckstand");
+
+  const hausName = new Map(hausNamen.map((h) => [h.id, h.bezeichnung]));
+  const hausGesellschaft = new Map(hausNamen.map((h) => [h.id, h.gesellschaftId]));
+  const kreditName = new Map(kredite.map((k) => [k.id, k.bezeichnung]));
+  const kreditGesellschaft = new Map(kredite.map((k) => [k.id, k.gesellschaftId]));
+  const gesellschaftName = new Map(gesellschaften.map((g) => [g.id, g.name]));
+  const darfHaeuser = darf(kontext.rechte, "haeuser");
+  const darfMieter = darf(kontext.rechte, "mieter");
+
+  const link = (w: Warnung): { href: string | null; name: string } => {
+    if (w.art === "liquiditaet") return { href: `/liquiditaet?g=${w.gesellschaftId}`, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
+    if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") {
+      return { href: darfGesellschaften ? `/gesellschaften/kredite/${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
+    }
+    const href = w.art === "rueckstand" && darfMieter ? `/mieter?status=rueckstand&haus=${w.hausId}` : darfHaeuser ? `/haeuser/${w.hausId}` : null;
+    return { href, name: hausName.get(w.hausId) ?? "" };
+  };
+  /** Zuordnung für Aufgaben (Sichtbarkeit): Gesellschaft und ggf. Haus */
+  const zuordnung = (w: Warnung): { gesellschaftId: string | null; hausId: string | null } => {
+    if (w.art === "liquiditaet") return { gesellschaftId: w.gesellschaftId, hausId: null };
+    if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") return { gesellschaftId: kreditGesellschaft.get(w.kreditId) ?? null, hausId: null };
+    return { gesellschaftId: hausGesellschaft.get(w.hausId) ?? null, hausId: w.hausId };
+  };
+  return { warnungen, arten, gesellschaften, link, zuordnung };
+}
+
+/** Fester Schlüssel einer Warnung, damit je Warnung höchstens eine offene Aufgabe entsteht. */
+export function warnungSchluessel(w: Warnung): string {
+  switch (w.art) {
+    case "zinsbindung":
+      return `warnung|zinsbindung|${w.kreditId}|${w.bis}`;
+    case "covenant":
+    case "sperre":
+      return `warnung|${w.art}|${w.kreditId}|${w.kennzahl}`;
+    case "rueckstand":
+    case "leerstand":
+      return `warnung|${w.art}|${w.hausId}`;
+    case "liquiditaet":
+      return `warnung|liquiditaet|${w.gesellschaftId}|${w.monat}`;
+  }
+}
+
+/** Text einer Warnung (wie in der Übersicht). */
+export function warnungText(w: Warnung, t: Texte, f: Formatierer, stichtag: IsoDatum): string {
+  const tu = t.uebersicht;
+  switch (w.art) {
+    case "zinsbindung":
+      return w.bis < stichtag
+        ? fuelle(tu.zinsbindungAbgelaufen, { datum: f.datum(w.bis), restschuld: w.restschuld ? f.betragGanz(w.restschuld) : t.allgemein.unbekannt })
+        : fuelle(tu.zinsbindungText, {
+            wann: w.monate === 0 ? tu.diesenMonat : w.monate === 1 ? tu.inEinemMonat : fuelle(tu.inMonaten, { monate: w.monate }),
+            datum: f.datum(w.bis),
+            restschuld: w.restschuld ? f.betragGanz(w.restschuld) : t.allgemein.unbekannt,
+          });
+    case "covenant":
+    case "sperre": {
+      const prozent = w.kennzahl === "LTV";
+      const werte = {
+        kennzahl: w.kennzahl,
+        wert: prozent ? f.prozent(w.wert, 1) : f.faktor(w.wert),
+        vergleich: t.vergleiche[w.vergleich],
+        schwelle: prozent ? f.prozent(w.schwellenwert, 1) : f.faktor(w.schwellenwert),
+      };
+      if (w.art === "sperre") return fuelle(w.stufe === "hoch" ? tu.sperreAktiv : tu.sperreKnapp, werte);
+      return fuelle(w.stufe === "hoch" ? tu.covenantVerletzt : tu.covenantKnapp, werte);
+    }
+    case "rueckstand":
+      return fuelle(tu.rueckstandText, { anzahl: w.anzahl, summe: f.betrag(w.summe) }) + (w.anzahlHoch > 0 ? fuelle(tu.rueckstandHoch, { anzahl: w.anzahlHoch }) : "");
+    case "liquiditaet":
+      return w.stufe === "hoch"
+        ? fuelle(tu.liquiditaetEngpass, { monat: formatMonat(w.monat), bestand: f.betragGanz(w.bestand) })
+        : fuelle(tu.liquiditaetMindest, { monat: formatMonat(w.monat), bestand: f.betragGanz(w.bestand), mindest: f.betragGanz(w.mindest) });
+    case "leerstand":
+      return fuelle(tu.leerstandText, {
+        quote: f.prozent(w.quote, 1),
+        einheiten: w.leereEinheiten,
+        gesamt: w.einheiten,
+        monat: f.betrag(w.erwartetMonat),
+        jahr: f.jahresmiete(w.erwartetMonat),
+      });
+  }
+}
