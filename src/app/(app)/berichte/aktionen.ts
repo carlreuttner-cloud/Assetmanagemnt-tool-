@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { texte } from "@/i18n";
+import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, heute } from "@/lib/datum";
@@ -20,6 +21,7 @@ async function entwurf(id: string) {
   const { kontext, db, t } = await schreibKontext();
   const bericht = await db.quartalsbericht.findFirst({ where: { id }, select: { id: true, status: true, erstelltVonId: true, gesellschaftId: true, jahr: true, quartal: true } });
   if (!bericht) throw new EingabeFehler(t.fehler.unbekannt);
+  await pruefeSichtbar(kontext, "quartalsbericht", id);
   if (bericht.status !== "ENTWURF") throw new EingabeFehler(t.quartalsbericht.nurEntwurf);
   return { kontext, db, t, bericht };
 }
@@ -35,6 +37,7 @@ export async function berichtErstellen(_v: AktionsErgebnis, fd: FormData): Promi
     const [j, q] = f.pflicht("quartal", tq.quartal).split("-").map(Number);
     if (!Number.isInteger(j) || ![1, 2, 3, 4].includes(q) || quartalsende(j, q as Quartal) > heute()) throw new EingabeFehler(tq.quartalUngueltig);
     const gesellschaftId = umfang === "portfolio" ? null : umfang;
+    await pruefeBezug(kontext, { gesellschaftId });
     const inhalt = await baueQuartalsbericht(kontext, gesellschaftId, j, q as Quartal, { portfolio: tq.portfolio });
     if (!inhalt) throw new EingabeFehler(t.fehler.unbekannt);
     const b = await db.quartalsbericht.create({

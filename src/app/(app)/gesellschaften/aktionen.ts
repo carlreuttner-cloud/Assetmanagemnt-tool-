@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { TEST_INTERVALLE } from "@/lib/covenant-nachweis";
 import { alsDbDatum, heute, plusTage } from "@/lib/datum";
@@ -37,7 +38,8 @@ async function schreibKontext() {
 export async function gesellschaftSpeichern(id: string | null, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   let ziel = id;
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "gesellschaft", id);
     const f = formularLeser(fd, sprache);
     const daten = {
       name: f.pflicht("name", t.gesellschaften.name),
@@ -57,7 +59,8 @@ export async function gesellschaftSpeichern(id: string | null, _v: AktionsErgebn
 
 export async function gesellschaftLoeschen(id: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db, t } = await schreibKontext();
+    const { kontext, db, t } = await schreibKontext();
+    await pruefeSichtbar(kontext, "gesellschaft", id);
     const [haeuser, kredite] = await Promise.all([db.haus.count({ where: { gesellschaftId: id } }), db.kredit.count({ where: { gesellschaftId: id } })]);
     if (haeuser + kredite > 0) throw new EingabeFehler(t.gesellschaften.loeschenNichtMoeglich);
     await db.gesellschaft.delete({ where: { id } });
@@ -73,7 +76,8 @@ export async function gesellschaftLoeschen(id: string): Promise<AktionsErgebnis>
 export async function kreditSpeichern(id: string | null, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   let ziel = id;
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", id);
     const f = formularLeser(fd, sprache);
     const k = t.kredite;
     const zinsArt = f.auswahl("zinsArt", k.zinsArt, ZINSARTEN);
@@ -128,6 +132,8 @@ export async function kreditSpeichern(id: string | null, _v: AktionsErgebnis, fd
     if (anteile.length > 0 && !summe.equals(100)) {
       throw new EingabeFehler(fuelle(k.anteilSumme, { summe: summe.toFixed().replace(".", ",") }));
     }
+    await pruefeBezug(kontext, { gesellschaftId });
+    for (const a of anteile) await pruefeBezug(kontext, { hausId: a.hausId });
 
     if (id) {
       await db.kredit.update({ where: { id }, data: daten });
@@ -148,7 +154,8 @@ function datumOderNull(wert: string | null) {
 export async function kreditLoeschen(id: string): Promise<AktionsErgebnis> {
   let gesellschaftId = "";
   const ergebnis = await fuehreAus(async () => {
-    const { db, t } = await schreibKontext();
+    const { kontext, db, t } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", id);
     const kredit = await db.kredit.findUnique({
       where: { id },
       select: { gesellschaftId: true, _count: { select: { buchungen: true, tilgungsplaene: true } } },
@@ -170,7 +177,8 @@ export async function kreditLoeschen(id: string): Promise<AktionsErgebnis> {
 
 export async function covenantHinzufuegen(kreditId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", kreditId);
     const f = formularLeser(fd, sprache);
     const vergleich = f.text("vergleich");
     await db.covenant.create({
@@ -200,7 +208,8 @@ function testTermin(f: ReturnType<typeof formularLeser>, t: Texte) {
 
 export async function covenantTestSetzen(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "covenant", id);
     await db.covenant.update({ where: { id }, data: testTermin(formularLeser(fd, sprache), t) });
     refresh();
     return { ok: t.allgemein.gespeichert };
@@ -210,7 +219,8 @@ export async function covenantTestSetzen(id: string, _v: AktionsErgebnis, fd: Fo
 /** Sondertilgungsrecht laut Vertrag; ohne Prozent oder Betrag nur „unbekannt“ oder „keines“. */
 export async function sondertilgungSetzen(kreditId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", kreditId);
     const ts = t.sondertilgung;
     const f = formularLeser(fd, sprache);
     const recht = f.auswahl("recht", ts.recht, ST_RECHTE);
@@ -235,6 +245,7 @@ export async function sondertilgungSetzen(kreditId: string, _v: AktionsErgebnis,
 /** Friert den Nachweis zum Stichtag ein und öffnet das PDF. */
 export async function covenantNachweisErstellen(kreditId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   const { kontext, db, t, sprache } = await schreibKontext();
+  await pruefeSichtbar(kontext, "kredit", kreditId);
   const ergebnis = await fuehreAus(async () => {
     const stichtag = formularLeser(fd, sprache).datumOptional("stichtag", t.covenantNachweis.stichtag);
     if (!stichtag || stichtag > heute()) throw new EingabeFehler(t.covenantNachweis.stichtagUngueltig);
@@ -250,7 +261,8 @@ export async function covenantNachweisErstellen(kreditId: string, _v: AktionsErg
 
 export async function covenantLoeschen(id: string): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "covenant", id);
     await db.covenant.delete({ where: { id } });
     refresh();
   });
@@ -258,7 +270,8 @@ export async function covenantLoeschen(id: string): Promise<AktionsErgebnis> {
 
 export async function buchungHinzufuegen(kreditId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", kreditId);
     const f = formularLeser(fd, sprache);
     const betrag = f.betrag("betrag", t.allgemein.betrag);
     await db.kreditbuchung.create({
@@ -278,7 +291,8 @@ export async function buchungHinzufuegen(kreditId: string, _v: AktionsErgebnis, 
 
 export async function buchungLoeschen(id: string): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kreditbuchung", id);
     await db.kreditbuchung.delete({ where: { id } });
     refresh();
   });
@@ -291,7 +305,8 @@ const SALDOSTATUS = ["BELEGT", "ENTWURF"] as const;
 /** Belegten Saldo (Restschuld oder Guthaben) zu einem Kredit erfassen. */
 export async function saldoHinzufuegen(kreditId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db, t, sprache } = await schreibKontext();
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", kreditId);
     const f = formularLeser(fd, sprache);
     const k = t.kredite;
     if (!(await db.kredit.findFirst({ where: { id: kreditId }, select: { id: true } }))) notFound();
@@ -320,7 +335,8 @@ export async function saldoHinzufuegen(kreditId: string, _v: AktionsErgebnis, fd
 
 export async function saldoLoeschen(id: string): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kreditsaldo", id);
     await db.kreditsaldo.delete({ where: { id } });
     refresh();
   });
@@ -330,6 +346,7 @@ export async function tilgungsplanBerechnen(kreditId: string, _v: AktionsErgebni
   let version = 0;
   const ergebnis = await fuehreAus(async () => {
     const { db, t, sprache, kontext } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", kreditId);
     const f = formularLeser(fd, sprache);
     const k = t.kredite;
     const ab = f.datum("ab", k.gueltigAb);
@@ -375,7 +392,9 @@ export async function tilgungsplanBerechnen(kreditId: string, _v: AktionsErgebni
 /** Nur die jeweils neueste Version kann gelöscht werden (zum Korrigieren von Fehleingaben). */
 export async function tilgungsplanLoeschen(kreditId: string, planId: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
-    const { db } = await schreibKontext();
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "kredit", kreditId)
+    await pruefeSichtbar(kontext, "tilgungsplan", planId);
     const letzte = await db.tilgungsplan.findFirst({ where: { kreditId }, orderBy: { version: "desc" }, select: { id: true } });
     if (letzte?.id !== planId) notFound();
     await db.tilgungsplanZeile.deleteMany({ where: { tilgungsplanId: planId } });

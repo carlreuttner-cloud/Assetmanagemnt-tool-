@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { texte } from "@/i18n";
+import { pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { erlaubt } from "@/lib/daten/portfolio";
@@ -12,6 +13,7 @@ export async function szenarioSpeichern(id: string | null, _v: AktionsErgebnis, 
   let ziel = id;
   const ergebnis = await fuehreAus(async () => {
     const kontext = await pruefeZugriff("szenarien", "schreiben");
+    await pruefeSichtbar(kontext, "szenario", id);
     const t = texte(kontext.mandant.sprache);
     const f = formularLeser(fd, kontext.mandant.sprache);
     const name = f.pflicht("name", t.szenarien.name);
@@ -46,6 +48,7 @@ export async function szenarioSpeichern(id: string | null, _v: AktionsErgebnis, 
 export async function szenarioLoeschen(id: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
     const kontext = await pruefeZugriff("szenarien", "schreiben");
+    await pruefeSichtbar(kontext, "szenario", id);
     await kontext.db.szenario.delete({ where: { id } });
   });
   if (ergebnis.fehler) return ergebnis;

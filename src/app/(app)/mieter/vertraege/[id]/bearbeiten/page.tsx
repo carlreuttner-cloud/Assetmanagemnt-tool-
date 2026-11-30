@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Karte, Seitenkopf } from "@/components/ui";
 import { texte } from "@/i18n";
+import { pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { formatierer } from "@/lib/format";
 import { mietverhaeltnisLoeschen } from "../../../aktionen";
@@ -11,6 +12,7 @@ import { MietverhaeltnisFormular } from "../../../mietverhaeltnis-formular";
 export default async function MietverhaeltnisBearbeitenSeite({ params }: PageProps<"/mieter/vertraege/[id]/bearbeiten">) {
   const { id } = await params;
   const kontext = await pruefeZugriff("mieter", "schreiben");
+  await pruefeSichtbar(kontext, "mietverhaeltnis", id);
   const t = texte(kontext.mandant.sprache);
   const mv = await kontext.db.mietverhaeltnis.findUnique({ where: { id }, include: { mieter: { select: { name: true } } } });
   if (!mv) notFound();

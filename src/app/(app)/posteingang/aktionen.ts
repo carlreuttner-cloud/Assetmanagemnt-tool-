@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
+import { pruefeBezug } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { ladeEingangKandidaten, nimmAuf, uebernimm, type Uebernahme } from "@/lib/daten/eingang";
 import { ABSENDER_ARTEN, DOKUMENT_KATEGORIEN, type AbsenderArt } from "@/lib/dokument-vorschlag";
@@ -62,12 +63,19 @@ async function leseUebernahme(fd: FormData, db: Awaited<ReturnType<typeof schrei
   return { titel: f.pflicht("titel", td.name), kategorie, jahr, datum, absenderArt, absenderName: f.text("absenderName")?.slice(0, 200) ?? null, objekt };
 }
 
+/** Zuordnung nur zu Objekten im Datenumfang des Benutzers. */
+async function pruefeObjekt(kontext: Awaited<ReturnType<typeof schreibKontext>>["kontext"], objekt: Uebernahme["objekt"]) {
+  if (!objekt) return;
+  await pruefeBezug(kontext, objekt.art === "gesellschaft" ? { gesellschaftId: objekt.id } : objekt.art === "haus" ? { hausId: objekt.id } : { kreditId: objekt.id });
+}
+
 export async function eingangUebernehmen(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
     const { kontext, db, t } = await schreibKontext();
     const u = await leseUebernahme(fd, db, t, kontext.mandant.sprache);
     const e = await db.eingang.findFirst({ where: { id }, select: { status: true } });
     if (!e || !["ZU_PRUEFEN", "UNSICHER"].includes(e.status)) throw new EingabeFehler(t.fehler.unbekannt);
+    await pruefeObjekt(kontext, u.objekt);
     await uebernimm(db, id, u, kontext.benutzer.id);
   });
   if (ergebnis.fehler) return ergebnis;
@@ -81,6 +89,7 @@ export async function schnellUebernehmen(id: string): Promise<AktionsErgebnis> {
     const e = await db.eingang.findFirst({ where: { id }, select: { status: true, vorschlag: true } });
     const v = e?.vorschlag as unknown as EingangVorschlag | null;
     if (!e || e.status !== "ZU_PRUEFEN" || !v || v.sicherheit !== "hoch") throw new EingabeFehler(t.fehler.unbekannt);
+    await pruefeObjekt(kontext, v.objekt);
     await uebernimm(db, id, { titel: v.titel, kategorie: v.kategorie, jahr: v.jahr, datum: v.datum, absenderArt: v.absenderArt, absenderName: v.absenderName, objekt: v.objekt }, kontext.benutzer.id);
     refresh();
   });
