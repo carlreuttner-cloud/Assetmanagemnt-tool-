@@ -100,6 +100,8 @@ const FREMDSCHLUESSEL: Record<string, string> = {
   importvorgangId: "importvorgang",
   gruppeId: "benutzergruppe",
   ausleseId: "vertragsauslese",
+  vorlageId: "berichtsvorlage",
+  vorgaengerId: "berichtsvorlage",
 };
 /** Gleiche Prüfung für die Relationsschreibweise `haus: { connect: { id } }`. */
 const RELATIONEN: Record<string, string> = Object.fromEntries(
