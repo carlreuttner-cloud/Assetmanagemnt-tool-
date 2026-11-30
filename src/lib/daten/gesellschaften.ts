@@ -36,6 +36,7 @@ export async function ladePortfolioGruppen(kontext: Kontext, optionen: { bereich
     kontext.db.portfolio.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, beschreibung: true } }),
   ]);
   const sichtbareHaeuser = new Set(haeuser.map((h) => h.id));
+  const portfolioName = new Map(portfolios.map((p) => [p.id, p.name]));
   const zeile = (g: (typeof gesellschaften)[number]): GesellschaftsZeile => {
     const eigeneKredite = kredite.filter((k) => k.gesellschaftId === g.id);
     return {
@@ -44,6 +45,7 @@ export async function ladePortfolioGruppen(kontext: Kontext, optionen: { bereich
       rechtsform: g.rechtsform,
       haeuser: g.haeuser.filter((h) => sichtbareHaeuser.has(h.id)),
       kredite: eigeneKredite.length,
+      portfolio: g.portfolioId ? { id: g.portfolioId, name: portfolioName.get(g.portfolioId) ?? "" } : null,
       k: gruppenKennzahlen(haeuser.filter((h) => h.gesellschaftId === g.id), eigeneKredite, referenzwerte, stichtag),
     };
   };
