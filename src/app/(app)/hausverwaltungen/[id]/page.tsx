@@ -12,7 +12,7 @@ import { darf } from "@/lib/auth/rechte";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
 import { ladeHausBestand, ladeZuordnungen } from "@/lib/daten/hausverwaltung";
-import { ladeStaende } from "@/lib/daten/mieterstand";
+import { ladeStandSummen } from "@/lib/daten/mieterstand";
 import { DIAGRAMM_FARBEN } from "@/lib/farben";
 import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
@@ -43,7 +43,7 @@ export default async function HausverwaltungSeite({ params }: PageProps<"/hausve
   const hausName = new Map(haeuser.map((h) => [h.id, h.bezeichnung]));
   const aktuelleIds = haeuserAm(alleZuordnungen, id, stichtag);
   const jemals = [...new Set(eigene.map((z) => z.hausId))];
-  const [bestand, staende] = await Promise.all([ladeHausBestand(kontext, aktuelleIds, stichtag), ladeStaende(kontext, { in: jemals })]);
+  const [bestand, staende] = await Promise.all([ladeHausBestand(kontext, aktuelleIds, stichtag), ladeStandSummen(kontext, { in: jemals })]);
   const leere = bestand.flatMap((h) => h.leere).sort((a, b) => a.haus.localeCompare(b.haus, "de") || a.einheit.localeCompare(b.einheit, "de", { numeric: true }));
   const flaeche = bestand.reduce((s, h) => s.plus(h.flaeche), dezimal(0));
   const leerFlaeche = bestand.reduce((s, h) => s.plus(h.leerFlaeche), dezimal(0));

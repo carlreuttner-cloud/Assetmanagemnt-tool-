@@ -138,3 +138,48 @@ export function ermittleWarnungen(
   const rang = (w: Warnung) => (w.stufe === "hoch" ? 0 : 1);
   return warnungen.sort((a, b) => rang(a) - rang(b));
 }
+
+// ---------------------------------------------------------------------------
+// Ampel je Gesellschaft (Gesellschaftsübersicht, „kritisch zuerst“)
+// ---------------------------------------------------------------------------
+
+export type Ampel = "rot" | "gelb" | "gruen";
+
+export interface AmpelGrund {
+  art: Warnung["art"];
+  stufe: WarnStufe;
+  /** bei Covenant und Ausschüttungssperre die Kennzahl (LTV, DSCR, ICR) */
+  kennzahl: string | null;
+  anzahl: number;
+}
+
+export interface AmpelStand {
+  ampel: Ampel;
+  /** Sortierwert: dringende Warnungen × 10 + Warnungen zum Beobachten */
+  punkte: number;
+  gruende: AmpelGrund[];
+}
+
+export const AMPEL_GRUEN: AmpelStand = { ampel: "gruen", punkte: 0, gruende: [] };
+
+/**
+ * Ampel je Gesellschaft aus den Warnungen: rot bei mindestens einer dringenden Warnung (hoch), gelb bei
+ * nur mittleren, ohne Warnung grün. Gründe zusammengefasst nach Art, Stufe und Kennzahl, dringende zuerst.
+ */
+export function ampelJeGesellschaft(eintraege: Array<{ warnung: Warnung; gesellschaftId: string | null }>): Map<string, AmpelStand> {
+  const ergebnis = new Map<string, AmpelStand>();
+  for (const { warnung: w, gesellschaftId } of eintraege) {
+    if (!gesellschaftId) continue;
+    const stand = ergebnis.get(gesellschaftId) ?? { ampel: "gruen" as Ampel, punkte: 0, gruende: [] };
+    const kennzahl = w.art === "covenant" || w.art === "sperre" ? w.kennzahl : null;
+    const grund = stand.gruende.find((g) => g.art === w.art && g.stufe === w.stufe && g.kennzahl === kennzahl);
+    if (grund) grund.anzahl++;
+    else stand.gruende.push({ art: w.art, stufe: w.stufe, kennzahl, anzahl: 1 });
+    stand.punkte += w.stufe === "hoch" ? 10 : 1;
+    stand.ampel = stand.ampel === "rot" || w.stufe === "hoch" ? "rot" : "gelb";
+    ergebnis.set(gesellschaftId, stand);
+  }
+  for (const stand of ergebnis.values()) stand.gruende.sort((a, b) => (a.stufe === b.stufe ? 0 : a.stufe === "hoch" ? -1 : 1));
+  return ergebnis;
+}
+

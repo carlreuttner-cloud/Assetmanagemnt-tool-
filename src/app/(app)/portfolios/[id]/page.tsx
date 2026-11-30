@@ -9,6 +9,7 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { idFilter, sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { ladePortfolioGruppen } from "@/lib/daten/gesellschaften";
+import { ladeAmpel } from "@/lib/daten/warnungen";
 import { formatierer } from "@/lib/format";
 import { portfolioLoeschen, portfolioSpeichern, portfolioZuordnen } from "../aktionen";
 
@@ -19,11 +20,12 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
   const f = formatierer(kontext.mandant);
   const tp = t.portfolios;
   const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
-  const { stichtag, gruppen } = await ladePortfolioGruppen(kontext);
+  const { stichtag, gruppen, grundlage } = await ladePortfolioGruppen(kontext);
   const gruppe = gruppen.find((g) => g.portfolio?.id === id);
   // Ohne Schreibrecht nur Portfolios mit sichtbaren Gesellschaften
   if (!gruppe?.portfolio || (!schreiben && gruppe.zeilen.length === 0)) notFound();
   const portfolio = gruppe.portfolio;
+  const ampel = await ladeAmpel(kontext, stichtag, grundlage);
 
   const alle = schreiben
     ? await kontext.db.gesellschaft.findMany({
@@ -48,7 +50,7 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
         {gruppe.zeilen.length === 0 ? (
           <Leer>{tp.leer}</Leer>
         ) : (
-          <GesellschaftenTabelle zeilen={gruppe.zeilen} summe={gruppe.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name: portfolio.name })} t={t} f={f} stichtag={stichtag} />
+          <GesellschaftenTabelle zeilen={gruppe.zeilen} summe={gruppe.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name: portfolio.name })} t={t} f={f} stichtag={stichtag} ampel={ampel} />
         )}
       </Karte>
 

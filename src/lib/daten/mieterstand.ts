@@ -8,6 +8,7 @@ import {
   istGeaendert,
   standAm,
   standSummen,
+  summenAusGruppen,
   vergleicheStaende,
   vorherigerStichtag,
   zusammenfassung,
@@ -27,39 +28,109 @@ export interface GespeicherterStand extends Stand {
   haus: string;
 }
 
-/** Alle Stände der sichtbaren (bzw. gewählten) Häuser, neueste zuerst. */
-export async function ladeStaende(kontext: Kontext, hausFilter: string | { in: string[] } | undefined, gesellschaftId?: string): Promise<GespeicherterStand[]> {
-  const liste = await kontext.db.mieterstand.findMany({
-    where: { hausId: hausFilter, ...(gesellschaftId ? { haus: { gesellschaftId } } : {}) },
-    orderBy: [{ stichtag: "desc" }, { erstelltAm: "desc" }],
-    include: { haus: { select: { bezeichnung: true } }, zeilen: true },
-  });
-  return liste.map((s) => ({
+type Zeile = { einheitId: string | null; einheit: string; art: string; flaeche: unknown; leer: boolean | null; mieter: string | null; beginn: Date | null; ende: Date | null; sollMiete: unknown; istMiete: unknown; nebenkosten: unknown; erwarteteMiete: unknown };
+const alsZeile = (z: Zeile): StandZeile => ({
+  schluessel: z.einheitId ?? z.einheit.toLowerCase(),
+  einheit: z.einheit,
+  art: z.art as Nutzungsart,
+  flaeche: zahl(z.flaeche as { toString(): string } | null),
+  leer: z.leer,
+  mieter: z.mieter,
+  beginn: isoDatum(z.beginn),
+  ende: isoDatum(z.ende),
+  sollMiete: zahl(z.sollMiete as { toString(): string } | null),
+  istMiete: zahl(z.istMiete as { toString(): string } | null),
+  nebenkosten: zahl(z.nebenkosten as { toString(): string } | null),
+  erwarteteMiete: zahl(z.erwarteteMiete as { toString(): string } | null),
+});
+
+/** Gewählter Stichtag und Vergleichsstichtag (ohne Auswahl der neueste und der davor), wie in `standAnsicht`. */
+export function gewaehlteStichtage(stichtage: IsoDatum[], wahl: { stand?: string; vergleich?: string }): { stichtag: IsoDatum | null; vergleich: IsoDatum | null } {
+  const absteigend = [...stichtage].sort().reverse();
+  const stichtag = wahl.stand && absteigend.includes(wahl.stand) ? wahl.stand : (absteigend[0] ?? null);
+  const vergleich =
+    wahl.vergleich === "" || wahl.vergleich === "keiner" ? null : wahl.vergleich && absteigend.includes(wahl.vergleich) ? wahl.vergleich : stichtag ? vorherigerStichtag(absteigend, stichtag) : null;
+  return { stichtag, vergleich };
+}
+
+/**
+ * Alle Stände der sichtbaren (bzw. gewählten) Häuser, neueste zuerst. Mit `nurFuer` (Auswahl der Ansicht)
+ * werden die Zeilen nur für die Stände geladen, die `standAnsicht` braucht (je Haus der Stand zum
+ * Stichtag und zum Vergleichsstichtag); die übrigen Stände kommen ohne Zeilen (für die Stichtagsauswahl).
+ * Das hält große Bestände mit monatlichen Mieterlisten schnell.
+ */
+export async function ladeStaende(
+  kontext: Kontext,
+  hausFilter: string | { in: string[] } | undefined,
+  gesellschaftId?: string,
+  nurFuer?: { stand?: string; vergleich?: string },
+): Promise<GespeicherterStand[]> {
+  const where = { hausId: hausFilter, ...(gesellschaftId ? { haus: { gesellschaftId } } : {}) };
+  const orderBy = [{ stichtag: "desc" as const }, { erstelltAm: "desc" as const }];
+  const sortiert = (zeilen: StandZeile[]) => zeilen.sort((a, b) => a.einheit.localeCompare(b.einheit, "de", { numeric: true }));
+  if (!nurFuer) {
+    const liste = await kontext.db.mieterstand.findMany({ where, orderBy, include: { haus: { select: { bezeichnung: true } }, zeilen: true } });
+    return liste.map((s) => ({
+      id: s.id, hausId: s.hausId, haus: s.haus.bezeichnung, stichtag: isoDatum(s.stichtag), art: s.art as StandArt, quelle: s.quelle,
+      erstelltAm: s.erstelltAm.toISOString(), zeilen: sortiert(s.zeilen.map(alsZeile)),
+    }));
+  }
+  const koepfe = (await kontext.db.mieterstand.findMany({ where, orderBy, include: { haus: { select: { bezeichnung: true } } } })).map((s) => ({
+    id: s.id, hausId: s.hausId, haus: s.haus.bezeichnung, stichtag: isoDatum(s.stichtag), art: s.art as StandArt, quelle: s.quelle,
+    erstelltAm: s.erstelltAm.toISOString(), zeilen: [] as StandZeile[],
+  }));
+  const { stichtag, vergleich } = gewaehlteStichtage([...new Set(koepfe.map((s) => s.stichtag))], nurFuer);
+  const nachHaus = new Map<string, GespeicherterStand[]>();
+  for (const s of koepfe) {
+    const liste = nachHaus.get(s.hausId);
+    if (liste) liste.push(s);
+    else nachHaus.set(s.hausId, [s]);
+  }
+  const noetig = new Set<string>();
+  for (const liste of nachHaus.values()) {
+    for (const tag of [stichtag, vergleich]) {
+      const s = tag ? standAm(liste, tag) : null;
+      if (s) noetig.add(s.id);
+    }
+  }
+  if (noetig.size > 0) {
+    const zeilen = await kontext.db.mieterstandZeile.findMany({ where: { standId: { in: [...noetig] } } });
+    const jeStand = new Map<string, StandZeile[]>();
+    for (const z of zeilen) {
+      const liste = jeStand.get(z.standId);
+      if (liste) liste.push(alsZeile(z));
+      else jeStand.set(z.standId, [alsZeile(z)]);
+    }
+    for (const s of koepfe) if (jeStand.has(s.id)) s.zeilen = sortiert(jeStand.get(s.id)!);
+  }
+  return koepfe;
+}
+
+/**
+ * Stände mit in der Datenbank zusammengefassten Summen (Fläche, Leerstand, Mieten) für Verläufe wie die
+ * Leerstandsentwicklung, ohne alle Zeilen zu laden. Gleiche Regeln wie `standSummen`: fehlende Werte machen
+ * eine Summe unvollständig, eine Summe nur aus fehlenden Werten ist unbekannt.
+ */
+export async function ladeStandSummen(kontext: Kontext, hausFilter: string | { in: string[] } | undefined) {
+  const [koepfe, gruppen] = await Promise.all([
+    kontext.db.mieterstand.findMany({ where: { hausId: hausFilter }, orderBy: [{ stichtag: "desc" }, { erstelltAm: "desc" }], select: { id: true, hausId: true, stichtag: true, erstelltAm: true, art: true } }),
+    kontext.db.mieterstandZeile.groupBy({
+      by: ["standId", "art", "leer"],
+      where: { stand: { hausId: hausFilter } },
+      _sum: { flaeche: true, sollMiete: true, istMiete: true, erwarteteMiete: true },
+      _count: { _all: true, flaeche: true, sollMiete: true, istMiete: true, erwarteteMiete: true },
+    }),
+  ]);
+  const jeStand = new Map<string, typeof gruppen>();
+  for (const g of gruppen) jeStand.set(g.standId, [...(jeStand.get(g.standId) ?? []), g]);
+  return koepfe.map((s) => ({
     id: s.id,
     hausId: s.hausId,
-    haus: s.haus.bezeichnung,
     stichtag: isoDatum(s.stichtag),
-    art: s.art as StandArt,
-    quelle: s.quelle,
     erstelltAm: s.erstelltAm.toISOString(),
-    zeilen: s.zeilen
-      .map(
-        (z): StandZeile => ({
-          schluessel: z.einheitId ?? z.einheit.toLowerCase(),
-          einheit: z.einheit,
-          art: z.art as Nutzungsart,
-          flaeche: zahl(z.flaeche),
-          leer: z.leer,
-          mieter: z.mieter,
-          beginn: isoDatum(z.beginn),
-          ende: isoDatum(z.ende),
-          sollMiete: zahl(z.sollMiete),
-          istMiete: zahl(z.istMiete),
-          nebenkosten: zahl(z.nebenkosten),
-          erwarteteMiete: zahl(z.erwarteteMiete),
-        }),
-      )
-      .sort((a, b) => a.einheit.localeCompare(b.einheit, "de", { numeric: true })),
+    art: s.art as StandArt,
+    zeilen: [] as StandZeile[],
+    summen: summenAusGruppen(jeStand.get(s.id) ?? []),
   }));
 }
 
@@ -92,9 +163,7 @@ export interface StandAnsicht {
  */
 export function standAnsicht(staende: GespeicherterStand[], wahl: { stand?: string; vergleich?: string; filter?: (h: string) => boolean; art?: Nutzungsart }): StandAnsicht {
   const stichtage = [...new Set(staende.map((s) => s.stichtag))].sort().reverse();
-  const stichtag = wahl.stand && stichtage.includes(wahl.stand) ? wahl.stand : (stichtage[0] ?? null);
-  const vergleichStichtag =
-    wahl.vergleich === "" || wahl.vergleich === "keiner" ? null : wahl.vergleich && stichtage.includes(wahl.vergleich) ? wahl.vergleich : stichtag ? vorherigerStichtag(stichtage, stichtag) : null;
+  const { stichtag, vergleich: vergleichStichtag } = gewaehlteStichtage(stichtage, wahl);
   const nachHaus = new Map<string, GespeicherterStand[]>();
   // Nutzungsart-Filter der Seite gilt auch für Zeilen und Summen der Stände
   if (wahl.art) staende = staende.map((s) => ({ ...s, zeilen: s.zeilen.filter((z) => z.art === wahl.art) }));

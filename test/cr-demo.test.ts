@@ -1,17 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { dezimal } from "@/lib/geld";
-import { erzeugeCrDemo, verteile } from "../prisma/testdaten/cr-demo";
+import { rechneLiquiditaet } from "@/lib/liquiditaet";
+import { ampelJeGesellschaft, ermittleWarnungen, type CovenantDaten } from "@/lib/warnungen";
+import { AUSNAHME_INVESTOREN, CR_HEUTE, erzeugeCrDemo, PROBLEME, verteile } from "../prisma/testdaten/cr-demo";
+import { erzeugeCrHistorie, rechendaten } from "../prisma/testdaten/cr-demo-historie";
 
 const d = erzeugeCrDemo();
+const h = erzeugeCrHistorie(d);
 const portfolio = (p: "P1" | "P2") => {
   const gs = d.gesellschaften.filter((g) => g.portfolio === p);
   const keys = new Set(gs.map((g) => g.schluessel));
-  return { gs, hs: d.haeuser.filter((h) => keys.has(h.gesellschaft)) };
+  return { gs, hs: d.haeuser.filter((x) => keys.has(x.gesellschaft)) };
 };
+const jahreGehalten = (kaufdatum: string) => (Date.parse(CR_HEUTE) - Date.parse(kaufdatum)) / (365.25 * 86_400_000);
 
 describe("Demo-Mandant CR Demo Immobilien", () => {
   it("ist reproduzierbar", () => {
-    expect(JSON.stringify(erzeugeCrDemo())).toBe(JSON.stringify(d));
+    // erzeugeCrHistorie ergänzt die Covenants der Kredite, daher beide Schritte vergleichen
+    const neu = erzeugeCrDemo();
+    const neuH = erzeugeCrHistorie(neu);
+    expect(JSON.stringify(neu)).toBe(JSON.stringify(d));
+    expect(JSON.stringify(neuH.kapitalbewegungen)).toBe(JSON.stringify(h.kapitalbewegungen));
+    expect(neuH.dokumente.length).toBe(h.dokumente.length);
   });
 
   it("hat die gewünschte Struktur je Portfolio", () => {
@@ -19,57 +29,115 @@ describe("Demo-Mandant CR Demo Immobilien", () => {
     const p2 = portfolio("P2");
     expect(p1.gs).toHaveLength(7);
     expect(p2.gs).toHaveLength(38);
-    for (const g of p1.gs) expect(d.haeuser.filter((h) => h.gesellschaft === g.schluessel).length).toBeGreaterThanOrEqual(1);
-    for (const g of p1.gs) expect(d.haeuser.filter((h) => h.gesellschaft === g.schluessel).length).toBeLessThanOrEqual(4);
-    const anzahl = (n: number) => p2.gs.filter((g) => d.haeuser.filter((h) => h.gesellschaft === g.schluessel).length === n).length;
+    for (const g of p1.gs) {
+      const n = d.haeuser.filter((x) => x.gesellschaft === g.schluessel).length;
+      expect(n).toBeGreaterThanOrEqual(1);
+      expect(n).toBeLessThanOrEqual(4);
+    }
+    const anzahl = (n: number) => p2.gs.filter((g) => d.haeuser.filter((x) => x.gesellschaft === g.schluessel).length === n).length;
     expect([anzahl(1), anzahl(2), anzahl(3)]).toEqual([27, 8, 3]);
-    for (const h of p1.hs) expect(h.marktwert.greaterThanOrEqualTo(5_000_000) && h.marktwert.lessThanOrEqualTo(12_000_000)).toBe(true);
-    const ausreisser = p2.hs.filter((h) => h.marktwert.greaterThan(5_000_000));
-    expect(ausreisser).toHaveLength(2);
-    for (const h of p2.hs.filter((x) => !ausreisser.includes(x))) expect(h.marktwert.greaterThanOrEqualTo(2_000_000)).toBe(true);
   });
 
   it("hat 1.200 Einheiten mit 3 % Gewerbe, 20 % Stellplätzen und einigen Prozent Leerstand", () => {
-    const e = d.haeuser.flatMap((h) => h.einheiten);
+    const e = d.haeuser.flatMap((x) => x.einheiten);
     expect(e).toHaveLength(1200);
     expect(e.filter((x) => x.art === "GEWERBE")).toHaveLength(36);
     expect(e.filter((x) => x.art === "STELLPLATZ")).toHaveLength(240);
     const leer = e.filter((x) => !x.vertraege.some((v) => v.ende === null)).length / e.length;
     expect(leer).toBeGreaterThan(0.02);
     expect(leer).toBeLessThan(0.07);
-    // leere Einheiten haben eine erwartete Miete, vermietete genau einen laufenden Vertrag
-    for (const x of e) expect(x.vertraege.filter((v) => v.ende === null).length === 0 ? !!x.erwarteteMiete : x.erwarteteMiete === null).toBe(true);
+    // vermietete Einheiten haben genau einen laufenden Vertrag
+    for (const x of e) expect(x.vertraege.filter((v) => v.ende === null).length).toBeLessThanOrEqual(1);
   });
 
-  it("hat die gewünschten Kreditstrukturen", () => {
-    const jeHaus = new Map<string, number>();
-    for (const k of d.kredite) for (const h of k.haeuser) jeHaus.set(h.haus, (jeHaus.get(h.haus) ?? 0) + 1);
-    expect(d.haeuser.every((h) => (jeHaus.get(h.schluessel) ?? 0) >= 1)).toBe(true);
-    const mehrere = d.kredite.filter((k) => k.haeuser.length > 1);
-    expect(mehrere).toHaveLength(1);
-    expect(mehrere[0].haeuser).toHaveLength(3);
-    expect(mehrere[0].haeuser.reduce((s, h) => s.plus(h.anteilProzent), dezimal(0)).toFixed(2)).toBe("100.00");
-    const p1 = new Set(portfolio("P1").hs.map((h) => h.schluessel));
-    const zwei = [...jeHaus.entries()].filter(([, n]) => n === 2).map(([h]) => h);
-    expect(zwei.filter((h) => p1.has(h)).length).toBeGreaterThan(0);
-    expect(zwei.filter((h) => !p1.has(h)).length).toBeGreaterThan(0);
-    // Restschuld laut Saldenbestätigung liegt unter dem Ursprungsbetrag
-    for (const k of d.kredite) for (const s of k.salden) expect(s.betrag.lessThan(k.ursprungsbetrag)).toBe(true);
+  it("Haltedauer meist 5 bis 8 Jahre, rund 5 % in den letzten 2 Jahren gekauft", () => {
+    const jahre = d.haeuser.map((x) => jahreGehalten(x.kaufdatum));
+    const neu = d.haeuser.filter((x) => x.neu);
+    expect(neu.length).toBeGreaterThanOrEqual(3);
+    expect(neu.length).toBeLessThanOrEqual(5);
+    for (const x of neu) expect(jahreGehalten(x.kaufdatum)).toBeLessThan(2);
+    expect(jahre.filter((j) => j >= 5 && j <= 8).length / jahre.length).toBeGreaterThan(0.7);
   });
 
-  it("Beteiligungen summieren sich je Gesellschaft auf 100 %, CR GmbH ist überall mit 2,5 bis 10 % dabei", () => {
+  it("LTV meist 50 bis 70 %, Kredite passend zu Kaufpreis und Wert", () => {
+    const r = rechendaten(d, h.bewertungen);
+    const ltvs: number[] = [];
+    for (const haus of d.haeuser) {
+      const kredite = d.kredite.filter((k) => k.haeuser.some((x) => x.haus === haus.schluessel));
+      const darlehen = kredite.reduce((s, k) => s.plus(k.ursprungsbetrag.times(k.haeuser.find((x) => x.haus === haus.schluessel)!.anteilProzent).dividedBy(100)), dezimal(0));
+      expect(darlehen.dividedBy(haus.kaufpreis).toNumber()).toBeLessThan(0.95);
+      ltvs.push(darlehen.dividedBy(haus.marktwert).toNumber());
+    }
+    expect(ltvs.filter((x) => x >= 0.45 && x <= 0.8).length / ltvs.length).toBeGreaterThan(0.85);
+    expect(r.haeuser).toHaveLength(d.haeuser.length);
+  });
+
+  it("rund 30 % der Häuser mit erkennbaren Lücken, neue Häuser gelten nicht als lückenhaft", () => {
+    const luecken = d.haeuser.filter((x) => x.luecken.length > 0);
+    expect(luecken.length / d.haeuser.length).toBeGreaterThan(0.25);
+    expect(luecken.length / d.haeuser.length).toBeLessThan(0.35);
+    for (const x of d.haeuser.filter((y) => y.neu)) expect(x.luecken).toEqual([]);
+    // Flächenlücke: erwartete Miete für Leerstand unbekannt (null), nicht 0
+    for (const x of luecken.filter((y) => y.luecken.includes("flaechen"))) expect(x.einheiten.every((e) => e.erwarteteMiete === null)).toBe(true);
+    // ohne Verkehrswert gibt es keine Bewertung
+    for (const x of luecken.filter((y) => y.luecken.includes("verkehrswert"))) expect(h.bewertungen.filter((b) => b.haus === x.schluessel)).toEqual([]);
+  });
+
+  it("Beteiligungen: je Gesellschaft 100 %, Pool-Investoren höchstens 2 Beteiligungen mit verschiedenen Prozentsätzen", () => {
     for (const g of d.gesellschaften) {
       const b = d.beteiligungen.filter((x) => x.gesellschaft === g.schluessel);
       expect(b.reduce((s, x) => s.plus(x.prozent), dezimal(0)).toFixed(2)).toBe("100.00");
       const cr = b.find((x) => x.investor === "I-CR")!;
       expect(cr.prozent.greaterThanOrEqualTo("2.5") && cr.prozent.lessThanOrEqualTo(10)).toBe(true);
-      expect(b.length).toBeLessThanOrEqual(6);
       expect(new Set(b.map((x) => x.investor)).size).toBe(b.length);
+      // runde Zahlen: Vielfache von 0,5 %
+      for (const x of b) expect(x.prozent.times(2).isInteger()).toBe(true);
     }
-    for (const g of portfolio("P1").gs) expect(d.beteiligungen.filter((x) => x.gesellschaft === g.schluessel).map((x) => x.investor).sort()).toEqual(["I-CR", "I-NORDLICHT"]);
-    const haupt = portfolio("P2").gs.filter((g) => d.beteiligungen.some((x) => x.gesellschaft === g.schluessel && x.investor === "I-ALBERS"));
-    expect(haupt).toHaveLength(19);
+    for (const g of portfolio("P1").gs) expect(d.beteiligungen.filter((x) => x.gesellschaft === g.schluessel).map((x) => x.investor).sort()).toEqual(["I-CR", "I-NORDVELT"]);
+    expect(portfolio("P2").gs.filter((g) => d.beteiligungen.some((x) => x.gesellschaft === g.schluessel && x.investor === "I-VELMAR"))).toHaveLength(19);
+    const jeInvestor = new Map<string, string[]>();
+    for (const b of d.beteiligungen) if (!AUSNAHME_INVESTOREN.has(b.investor)) jeInvestor.set(b.investor, [...(jeInvestor.get(b.investor) ?? []), b.prozent.toFixed(2)]);
+    expect(jeInvestor.size).toBeGreaterThan(40);
+    for (const prozente of jeInvestor.values()) {
+      expect(prozente.length).toBeLessThanOrEqual(2);
+      expect(new Set(prozente).size).toBe(prozente.length);
+    }
     expect(new Set(d.investoren.map((i) => i.art))).toEqual(new Set(["PERSON", "STIFTUNG", "UNTERNEHMEN"]));
+  });
+
+  it("genau die 8 schwachen Gesellschaften (4 je Portfolio) stehen auf rot", () => {
+    const r = rechendaten(d, h.bewertungen);
+    const covenants: CovenantDaten[] = d.kredite.flatMap((k) =>
+      k.covenants.map((c) => ({ kreditId: k.schluessel, kennzahl: c.kennzahl, vergleich: c.vergleich, schwellenwert: c.schwellenwert, folge: c.folge })),
+    );
+    const liquiditaet = d.gesellschaften.map((g) => ({
+      gesellschaftId: g.schluessel,
+      plan: rechneLiquiditaet({
+        haeuser: r.haeuser.filter((x) => x.gesellschaftId === g.schluessel),
+        kredite: r.kredite.filter((k) => k.gesellschaftId === g.schluessel),
+        referenzwerte: r.referenzwerte,
+        massnahmen: [],
+        positionen: h.planpositionen.filter((p) => p.gesellschaft === g.schluessel).map((p, i) => ({ id: `${g.schluessel}-${i}`, art: p.art, monat: p.monat, betrag: p.betrag, bezeichnung: p.bezeichnung })),
+        kontostaende: h.kontostaende.filter((k) => k.gesellschaft === g.schluessel).map((k, i) => ({ id: `${g.schluessel}-k${i}`, konto: k.konto, stichtag: k.stichtag, betrag: k.betrag, quelle: k.quelle })),
+        mindestliquiditaet: h.mindestliquiditaet.get(g.schluessel) ?? null,
+        heute: CR_HEUTE,
+      }),
+    }));
+    const warnungen = ermittleWarnungen(r.haeuser, r.kredite, covenants, r.referenzwerte, CR_HEUTE, liquiditaet);
+    const hausGes = new Map(r.haeuser.map((x) => [x.id, x.gesellschaftId]));
+    const kreditGes = new Map(r.kredite.map((k) => [k.id, k.gesellschaftId]));
+    const ampel = ampelJeGesellschaft(
+      warnungen.map((w) => ({
+        warnung: w,
+        gesellschaftId: "gesellschaftId" in w ? w.gesellschaftId : "hausId" in w ? (hausGes.get(w.hausId) ?? null) : (kreditGes.get(w.kreditId) ?? null),
+      })),
+    );
+    const rot = [...ampel.entries()].filter(([, a]) => a.ampel === "rot").map(([g]) => g).sort();
+    const schwach = d.gesellschaften.filter((g) => g.problem).map((g) => g.schluessel).sort();
+    expect(schwach).toHaveLength(8);
+    expect(rot).toEqual(schwach);
+    for (const p of ["P1", "P2"] as const) expect(portfolio(p).gs.filter((g) => g.problem)).toHaveLength(4);
+    expect(new Set(d.gesellschaften.map((g) => g.problem).filter(Boolean))).toEqual(new Set(PROBLEME.map((p) => p.problem)));
   });
 
   it("verteilt ganzzahlig nach Gewichten", () => {

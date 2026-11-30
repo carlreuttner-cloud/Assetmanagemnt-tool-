@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Begriff, Kennzahl } from "@/components/herleitung";
 import { Leer, MieteZelle, Tabelle, rechts } from "@/components/ui";
-import type { Texte } from "@/i18n";
+import { fuelle, type Texte } from "@/i18n";
 import type { IsoDatum } from "@/lib/datum";
 import type { Formatierer } from "@/lib/format";
 import type { Kennzahlen } from "@/lib/kennzahlen";
+import { AMPEL_GRUEN, type AmpelStand } from "@/lib/warnungen";
 import { LeerstandZelle } from "./nutzungsart";
 
 export type GesellschaftsZeile = {
@@ -27,8 +28,11 @@ export function GesellschaftenTabelle({
   f,
   stichtag,
   mitPortfolio = false,
+  ampel,
 }: {
   zeilen: GesellschaftsZeile[];
+  /** Ampel je Gesellschaft aus den Warnungen; mit Ampel stehen kritische Gesellschaften zuerst */
+  ampel?: Map<string, AmpelStand>;
   /** Spalte "Portfolio" zeigen (flache Liste aller Gesellschaften) */
   mitPortfolio?: boolean;
   summe?: Kennzahlen;
@@ -38,11 +42,14 @@ export function GesellschaftenTabelle({
   stichtag: IsoDatum;
 }) {
   if (zeilen.length === 0) return <Leer>{t.allgemein.keineDaten}</Leer>;
+  // Voreinstellung „kritisch zuerst“ (die Sortierung per Spaltenklick bleibt möglich)
+  if (ampel) zeilen = [...zeilen].sort((a, b) => (ampel.get(b.id) ?? AMPEL_GRUEN).punkte - (ampel.get(a.id) ?? AMPEL_GRUEN).punkte);
   return (
     <Tabelle>
       <thead>
         <tr>
           <th>{t.gesellschaften.name}</th>
+          {ampel && <th title={t.gesellschaften.ampel.erklaerung}>{t.gesellschaften.ampel.titel}</th>}
           {mitPortfolio && <th>{t.portfolios.portfolio}</th>}
           <th className={rechts}>{t.kennzahlen.kredite}</th>
           <th className={rechts}>{t.kennzahlen.verkehrswert}</th>
@@ -80,6 +87,7 @@ export function GesellschaftenTabelle({
                 </ul>
               )}
             </td>
+            {ampel && <AmpelZelle stand={ampel.get(id) ?? AMPEL_GRUEN} t={t} />}
             {mitPortfolio && (
               <td>
                 {portfolio ? (
@@ -122,6 +130,7 @@ export function GesellschaftenTabelle({
                 {summe.haeuser} {t.gesellschaften.haeuser}
               </div>
             </td>
+            {ampel && <td />}
             {mitPortfolio && <td />}
             <td className={rechts}>{zeilen.reduce((s, z) => s + z.kredite, 0)}</td>
             <td className={rechts}>
@@ -148,3 +157,31 @@ export function GesellschaftenTabelle({
     </Tabelle>
   );
 }
+
+const AMPEL_FARBE = { rot: "bg-red-600", gelb: "bg-amber-400", gruen: "bg-emerald-500" } as const;
+
+/** Ampel mit kurzen Gründen; Sortwert = dringende Warnungen × 10 + Warnungen zum Beobachten. */
+function AmpelZelle({ stand, t }: { stand: AmpelStand; t: Texte }) {
+  const ta = t.gesellschaften.ampel;
+  return (
+    <td data-sortwert={String(stand.punkte)} title={ta.erklaerung}>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span aria-hidden className={`inline-block h-2.5 w-2.5 rounded-full ${AMPEL_FARBE[stand.ampel]}`} />
+        <span className={stand.ampel === "rot" ? "font-medium text-red-700" : stand.ampel === "gelb" ? "text-amber-700" : "text-slate-600"}>{ta.stufen[stand.ampel]}</span>
+      </span>
+      {stand.gruende.length > 0 && (
+        <ul className="mt-0.5 text-xs leading-tight">
+          {stand.gruende.map((g) => {
+            const text = fuelle(ta.grund, { art: t.uebersicht.arten[g.art], kennzahl: g.kennzahl ? ` ${g.kennzahl}` : "" });
+            return (
+              <li key={`${g.art}-${g.stufe}-${g.kennzahl}`} className={g.stufe === "hoch" ? "text-red-700" : "text-slate-500"}>
+                {g.anzahl > 1 ? fuelle(ta.mehrfach, { grund: text, anzahl: g.anzahl }) : text}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </td>
+  );
+}
+

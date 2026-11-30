@@ -10,7 +10,7 @@ import { darf } from "@/lib/auth/rechte";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
 import { ladeHausBestand, ladeHausverwaltungen, ladeZuordnungen } from "@/lib/daten/hausverwaltung";
-import { ladeStaende } from "@/lib/daten/mieterstand";
+import { ladeStandSummen } from "@/lib/daten/mieterstand";
 import { DIAGRAMM_FARBEN } from "@/lib/farben";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
@@ -29,7 +29,7 @@ export default async function HausverwaltungenSeite() {
   const [verwaltungen, zuordnungen, staende, haeuser] = await Promise.all([
     ladeHausverwaltungen(kontext),
     ladeZuordnungen(kontext),
-    ladeStaende(kontext, idFilter(sicht.hausIds)),
+    ladeStandSummen(kontext, idFilter(sicht.hausIds)),
     kontext.db.haus.findMany({ where: { id: idFilter(sicht.hausIds) }, select: { id: true, bezeichnung: true } }),
   ]);
   const hausName = new Map(haeuser.map((h) => [h.id, h.bezeichnung]));

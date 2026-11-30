@@ -614,6 +614,13 @@ export const de = {
     loeschenNichtMoeglich: "Gesellschaften mit Häusern oder Krediten können nicht gelöscht werden.",
     summePortfolio: "Summe aller Gesellschaften",
     referenzzinsen: "Referenzzinsen",
+    ampel: {
+      titel: "Status",
+      erklaerung: "Ampel aus den Warnungen der Übersicht (Zinsbindung, Covenants, Ausschüttungssperre, Rückstand, Leerstand, Liquidität): rot = mindestens eine dringende Warnung, gelb = nur Warnungen zum Beobachten, grün = keine Warnung. Voreingestellt: kritisch zuerst.",
+      stufen: { rot: "kritisch", gelb: "beobachten", gruen: "unauffällig" },
+      grund: "{art}{kennzahl}",
+      mehrfach: "{grund} ({anzahl}×)",
+    },
   },
   suche: {
     titel: "Suche",
@@ -2216,6 +2223,7 @@ export const de = {
     nurAenderungen: "Nur Änderungen anzeigen",
     anzeigen: "Anzeigen",
     tabelle: "Einheiten dieses Stands",
+    tabelleLaden: "Einheiten dieses Stands anzeigen ({anzahl} Einheiten in {haeuser} Häusern)",
     keineAenderungen: "Keine Änderungen gegenüber dem Vergleichsstand.",
     keineZeilen: "Keine Einheiten für diese Auswahl.",
     gegenueber: "Gegenüber dem Stand vom {datum}:",

@@ -205,6 +205,44 @@ export function standSummen(zeilen: StandZeile[]): StandSummen {
   };
 }
 
+export type SummenFeldDb = "flaeche" | "sollMiete" | "istMiete" | "erwarteteMiete";
+/** Ergebnis von groupBy(standId, art, leer) über MieterstandZeile mit _sum und _count der vier Felder */
+export type StandGruppe = { art: string; leer: boolean | null; _count: { _all: number } & Record<SummenFeldDb, number>; _sum: Record<SummenFeldDb, unknown> };
+
+/** Gleiche Summen wie standSummen(), aber aus in der Datenbank gruppierten Zeilen (schnell bei vielen Ständen). */
+export function summenAusGruppen(gruppen: StandGruppe[]): StandSummen {
+  // Teil = (Anzahl Zeilen, davon mit Wert, Summe der Werte)
+  type Teil = { anzahl: number; bekannt: number; summe: Decimal };
+  const teil = (g: StandGruppe, feld: SummenFeldDb): Teil => ({ anzahl: g._count._all, bekannt: g._count[feld], summe: g._sum[feld] === null || g._sum[feld] === undefined ? dezimal(0) : dezimal(String(g._sum[feld])) });
+  const unbekannt = (g: StandGruppe): Teil => ({ anzahl: g._count._all, bekannt: 0, summe: dezimal(0) });
+  const wert = (teile: Teil[]) => {
+    const anzahl = teile.reduce((s, x) => s + x.anzahl, 0);
+    const bekannt = teile.reduce((s, x) => s + x.bekannt, 0);
+    return { wert: bekannt === 0 && anzahl > 0 ? null : teile.reduce((s, x) => s.plus(x.summe), dezimal(0)), unvollstaendig: bekannt < anzahl };
+  };
+  const vermietet = gruppen.filter((g) => g.leer === false);
+  const leer = gruppen.filter((g) => g.leer === true);
+  const flaechig = gruppen.filter((g) => inFlaeche(g.art as Nutzungsart));
+  const flaeche = wert(flaechig.map((g) => teil(g, "flaeche")));
+  const leerFlaeche = wert(flaechig.filter((g) => g.leer !== false).map((g) => (g.leer === true ? teil(g, "flaeche") : unbekannt(g))));
+  const quote =
+    flaeche.wert && leerFlaeche.wert && !flaeche.wert.isZero()
+      ? { wert: leerFlaeche.wert.dividedBy(flaeche.wert).times(100).toDecimalPlaces(2), unvollstaendig: flaeche.unvollstaendig || leerFlaeche.unvollstaendig }
+      : { wert: null, unvollstaendig: true };
+  const anzahl = (liste: StandGruppe[]) => liste.reduce((s, g) => s + g._count._all, 0);
+  return {
+    istMonat: wert(vermietet.map((g) => teil(g, "istMiete"))),
+    sollMonat: wert([...vermietet.map((g) => teil(g, "sollMiete")), ...leer.map((g) => teil(g, "erwarteteMiete"))]),
+    flaeche,
+    leerFlaeche,
+    leerQuote: quote,
+    entgangenMonat: wert(leer.map((g) => teil(g, "erwarteteMiete"))),
+    einheiten: anzahl(gruppen),
+    leereEinheiten: anzahl(leer),
+    unbekannteEinheiten: anzahl(gruppen.filter((g) => g.leer === null)),
+  };
+}
+
 /** Werte mehrerer Häuser zusammenzählen. */
 export function addiereSummen(liste: StandSummen[]): StandSummen {
   const plus = (k: "istMonat" | "sollMonat" | "flaeche" | "leerFlaeche" | "entgangenMonat"): SummenWert => {

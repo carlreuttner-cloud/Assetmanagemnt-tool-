@@ -7,6 +7,7 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { ladePortfolioGruppen } from "@/lib/daten/gesellschaften";
+import { ladeAmpel } from "@/lib/daten/warnungen";
 import { formatierer } from "@/lib/format";
 import { portfolioSpeichern } from "./aktionen";
 import { LeerstandZelle } from "@/components/nutzungsart";
@@ -19,7 +20,8 @@ export default async function PortfoliosSeite() {
   const tk = t.kennzahlen;
   const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   // Die Portfolio-Seite zeigt immer alle Portfolios, unabhängig von der gewählten Ansicht.
-  const { stichtag, gruppen, gesamt, anzahl } = await ladePortfolioGruppen(kontext);
+  const { stichtag, gruppen, gesamt, anzahl, grundlage } = await ladePortfolioGruppen(kontext);
+  const ampel = await ladeAmpel(kontext, stichtag, grundlage);
   // Wer nicht schreiben darf, sieht nur Portfolios mit sichtbaren Gesellschaften; "Ohne Portfolio" nur, wenn belegt.
   const zeilen = gruppen.filter((g) => (g.portfolio ? schreiben || g.zeilen.length > 0 : g.zeilen.length > 0));
 
@@ -136,7 +138,7 @@ export default async function PortfoliosSeite() {
               }
             >
               {g.portfolio?.beschreibung && <p className="-mt-2 mb-3 text-sm text-slate-500">{g.portfolio.beschreibung}</p>}
-              <GesellschaftenTabelle zeilen={g.zeilen} summe={g.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name })} t={t} f={f} stichtag={stichtag} />
+              <GesellschaftenTabelle zeilen={g.zeilen} summe={g.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name })} t={t} f={f} stichtag={stichtag} ampel={ampel} />
             </Karte>
           );
         })}

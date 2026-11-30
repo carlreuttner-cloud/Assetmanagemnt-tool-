@@ -4,6 +4,7 @@ import { texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { ladePortfolioGruppen } from "@/lib/daten/gesellschaften";
+import { ladeAmpel } from "@/lib/daten/warnungen";
 import { formatierer } from "@/lib/format";
 
 /** Alle Gesellschaften als eine Liste; die Gruppierung nach Portfolio steht unter "Portfolios". */
@@ -11,7 +12,8 @@ export default async function GesellschaftenSeite() {
   const kontext = await pruefeZugriff("gesellschaften");
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
-  const { stichtag, gruppen, gesamt, gesamtZeilen } = await ladePortfolioGruppen(kontext, { bereich: true });
+  const { stichtag, gruppen, gesamt, gesamtZeilen, grundlage } = await ladePortfolioGruppen(kontext, { bereich: true });
+  const ampel = await ladeAmpel(kontext, stichtag, grundlage);
   const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
   const mitPortfolios = gruppen.some((g) => g.portfolio !== null && g.zeilen.length > 0);
 
@@ -29,7 +31,7 @@ export default async function GesellschaftenSeite() {
         }
       />
       <div className="rounded-xl border border-slate-200 bg-white">
-        <GesellschaftenTabelle zeilen={gesamtZeilen} summe={gesamt} summeText={t.gesellschaften.summePortfolio} t={t} f={f} stichtag={stichtag} mitPortfolio={mitPortfolios} />
+        <GesellschaftenTabelle zeilen={gesamtZeilen} summe={gesamt} summeText={t.gesellschaften.summePortfolio} t={t} f={f} stichtag={stichtag} mitPortfolio={mitPortfolios} ampel={ampel} />
       </div>
     </div>
   );

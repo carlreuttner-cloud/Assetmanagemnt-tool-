@@ -77,6 +77,8 @@ export interface StandFuerEntwicklung {
   erstelltAm: string;
   art: "VOLLSTAENDIG" | "NUR_LEERSTAND";
   zeilen: StandZeile[];
+  /** vorberechnete Summen (z. B. aus der Datenbank); fehlen sie, werden sie aus den Zeilen gerechnet */
+  summen?: StandSummen;
 }
 
 export interface EntwicklungsPunkt {
@@ -113,7 +115,7 @@ export function entwicklung(
         const s = standAm(liste, tag);
         if (!s) continue;
         if (s.stichtag === tag) genau++;
-        const summen = standSummen(s.zeilen);
+        const summen = s.summen ? { ...s.summen } : standSummen(s.zeilen);
         if (s.art === "NUR_LEERSTAND") {
           nurLeerstand = true;
           const gesamt = o.flaecheJeHaus?.get(hausId) ?? summen.flaeche.wert;

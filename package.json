@@ -13,7 +13,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:seed:cr": "tsx --conditions=react-server prisma/seed-cr.ts",
     "testdaten:csv": "tsx scripts/testdaten-csv.ts",
+    "testdaten:ki-import": "tsx scripts/ki-import-testdateien.ts",
     "db:studio": "prisma studio",
     "mail:eingang": "tsx --conditions=react-server scripts/mail-eingang.ts",
     "mail:test": "tsx scripts/mail-test.ts"
