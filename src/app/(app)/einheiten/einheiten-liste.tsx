@@ -4,7 +4,9 @@
  */
 import Link from "next/link";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
+import { Bearbeitbar } from "@/components/bearbeitbar";
 import { Begriff } from "@/components/herleitung";
+import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { StandVergleich } from "@/components/mieterstand";
 import { LeerstandKreis, NutzungsartMarke, NutzungsartPunkt } from "@/components/nutzungsart";
 import { Kachel, Kacheln, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
@@ -85,6 +87,14 @@ export async function EinheitenListe({
   const zeilen = filter.status === "leer" ? alleZeilen.filter((z) => z.leer) : [...alleZeilen];
   // Sortierung nach Hausverwaltung (ohne zuletzt), innerhalb wie bisher
   if (filter.sort === "hv") zeilen.sort((a, b) => (hvJeHaus.get(a.e.hausId)?.name ?? "\uffff").localeCompare(hvJeHaus.get(b.e.hausId)?.name ?? "\uffff", "de"));
+  // Bearbeiten-Modus (Grundregel 3)
+  const rb = bearbeitenRechte(kontext);
+  const [qEinheit, qMv] = await Promise.all([
+    ladeWertquellen(kontext, "Einheit", zeilen.map((z) => z.e.id)),
+    ladeWertquellen(kontext, "Mietverhaeltnis", zeilen.flatMap((z) => z.aktiv.map((m) => m.id))),
+  ]);
+  const eb = (id: string) => ({ tabelle: "Einheit" as const, id, darf: rb.haeuser, quellen: qEinheit, t, f });
+  const mb = (id: string) => ({ tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f });
   const sollVermietet = zeilen.filter((z) => !z.leer).reduce((s, z) => s.plus(z.soll), dezimal(0));
   const leere = zeilen.filter((z) => z.leer);
   const erwartet = leere.reduce((s, z) => (z.e.erwarteteMiete ? s.plus(dezimal(z.e.erwarteteMiete)) : s), dezimal(0));
@@ -230,7 +240,7 @@ export async function EinheitenListe({
               {zeilen.map(({ e, aktiv, soll, leer }) => (
                 <tr key={e.id} className={leer ? "bg-amber-50/40" : "hover:bg-slate-50"}>
                   <td className="font-medium">
-                    {e.bezeichnung}
+                    <Bearbeitbar {...eb(e.id)} feld="bezeichnung" wert={e.bezeichnung} />
                     <div className="mt-0.5">
                       <NutzungsartMarke art={e.art} t={t} />
                     </div>
@@ -242,9 +252,17 @@ export async function EinheitenListe({
                     <div className="text-xs text-slate-500">{e.haus.gesellschaft.name}</div>
                     {hvJeHaus.get(e.hausId) && <div className="text-xs text-slate-500">{t.hausverwaltungen.kurz}: {hvJeHaus.get(e.hausId)!.name}</div>}
                   </td>
-                  <td>{e.lage}</td>
+                  <td>
+                    <Bearbeitbar {...eb(e.id)} feld="lage" wert={e.lage} anzeige={e.lage ?? ""} />
+                  </td>
                   {mitFlaeche && (
-                    <td className={rechts}>{inFlaeche(e.art) ? f.zahl(e.flaeche, 1) : <span className="text-xs text-slate-500">1 {tn.stueck}</span>}</td>
+                    <td className={rechts}>
+                      {inFlaeche(e.art) ? (
+                        <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
+                      ) : (
+                        <span className="text-xs text-slate-500">1 {tn.stueck}</span>
+                      )}
+                    </td>
                   )}
                   <td>{leer ? <Marke ton="warnung">{tl.leerstehend}</Marke> : <Marke ton="gut">{t.haeuser.vermietet}</Marke>}</td>
                   <td>
@@ -263,14 +281,24 @@ export async function EinheitenListe({
                   </td>
                   <td className={rechts}>
                     {leer ? (
-                      e.erwarteteMiete ? (
-                        <span title={tl.erwarteteMiete} className="italic text-slate-500">
-                          <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} />
-                          <div className="text-xs">{tl.erwarteteMiete}</div>
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-500">{t.allgemein.unbekannt}</span>
-                      )
+                      <Bearbeitbar
+                        {...eb(e.id)}
+                        feld="erwarteteMiete"
+                        wert={e.erwarteteMiete}
+                        rechts
+                        anzeige={
+                          e.erwarteteMiete ? (
+                            <span title={tl.erwarteteMiete} className="italic text-slate-500">
+                              <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} />
+                              <div className="text-xs">{tl.erwarteteMiete}</div>
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-500">{t.allgemein.unbekannt}</span>
+                          )
+                        }
+                      />
+                    ) : aktiv.length === 1 ? (
+                      <Bearbeitbar {...mb(aktiv[0].id)} feld="sollMiete" wert={aktiv[0].sollMiete} rechts anzeige={<MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />} />
                     ) : (
                       <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
                     )}

@@ -2,16 +2,37 @@
  * Standard-Kacheln für Gesellschaft, Haus und Portfolio: jeder Wert mit Herleitung,
  * Abkürzungen erklärt, fehlende Werte als „unbekannt“.
  */
+import type { ReactNode } from "react";
 import type { Texte } from "@/i18n";
+import type { UeberschreibBezug, UeberschreibKennzahl } from "@/lib/bearbeiten";
+import type { Ueberschreibungen } from "@/lib/daten/bearbeiten";
+import { Ueberschreibbar } from "./bearbeitbar";
 import type { Formatierer } from "@/lib/format";
 import type { Kennzahlen } from "@/lib/kennzahlen";
 import { Begriff, Kennzahl } from "./herleitung";
 import { Kachel, Kacheln } from "./ui";
 import { LeerstandKreis } from "./nutzungsart";
 
-export function KennzahlKacheln({ k, t, f, stichtag, mitEinheiten = true }: { k: Kennzahlen; t: Texte; f: Formatierer; stichtag: string; mitEinheiten?: boolean }) {
+export function KennzahlKacheln({
+  k,
+  t,
+  f,
+  stichtag,
+  mitEinheiten = true,
+  ueberschreiben,
+}: {
+  k: Kennzahlen;
+  t: Texte;
+  f: Formatierer;
+  stichtag: string;
+  mitEinheiten?: boolean;
+  /** Bearbeiten-Modus: LTV, Leerstand, DSCR und ICR bewusst überschreibbar (Grundregel 3) */
+  ueberschreiben?: { bezug: UeberschreibBezug; bezugId: string; ueberschreibungen: Ueberschreibungen; darf: boolean; angaben?: ReactNode };
+}) {
   const tk = t.kennzahlen;
   const p = { k, t, f, stichtag };
+  const wert = (kennzahl: UeberschreibKennzahl, label: string, berechnet: ReactNode) =>
+    ueberschreiben ? <Ueberschreibbar {...ueberschreiben} kennzahl={kennzahl} label={label} berechnet={berechnet} t={t} f={f} /> : berechnet;
   return (
     <Kacheln>
       <Kachel
@@ -24,7 +45,7 @@ export function KennzahlKacheln({ k, t, f, stichtag, mitEinheiten = true }: { k:
         wert={<Kennzahl art="restschuld" {...p} ganz />}
         unter={
           <>
-            <Begriff k="LTV" t={t} /> <Kennzahl art="ltv" {...p} />
+            <Begriff k="LTV" t={t} /> {wert("ltv", "LTV", <Kennzahl art="ltv" {...p} />)}
           </>
         }
       />
@@ -48,7 +69,7 @@ export function KennzahlKacheln({ k, t, f, stichtag, mitEinheiten = true }: { k:
       />
       <Kachel
         titel={<Begriff k="Leerstand" t={t}>{tk.leerstandFlaeche}</Begriff>}
-        wert={<Kennzahl art="leerstand" {...p} />}
+        wert={wert("leerstand", tk.leerstandFlaeche, <Kennzahl art="leerstand" {...p} />)}
         unter={
           <>
             {tk.erwartetLeer}: <Kennzahl art="erwartetLeerMonat" {...p} /> / {f.betrag(k.erwartetLeerJahr)}
@@ -73,10 +94,10 @@ export function KennzahlKacheln({ k, t, f, stichtag, mitEinheiten = true }: { k:
             <Begriff k="DSCR" t={t} /> / <Begriff k="ICR" t={t} />
           </>
         }
-        wert={<Kennzahl art="dscr" {...p} />}
+        wert={wert("dscr", "DSCR", <Kennzahl art="dscr" {...p} />)}
         unter={
           <>
-            <Begriff k="ICR" t={t} /> <Kennzahl art="icr" {...p} />
+            <Begriff k="ICR" t={t} /> {wert("icr", "ICR", <Kennzahl art="icr" {...p} />)}
           </>
         }
       />

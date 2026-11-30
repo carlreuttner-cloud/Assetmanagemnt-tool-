@@ -75,14 +75,14 @@ export function GutachtenFormular({ t, f, hausId, g }: { t: Texte; f: Formatiere
       <Abschnitt titel={tg.formular.faktoren}>
         <Feld name="rohertragJahr" label={tg.rohertragJahr} wert={f.eingabe(g?.rohertragJahr, 2)} inputMode="decimal" />
         <Feld name="bewirtschaftungskosten" label={tg.bewirtschaftungskosten} wert={f.eingabe(g?.bewirtschaftungskosten, 2)} inputMode="decimal" />
-        <Feld name="reinertragJahr" label={tg.reinertragJahr} wert={f.eingabe(g?.reinertragJahr, 2)} inputMode="decimal" />
+        <Feld name="reinertragJahr" label={`${tg.reinertragJahr} ${tg.lautGutachten}`} wert={f.eingabe(g?.reinertragJahr, 2)} inputMode="decimal" />
         <Feld name="liegenschaftszins" label={tg.liegenschaftszins} wert={f.eingabe(g?.liegenschaftszins)} inputMode="decimal" hinweis={tg.formular.prozentHinweis} />
         <Feld name="restnutzungsdauer" label={tg.restnutzungsdauer} wert={n(g?.restnutzungsdauer)} inputMode="numeric" hinweis={tg.formular.jahreHinweis} />
         <Feld name="gesamtnutzungsdauer" label={tg.gesamtnutzungsdauer} wert={n(g?.gesamtnutzungsdauer)} inputMode="numeric" hinweis={tg.formular.jahreHinweis} />
-        <Feld name="barwertfaktor" label={tg.barwertfaktor} wert={f.eingabe(g?.barwertfaktor)} inputMode="decimal" />
+        <Feld name="barwertfaktor" label={`${tg.barwertfaktor} ${tg.lautGutachten}`} wert={f.eingabe(g?.barwertfaktor)} inputMode="decimal" />
         <Feld name="bodenwert" label={tg.bodenwert} wert={f.eingabe(g?.bodenwert, 2)} inputMode="decimal" />
-        <Feld name="gebaeudewert" label={tg.gebaeudewert} hinweis={tg.gebaeudewertHinweis} wert={f.eingabe(g?.gebaeudewert, 2)} inputMode="decimal" />
-        <Feld name="ertragswert" label={tg.ertragswert} wert={f.eingabe(g?.ertragswert, 2)} inputMode="decimal" />
+        <Feld name="gebaeudewert" label={`${tg.gebaeudewert} ${tg.lautGutachten}`} hinweis={tg.gebaeudewertHinweis} wert={f.eingabe(g?.gebaeudewert, 2)} inputMode="decimal" />
+        <Feld name="ertragswert" label={`${tg.ertragswert} ${tg.lautGutachten}`} wert={f.eingabe(g?.ertragswert, 2)} inputMode="decimal" />
         <Feld name="sachwert" label={tg.sachwert} wert={f.eingabe(g?.sachwert, 2)} inputMode="decimal" />
         <Feld name="vergleichswert" label={tg.vergleichswert} wert={f.eingabe(g?.vergleichswert, 2)} inputMode="decimal" />
         <Feld name="zuAbschlaege" label={tg.zuAbschlaege} wert={f.eingabe(g?.zuAbschlaege, 2)} inputMode="decimal" hinweis={tg.zuAbschlaegeHinweis} />

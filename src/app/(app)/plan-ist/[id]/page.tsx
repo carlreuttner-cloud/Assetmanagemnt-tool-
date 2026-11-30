@@ -37,6 +37,8 @@ import {
   SCHWELLE_BETRAG,
   SCHWELLE_PROZENT,
   STUFEN_TEILE,
+  ERGEBNIS_TEILE,
+  ergebnisAbgleich,
   zeilenwerte,
   type PlanZeile,
   type Wirkung,
@@ -253,9 +255,17 @@ export default async function PlanjahrSeite({
                   : null,
                 z.ist === null ? `${tp.istQuelle}: ${nameText(z.zeile)}` : null,
               ].filter((x): x is string => x !== null);
+              const ergebnis = z.zeile === "jahresergebnis";
               const teile = stufe
                 ? STUFEN_TEILE[z.zeile as keyof typeof STUFEN_TEILE]
-                : [];
+                : ergebnis
+                  ? ERGEBNIS_TEILE
+                  : [];
+              // Grundregel 1: Jahresergebnis berechnet; erfasster Wert laut Quelle nur zum Abgleich
+              const abgleichText = (a: ReturnType<typeof ergebnisAbgleich> | null) =>
+                ergebnis && a?.lautQuelle
+                  ? `${tp.ergebnisLautQuelle}: ${f.betragGanz(a.lautQuelle)}${a.abweichung ? ` – ${fuelle(tp.ergebnisAbweichung, { betrag: f.betragGanz(a.abweichung) })}` : ""}`
+                  : undefined;
               return (
                 <tr
                   key={z.zeile}
@@ -266,12 +276,14 @@ export default async function PlanjahrSeite({
                   <td className={rechts}>
                     {z.plan === null ? (
                       <Unbekannt t={t} />
-                    ) : stufe ? (
+                    ) : stufe || ergebnis ? (
                       <MitHerleitung
                         wert={f.betragGanz(z.plan)}
                         herleitung={{
-                          berechnung:
-                            t.glossar[
+                          hinweis: abgleichText(ergebnisAbgleich(p.plan)),
+                          berechnung: ergebnis
+                            ? tp.ergebnisFormel
+                            : t.glossar[
                               z.zeile === "ebitda"
                                 ? "EBITDA"
                                 : z.zeile === "ebit"
@@ -298,7 +310,9 @@ export default async function PlanjahrSeite({
                       <MitHerleitung
                         wert={f.betragGanz(z.ist)}
                         herleitung={{
-                          berechnung: stufe
+                          berechnung: ergebnis
+                            ? tp.ergebnisFormel
+                            : stufe
                             ? t.glossar[
                                 z.zeile === "ebitda"
                                   ? "EBITDA"
@@ -315,7 +329,7 @@ export default async function PlanjahrSeite({
                           stichtag: p.ist ? f.datum(p.ist.ende) : undefined,
                           hinweis: zins
                             ? `${fuelle(tp.zinsHilfe, { jahr: p.jahr, summe: f.betragGanz(p.zinsbuchungen.summe), anzahl: p.zinsbuchungen.anzahl })} (${tp.zinsHilfeQuelle})`
-                            : undefined,
+                            : abgleichText(p.ist ? ergebnisAbgleich(p.ist.werte) : null),
                         }}
                         t={t}
                         ausrichtung="rechts"
@@ -466,7 +480,8 @@ export default async function PlanjahrSeite({
                   <Feld
                     key={k}
                     name={k}
-                    label={t.finanzen.posten[k]}
+                    label={k === "jahresergebnis" ? tp.ergebnisLautQuelleFeld : t.finanzen.posten[k]}
+                    hinweis={k === "jahresergebnis" ? tp.ergebnisLautQuelleHinweis : undefined}
                     wert={f.eingabe(p.plan[k], 2)}
                     inputMode="decimal"
                   />

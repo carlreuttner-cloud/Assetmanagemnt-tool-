@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Begriff, Kennzahl } from "@/components/herleitung";
 import { LeerstandZelle, NutzungsartPunkt } from "@/components/nutzungsart";
@@ -50,6 +52,9 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
     .filter((z) => passtZuHv(hv, hvJeHaus.get(z.h.id)));
   // Sortierung nach Hausverwaltung: Häuser ohne Hausverwaltung zuletzt
   if (sort === "hv") zeilen.sort((a, b) => (hvJeHaus.get(a.h.id)?.name ?? "\uffff").localeCompare(hvJeHaus.get(b.h.id)?.name ?? "\uffff", "de") || a.h.bezeichnung.localeCompare(b.h.bezeichnung, "de"));
+  // Bearbeiten-Modus (Grundregel 3)
+  const qHaus = await ladeWertquellen(kontext, "Haus", zeilen.map((z) => z.h.id));
+  const hb = (id: string) => ({ tabelle: "Haus" as const, id, darf: bearbeitenRechte(kontext).haeuser, quellen: qHaus, t, f });
   const href = (werte: { gesellschaft?: string; art?: Nutzungsart; hv?: string; sort?: string }) => {
     const p = new URLSearchParams();
     for (const [k, w] of Object.entries(werte)) if (w) p.set(k, w);
@@ -144,9 +149,16 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
               {zeilen.map(({ h, k }) => (
                 <tr key={h.id} className="hover:bg-slate-50">
                   <td>
-                    <Link href={`/haeuser/${h.id}`} className="font-medium hover:underline">
-                      {h.bezeichnung}
-                    </Link>
+                    <Bearbeitbar
+                      {...hb(h.id)}
+                      feld="bezeichnung"
+                      wert={h.bezeichnung}
+                      anzeige={
+                        <Link href={`/haeuser/${h.id}`} className="font-medium hover:underline">
+                          {h.bezeichnung}
+                        </Link>
+                      }
+                    />
                     <div className="text-xs text-slate-500">
                       {[h.plz, h.ort].filter(Boolean).join(" ")} · {h.gesellschaft.name}
                     </div>

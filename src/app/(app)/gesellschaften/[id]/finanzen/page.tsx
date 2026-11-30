@@ -97,7 +97,12 @@ export default async function FinanzenSeite({ params }: PageProps<"/gesellschaft
               fehlt
             ) : (
               <MitHerleitung
-                wert={<span className={d.jahresergebnis.isNegative() ? "text-red-700" : undefined}>{f.betragGanz(d.jahresergebnis)}</span>}
+                wert={
+                  <span className={d.jahresergebnis.isNegative() ? "text-red-700" : undefined}>
+                    {f.betragGanz(d.jahresergebnis)}
+                    {k.ergebnisAbweichung && <Hinweismarke>{tf.abweichung}</Hinweismarke>}
+                  </span>
+                }
                 herleitung={{
                   werte: [[tf.ergebnisRechnerisch, k.jahresergebnisRechnerisch ? f.betragGanz(k.jahresergebnisRechnerisch) : t.allgemein.unbekannt]],
                   quelle: quelle(d),
