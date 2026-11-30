@@ -4,6 +4,7 @@ import { fuelle, type Texte } from "@/i18n";
 import { ERGEBNIS_SCHEMA, datenpaketAlsText, pruefeErgebnis, type Datenpaket, type GeprueftesErgebnis } from "./ki-analyse";
 import { ANTWORT_SCHEMA, PLAN_SCHEMA, ergebnisseAlsText, katalogAlsText, pruefeAntwort, pruefePlan, type FrageDaten, type Objekte } from "./ki-antwort";
 import type { Formatierer } from "./format";
+import { kiErlaubt } from "./sicherheit/umgebung";
 import { ANGEBOT_KI_SCHEMA } from "@/lib/bankangebot";
 import { EINGANG_KI_SCHEMA, type KiErkennung } from "./eingang";
 import type { IsoDatum } from "./datum";
@@ -26,7 +27,8 @@ export const KI_MODELL = process.env.KI_MODELL || "claude-opus-5-5";
  * ohne KI). "aus": kein Schlüssel in Produktion, Analyse nicht möglich.
  */
 export function kiModus(): "claude" | "demo" | "aus" {
-  if (process.env.ANTHROPIC_API_KEY) return "claude";
+  // Im Produktionsbetrieb erst nach bestätigtem Auftragsverarbeitungsvertrag (siehe umgebung.ts).
+  if (kiErlaubt()) return "claude";
   return process.env.NODE_ENV === "production" ? "aus" : "demo";
 }
 

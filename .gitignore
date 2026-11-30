@@ -48,6 +48,7 @@ next-env.d.ts
 
 # Beispiel-Konfiguration darf ins Repo
 !.env.example
+!deploy/.env.produktion.example
 
 # Schlüssel, Zertifikate und sonstige Geheimnisse nie committen
 *.key

@@ -212,7 +212,7 @@ Gelten für alle bestehenden und künftigen Ansichten (auch in `CLAUDE.md`).
 
 **Export.** Oben rechts in jeder Ansicht: „Excel“ liest die angezeigten Tabellen und Kennzahl-Kacheln aus (`src/components/export-leiste.tsx`, Umwandlung deutscher Zahlen in `src/lib/export.ts`) und schreibt mit `exceljs` (im Browser nachgeladen) eine Datei mit Infoblatt (Titel, Ansicht, Filter, Adresse, Zeitpunkt), einem Blatt für Kennzahlen und je Tabelle ein Blatt; Monat/Jahr-Zellen (`data-teile`) werden zu zwei Spalten, Stichtag und Quelle zu Zellnotizen. „PDF“ öffnet den Druckdialog mit eigener Druckansicht (Kopfzeile mit Datum, Mandant und Ansicht; ohne Bedienelemente; bei Filtern nur der aktive). Neue Tabellen und Kacheln werden ohne Zusatzaufwand mit exportiert.
 
-**Fotos.** Werden im Verzeichnis `UPLOAD_DIR` (Docker-Volume `uploads`) je Mandant abgelegt und nur über `/api/fotos/<id>` mit Mandanten- und Rechteprüfung ausgeliefert. Erlaubt sind JPEG, PNG und WebP bis 10 MB; der Typ wird am Dateiinhalt geprüft. Backups und S3-Speicher folgen in der Phase „Produktionsreife“.
+**Fotos.** Werden im Verzeichnis `UPLOAD_DIR` (Docker-Volume `uploads`) je Mandant abgelegt und nur über `/api/fotos/<id>` mit Mandanten- und Rechteprüfung ausgeliefert. Erlaubt sind JPEG, PNG und WebP bis 10 MB; der Typ wird am Dateiinhalt geprüft. Im Produktionsaufbau sichert das Backup dieses Volume mit (Entscheidung gegen S3: `docs/betrieb/server-einrichten.md`).
 
 **Import.** Bank-CSVs und Mieterlisten werden nicht über feste Formate, sondern über bekannte Spaltennamen erkannt (deutsch und englisch, mit oder ohne Einheiten wie „(EUR)“). Neue Spaltennamen in `src/lib/import/kreditbuchungen.ts` bzw. `mieterliste.ts` ergänzen und in `test/import.test.ts` bzw. `test/mieterliste.test.ts` absichern. Jeder Import zeigt erst eine Vorschau; beim Übernehmen rechnet der Server den Plan aus der Datei neu und vertraut nicht der Vorschau im Browser. Dubletten bei Kreditbuchungen: gleicher Kredit, Tag, Art und Betrag. Eine Mieterliste ein zweites Mal hochzuladen ändert nichts. Jeder übernommene Import steht in `Importvorgang`, jede einzelne Änderung im Änderungsprotokoll.
 
@@ -220,9 +220,19 @@ Gelten für alle bestehenden und künftigen Ansichten (auch in `CLAUDE.md`).
 
 **Szenarien.** Gespeichert werden nur die Annahmen (`Szenario.parameter`), gerechnet wird immer neu mit den aktuellen Daten und im Vergleich zur Basis (alles bleibt wie heute). Die Annahmen der Rechnung stehen oben in `src/lib/szenario.ts` und als Erläuterung auf der Seite.
 
-## Betrieb auf einem Server (später)
+## Betrieb auf einem Server
 
-Das Docker-Setup ist so gebaut, dass es unverändert auf einem Server (z. B. Hetzner, Standort Deutschland) laufen kann. Was vor der Nutzung echter Daten noch fehlt, steht als eigene Phase in der [Roadmap](ROADMAP.md).
+Für den Server gibt es einen eigenen Aufbau in `deploy/` (HTTPS über Caddy, Datenbank ohne veröffentlichten Port, tägliches verschlüsseltes Backup, eingeschränkte Container-Rechte). Die Anleitung Schritt für Schritt steht in [docs/betrieb/server-einrichten.md](docs/betrieb/server-einrichten.md), die Prüfliste für den KI-Vertrag in [docs/datenschutz/avv-anthropic.md](docs/datenschutz/avv-anthropic.md). Der Aufbau ist lokal geprüft, aber noch nicht auf einem echten Server gelaufen; bis die Prüfliste am Ende der Anleitung abgehakt ist, gilt weiter: keine echten Daten.
+
+**Produktionsbetrieb (`PRODUKTION=1`).** Setzt nur `deploy/docker-compose.prod.yml`. Dann gilt: Die App startet nicht mit Platzhaltern, kurzen Geheimnissen, einer Adresse ohne https oder gesetztem `SEED_PASSWORT` (`src/lib/sicherheit/umgebung.ts`, aufgerufen in `src/instrumentation.ts`); Seeds und Demo-Zugänge sind gesperrt; die KI läuft erst mit `KI_AVV_BESTAETIGT=ja`. Platzhalter als `AUTH_SECRET` oder Datenbank-Passwort verhindern den Start auch lokal.
+
+**Anmeldeschutz.** `src/auth.ts` zählt Fehlversuche der letzten 15 Minuten je Konto (Sperre ab 5) und je IP-Adresse (ab 30) in der Tabelle `Anmeldeversuch`; die Regeln stehen als reine Funktionen in `src/lib/sicherheit/login-sperre.ts`. Während der Sperre wird auch das richtige Passwort abgewiesen. Administratoren sehen die Versuche ihrer Benutzer unter Benutzer und Rechte → Anmeldeprotokoll. Einträge werden nach 90 Tagen gelöscht.
+
+**Sicherheits-Kopfzeilen.** `next.config.ts` setzt für alle Antworten Content-Security-Policy, HSTS (nur im Produktions-Build), X-Content-Type-Options, X-Frame-Options, Referrer-Policy und Permissions-Policy aus `src/lib/sicherheit/kopfzeilen.ts`. Neue fremde Quellen (Skripte, Bilder, Schriften) sind damit gesperrt und müssten dort bewusst freigegeben werden.
+
+**Backup.** `deploy/backup/backup.sh` sichert Datenbank und hochgeladene Dateien in eine mit AES-256 verschlüsselte Datei, `deploy/backup/wiederherstellen.sh` spielt sie zurück (nur mit `WIEDERHERSTELLEN=ja`).
+
+**Zustandsprüfung.** `/api/gesund` antwortet ohne Anmeldung mit 200, wenn die Datenbank erreichbar ist, sonst 503; es gibt keine Daten aus.
 
 ## Geheimnisse
 

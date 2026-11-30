@@ -1,6 +1,6 @@
 "use server";
 
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
@@ -8,7 +8,8 @@ import { ANSICHT_COOKIE, getKontext, MANDANT_COOKIE, pruefeZugriff } from "@/lib
 import { startseite } from "@/lib/auth/rechte";
 import { konfigurierteAnbieter } from "@/lib/auth/sso";
 import { AUSWAHL_OHNE, PORTFOLIO_COOKIE } from "@/lib/auth/auswahl";
-import { texte } from "@/i18n";
+import { fuelle, texte } from "@/i18n";
+import { restMinuten } from "@/lib/sicherheit/login-sperre";
 import { setzeFavorit } from "@/lib/daten/lesezeichen";
 import { BEREICH_JE_ART, pfadPasst } from "@/lib/lesezeichen";
 
@@ -22,6 +23,9 @@ export async function anmelden(_vorher: AnmeldeStatus, formular: FormData): Prom
       redirectTo: "/",
     });
   } catch (fehler) {
+    if (fehler instanceof CredentialsSignin && fehler.code.startsWith("gesperrt_")) {
+      return { fehler: fuelle(texte().login.gesperrt, { minuten: restMinuten(new Date(Number(fehler.code.slice(9))), new Date()) }) };
+    }
     if (fehler instanceof AuthError) return { fehler: texte().login.fehler };
     throw fehler; // Umleitung nach erfolgreicher Anmeldung
   }
