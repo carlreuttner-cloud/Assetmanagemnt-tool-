@@ -15,6 +15,7 @@ import { ladeWarnungen, warnungSchluessel, warnungText } from "@/lib/daten/warnu
 import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
 import { AufgabeKnopf } from "./aufgaben/aufgabe-knopf";
 import { LeerstandKreis, LeerstandZelle } from "@/components/nutzungsart";
+import { SeitLogin } from "@/components/seit-login";
 
 import { BEDEUTUNG_FARBE } from "@/lib/farben";
 const MAX_WARNUNGEN = 12;
@@ -39,7 +40,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   }
 
   const gesamt = gruppenKennzahlen(haeuser, kredite, referenzwerte, stichtag);
-  const [{ warnungen, arten, gesellschaften, link }, offeneAufgaben] = await Promise.all([
+  const [{ warnungen, arten, gesellschaften, link, covenants }, offeneAufgaben] = await Promise.all([
     ladeWarnungen(kontext, stichtag, { haeuser, kredite, referenzwerte, sicht }),
     darf(kontext.rechte, "uebersicht", "schreiben") ? offeneAufgabenJeSchluessel(kontext) : null,
   ]);
@@ -83,6 +84,8 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   return (
     <div className="space-y-6">
       <Seitenkopf titel={tu.titel} beschreibung={`${t.seiten.uebersicht} ${fuelle(tu.stand, { datum: f.datum(stichtag) })}`} />
+
+      <SeitLogin kontext={kontext} t={t} f={f} stichtag={stichtag} grundlage={{ haeuser, kredite, referenzwerte }} covenants={covenants} warnungen={warnungen} link={link} />
 
       <Kacheln>
         <Kachel

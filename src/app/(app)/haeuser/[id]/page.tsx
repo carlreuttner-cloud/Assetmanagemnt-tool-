@@ -9,7 +9,7 @@ import { Bearbeitbar, Ueberschreibbar, VerkehrswertEingabe } from "@/components/
 import { bearbeitenRechte, ladeUeberschreibungen, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { ZinsbindungMarke } from "@/components/kredit-marken";
 import { Begriff, Glossar, Hinweismarke, Kennzahl, RestschuldWert, Unbekannt, ZinssatzWert } from "@/components/herleitung";
-import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, rechts } from "@/components/ui";
+import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -169,6 +169,14 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
           <>
             <Merken kontext={kontext} t={t} art="haus" pfad={`/haeuser/${id}`} titel={haus.bezeichnung} />
             {darf(kontext.rechte, "szenarien") && <KnopfLink href={`/exit?h=${id}`}>{t.exit.exitLink}</KnopfLink>}
+            {darfGesellschaften && (
+              <>
+                <KnopfLink href={`/auswertungen?h=${id}`}>{t.navigation.auswertungen}</KnopfLink>
+                <a href={`/api/onepager/haus/${id}`} target="_blank" rel="noopener" title={t.auswertungen.onepager.titel} className={knopfKlasse("sekundaer")} data-onepager>
+                  {t.auswertungen.onepager.knopf}
+                </a>
+              </>
+            )}
             <KnopfLink href={`/energie/${id}`}>{t.navigation.energie}</KnopfLink>
             <KnopfLink href={`/instandhaltung/${id}`}>{t.navigation.instandhaltung}</KnopfLink>
             {schreiben && (

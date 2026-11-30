@@ -20,6 +20,13 @@ Web-App zur Verwaltung und Analyse eines Immobilienportfolios: Gesellschaften, H
 
 **Stand:** Phase 0 (Grundgerüst), Phase 1 (Gesellschaften und Kredite), Phase 2 (Häuser), Phase 3 (Mieter), Phase 4 (Import), Phase 5 (Übersicht), Phase 6 (Szenarien), Phase 7 (Nachvollziehbarkeit und belegte Salden), Phase 8 (Covenant-Headroom und Ausschüttungssperren) Phase 9 (Gutachtenhistorie) Phase 10 (Finanzen der Gesellschaften) Phase 11 (Dokumenten-Checkliste), Phase 12 (Verkaufs-Waterfall) Phase 13 (KI-Analyse) Phase 14 (Navigation und Portfolios) Phase 15 (globale Suche, Quellen-Schalter) Phase 16 (Fristen, Favoriten, zuletzt angesehen) und Phase 17 (Export) sind fertig; die weiteren Fachseiten folgen laut [Roadmap](ROADMAP.md).
 
+## Auswertungen, One-Pager und Präsentation
+
+- **Auswertungen** (`/auswertungen`, Gruppe Überblick): Verlauf (LTV, DSCR, Restschuld, Verkehrswert, JNKM Soll/Ist, Leerstand mit Covenant-Grenzlinie), Karte aller Häuser (Farbe = Status), Ampel-Matrix je Gesellschaft (kritisch zuerst), Brücke von der möglichen Miete zum Cashflow, Fälligkeiten und Zins-Sensitivität (+1/+2/+3 Prozentpunkte), Verteilungen und Klumpenrisiko, Vergleich zweier Gesellschaften oder Häuser. Filter nach Portfolio, Gesellschaft und Haus. Rechenkern: `src/lib/auswertung.ts`, Daten: `src/lib/daten/auswertung.ts`.
+- **One-Pager als PDF** je Haus und je Gesellschaft (Knopf auf der Detailseite, `/api/onepager/haus|gesellschaft/<id>`).
+- **„Seit deinem letzten Login“** auf der Startseite: neue Importe, geänderte Kennzahlen, neue Warnungen, fällige Fristen. Bezug ist die letzte Anmeldung an einem früheren Tag.
+- **Präsentationsmodus** (Knopf „Präsentation“ oben rechts, beenden mit Esc): große Darstellung ohne Seitenleiste und ohne Bearbeiten-Elemente.
+
 ## Technik
 
 | Bereich | Wahl |

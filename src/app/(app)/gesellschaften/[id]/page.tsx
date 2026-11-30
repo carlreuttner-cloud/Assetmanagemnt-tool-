@@ -8,7 +8,7 @@ import { covenantPuffer, sperrenStatus } from "@/lib/covenant";
 import { Begriff, Glossar, Kennzahl, KapitaldienstWert, RestschuldWert, ZinssatzWert } from "@/components/herleitung";
 import { KennzahlKacheln } from "@/components/kennzahl-kacheln";
 import { FehlendeDatenHinweis } from "@/components/fehlende-daten-hinweis";
-import { Angaben, Karte, KnopfLink, Leer, MieteZelle, Seitenkopf, Tabelle, rechts } from "@/components/ui";
+import { Angaben, Karte, KnopfLink, Leer, MieteZelle, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -113,6 +113,10 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
         aktionen={
           <>
             <Merken kontext={kontext} t={t} art="gesellschaft" pfad={`/gesellschaften/${id}`} titel={g.name} />
+            <KnopfLink href={`/auswertungen?g=${id}`}>{t.navigation.auswertungen}</KnopfLink>
+            <a href={`/api/onepager/gesellschaft/${id}`} target="_blank" rel="noopener" title={t.auswertungen.onepager.titel} className={knopfKlasse("sekundaer")} data-onepager>
+              {t.auswertungen.onepager.knopf}
+            </a>
             <KnopfLink href={`/gesellschaften/${id}/waterfall`}>{t.waterfall.titel}</KnopfLink>
             <KnopfLink href={`/gesellschaften/${id}/gebuehren`}>{t.gebuehren.link}</KnopfLink>
             <KnopfLink href={`/gesellschaften/${id}/gesellschafter`}>{t.waterfall.gesellschafterVerwalten}</KnopfLink>

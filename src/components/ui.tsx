@@ -31,7 +31,7 @@ export function Seitenkopf({
           {beschreibung && <p className="mt-1 text-slate-600">{beschreibung}</p>}
         </div>
         {aktionen && (
-          <div className="flex flex-wrap gap-2" data-nicht-drucken>
+          <div className="flex flex-wrap gap-2" data-nicht-drucken data-aktionen>
             {aktionen}
           </div>
         )}

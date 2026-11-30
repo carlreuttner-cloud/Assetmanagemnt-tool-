@@ -12,6 +12,7 @@ import { CR_HEUTE, erzeugeCrDemo, rundeAuf } from "./cr-demo";
 import { erzeugeCrHistorie } from "./cr-demo-historie";
 import { ergaenzeCrDemo } from "./cr-demo-ergaenzung";
 import { baueCrBerichte } from "./cr-demo-berichte";
+import { ergaenzeCrAuswertung } from "./cr-demo-auswertung";
 import { demoPdf } from "./demo-pdf";
 import { TEST_VORGABEN } from "./dokumente";
 import { euribor, monatsanfang, monatsNummer } from "./hilfen";
@@ -280,6 +281,7 @@ export async function legeCrDemoAn(db: PrismaClient, passwortHash: string, weite
 
   await ergaenzeCrDemo(db, mandantId, d, h, { id: admin.id, name: "CR Admin" });
   await baueCrBerichte(db, mandantId, { id: admin.id, name: "CR Admin", email: CR_ADMIN_EMAIL });
+  await ergaenzeCrAuswertung(db, mandantId, { id: admin.id, email: CR_ADMIN_EMAIL });
 
   const summe = (p: "P1" | "P2") => d.haeuser.filter((x) => x.portfolio === p).reduce((s, x) => s.plus(x.marktwert), dezimal(0));
   const nachArt = (a: string) => einheiten.filter((e) => e.art === a).length;
