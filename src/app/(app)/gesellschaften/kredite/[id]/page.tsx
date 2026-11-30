@@ -148,7 +148,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
       <Kacheln>
         <Kachel
           titel={<Begriff k="Restschuld" t={t}>{t.kennzahlen.restschuld}</Begriff>}
-          wert={<RestschuldWert nachweis={nachweis} t={t} f={f} ausrichtung="links" />}
+          wert={<RestschuldWert nachweis={nachweis} kreditId={id} t={t} f={f} ausrichtung="links" />}
           unter={
             <>
               {tk.ursprungsbetrag}: <Bearbeitbar {...kb} feld="ursprungsbetrag" wert={kredit.ursprungsbetrag} />
@@ -162,7 +162,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
         />
         <Kachel
           titel={<Begriff k="Kapitaldienst" t={t}>{t.kennzahlen.kapitaldienstJahr}</Begriff>}
-          wert={<KapitaldienstWert kd={kd} t={t} f={f} ausrichtung="links" />}
+          wert={<KapitaldienstWert kd={kd} kreditId={id} t={t} f={f} ausrichtung="links" />}
           unter={kd ? `${tk.zins} ${f.betrag(kd.zins)} · ${tk.tilgung} ${f.betrag(kd.tilgung)}` : undefined}
         />
         <Kachel
@@ -722,7 +722,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
       <VertragsangabenKarte art="KREDITVERTRAG" zielId={kredit.id} daten={await ladeVertragsangaben(kontext, { art: "KREDITVERTRAG", id: kredit.id })} auslesen={darfAuslesen(kontext, "KREDITVERTRAG")} t={t} f={f} />
       <SondertilgungKarte kreditId={kredit.id} eingabe={sondertilgungAusDb(kredit)} stichtag={stichtag} schreiben={schreiben} t={t} f={f} />
 
-      <Karte titel={tk.buchungen}>
+      <Karte titel={<span id="buchungen">{tk.buchungen}</span>}>
         {schreiben && (
           <details className="mb-4">
             <summary className="cursor-pointer text-sm font-medium text-slate-700">{tk.buchungNeu}</summary>

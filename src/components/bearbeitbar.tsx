@@ -48,7 +48,8 @@ function eingabeWert(typ: FeldTyp, wert: Rohwert, f: Formatierer): string {
 /** Herleitung eines in der Ansicht eingegebenen Werts: Quelle und Verlauf mit vorherigen Werten und deren Quellen. */
 export function quellenHerleitung(typ: FeldTyp, quellen: WertquelleEintrag[], t: Texte, f: Formatierer) {
   const tb = t.bearbeiten;
-  const quelle = (q: WertquelleEintrag) => eingabeQuelle(t, f.datumZeit(q.zeitpunkt), q.benutzerName);
+  // Aus einem Dokument übernommene Werte nennen zusätzlich das Dokument („laut … , Seite …“).
+  const quelle = (q: WertquelleEintrag) => [q.quelleText, eingabeQuelle(t, f.datumZeit(q.zeitpunkt), q.benutzerName)].filter(Boolean).join("; ");
   const [aktuell, ...frueher] = quellen;
   return {
     quelle: quelle(aktuell),

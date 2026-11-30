@@ -9,7 +9,9 @@ import type { Formatierer } from "@/lib/format";
 import type { Decimal } from "@/lib/geld";
 import { summeOderUnbekannt, vollstaendig, type Kennzahlen, type LueckenArt, type Vollstaendigkeit } from "@/lib/kennzahlen";
 import { aktiveSicherungen, gesicherterSatz, referenzzinsAm, restschuld, zinssatz, type Kapitaldienst, type KreditDaten, type ReferenzWert, type RestschuldNachweis } from "@/lib/kredit";
+import { LUECKE_ZU_FELD, type HilfeVerweis } from "@/lib/datenhilfe";
 import { NUTZUNGSARTEN } from "@/lib/nutzungsart";
+import { HilfeBlock } from "./datenhilfe";
 import { leerText } from "./nutzungsart";
 
 export interface HerleitungDaten {
@@ -22,6 +24,8 @@ export interface HerleitungDaten {
   hinweis?: ReactNode;
   /** Links zum Nachtragen fehlender Angaben */
   nachtragen?: Array<{ href: string; text: ReactNode }>;
+  /** „So bekommst du diese Zahl“ für fehlende Ausgangswerte (zentrale Tabelle DATENHILFE) */
+  hilfe?: HilfeVerweis[];
 }
 
 /** Wert mit aufklappbarer Herleitung. */
@@ -63,6 +67,11 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
               </div>
             ))}
           </dl>
+          {herleitung.hilfe?.map((v) => (
+            <div key={v.feld} className="mt-2 border-t border-slate-100 pt-2">
+              <HilfeBlock verweis={v} t={t} />
+            </div>
+          ))}
         </div>
       </details>
       <QuellenZeile herleitung={herleitung} t={t} ausrichtung={ausrichtung} />
@@ -94,8 +103,12 @@ function QuellenZeile({ herleitung, t, ausrichtung }: { herleitung: HerleitungDa
   );
 }
 
-/** Anzeige für einen fehlenden Wert. */
-export function Unbekannt({ t, grund }: { t: Texte; grund?: string }) {
+/**
+ * Anzeige für einen fehlenden Wert. Mit `hilfe` (Ausgangswert eines Objekts) zeigt ein ⓘ,
+ * woher der Wert kommt, und führt zu „Dokument hochladen“ bzw. „Selbst eingeben“.
+ */
+export function Unbekannt({ t, grund, hilfe, ausrichtung }: { t: Texte; grund?: string; hilfe?: HilfeVerweis; ausrichtung?: "links" | "rechts" }) {
+  if (hilfe) return <MitHerleitung wert={<Unbekannt t={t} grund={grund} />} herleitung={{ hilfe: [hilfe] }} t={t} ausrichtung={ausrichtung} />;
   return (
     <span className="italic text-slate-400" title={grund ?? t.herleitung.unbekanntGrund} data-unbekannt>
       {t.allgemein.unbekannt}
@@ -195,6 +208,7 @@ export function Kennzahl({
   ganz = false,
   ausrichtung,
   nachtragen,
+  hilfeIds,
 }: {
   art: KennzahlArt;
   k: Kennzahlen;
@@ -206,6 +220,8 @@ export function Kennzahl({
   ausrichtung?: "links" | "rechts";
   /** Wo fehlende Angaben nachgetragen werden (Link je Art der Lücke) */
   nachtragen?: Partial<Record<LueckenArt, string>>;
+  /** Objekt je Art der Lücke für „Dokument hochladen“ und „Selbst eingeben“ (z. B. Haus-ID für den Verkehrswert) */
+  hilfeIds?: Partial<Record<LueckenArt, string>>;
 }) {
   const th = t.herleitung;
   const b = (w: Parameters<Formatierer["betrag"]>[0]) => (ganz ? f.betragGanz(w) : f.betrag(w));
@@ -359,6 +375,8 @@ export function Kennzahl({
   const fehlend = grundlagen.filter((g) => k.luecken[g].fehlend > 0);
   const links = fehlend.flatMap((g) => (nachtragen?.[g] ? [{ href: nachtragen[g]!, text: th.fehltKurz[g] }] : []));
   if (links.length) h.nachtragen = links;
+  // Teil 3: je fehlender Grundlage „So bekommst du diese Zahl“ aus der zentralen Tabelle.
+  if (fehlend.length) h.hilfe = fehlend.map((g) => ({ feld: LUECKE_ZU_FELD[g], id: hilfeIds?.[g] }));
   const anzeige =
     wert === null ? (
       <>
@@ -390,8 +408,11 @@ export function RestschuldWert({
   anteilProzent,
   ganz = false,
   ausrichtung = "rechts",
+  kreditId,
 }: {
   nachweis: RestschuldNachweis | null;
+  /** Kredit für „So bekommst du diese Zahl“, wenn kein Saldo belegt ist */
+  kreditId?: string;
   t: Texte;
   f: Formatierer;
   /** Anteil eines Hauses an der Schuld in Prozent */
@@ -402,7 +423,7 @@ export function RestschuldWert({
   const th = t.herleitung;
   const b = (w: Decimal) => (ganz ? f.betragGanz(w) : f.betrag(w));
   if (!nachweis) {
-    return <MitHerleitung wert={<Unbekannt t={t} />} herleitung={{ berechnung: th.restschuldUnbekannt }} t={t} ausrichtung={ausrichtung} />;
+    return <MitHerleitung wert={<Unbekannt t={t} />} herleitung={{ berechnung: th.restschuldUnbekannt, hilfe: [{ feld: "restschuld", id: kreditId }] }} t={t} ausrichtung={ausrichtung} />;
   }
   const betrag = anteilProzent ? nachweis.betrag.times(anteilProzent).dividedBy(100) : nachweis.betrag;
   const beleg =
@@ -434,9 +455,17 @@ export function RestschuldWert({
 }
 
 /** Kapitaldienst eines Kredits (12 Monate) mit Herleitung. */
-export function KapitaldienstWert({ kd, t, f, ausrichtung = "rechts" }: { kd: Kapitaldienst | null; t: Texte; f: Formatierer; ausrichtung?: "links" | "rechts" }) {
+export function KapitaldienstWert({ kd, t, f, ausrichtung = "rechts", kreditId }: { kd: Kapitaldienst | null; t: Texte; f: Formatierer; ausrichtung?: "links" | "rechts"; kreditId?: string }) {
   const th = t.herleitung;
-  if (!kd) return <MitHerleitung wert={<Unbekannt t={t} />} herleitung={{ berechnung: th.kapitaldienstUnbekannt }} t={t} ausrichtung={ausrichtung} />;
+  if (!kd)
+    return (
+      <MitHerleitung
+        wert={<Unbekannt t={t} />}
+        herleitung={{ berechnung: th.kapitaldienstUnbekannt, hilfe: [{ feld: "kapitaldienst", id: kreditId }, { feld: "restschuld", id: kreditId }, { feld: "sollzins", id: kreditId }] }}
+        t={t}
+        ausrichtung={ausrichtung}
+      />
+    );
   const berechnung =
     kd.quelle === "buchungen"
       ? fuelle(th.kapitaldienstBuchungen, { von: f.datum(kd.von ?? null), bis: f.datum(kd.bis ?? null) })
@@ -508,6 +537,7 @@ export function ZinssatzWert({
         werte,
         fehlt,
         stichtag: ref ? f.datum(ref.stichtag) : undefined,
+        hilfe: satz === null && k.zinsArt === "FEST" ? [{ feld: "sollzins", id: k.id }] : undefined,
       }}
       t={t}
       ausrichtung={ausrichtung}

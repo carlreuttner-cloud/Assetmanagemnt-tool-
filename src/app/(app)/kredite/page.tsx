@@ -144,7 +144,7 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
                       <Bearbeitbar {...kb(k.id)} feld="ursprungsbetrag" wert={k.ursprungsbetrag} rechts />
                     </td>
                     <td className={rechts}>{d && <ZinssatzWert k={d} referenzwerte={referenzwerte} stichtag={stichtag} t={t} f={f} />}</td>
-                    <td className={rechts}>{d && <RestschuldWert nachweis={restschuldNachweis(d, stichtag)} t={t} f={f} />}</td>
+                    <td className={rechts}>{d && <RestschuldWert nachweis={restschuldNachweis(d, stichtag)} kreditId={d.id} t={t} f={f} />}</td>
                     <td>{d && <ZinsbindungMarke zb={zinsbindung(d, stichtag)} t={t} f={f} />}</td>
                   </tr>
                 );

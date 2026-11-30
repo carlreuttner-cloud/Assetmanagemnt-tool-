@@ -7,7 +7,7 @@ import { Formular } from "@/components/formular";
 import { Bearbeitbar, Ueberschreibbar, VerkehrswertEingabe } from "@/components/bearbeitbar";
 import { bearbeitenRechte, ladeUeberschreibungen, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { ZinsbindungMarke } from "@/components/kredit-marken";
-import { Begriff, Glossar, Hinweismarke, Kennzahl, RestschuldWert, ZinssatzWert } from "@/components/herleitung";
+import { Begriff, Glossar, Hinweismarke, Kennzahl, RestschuldWert, Unbekannt, ZinssatzWert } from "@/components/herleitung";
 import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
@@ -78,6 +78,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       erwarteteMiete: `/haeuser/${id}#einheiten`,
       ...(ersterKredit ? { restschuld: `/gesellschaften/kredite/${ersterKredit}#salden`, kapitaldienst: `/gesellschaften/kredite/${ersterKredit}` } : {}),
     },
+    hilfeIds: { verkehrswert: id, kaufpreis: id, ...(ersterKredit ? { restschuld: ersterKredit, kapitaldienst: ersterKredit } : {}) },
   };
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
@@ -377,7 +378,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                                     <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} />
                                   </span>
                                 ) : (
-                                  "–"
+                                  <Unbekannt t={t} hilfe={{ feld: "erwarteteMiete", id: e.id }} ausrichtung="rechts" />
                                 )
                               }
                             />
@@ -512,7 +513,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                       </td>
                       <td className={rechts}>{f.prozent(anteil, 2)}</td>
                       <td className={rechts}>{kd ? <ZinssatzWert k={kd} referenzwerte={referenzwerte} stichtag={stichtag} t={t} f={f} /> : "–"}</td>
-                      <td className={rechts}>{kd ? <RestschuldWert nachweis={restschuldNachweis(kd, stichtag)} anteilProzent={anteil} t={t} f={f} /> : "–"}</td>
+                      <td className={rechts}>{kd ? <RestschuldWert nachweis={restschuldNachweis(kd, stichtag)} anteilProzent={anteil} kreditId={kd.id} t={t} f={f} /> : "–"}</td>
                       <td>{kd && <ZinsbindungMarke zb={zinsbindung(kd, stichtag)} t={t} f={f} />}</td>
                     </tr>
                   );
