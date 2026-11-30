@@ -127,7 +127,7 @@ export async function berichtPdf(inhalt: BerichtInhalt, status: BerichtStatusAng
   fusszeilen(
     s,
     normal,
-    (seite, seiten) => `${inhalt.titel} · ${inhalt.umfang} · ${f.datum(inhalt.stichtag)}    ${fuelle(tw.seite, { seite, seiten })}`,
+    (seite, seiten) => `${inhalt.kennzeichnung ?? `${inhalt.titel} · ${inhalt.umfang} · ${f.datum(inhalt.stichtag)}`}    ${fuelle(tw.seite, { seite, seiten })}`,
     status.status === "FREIGEGEBEN" ? undefined : tw.entwurf,
     marke,
   );

@@ -10,6 +10,7 @@ import { heute } from "@/lib/datum";
 import { berichtFilter } from "@/lib/daten/quartalsbericht";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
+import { KONTENRAHMEN } from "@/lib/jahresabschluss";
 import { letztesQuartal, vorquartal } from "@/lib/quartalsbericht";
 import { berichtErstellen } from "./aktionen";
 import { berichtArchivieren } from "./archiv/aktionen";
@@ -54,7 +55,7 @@ export default async function BerichteSeite() {
           </p>
           <Formular aktion={berichtArchivieren} absenden={tw.erstellen} laeuftText={tw.laeuft}>
             <Felder>
-              <Auswahl name="art" label={tw.art} wert="BANKBERICHT" pflicht optionen={(["BANKBERICHT", "PRUEFUNGSUNTERLAGEN"] as const).map((a) => ({ wert: a, text: tw.arten[a] }))} />
+              <Auswahl name="art" label={tw.art} wert="BANKBERICHT" pflicht optionen={(["BANKBERICHT", "PRUEFUNGSUNTERLAGEN", "JAHRESABSCHLUSS"] as const).map((a) => ({ wert: a, text: tw.arten[a] }))} />
               <Auswahl
                 name="umfang"
                 label={tw.umfang}
@@ -73,6 +74,7 @@ export default async function BerichteSeite() {
                 wert={String(Number(heute().slice(0, 4)) - 1)}
                 optionen={Array.from({ length: 8 }, (_, i) => String(Number(heute().slice(0, 4)) - i)).map((j) => ({ wert: j, text: j }))}
               />
+              <Auswahl name="kontenrahmen" label={t.jahresabschluss.kontenrahmen} hinweis={t.jahresabschluss.kontenrahmenHinweis} wert="SKR03" optionen={KONTENRAHMEN.map((k) => ({ wert: k, text: k }))} />
             </Felder>
           </Formular>
         </Karte>

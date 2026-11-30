@@ -3036,6 +3036,9 @@ model Bericht {
   freigegebenVonName String?
   freigegebenAm      DateTime?
   verworfenGrund     String?
+  /// KI-Textentwurf, noch nicht übernommen (Lagebericht oder Investorenbrief); Prüfergebnis mit markierten Zahlen
+  textVorschlag      Json?
+  textModell         String?
   geaendertAm        DateTime      @updatedAt
 
   mandant      Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
