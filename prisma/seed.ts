@@ -16,6 +16,7 @@ import { euribor, monatsanfang, monatsNummer } from "./testdaten/hilfen";
 import { legeTestdokumenteAn } from "./testdaten/dateien";
 import { baueIndexmieten } from "./testdaten/indexmieten";
 import { legeVertragsdokumenteAn } from "./testdaten/vertraege";
+import { baueTransaktionsraum } from "./testdaten/transaktionen";
 import { baueBankangebote } from "./testdaten/bankangebote";
 import { baueSicherheiten } from "./testdaten/sicherheiten";
 import { baueSondertilgungen } from "./testdaten/sondertilgung";
@@ -100,6 +101,7 @@ async function main() {
   await legeTestdokumenteAn(db, mandantId, admin.id);
   await baueIndexmieten(db, mandantId);
   await legeVertragsdokumenteAn(db, mandantId, admin.id);
+  await baueTransaktionsraum(db, mandantId, admin.name);
 
   await baueBankangebote(db, mandantId, admin.id);
   await baueSicherheiten(db, mandantId);
