@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { Merken } from "@/components/merken";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
@@ -33,6 +35,8 @@ import {
   sortiereBuchungen,
   zinsbindung,
   zinssatz,
+  rateAbweichung,
+  vertragsrate,
 } from "@/lib/kredit";
 import {
   buchungHinzufuegen,
@@ -109,13 +113,24 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const letzteTests = kredit.covenants.map((c) => termin(c)).flatMap((x) => (x ? [letzterTesttermin(x.erster, x.monate, stichtag)] : [])).filter((x): x is string => x !== null);
   const nachweisVorgabe = letzteTests.sort().at(-1) ?? stichtag;
   const nachweise = await kontext.db.covenantNachweis.findMany({ where: { kreditId: id }, orderBy: { erstelltAm: "desc" }, take: 20, select: { id: true, stichtag: true, erstelltAm: true, erstelltVon: true, inhalt: true } });
+  // Bearbeiten-Modus (Grundregel 3) und Abgleich der Rate laut Vertrag mit der berechneten Rate (Grundregel 1)
+  const qKredit = await ladeWertquellen(kontext, "Kredit", [id]);
+  const kb = { tabelle: "Kredit" as const, id, darf: bearbeitenRechte(kontext).gesellschaften, quellen: qKredit, t, f };
+  const rateBerechnet = vertragsrate(daten);
+  const rateDiff = rateAbweichung(daten.ratenbetrag, rateBerechnet.rate);
   const intervallOptionen = TEST_INTERVALLE.map((m) => ({ wert: String(m), text: tk.intervalle[String(m)] }));
 
   return (
     <div className="space-y-6">
       <Seitenkopf
-        titel={kredit.bezeichnung}
-        beschreibung={[kredit.bank, kredit.kreditnummer].filter(Boolean).join(" · ")}
+        titel={<Bearbeitbar {...kb} feld="bezeichnung" wert={kredit.bezeichnung} />}
+        beschreibung={
+          <>
+            <Bearbeitbar {...kb} feld="bank" wert={kredit.bank} anzeige={kredit.bank ?? ""} />
+            {kredit.bank && kredit.kreditnummer ? " · " : " "}
+            <Bearbeitbar {...kb} feld="kreditnummer" wert={kredit.kreditnummer} anzeige={kredit.kreditnummer ?? ""} />
+          </>
+        }
         zurueck={{ href: `/gesellschaften/${kredit.gesellschaft.id}`, text: kredit.gesellschaft.name }}
         aktionen={
           <>
@@ -134,7 +149,11 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
         <Kachel
           titel={<Begriff k="Restschuld" t={t}>{t.kennzahlen.restschuld}</Begriff>}
           wert={<RestschuldWert nachweis={nachweis} t={t} f={f} ausrichtung="links" />}
-          unter={`${tk.ursprungsbetrag}: ${f.betrag(kredit.ursprungsbetrag)}`}
+          unter={
+            <>
+              {tk.ursprungsbetrag}: <Bearbeitbar {...kb} feld="ursprungsbetrag" wert={kredit.ursprungsbetrag} />
+            </>
+          }
         />
         <Kachel
           titel={tk.zinssatzAktuell}
@@ -149,7 +168,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
         <Kachel
           titel={<Begriff k="Zinsbindung" t={t}>{tk.zinsbindung}</Begriff>}
           wert={<ZinsbindungMarke zb={zinsbindung(daten, stichtag)} t={t} f={f} />}
-          unter={kredit.zinsbindungBis ? f.datum(kredit.zinsbindungBis) : undefined}
+          unter={<Bearbeitbar {...kb} feld="zinsbindungBis" wert={kredit.zinsbindungBis} anzeige={kredit.zinsbindungBis ? f.datum(kredit.zinsbindungBis) : ""} />}
         />
       </Kacheln>
 
@@ -424,13 +443,48 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
               ...(kredit.gesellschafter ? ([[tk.darlehensgeber, kredit.gesellschafter.name]] as Array<[string, string]>) : []),
               [tk.iban, kredit.iban],
               [tk.auszahlungsdatum, f.datum(kredit.auszahlungsdatum)],
-              [tk.laufzeitBis, f.datum(kredit.laufzeitBis)],
+              [tk.laufzeitBis, <Bearbeitbar key="lz" {...kb} feld="laufzeitBis" wert={kredit.laufzeitBis} />],
               [tk.zinsArt, t.zinsArten[kredit.zinsArt]],
-              [kredit.zinsArt === "FEST" ? tk.sollzins : tk.referenzzins, kredit.zinsArt === "FEST" ? f.prozent(kredit.sollzins, 3) : `${kredit.referenzzins} + ${f.prozent(kredit.marge, 2)}`],
+              [
+                kredit.zinsArt === "FEST" ? tk.sollzins : tk.referenzzins,
+                kredit.zinsArt === "FEST" ? (
+                  <Bearbeitbar key="sz" {...kb} feld="sollzins" wert={kredit.sollzins} anzeige={f.prozent(kredit.sollzins, 3)} />
+                ) : (
+                  <span key="rz">
+                    {kredit.referenzzins} + <Bearbeitbar {...kb} feld="marge" wert={kredit.marge} anzeige={f.prozent(kredit.marge, 2)} />
+                  </span>
+                ),
+              ],
               [tk.zahlweise, t.zahlweisen[kredit.zahlweise]],
               [tk.tilgungsart, t.tilgungsarten[kredit.tilgungsart]],
-              [tk.anfaenglicheTilgung, f.prozent(kredit.anfaenglicheTilgung)],
-              [tk.ratenbetrag, f.betrag(kredit.ratenbetrag)],
+              [tk.anfaenglicheTilgung, <Bearbeitbar key="at" {...kb} feld="anfaenglicheTilgung" wert={kredit.anfaenglicheTilgung} anzeige={f.prozent(kredit.anfaenglicheTilgung)} />],
+              [
+                tk.ratenbetragLautVertrag,
+                <span key="rb" className="inline-flex flex-col">
+                  <Bearbeitbar {...kb} feld="ratenbetrag" wert={kredit.ratenbetrag} anzeige={f.betrag(kredit.ratenbetrag)} />
+                  {kredit.tilgungsart !== "ENDFAELLIG" && (
+                    <span className="text-xs font-normal text-slate-500">
+                      {tk.rateBerechnet}:{" "}
+                      <MitHerleitung
+                        wert={rateBerechnet.rate ? f.betrag(rateBerechnet.rate) : <Unbekannt t={t} />}
+                        herleitung={{
+                          berechnung: kredit.tilgungsart === "ANNUITAET" ? tk.rateFormelAnnuitaet : tk.rateFormelRatentilgung,
+                          werte: [
+                            [tk.ursprungsbetrag, f.betrag(kredit.ursprungsbetrag)],
+                            [tk.sollzins, f.prozent(kredit.sollzins, 3)],
+                            [tk.anfaenglicheTilgung, f.prozent(kredit.anfaenglicheTilgung)],
+                            [tk.zahlweise, t.zahlweisen[kredit.zahlweise]],
+                          ],
+                          quelle: tk.rateQuelle,
+                          fehlt: rateBerechnet.fehlt.map((x) => fuelle(tk.rateFehlt, { angabe: x === "sollzins" ? tk.sollzins : tk.anfaenglicheTilgung })),
+                        }}
+                        t={t}
+                      />
+                      {rateDiff && <span className="block text-amber-700" data-abweichung>{fuelle(tk.rateAbweichung, { betrag: f.betrag(rateDiff) })}</span>}
+                    </span>
+                  )}
+                </span>,
+              ],
               [t.allgemein.notiz, kredit.notiz],
             ]}
           />
@@ -795,7 +849,15 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                   <Feld name="ab" label={tk.gueltigAb} typ="date" wert={monatsanfang(monatsNummer(stichtag) + 1)} pflicht />
                   <Feld name="bezeichnung" label={t.allgemein.bezeichnung} />
                   <Feld name="zinssatz" label={tk.sollzins} wert={f.eingabe(satz)} inputMode="decimal" pflicht />
-                  <Feld name="saldo" label={tk.planStartsaldo} inputMode="decimal" />
+                  <div className="text-sm sm:col-span-2" data-plan-startsaldo>
+                    <span className="text-slate-500">{tk.planStartsaldoBerechnet}: </span>
+                    <RestschuldWert nachweis={nachweis} t={t} f={f} ausrichtung="links" />
+                    {!nachweis && (
+                      <a href="#salden" className="ml-2 text-xs text-sky-700 hover:underline">
+                        {tk.planStartsaldoNachtragen}
+                      </a>
+                    )}
+                  </div>
                   <Auswahl name="zahlweise" label={tk.zahlweise} wert={kredit.zahlweise} optionen={Object.entries(t.zahlweisen).map(([wert, text]) => ({ wert, text }))} pflicht />
                   <Auswahl name="tilgungsart" label={tk.tilgungsart} wert={kredit.tilgungsart} optionen={Object.entries(t.tilgungsarten).map(([wert, text]) => ({ wert, text }))} pflicht />
                   <Feld name="ratenbetrag" label={tk.ratenbetrag} wert={f.eingabe(kredit.ratenbetrag, 2)} inputMode="decimal" hinweis={tk.ratenbetragHinweis} />

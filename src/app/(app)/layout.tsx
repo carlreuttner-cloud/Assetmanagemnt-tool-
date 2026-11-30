@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { abmelden, mandantWechseln, portfolioWaehlen } from "@/app/aktionen";
 import { ansichtBeenden } from "./rechte/aktionen";
+import { BearbeitenBereich, BearbeitenSchalter } from "@/components/bearbeiten";
+import { bearbeitenTexte } from "@/components/bearbeitbar";
 import { ExportLeiste } from "@/components/export-leiste";
 import { GlobaleSuche } from "@/components/globale-suche";
 import { Merkliste } from "@/components/lesezeichen";
@@ -126,7 +128,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </form>
           </div>
         )}
-        <div className="flex flex-wrap items-start gap-x-4">
+        <BearbeitenBereich
+          texte={bearbeitenTexte(t)}
+          kopf={
+            <>
           <div className="min-w-0 flex-1">
             <Reiterzeile gruppen={gruppen} />
           </div>
@@ -160,8 +165,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               ki={{ erlaubt: darf(kontext.rechte, "kiAssistent") }}
             />
             <QuellenSchalter an={quellenAn} texte={{ schalter: t.quellen.schalter, an: t.quellen.an, aus: t.quellen.aus, hinweis: t.quellen.hinweis }} />
+            <BearbeitenSchalter />
           </div>
-        </div>
+                    </>
+          }
+        >
         <div className="druckkopf mb-4 border-b border-slate-300 pb-2 text-xs text-slate-600">
           {fuelle(t.export.druckkopf, { datum: formatDatum(heute(), kontext.mandant.sprache), mandant: kontext.mandant.name })}{" "}
           <span data-ansicht>{auswahlName ?? t.auswahl.alle}</span>
@@ -178,6 +186,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         )}
         {children}
         <Sprungziel />
+        </BearbeitenBereich>
       </main>
     </div>
   );

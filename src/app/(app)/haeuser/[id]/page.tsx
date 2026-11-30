@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Merken } from "@/components/merken";
 import { notFound } from "next/navigation";
 import { Liniendiagramm } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
+import { Bearbeitbar, Ueberschreibbar, VerkehrswertEingabe } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeUeberschreibungen, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { ZinsbindungMarke } from "@/components/kredit-marken";
 import { Begriff, Glossar, Hinweismarke, Kennzahl, RestschuldWert, ZinssatzWert } from "@/components/herleitung";
 import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, rechts } from "@/components/ui";
@@ -63,7 +66,19 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const daten = grundlage.haeuser.find((h) => h.id === id)!;
   const { kredite, referenzwerte } = grundlage;
   const k = hausKennzahlen(daten, kredite, referenzwerte, stichtag);
-  const p = { k, t, f, stichtag };
+  const ersterKredit = haus.kredite[0]?.kredit.id;
+  const p = {
+    k,
+    t,
+    f,
+    stichtag,
+    nachtragen: {
+      verkehrswert: `/haeuser/${id}#wertentwicklung`,
+      kaufpreis: `/haeuser/${id}/bearbeiten`,
+      erwarteteMiete: `/haeuser/${id}#einheiten`,
+      ...(ersterKredit ? { restschuld: `/gesellschaften/kredite/${ersterKredit}#salden`, kapitaldienst: `/gesellschaften/kredite/${ersterKredit}` } : {}),
+    },
+  };
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
   const darfMieter = darf(kontext.rechte, "mieter");
@@ -71,6 +86,58 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const summeInvestitionen = haus.investitionen.reduce((s, i) => s.plus(dezimal(i.betrag)), dezimal(0));
   const vollvermietung = k.sollMonat.plus(k.erwartetLeerMonat);
   // Wertentwicklung ab Kauf: Kaufpreis als Startpunkt, danach die Verkehrswerte
+  // Bearbeiten-Modus (Grundregel 3): Quellen geänderter Felder und manuelle Überschreibungen
+  const rb = bearbeitenRechte(kontext);
+  const mvIds = haus.einheiten.flatMap((e) => e.mietverhaeltnisse.map((m) => m.id));
+  const [qHaus, qEinheit, qMv, ueber] = await Promise.all([
+    ladeWertquellen(kontext, "Haus", [id]),
+    ladeWertquellen(kontext, "Einheit", haus.einheiten.map((e) => e.id)),
+    ladeWertquellen(kontext, "Mietverhaeltnis", mvIds),
+    ladeUeberschreibungen(kontext, "Haus", [id]),
+  ]);
+  const hb = { tabelle: "Haus" as const, id, darf: rb.haeuser, quellen: qHaus, t, f };
+  const eb = (eid: string) => ({ tabelle: "Einheit" as const, id: eid, darf: rb.haeuser, quellen: qEinheit, t, f });
+  const mb = (mid: string) => ({ tabelle: "Mietverhaeltnis" as const, id: mid, darf: rb.mieter, quellen: qMv, t, f });
+  const ub = { bezug: "Haus" as const, bezugId: id, ueberschreibungen: ueber, darf: rb.haeuser, t, f };
+  const aktuellerVw = haus.verkehrswerte[0] ? dezimal(haus.verkehrswerte[0].wert) : null;
+  const vwEingabe = <VerkehrswertEingabe hausId={id} wert={aktuellerVw} anzeige={<Kennzahl art="verkehrswert" {...p} ganz />} darf={rb.haeuser} t={t} f={f} />;
+  const kaufpreisEingabe = (
+    <>
+      {tk.kaufpreis}: <Bearbeitbar {...hb} feld="kaufpreis" wert={haus.kaufpreis} anzeige={f.betragGanz(haus.kaufpreis)} /> (
+      <Bearbeitbar {...hb} feld="kaufdatum" wert={haus.kaufdatum} />)
+    </>
+  );
+  const kreditLinks = (text: string) => (
+    <ul className="mt-1 list-disc pl-4">
+      {haus.kredite.map((kh) => (
+        <li key={kh.kredit.id}>
+          <Link href={`/gesellschaften/kredite/${kh.kredit.id}`} className="text-sky-700 hover:underline">
+            {kh.kredit.bezeichnung}
+          </Link>
+          : {text}
+        </li>
+      ))}
+    </ul>
+  );
+  const angabenLtv = (
+    <>
+      <p className="mb-1 text-slate-500">{t.bearbeiten.angabenHinweis}</p>
+      <div>{tk.verkehrswert}: {vwEingabe}</div>
+      <div className="mt-1">{tk.restschuld}:</div>
+      {kreditLinks(t.bearbeiten.restschuldLink)}
+    </>
+  );
+  const angabenMiete = (zusatz?: ReactNode) => (
+    <>
+      <p className="mb-1 text-slate-500">{t.bearbeiten.angabenHinweis}</p>
+      {zusatz}
+      <div className="mt-1">
+        <a href="#einheiten" className="text-sky-700 hover:underline">
+          {t.bearbeiten.mieteLink}
+        </a>
+      </div>
+    </>
+  );
   const wertverlauf = [
     ...(haus.kaufpreis && haus.kaufdatum ? [{ x: isoDatum(haus.kaufdatum), y: dezimal(haus.kaufpreis) }] : []),
     ...haus.verkehrswerte.map((v) => ({ x: isoDatum(v.stichtag), y: dezimal(v.wert) })),
@@ -79,10 +146,12 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   return (
     <div className="space-y-6">
       <Seitenkopf
-        titel={haus.bezeichnung}
+        titel={<Bearbeitbar {...hb} feld="bezeichnung" wert={haus.bezeichnung} />}
         beschreibung={
           <>
-            {[haus.strasse !== haus.bezeichnung ? haus.strasse : null, [haus.plz, haus.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
+            <Bearbeitbar {...hb} feld="strasse" wert={haus.strasse} anzeige={haus.strasse !== haus.bezeichnung ? (haus.strasse ?? "") : ""} />
+            {haus.strasse && haus.strasse !== haus.bezeichnung && (haus.plz || haus.ort) ? ", " : " "}
+            <Bearbeitbar {...hb} feld="plz" wert={haus.plz} anzeige={haus.plz ?? ""} /> <Bearbeitbar {...hb} feld="ort" wert={haus.ort} anzeige={haus.ort ?? ""} />
             {" · "}
             {darfGesellschaften ? (
               <Link href={`/gesellschaften/${haus.gesellschaft.id}`} className="hover:underline">
@@ -116,15 +185,28 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       <Kacheln>
         <Kachel
           titel={tk.verkehrswert}
-          wert={<Kennzahl art="verkehrswert" {...p} ganz />}
-          unter={`${tk.kaufpreis}: ${f.betragGanz(haus.kaufpreis)} (${f.datum(haus.kaufdatum)})`}
+          wert={vwEingabe}
+          unter={kaufpreisEingabe}
         />
         <Kachel
           titel={<Begriff k="Restschuld" t={t}>{tk.restschuld}</Begriff>}
           wert={<Kennzahl art="restschuld" {...p} ganz />}
           unter={
             <>
-              <Begriff k="LTV" t={t} /> <Kennzahl art="ltv" {...p} /> · <Begriff k="DSCR" t={t} /> <Kennzahl art="dscr" {...p} />
+              <Begriff k="LTV" t={t} /> <Ueberschreibbar {...ub} kennzahl="ltv" label="LTV" berechnet={<Kennzahl art="ltv" {...p} />} angaben={angabenLtv} /> ·{" "}
+              <Begriff k="DSCR" t={t} />{" "}
+              <Ueberschreibbar
+                {...ub}
+                kennzahl="dscr"
+                label="DSCR"
+                berechnet={<Kennzahl art="dscr" {...p} />}
+                angaben={angabenMiete(
+                  <>
+                    <div>{tk.kapitaldienstJahr}:</div>
+                    {kreditLinks(t.bearbeiten.kapitaldienstLink)}
+                  </>,
+                )}
+              />
             </>
           }
         />
@@ -148,7 +230,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         />
         <Kachel
           titel={<Begriff k="Leerstand" t={t}>{tk.leerstandFlaeche}</Begriff>}
-          wert={<Kennzahl art="leerstand" {...p} />}
+          wert={<Ueberschreibbar {...ub} kennzahl="leerstand" label={tk.leerstandFlaeche} berechnet={<Kennzahl art="leerstand" {...p} />} angaben={angabenMiete()} />}
           unter={
             <>
               {`${k.leereEinheiten} / ${k.einheiten} ${tk.einheiten} · ${tk.erwartetLeer}: `}
@@ -172,10 +254,12 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         />
         <Kachel
           titel={<Begriff k="BAR" t={t}>{tk.bruttoanfangsrendite}</Begriff>}
-          wert={<Kennzahl art="bruttoanfangsrendite" {...p} />}
+          wert={<Ueberschreibbar {...ub} kennzahl="bruttoanfangsrendite" label={tk.bruttoanfangsrendite} berechnet={<Kennzahl art="bruttoanfangsrendite" {...p} />} angaben={angabenMiete(<div>{kaufpreisEingabe}</div>)} />}
           unter={
             <>
-              <Begriff k="Kaufpreisfaktor" t={t}>{tk.kaufpreisfaktor}</Begriff> <Kennzahl art="kaufpreisfaktor" {...p} /> · {tk.sollProM2} {f.betrag(k.sollProM2)}
+              <Begriff k="Kaufpreisfaktor" t={t}>{tk.kaufpreisfaktor}</Begriff>{" "}
+              <Ueberschreibbar {...ub} kennzahl="kaufpreisfaktor" label={tk.kaufpreisfaktor} berechnet={<Kennzahl art="kaufpreisfaktor" {...p} />} angaben={angabenMiete(<div>{kaufpreisEingabe}</div>)} /> · {tk.sollProM2}{" "}
+              {f.betrag(k.sollProM2)}
             </>
           }
         />
@@ -249,13 +333,21 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                     return (
                       <tr key={e.id} id={`einheit-${e.id}`} className={leer ? "bg-amber-50/40" : undefined}>
                         <td className="font-medium">
-                          {e.bezeichnung}
+                          <Bearbeitbar {...eb(e.id)} feld="bezeichnung" wert={e.bezeichnung} />
                           <div className="mt-0.5 font-normal">
                             <NutzungsartMarke art={e.art} t={t} />
                           </div>
                         </td>
-                        <td>{e.lage}</td>
-                        <td className={rechts}>{inFlaeche(e.art) ? f.zahl(e.flaeche, 1) : <span className="text-xs text-slate-500">1 {t.nutzung.stueck}</span>}</td>
+                        <td>
+                          <Bearbeitbar {...eb(e.id)} feld="lage" wert={e.lage} anzeige={e.lage ?? ""} />
+                        </td>
+                        <td className={rechts}>
+                          {inFlaeche(e.art) ? (
+                            <Bearbeitbar {...eb(e.id)} feld="flaeche" wert={e.flaeche} anzeige={f.zahl(e.flaeche, 1)} rechts />
+                          ) : (
+                            <span className="text-xs text-slate-500">1 {t.nutzung.stueck}</span>
+                          )}
+                        </td>
                         <td>{leer ? <Marke ton="warnung">{th.leer}</Marke> : <Marke ton="gut">{th.vermietet}</Marke>}</td>
                         <td>
                           {leer ? (
@@ -277,19 +369,35 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                         </td>
                         <td className={rechts}>
                           {leer ? (
-                            e.erwarteteMiete ? (
-                              <span title={tk.erwartetLeer} className="italic text-slate-500">
-                                <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} />
-                              </span>
-                            ) : (
-                              "–"
-                            )
+                            <Bearbeitbar
+                              {...eb(e.id)}
+                              feld="erwarteteMiete"
+                              wert={e.erwarteteMiete}
+                              rechts
+                              anzeige={
+                                e.erwarteteMiete ? (
+                                  <span title={tk.erwartetLeer} className="italic text-slate-500">
+                                    <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} />
+                                  </span>
+                                ) : (
+                                  "–"
+                                )
+                              }
+                            />
+                          ) : aktiv.length === 1 ? (
+                            <Bearbeitbar {...mb(aktiv[0].id)} feld="sollMiete" wert={aktiv[0].sollMiete} rechts anzeige={<MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />} />
                           ) : (
                             <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
                           )}
                         </td>
                         <td className={`${rechts} ${!leer && ist.lessThan(soll) ? "text-red-700" : ""}`}>
-                          {leer ? "–" : <MieteZelle monat={f.betrag(ist)} jahr={f.jahresmiete(ist)} />}
+                          {leer ? (
+                            "–"
+                          ) : aktiv.length === 1 ? (
+                            <Bearbeitbar {...mb(aktiv[0].id)} feld="istMiete" wert={aktiv[0].istMiete} rechts anzeige={<MieteZelle monat={f.betrag(ist)} jahr={f.jahresmiete(ist)} />} />
+                          ) : (
+                            <MieteZelle monat={f.betrag(ist)} jahr={f.jahresmiete(ist)} />
+                          )}
                         </td>
                         {schreiben && (
                           <td className="whitespace-nowrap text-right">
@@ -314,7 +422,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Karte titel={th.wertentwicklung}>
+        <Karte titel={<span id="wertentwicklung">{th.wertentwicklung}</span>}>
           {wertverlauf.length > 1 && <Liniendiagramm reihen={[{ name: th.wertentwicklungReihe, punkte: wertverlauf }]} formatY={(w) => f.betragKurz(w)} formatX={(d) => formatMonat(d)} />}
           <Tabelle>
             <thead>

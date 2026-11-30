@@ -14,7 +14,14 @@ export function FinanzFormular({ t, f, gesellschaftId, j, vorschlagJahr }: { t: 
       <legend className="text-sm font-semibold text-slate-800">{titel}</legend>
       <Felder>
         {posten.map((p) => (
-          <Feld key={p} name={p} label={tf.posten[p]} wert={f.eingabe(j?.[p], 2)} inputMode="decimal" />
+          <Feld
+            key={p}
+            name={p}
+            label={p === "jahresergebnis" || p === "eigenkapital" ? `${tf.posten[p]} ${tf.lautAbschluss}` : tf.posten[p]}
+            hinweis={p === "jahresergebnis" ? tf.lautAbschlussHinweis : undefined}
+            wert={f.eingabe(j?.[p], 2)}
+            inputMode="decimal"
+          />
         ))}
       </Felder>
     </fieldset>

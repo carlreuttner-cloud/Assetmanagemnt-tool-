@@ -337,7 +337,8 @@ export async function tilgungsplanBerechnen(kreditId: string, _v: AktionsErgebni
     const kredit = grundlage.kredite[0];
     if (!kredit) notFound();
     // Ohne Eingabe nur die belegte Restschuld zum Vortag, nie ein Schätzwert.
-    const saldo = f.betragOptional("saldo", k.planStartsaldo) ?? restschuld(kredit, plusTage(ab, -1));
+    // Grundregel 1: Startwert nur aus der belegten Restschuld, keine Eingabe
+    const saldo = restschuld(kredit, plusTage(ab, -1));
     if (saldo === null) throw new EingabeFehler(k.planStartsaldoFehlt);
     const zeilen = berechneTilgungsplan({
       saldo,

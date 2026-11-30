@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { Merken } from "@/components/merken";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
@@ -35,11 +37,12 @@ export default async function MieterPersonSeite({ params }: PageProps<"/mieter/p
   });
   if (!mieter) notFound();
   const schreiben = darf(kontext.rechte, "mieter", "schreiben");
+  const qMieter = await ladeWertquellen(kontext, "Mieter", [id]);
 
   return (
     <div className="max-w-5xl space-y-6">
       <Seitenkopf
-        titel={mieter.name}
+        titel={<Bearbeitbar tabelle="Mieter" id={id} feld="name" wert={mieter.name} darf={bearbeitenRechte(kontext).mieterDetails} quellen={qMieter} t={t} f={f} />}
         beschreibung={mieter.istFirma ? tm.istFirma : undefined}
         zurueck={{ href: "/mieter", text: tm.titel }}
         aktionen={

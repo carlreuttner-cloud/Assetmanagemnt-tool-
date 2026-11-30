@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenRechte, ladeUeberschreibungen, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { Merken } from "@/components/merken";
 import { notFound } from "next/navigation";
 import { CovenantMarke, PufferWert, SperrenMarke, ZinsbindungMarke } from "@/components/kredit-marken";
@@ -60,14 +62,41 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
   const tk = t.kennzahlen;
   const geschaeftsjahre = await ladeGeschaeftsjahre(kontext, id);
   const dokumente = darf(kontext.rechte, "dokumente") ? await ladeCheckliste(kontext, { bezug: "GESELLSCHAFT", id }) : null;
+  // Bearbeiten-Modus (Grundregel 3)
+  const rb = bearbeitenRechte(kontext);
+  const [qG, qKredit, ueber] = await Promise.all([
+    ladeWertquellen(kontext, "Gesellschaft", [id]),
+    ladeWertquellen(kontext, "Kredit", g.kredite.map((x) => x.id)),
+    ladeUeberschreibungen(kontext, "Gesellschaft", [id]),
+  ]);
+  const gb = { tabelle: "Gesellschaft" as const, id, darf: rb.gesellschaften, quellen: qG, t, f };
+  const angaben = (
+    <>
+      <p className="mb-1 text-slate-500">{t.bearbeiten.angabenHinweis}</p>
+      <ul className="list-disc pl-4">
+        {g.haeuser.map((h) => (
+          <li key={h.id}>
+            <Link href={`/haeuser/${h.id}`} className="text-sky-700 hover:underline">
+              {h.bezeichnung}
+            </Link>
+          </li>
+        ))}
+        <li>
+          <a href="#kredite" className="text-sky-700 hover:underline">
+            {t.gesellschaften.kredite}
+          </a>
+        </li>
+      </ul>
+    </>
+  );
 
   return (
     <div className="space-y-6">
       <Seitenkopf
-        titel={g.name}
+        titel={<Bearbeitbar {...gb} feld="name" wert={g.name} />}
         beschreibung={
           <>
-            {g.rechtsform}
+            <Bearbeitbar {...gb} feld="rechtsform" wert={g.rechtsform} anzeige={g.rechtsform ?? ""} />
             {g.rechtsform && " · "}
             {t.gesellschaften.portfolio}:{" "}
             {g.portfolio ? (
@@ -99,9 +128,9 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
         }
       />
 
-      <KennzahlKacheln k={k} t={t} f={f} stichtag={stichtag} />
+      <KennzahlKacheln k={k} t={t} f={f} stichtag={stichtag} ueberschreiben={{ bezug: "Gesellschaft", bezugId: id, ueberschreibungen: ueber, darf: rb.gesellschaften, angaben }} />
 
-      <Karte titel={t.gesellschaften.kredite}>
+      <Karte titel={<span id="kredite">{t.gesellschaften.kredite}</span>}>
         {g.kredite.length === 0 ? (
           <Leer>{t.gesellschaften.keineKredite}</Leer>
         ) : (
@@ -133,12 +162,28 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
                 return (
                   <tr key={zeile.id} className="hover:bg-slate-50">
                     <td>
-                      <Link href={`/gesellschaften/kredite/${zeile.id}`} className="font-medium hover:underline">
-                        {zeile.bezeichnung}
-                      </Link>
-                      <div className="text-xs text-slate-500">{zeile.kreditnummer}</div>
+                      <Bearbeitbar
+                        tabelle="Kredit"
+                        id={zeile.id}
+                        feld="bezeichnung"
+                        wert={zeile.bezeichnung}
+                        darf={rb.gesellschaften}
+                        quellen={qKredit}
+                        t={t}
+                        f={f}
+                        anzeige={
+                          <Link href={`/gesellschaften/kredite/${zeile.id}`} className="font-medium hover:underline">
+                            {zeile.bezeichnung}
+                          </Link>
+                        }
+                      />
+                      <div className="text-xs text-slate-500">
+                        <Bearbeitbar tabelle="Kredit" id={zeile.id} feld="kreditnummer" wert={zeile.kreditnummer} darf={rb.gesellschaften} quellen={qKredit} t={t} f={f} anzeige={zeile.kreditnummer ?? ""} />
+                      </div>
                     </td>
-                    <td>{zeile.bank}</td>
+                    <td>
+                      <Bearbeitbar tabelle="Kredit" id={zeile.id} feld="bank" wert={zeile.bank} darf={rb.gesellschaften} quellen={qKredit} t={t} f={f} anzeige={zeile.bank ?? ""} />
+                    </td>
                     <td>
                       {t.zinsArten[zeile.zinsArt]}
                       {zeile.referenzzins && <div className="text-xs text-slate-500">{zeile.referenzzins}</div>}
@@ -275,8 +320,8 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
         <Angaben
           eintraege={[
             [t.gesellschaften.rechtsform, g.rechtsform],
-            [t.gesellschaften.registernummer, g.registernummer],
-            [t.gesellschaften.steuernummer, g.steuernummer],
+            [t.gesellschaften.registernummer, <Bearbeitbar key="rn" {...gb} feld="registernummer" wert={g.registernummer} />],
+            [t.gesellschaften.steuernummer, <Bearbeitbar key="sn" {...gb} feld="steuernummer" wert={g.steuernummer} />],
             [t.allgemein.notiz, g.notiz],
           ]}
         />
