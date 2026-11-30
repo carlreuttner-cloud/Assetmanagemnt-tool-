@@ -26,6 +26,7 @@ export const BEREICHE = [
   "suche",
   "benutzerverwaltung",
   "investorenportal",
+  "investoren",
 ] as const;
 export type Bereich = (typeof BEREICHE)[number];
 export type Aktion = "lesen" | "schreiben";
@@ -100,8 +101,9 @@ export const VORLAGE_RECHTE: Record<Vorlage, GruppenRechte> = {
   // Darf ausschließlich Mieterlisten für die freigegebenen Häuser hochladen.
   HAUSVERWALTUNG: { bereiche: { import: "schreiben" }, reiterAus: [], hausverwaltungsdetails: true, dokumenttypen: null, alleDaten: false },
   // Liest alles der freigegebenen Gesellschaften, auch Einheiten und Mieter (Carl, 29.11.).
+  // Investoren-CRM (Kontaktdaten anderer Investoren) bleibt für Investoren aus.
   INVESTOR: {
-    bereiche: alle("lesen", ["import", "benutzerverwaltung"]),
+    bereiche: alle("lesen", ["import", "benutzerverwaltung", "investoren"]),
     reiterAus: [],
     hausverwaltungsdetails: true,
     dokumenttypen: null,

@@ -55,6 +55,9 @@ model Mandant {
   haeuser                   Haus[]
   verkehrswerte             Verkehrswert[]
   marktdaten                Marktdatum[]
+  investoren                Investor[]
+  ansprechpartner           Ansprechpartner[]
+  investorkontakte          Investorkontakt[]
   gutachten                 Gutachten[]
   fotos                     Foto[]
   einheiten                 Einheit[]
@@ -1344,10 +1347,13 @@ model Gesellschafter {
   notiz               String?
   /// Zugang zum Investorenportal: Mitgliedschaft (Rolle Investor), die dieses Kapitalkonto sieht
   mitgliedschaftId    String?
+  /// Investor im CRM, zu dem diese Beteiligung gehört
+  investorId          String?
   angelegtAm          DateTime @default(now())
 
   mandant        Mandant                @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   gesellschaft   Gesellschaft           @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+  investor       Investor?              @relation(fields: [investorId], references: [id], onDelete: SetNull)
   mitgliedschaft Mitgliedschaft?        @relation(fields: [mitgliedschaftId], references: [id], onDelete: SetNull)
   bewegungen     Kapitalbewegung[]
   darlehen       Kredit[]
@@ -2648,4 +2654,83 @@ model Vertragsangabe {
   @@unique([mietverhaeltnisId, feld])
   @@unique([kreditId, feld])
   @@index([mandantId])
+}
+
+enum InvestorArt {
+  PERSON
+  UNTERNEHMEN
+}
+
+enum KontaktArt {
+  GESPRAECH
+  TELEFON
+  EMAIL
+  TERMIN
+  SONSTIGES
+}
+
+/// Investor im CRM (Person oder Unternehmen); Beteiligungen sind die verknüpften Gesellschafter-Konten.
+model Investor {
+  id          String      @id @default(cuid())
+  mandantId   String
+  name        String
+  art         InvestorArt @default(PERSON)
+  strasse     String?
+  plz         String?
+  ort         String?
+  land        String?
+  email       String?
+  telefon     String?
+  notiz       String?
+  erstelltAm  DateTime    @default(now())
+  geaendertAm DateTime    @updatedAt
+
+  mandant         Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  beteiligungen   Gesellschafter[]
+  ansprechpartner Ansprechpartner[]
+  kontakte        Investorkontakt[]
+
+  @@index([mandantId])
+}
+
+/// Ansprechpartner eines Investors; Berichtsempfänger sind nur vermerkt, die App verschickt nichts selbst.
+model Ansprechpartner {
+  id                 String   @id @default(cuid())
+  mandantId          String
+  investorId         String
+  name               String
+  funktion           String?
+  email              String?
+  telefon            String?
+  hauptkontakt       Boolean  @default(false)
+  berichtsempfaenger Boolean  @default(false)
+  notiz              String?
+  erstelltAm         DateTime @default(now())
+
+  mandant  Mandant  @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  investor Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([investorId])
+}
+
+/// Kontakt mit einem Investor (Gespräch, Telefonat, E-Mail, Termin) mit optionaler Wiedervorlage.
+model Investorkontakt {
+  id              String     @id @default(cuid())
+  mandantId       String
+  investorId      String
+  datum           DateTime   @db.Date
+  art             KontaktArt
+  betreff         String
+  text            String?
+  wiedervorlageAm DateTime?  @db.Date
+  erledigtAm      DateTime?
+  benutzerName    String?
+  erstelltAm      DateTime   @default(now())
+
+  mandant  Mandant  @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  investor Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId])
+  @@index([investorId])
 }

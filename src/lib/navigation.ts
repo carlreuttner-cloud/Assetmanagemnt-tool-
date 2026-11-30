@@ -87,7 +87,10 @@ export const NAVIGATION: NavGruppe[] = [
   },
   {
     schluessel: "portal",
-    reiter: [{ bereich: "investorenportal", pfad: "/portal", textSchluessel: "portal" }],
+    reiter: [
+      { bereich: "investorenportal", pfad: "/portal", textSchluessel: "portal" },
+      { bereich: "investoren", pfad: "/investoren", textSchluessel: "investoren" },
+    ],
   },
   {
     schluessel: "verwaltung",

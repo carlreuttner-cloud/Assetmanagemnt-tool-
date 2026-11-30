@@ -26,6 +26,7 @@ import { baueDatenraumDokumente } from "./testdaten/datenraum";
 import { bauePortal } from "./testdaten/portal";
 import { baueEnergie } from "./testdaten/energie";
 import { baueMarktdaten } from "./testdaten/marktdaten";
+import { baueInvestoren } from "./testdaten/investoren";
 import { baueBudgets } from "./testdaten/budget";
 import { baueDcf } from "./testdaten/dcf";
 import { baueInstandhaltung } from "./testdaten/instandhaltung";
@@ -110,6 +111,7 @@ async function main() {
   await bauePortal(db, mandantId, mInvestor.id);
   await baueEnergie(db, mandantId);
   await baueMarktdaten(db, mandantId);
+  await baueInvestoren(db, mandantId);
   await baueBudgets(db, mandantId);
   await baueDcf(db, mandantId);
   await baueInstandhaltung(db, mandantId);
