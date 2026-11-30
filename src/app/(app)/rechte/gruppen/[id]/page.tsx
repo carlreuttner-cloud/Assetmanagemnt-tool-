@@ -8,6 +8,7 @@ import { ladeRechteverwaltung } from "@/lib/daten/rechte";
 import { DOKUMENT_KATEGORIEN } from "@/lib/dokument-vorschlag";
 import { DETAIL_REITER, FESTE_REITER, NAVIGATION } from "@/lib/navigation";
 import { gruppeLoeschen, gruppeSpeichern } from "../../aktionen";
+import { AusschnittTabelle } from "../../ausschnitt-teile";
 import { Haken, ReiterAuswahl } from "../../felder";
 
 export default async function GruppePage({ params }: PageProps<"/rechte/gruppen/[id]">) {
@@ -84,7 +85,14 @@ export default async function GruppePage({ params }: PageProps<"/rechte/gruppen/
         <Karte titel={tr.umfang}>
           <p className="mb-3 text-xs text-slate-500">{tr.umfangHinweis}</p>
           <Haken name="alleDaten" wert="an" an={g.rechte.alleDaten} text={tr.alleDaten} />
-          <div className="mt-4 grid gap-6 lg:grid-cols-3">
+          <div className="mt-4 grid gap-6 lg:grid-cols-4">
+            <fieldset>
+              <legend className="mb-1 text-sm font-medium text-slate-700">{tr.ausschnitt.hausverwaltungen}</legend>
+              <p className="mb-1 text-xs text-slate-500">{tr.umfangHvHinweis}</p>
+              {v.hausverwaltungen.map((h) => (
+                <Haken key={h.id} name="hausverwaltung" wert={h.id} an={g.freigaben.hausverwaltungIds.includes(h.id)} text={h.name} />
+              ))}
+            </fieldset>
             <fieldset>
               <legend className="mb-1 text-sm font-medium text-slate-700">{tr.portfolios}</legend>
               {v.portfolios.map((p) => (
@@ -114,6 +122,11 @@ export default async function GruppePage({ params }: PageProps<"/rechte/gruppen/
           </div>
         </Karte>
       </Formular>
+
+      <Karte titel={tr.ausschnitt.karte}>
+        <p className="mb-3 text-xs text-slate-500">{tr.ausschnitt.karteHinweis}</p>
+        <AusschnittTabelle ausschnitte={g.ausschnitte} v={v} t={t} link={(b) => `/rechte/ausschnitt?gruppe=${g.id}&bereich=${b}`} />
+      </Karte>
 
       <Formular aktion={loeschen} absenden={tr.gruppeLoeschen} art="gefahr" bestaetigen={t.allgemein.loeschenBestaetigen} />
     </div>

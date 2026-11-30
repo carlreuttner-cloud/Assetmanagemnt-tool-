@@ -3,24 +3,29 @@ import { Formular } from "@/components/formular";
 import { Auswahl, Feld, Felder, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
-import { BEREICHE, VORLAGEN, type Bereich } from "@/lib/auth/rechte";
+import { AUSSCHNITT_BEREICHE, BEREICHE, VORLAGEN, type Bereich } from "@/lib/auth/rechte";
 import { ladeRechteverwaltung, type GruppenZeile } from "@/lib/daten/rechte";
 import { formatierer } from "@/lib/format";
 import { DEMO_DATENSAETZE } from "@/lib/demo/pruefung";
 import { ladeDemoMandant } from "@/lib/demo/zuruecksetzen";
 import { ansichtStarten, gruppeAnlegen } from "./aktionen";
+import { AusschnittMarke } from "./ausschnitt-teile";
 import { demoZuruecksetzen } from "./demo-aktion";
 import { BenutzerZelle, DetailsZelle, GruppenZelle } from "./zellen";
 
 /** Spalten der Rechte-Tabelle (die Rechteverwaltung selbst bleibt Admins vorbehalten). */
 const SPALTEN = BEREICHE.filter((b) => b !== "benutzerverwaltung");
 
+const mitAusschnitt = (b: Bereich) => (AUSSCHNITT_BEREICHE as readonly string[]).includes(b);
+
 function umfangText(g: GruppenZeile, t: Texte) {
   const tr = t.rechte;
   if (g.rechte.alleDaten) return tr.alleDatenKurz;
-  const { portfolioIds, gesellschaftIds, hausIds } = g.freigaben;
-  if (portfolioIds.length + gesellschaftIds.length + hausIds.length === 0) return tr.keinUmfang;
-  return fuelle(tr.umfangZusammenfassung, { portfolios: portfolioIds.length, gesellschaften: gesellschaftIds.length, haeuser: hausIds.length });
+  const { portfolioIds, gesellschaftIds, hausIds, hausverwaltungIds } = g.freigaben;
+  if (portfolioIds.length + gesellschaftIds.length + hausIds.length + hausverwaltungIds.length === 0) return tr.keinUmfang;
+  const teile = [fuelle(tr.umfangZusammenfassung, { portfolios: portfolioIds.length, gesellschaften: gesellschaftIds.length, haeuser: hausIds.length })];
+  if (hausverwaltungIds.length > 0) teile.push(fuelle(tr.umfangHausverwaltungen, { anzahl: hausverwaltungIds.length }));
+  return teile.join(", ");
 }
 
 export default async function RechtePage() {
@@ -72,7 +77,7 @@ export default async function RechtePage() {
         }
       />
       <p className="text-xs text-slate-500">
-        {tr.klickHinweis} {tr.legende}
+        {tr.klickHinweis} {tr.legende} {tr.ausschnitt.legende}
       </p>
 
       <Karte titel={tr.gruppen}>
@@ -97,6 +102,7 @@ export default async function RechtePage() {
                   {SPALTEN.map((b) => (
                     <td key={b} className="text-center">
                       <GruppenZelle gruppeId={g.id} bereich={b} stufe={g.rechte.bereiche[b] ?? "aus"} t={t} name={`${g.name} · ${tr.bereiche[b]}`} />
+                      {mitAusschnitt(b) && g.rechte.bereiche[b] && <AusschnittMarke href={`/rechte/ausschnitt?gruppe=${g.id}&bereich=${b}`} ziele={g.ausschnitte[b]} v={v} t={t} />}
                     </td>
                   ))}
                   <td className="text-center">
@@ -159,6 +165,9 @@ export default async function RechtePage() {
                         name={`${b.name} · ${tr.bereiche[bereich]}`}
                         aktiv={!admin}
                       />
+                      {!admin && mitAusschnitt(bereich) && b.wirksam.bereiche[bereich] && (
+                        <AusschnittMarke href={`/rechte/ausschnitt?benutzer=${b.mitgliedschaftId}&bereich=${bereich}`} ziele={b.ausschnitte[bereich]} v={v} t={t} ausGruppe={!!b.bereichsUmfang[bereich]} />
+                      )}
                     </td>
                   ))}
                   <td className="text-center">

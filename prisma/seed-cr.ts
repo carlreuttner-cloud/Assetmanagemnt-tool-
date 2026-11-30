@@ -1,7 +1,7 @@
 /**
  * Legt nur den Demo-Mandanten „CR Demo Immobilien GmbH“ neu an; alle anderen Mandanten und
  * Benutzer bleiben unverändert. Löscht vorher nur diesen Mandanten (Slug „cr-demo“), seinen
- * Benutzer admin@cr-demo.local und seine hochgeladenen Dateien.
+ * Benutzer (admin@, gutachter@ und sued@cr-demo.local) und seine hochgeladenen Dateien.
  *
  * Start: `npm run db:seed:cr` (Docker: `docker compose run --rm migrate npm run db:seed:cr`)
  */
@@ -11,7 +11,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "@node-rs/argon2";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { pfadAufDisk } from "../src/lib/dateispeicher";
-import { CR_ADMIN_EMAIL, CR_SLUG, legeCrDemoAn } from "./testdaten/cr-demo-anlegen";
+import { CR_ADMIN_EMAIL, CR_DEMO_NUTZER, CR_SLUG, legeCrDemoAn } from "./testdaten/cr-demo-anlegen";
 
 if (process.env.NODE_ENV === "production" || process.env.PRODUKTION === "1") {
   throw new Error("Der CR-Seed löscht den Mandanten „CR Demo Immobilien GmbH“ und darf nicht in Produktion laufen.");
@@ -32,7 +32,7 @@ async function main() {
     await db.mandant.delete({ where: { id: alt.id } });
     await rm(pfadAufDisk(alt.id), { recursive: true, force: true });
   }
-  await db.benutzer.deleteMany({ where: { email: CR_ADMIN_EMAIL } });
+  await db.benutzer.deleteMany({ where: { email: { in: [CR_ADMIN_EMAIL, ...CR_DEMO_NUTZER.map((n) => n.email)] } } });
 
   const passwortHash = await hash(DEMO_PASSWORT);
   // admin@demo.local kann per Mandantenwechsel ebenfalls hinein, falls es den Benutzer gibt.

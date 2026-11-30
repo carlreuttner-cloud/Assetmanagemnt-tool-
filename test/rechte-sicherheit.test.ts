@@ -28,14 +28,15 @@ describe.skipIf(!mitDb)("Rechte: keine gesperrten Daten über Suche, KI und Doku
   const ids = {} as Record<"mandant" | "g1" | "g2" | "h1" | "h2" | "benutzer" | "investor" | "mitarbeiter" | "mietvertrag" | "abschluss" | "abschlussG2", string>;
 
   async function kontextFuer(mitgliedschaftId: string, rolle: "INVESTOR" | "MITARBEITER"): Promise<Kontext> {
-    const { rechte, freigaben } = await ladeRechte(ids.mandant, mitgliedschaftId, rolle);
+    const { rechte, freigaben, umfang } = await ladeRechte(ids.mandant, mitgliedschaftId, rolle);
     return {
       benutzer: { id: ids.benutzer, name: "Test", email: `${kennung}@test.local` },
       mandant: { id: ids.mandant, name: "Rechtetest", waehrung: "EUR", sprache: "de" },
       rolle,
       mitgliedschaftId,
       rechte,
-      umfang: { freigaben },
+      umfang: { freigaben, ...umfang },
+      bereich: null,
       ansichtAls: null,
       mandanten: [],
       db: mandantDb({ mandantId: ids.mandant, benutzerId: ids.benutzer, ausblenden: { mieter: !rechte.hausverwaltungsdetails, dokumenttypen: rechte.dokumenttypen === "alle" ? null : rechte.dokumenttypen } }),

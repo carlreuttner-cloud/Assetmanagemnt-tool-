@@ -165,14 +165,15 @@ describe.skipIf(!mitDb)("C. Fremder Mandant: nichts dringt über die Mandantengr
     const benutzer = await basisDb.benutzer.create({ data: { email: `${kennung}@test.local`, name: "Ada Admin", passwortHash: "x" } });
     a.benutzer = benutzer.id;
     a.mitglied = (await basisDb.mitgliedschaft.create({ data: { mandantId: mA.id, benutzerId: benutzer.id, rolle: "ADMIN" } })).id;
-    const { rechte, freigaben } = await ladeRechte(a.mandant, a.mitglied, "ADMIN");
+    const { rechte, freigaben, umfang } = await ladeRechte(a.mandant, a.mitglied, "ADMIN");
     k = {
       benutzer: { id: a.benutzer, name: "Ada Admin", email: `${kennung}@test.local` },
       mandant: { id: a.mandant, name: "Nachweis A", waehrung: "EUR", sprache: "de" },
       rolle: "ADMIN",
       mitgliedschaftId: a.mitglied,
       rechte,
-      umfang: { freigaben },
+      umfang: { freigaben, ...umfang },
+      bereich: null,
       ansichtAls: null,
       mandanten: [],
       db: mandantDb({ mandantId: a.mandant, benutzerId: a.benutzer }),

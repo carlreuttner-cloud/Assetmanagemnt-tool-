@@ -26,7 +26,90 @@ export type DbKontext = {
    * - `dokumenttypen`: nur Dokumente dieser Kategorien (null = alle).
    */
   ausblenden?: { mieter: boolean; dokumenttypen: string[] | null };
+  /**
+   * Ausschnitt je Bereich, der schon beim Lesen gilt (überall, auch in Suche, Exporten, Berichten
+   * und im KI-Assistenten): Bewertungen (Verkehrswerte, Gutachten, DCF- und Exit-Rechnungen) nur
+   * für diese Häuser, Dokumente nur zu diesen Gesellschaften und Häusern. Fehlt = keine Einschränkung.
+   */
+  ausschnitt?: { bewertung?: DbUmfang; dokumente?: DbUmfang };
 };
+
+export type DbUmfang = { gesellschaftIds: string[] | "alle"; hausIds: string[] | "alle" };
+
+/** Modelle des Bereichs „Bewertungen“; alle hängen über `hausId` an einem Haus. */
+export const BEWERTUNG_MODELLE = ["Verkehrswert", "Gutachten", "DcfRechnung", "Exitrechnung"];
+/** Modelle, die fest an einem Dokument hängen (Relation `dokument`). */
+export const DOKUMENT_KINDER = ["DokumentSeite", "Vertragsauslese", "TransaktionsraumDokument", "Zahlauslese"];
+/** Listen-Relationen auf eingeschränkte Modelle (für `include`/`select` verschachtelter Abfragen). */
+const AUSSCHNITT_RELATIONEN: Record<string, "bewertung" | "dokumente"> = {
+  verkehrswerte: "bewertung",
+  gutachten: "bewertung",
+  dcfRechnungen: "bewertung",
+  exitrechnungen: "bewertung",
+  dokumente: "dokumente",
+};
+
+const inOderGesetzt = (ids: string[] | "alle") => (ids === "alle" ? { not: null } : { in: ids });
+
+/** Bedingung für Bewertungen im Ausschnitt (undefined = keine Einschränkung). */
+export function bewertungBedingung(u: DbUmfang | undefined): Daten | undefined {
+  return !u || u.hausIds === "alle" ? undefined : { hausId: { in: u.hausIds } };
+}
+
+/**
+ * Bedingung für Dokumente im Ausschnitt: Maßgeblich ist der engste Bezug des Dokuments (Haus, sonst
+ * Einheit, Mietverhältnis, Kredit, Gesellschaft). Dokumente ohne Bezug sind im Ausschnitt nicht sichtbar.
+ */
+export function dokumentAusschnitt(u: DbUmfang | undefined): Daten | undefined {
+  if (!u || (u.hausIds === "alle" && u.gesellschaftIds === "alle")) return undefined;
+  const h = inOderGesetzt(u.hausIds);
+  const g = inOderGesetzt(u.gesellschaftIds);
+  return {
+    OR: [
+      { hausId: h },
+      { hausId: null, einheit: { hausId: h } },
+      { hausId: null, einheitId: null, mietverhaeltnis: { einheit: { hausId: h } } },
+      { hausId: null, einheitId: null, mietverhaeltnisId: null, kredit: { gesellschaftId: g } },
+      { hausId: null, einheitId: null, mietverhaeltnisId: null, kreditId: null, gesellschaftId: g },
+    ],
+  };
+}
+
+const und = (where: Daten, zusatz: Daten): Daten => {
+  const bisher = where.AND === undefined ? [] : Array.isArray(where.AND) ? where.AND : [where.AND];
+  // Eindeutige Felder (id) bleiben oben stehen, damit findUnique weiter funktioniert.
+  return { ...where, AND: [...bisher, zusatz] };
+};
+
+/** Relationen, die auf ein Haus führen (dort ist `gutachten` eine Liste; an Verkehrswert, Vertragsauslese und Vertragsangabe ein einzelner Bezug). */
+const HAUS_RELATIONEN = ["haus", "haeuser"];
+
+/**
+ * Setzt die Ausschnitt-Bedingungen in verschachtelte Listen-Relationen (`include`/`select`, auch
+ * `_count`), damit z. B. `haus.findMany({ include: { verkehrswerte: true } })` nichts außerhalb liefert.
+ * `modell` ist das Modell der Abfrage; `gutachten` wird nur unter einem Haus gefiltert.
+ */
+export function ausschnittInAuswahl(args: Daten, bedingungen: { bewertung?: Daten; dokumente?: Daten }, modell?: string): Daten {
+  if (!bedingungen.bewertung && !bedingungen.dokumente) return args;
+  const ebene = (auswahl: unknown, eltern: string | undefined): unknown => {
+    if (!auswahl || typeof auswahl !== "object") return auswahl;
+    const aus: Daten = {};
+    for (const [k, v] of Object.entries(auswahl as Daten)) {
+      const liste = AUSSCHNITT_RELATIONEN[k] && (k !== "gutachten" || eltern === "Haus");
+      const bedingung = liste ? bedingungen[AUSSCHNITT_RELATIONEN[k]] : undefined;
+      const kind = HAUS_RELATIONEN.includes(k) ? "Haus" : undefined;
+      if (k === "_count" && v && typeof v === "object") aus[k] = { ...(v as Daten), select: ebene((v as Daten).select, eltern) };
+      else if (v === false || v === undefined || v === null) aus[k] = v;
+      else if (bedingung) {
+        const o = v === true ? {} : gehe(v as Daten, kind);
+        aus[k] = { ...o, where: o.where ? { AND: [o.where, bedingung] } : bedingung };
+      } else aus[k] = typeof v === "object" ? gehe(v as Daten, kind) : v;
+    }
+    return aus;
+  };
+  const gehe = (a: Daten, m: string | undefined): Daten => ({ ...a, ...(a.include ? { include: ebene(a.include, m) } : {}), ...(a.select ? { select: ebene(a.select, m) } : {}) });
+  return gehe(args, modell);
+}
 
 /** Ersatz für ausgeblendete Mieternamen. */
 export const MIETER_AUSGEBLENDET = "Mieter (ausgeblendet)";
@@ -135,14 +218,25 @@ function istRelationsObjekt(wert: unknown): wert is Daten {
 }
 
 /** Ausblendungen aus den Rechten eines Benutzers (Hausverwaltungsdetails, Dokumenttypen); gleich für Anmeldung und API-Schlüssel. */
+/** Ausschnitte der Bereiche, die in der Datenbankschicht gelten (Bewertungen, Dokumente). */
+export function ausschnittAus(umfang: { bereiche: { bewertung?: DbUmfang; dokumente?: DbUmfang } }): DbKontext["ausschnitt"] {
+  const { bewertung, dokumente } = umfang.bereiche;
+  return bewertung || dokumente ? { bewertung, dokumente } : undefined;
+}
+
 export function ausblendenAus(rechte: { hausverwaltungsdetails: boolean; dokumenttypen: string[] | "alle" }): NonNullable<DbKontext["ausblenden"]> {
   return { mieter: !rechte.hausverwaltungsdetails, dokumenttypen: rechte.dokumenttypen === "alle" ? null : rechte.dokumenttypen };
 }
 
 export function mandantDb(ctx: DbKontext) {
-  const { mandantId, benutzerId, ausblenden } = ctx;
+  const { mandantId, benutzerId, ausblenden, ausschnitt } = ctx;
   if (!mandantId) throw new Error("mandantDb ohne mandantId aufgerufen");
-  const dokBedingung = dokumentBedingung(ausblenden);
+  const typBedingung = dokumentBedingung(ausblenden);
+  const dokAusschnitt = dokumentAusschnitt(ausschnitt?.dokumente);
+  const bewBedingung = bewertungBedingung(ausschnitt?.bewertung);
+  // Dokumente: Typen (Rechte) und Ausschnitt gelten zusammen.
+  const dokBedingung = typBedingung && dokAusschnitt ? { AND: [typBedingung, dokAusschnitt] } : (typBedingung ?? dokAusschnitt);
+  const auswahlBedingungen = { bewertung: bewBedingung, dokumente: dokBedingung };
 
   /** Leseabfragen: Dokumente nach Rechten filtern. */
   function mitRechten(model: string, where: Daten): Daten {
@@ -151,14 +245,12 @@ export function mandantDb(ctx: DbKontext) {
       const bisher = where.AND === undefined ? [] : Array.isArray(where.AND) ? where.AND : [where.AND];
       where = { ...where, AND: [...bisher, { mietverhaeltnisId: null }] };
     }
+    if (bewBedingung && BEWERTUNG_MODELLE.includes(model)) where = und(where, bewBedingung);
+    // Auslesen und Angaben aus Gutachten hängen am Gutachten und folgen dessen Ausschnitt.
+    if (bewBedingung && (model === "Vertragsauslese" || model === "Vertragsangabe")) where = und(where, { OR: [{ gutachtenId: null }, { gutachten: bewBedingung }] });
     if (!dokBedingung) return where;
-    const und = (zusatz: Daten): Daten => {
-      const bisher = where.AND === undefined ? [] : Array.isArray(where.AND) ? where.AND : [where.AND];
-      // Eindeutige Felder (id) bleiben oben stehen, damit findUnique weiter funktioniert.
-      return { ...where, AND: [...bisher, zusatz] };
-    };
-    if (model === "Dokument") return und(dokBedingung);
-    if (model === "DokumentSeite") return und({ dokument: dokBedingung });
+    if (model === "Dokument") return und(where, dokBedingung);
+    if (DOKUMENT_KINDER.includes(model)) return und(where, { dokument: dokBedingung });
     return where;
   }
 
@@ -244,7 +336,7 @@ export function mandantDb(ctx: DbKontext) {
             case "aggregate":
             case "groupBy": {
               a.where = mitRechten(model, mitMandant(a.where));
-              const ergebnis = await query(a as typeof args);
+              const ergebnis = await query(ausschnittInAuswahl(a, auswahlBedingungen, model) as typeof args);
               return ausblenden?.mieter && operation !== "count" && operation !== "aggregate" ? maskiereMieter(ergebnis, model === "Mieter") : ergebnis;
             }
 

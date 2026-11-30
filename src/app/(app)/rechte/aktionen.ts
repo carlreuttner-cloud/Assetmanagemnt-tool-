@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { texte } from "@/i18n";
 import { ANSICHT_COOKIE, getKontext, pruefeZugriff } from "@/lib/auth/kontext";
-import { BEREICHE, STUFEN, VORLAGE_RECHTE, VORLAGEN, einzelRechteAus, gruppenRechteAus, startseite, type Bereich, type Stufe } from "@/lib/auth/rechte";
+import { AUSSCHNITT_BEREICHE, BEREICHE, STUFEN, VORLAGE_RECHTE, VORLAGEN, einzelRechteAus, gruppenRechteAus, startseite, type Bereich, type Stufe } from "@/lib/auth/rechte";
 import { DOKUMENT_KATEGORIEN } from "@/lib/dokument-vorschlag";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 import { FESTE_REITER, NAVIGATION } from "@/lib/navigation";
@@ -112,6 +112,67 @@ async function speichereEinzelrecht(
   else await kontext.db.einzelrecht.create({ data: { mitgliedschaftId, ...daten } as never });
 }
 
+type ZielZeile = { portfolioId: string | null; gesellschaftId: string | null; hausId: string | null; hausverwaltungId: string | null };
+const LEER: ZielZeile = { portfolioId: null, gesellschaftId: null, hausId: null, hausverwaltungId: null };
+
+/** Angekreuzte Ziele eines Formulars (Feldnamen mit Präfix, z. B. „portfolio“ oder „a_portfolio“). */
+function zieleAus(alle: (name: string) => string[], praefix: string): ZielZeile[] {
+  return [
+    ...alle(`${praefix}portfolio`).map((x) => ({ ...LEER, portfolioId: x })),
+    ...alle(`${praefix}gesellschaft`).map((x) => ({ ...LEER, gesellschaftId: x })),
+    ...alle(`${praefix}haus`).map((x) => ({ ...LEER, hausId: x })),
+    ...alle(`${praefix}hausverwaltung`).map((x) => ({ ...LEER, hausverwaltungId: x })),
+  ].filter((x) => x.portfolioId || x.gesellschaftId || x.hausId || x.hausverwaltungId);
+}
+
+/**
+ * Gleicht die Freigaben (bereich = null) oder den Ausschnitt eines Bereichs für eine Gruppe oder einen
+ * Benutzer mit der gewünschten Liste ab. Sperren eines Benutzers bleiben unberührt.
+ */
+async function gleicheZieleAb(kontext: { db: Db }, wer: { gruppeId: string } | { mitgliedschaftId: string }, bereich: string | null, gewuenscht: ZielZeile[]) {
+  const schluessel = (x: ZielZeile) => `${x.portfolioId}|${x.gesellschaftId}|${x.hausId}|${x.hausverwaltungId}`;
+  const bisher = await kontext.db.datenfreigabe.findMany({
+    where: { ...wer, bereich, freigabe: true },
+    select: { id: true, portfolioId: true, gesellschaftId: true, hausId: true, hausverwaltungId: true },
+  });
+  const soll = new Set(gewuenscht.map(schluessel));
+  const ist = new Set(bisher.map(schluessel));
+  const weg = bisher.filter((x) => !soll.has(schluessel(x))).map((x) => x.id);
+  if (weg.length > 0) await kontext.db.datenfreigabe.deleteMany({ where: { id: { in: weg } } });
+  for (const x of gewuenscht) if (!ist.has(schluessel(x))) await kontext.db.datenfreigabe.create({ data: { ...wer, bereich, freigabe: true, ...x } as never });
+}
+
+/**
+ * Ausschnitt eines Bereichs für eine Gruppe oder einen Benutzer speichern: „wie Grundeinstellung“
+ * (keine Zeilen) oder eingeschränkt auf Portfolios, Gesellschaften, Häuser und Hausverwaltungen.
+ */
+export async function ausschnittSpeichern(_v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const kontext = await verwaltung();
+    const t = texte(kontext.mandant.sprache).rechte;
+    const f = formularLeser(fd, kontext.mandant.sprache);
+    const bereich = f.pflicht("bereich", t.ausschnitt.bereich);
+    if (!(AUSSCHNITT_BEREICHE as readonly string[]).includes(bereich)) throw new EingabeFehler(t.ausschnitt.bereich);
+    const gruppeId = f.text("gruppeId");
+    const mitgliedschaftId = f.text("mitgliedschaftId");
+    let wer: { gruppeId: string } | { mitgliedschaftId: string };
+    if (gruppeId) {
+      if (!(await kontext.db.benutzergruppe.findFirst({ where: { id: gruppeId }, select: { id: true } }))) notFound();
+      wer = { gruppeId };
+    } else if (mitgliedschaftId) {
+      if (!(await kontext.db.mitgliedschaft.findFirst({ where: { id: mitgliedschaftId }, select: { id: true } }))) notFound();
+      wer = { mitgliedschaftId };
+    } else notFound();
+    const eingeschraenkt = f.text("modus") === "eingeschraenkt";
+    const ziele = eingeschraenkt ? zieleAus(f.alle, "") : [];
+    // Ohne Ziel wäre der Bereich wieder offen; deshalb ausdrücklich mindestens ein Ziel verlangen.
+    if (eingeschraenkt && ziele.length === 0) throw new EingabeFehler(t.ausschnitt.zielFehlt);
+    await gleicheZieleAb(kontext, wer, bereich, ziele);
+    refresh();
+    return { ok: t.gespeichert };
+  });
+}
+
 /** Gruppe vollständig speichern (Detailseite). */
 export async function gruppeSpeichern(_v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
@@ -146,19 +207,8 @@ export async function gruppeSpeichern(_v: AktionsErgebnis, fd: FormData): Promis
       },
     });
 
-    // Daten-Umfang: Freigaben der Gruppe abgleichen
-    const gewuenscht = [
-      ...f.alle("portfolio").map((x) => ({ portfolioId: x, gesellschaftId: null, hausId: null })),
-      ...f.alle("gesellschaft").map((x) => ({ portfolioId: null, gesellschaftId: x, hausId: null })),
-      ...f.alle("haus").map((x) => ({ portfolioId: null, gesellschaftId: null, hausId: x })),
-    ].filter((x) => x.portfolioId || x.gesellschaftId || x.hausId);
-    const schluessel = (x: { portfolioId: string | null; gesellschaftId: string | null; hausId: string | null }) => `${x.portfolioId}|${x.gesellschaftId}|${x.hausId}`;
-    const bisher = await kontext.db.datenfreigabe.findMany({ where: { gruppeId: id }, select: { id: true, portfolioId: true, gesellschaftId: true, hausId: true } });
-    const soll = new Set(gewuenscht.map(schluessel));
-    const ist = new Set(bisher.map(schluessel));
-    const weg = bisher.filter((x) => !soll.has(schluessel(x))).map((x) => x.id);
-    if (weg.length > 0) await kontext.db.datenfreigabe.deleteMany({ where: { id: { in: weg } } });
-    for (const x of gewuenscht) if (!ist.has(schluessel(x))) await kontext.db.datenfreigabe.create({ data: { gruppeId: id, freigabe: true, ...x } as never });
+    // Daten-Umfang (Grundeinstellung): Freigaben der Gruppe abgleichen; Ausschnitte je Bereich bleiben unberührt.
+    await gleicheZieleAb(kontext, { gruppeId: id }, null, zieleAus(f.alle, ""));
 
     // Mitglieder abgleichen
     const mitglieder = new Set(f.alle("mitglied"));
@@ -230,7 +280,7 @@ export async function freigabeHinzufuegen(_v: AktionsErgebnis, fd: FormData): Pr
     const mitgliedschaftId = f.pflicht("mitgliedschaftId", "id");
     const objekt = f.pflicht("objekt", t.objekt);
     const [art, id] = objekt.split(":");
-    const feld = art === "p" ? "portfolioId" : art === "g" ? "gesellschaftId" : art === "h" ? "hausId" : null;
+    const feld = art === "p" ? "portfolioId" : art === "g" ? "gesellschaftId" : art === "h" ? "hausId" : art === "v" ? "hausverwaltungId" : null;
     if (!feld || !id) throw new EingabeFehler(t.objekt);
     await kontext.db.datenfreigabe.create({ data: { mitgliedschaftId, freigabe: fd.get("art") !== "sperre", [feld]: id } as never });
     refresh();
@@ -240,7 +290,7 @@ export async function freigabeHinzufuegen(_v: AktionsErgebnis, fd: FormData): Pr
 
 export async function freigabeLoeschen(fd: FormData) {
   const kontext = await verwaltung();
-  await kontext.db.datenfreigabe.deleteMany({ where: { id: String(fd.get("id") ?? ""), mitgliedschaftId: { not: null } } });
+  await kontext.db.datenfreigabe.deleteMany({ where: { id: String(fd.get("id") ?? ""), mitgliedschaftId: { not: null }, bereich: null } });
   refresh();
 }
 

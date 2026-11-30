@@ -23,7 +23,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "gesellschaften", pfad: "/gesellschaften", textSchluessel: "gesellschaften" },
       { bereich: "gesellschaften", pfad: "/portfolios", textSchluessel: "portfolios" },
       { bereich: "gesellschaften", pfad: "/beteiligte", textSchluessel: "beteiligte" },
-      { bereich: "haeuser", pfad: "/bewertung", textSchluessel: "bewertung" },
+      { bereich: "bewertung", pfad: "/bewertung", textSchluessel: "bewertung" },
       { bereich: "haeuser", pfad: "/marktvergleich", textSchluessel: "marktvergleich" },
       { bereich: "haeuser", pfad: "/maerkte", textSchluessel: "maerkte" },
       { bereich: "gesellschaften", pfad: "/kapitalkonten", textSchluessel: "kapitalkonten" },

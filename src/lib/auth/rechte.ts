@@ -17,6 +17,7 @@ export const BEREICHE = [
   "uebersicht",
   "gesellschaften",
   "haeuser",
+  "bewertung",
   "mieter",
   "dokumente",
   "szenarien",
@@ -33,6 +34,18 @@ export type Aktion = "lesen" | "schreiben";
 /** Stufe je Bereich; „aus“ = kein Zugriff */
 export type Stufe = "aus" | "lesen" | "schreiben";
 export const STUFEN: Stufe[] = ["aus", "lesen", "schreiben"];
+
+/**
+ * Bereiche, für die sich ein eigener Daten-Ausschnitt festlegen lässt (engt die Grundeinstellung ein).
+ * - `DATEN_BEREICHE`: Der Ausschnitt gilt in der Datenbankschicht und damit überall (Suche, Exporte,
+ *   Berichte, KI): Bewertungen (Verkehrswerte, Gutachten, DCF, Exit) und Dokumente.
+ * - `QUERSCHNITT_BEREICHE`: Ansichten, die Daten mehrerer Bereiche mischen. Sie zeigen nur, was auch
+ *   in den Bereichen Gesellschaften/Kredite, Häuser und Mieter erlaubt ist (die engere Regel gewinnt).
+ */
+export const AUSSCHNITT_BEREICHE = ["uebersicht", "gesellschaften", "haeuser", "bewertung", "mieter", "dokumente", "szenarien", "berichte", "suche", "kiAssistent"] as const satisfies readonly Bereich[];
+export const DATEN_BEREICHE = ["bewertung", "dokumente"] as const satisfies readonly Bereich[];
+export const KERN_BEREICHE = ["gesellschaften", "haeuser", "mieter"] as const satisfies readonly Bereich[];
+export const QUERSCHNITT_BEREICHE = ["uebersicht", "suche", "kiAssistent", "berichte", "szenarien", "import", "investorenportal", "investoren"] as const satisfies readonly Bereich[];
 
 export const VORLAGEN = ["INVESTOR", "BANK", "HAUSVERWALTUNG", "MITARBEITER", "ADMIN"] as const;
 export type Vorlage = (typeof VORLAGEN)[number];
@@ -110,7 +123,7 @@ export const VORLAGE_RECHTE: Record<Vorlage, GruppenRechte> = {
     alleDaten: false,
   },
   BANK: {
-    bereiche: { uebersicht: "lesen", gesellschaften: "lesen", haeuser: "lesen", dokumente: "lesen", berichte: "lesen", suche: "lesen" },
+    bereiche: { uebersicht: "lesen", gesellschaften: "lesen", haeuser: "lesen", bewertung: "lesen", dokumente: "lesen", berichte: "lesen", suche: "lesen" },
     reiterAus: ["/kapitalkonten", "/renditen", "/kapitalabrufe", "/plan-ist", "/ausschuettungen", "/kredite/angebote", "/datenraum", "/posteingang"],
     hausverwaltungsdetails: false,
     dokumenttypen: BANK_DOKUMENTTYPEN,

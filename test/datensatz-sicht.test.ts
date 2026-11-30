@@ -30,14 +30,15 @@ describe.skipIf(!mitDb)("Schreibaktionen prüfen die Datenfreigabe", async () =>
   const ids = {} as Record<"mandant" | "benutzer" | "mitarbeiter" | "g1" | "g2" | "h1" | "h2" | "e2" | "k2" | "b2" | "mv2" | "mieter2", string>;
 
   async function kontext(): Promise<Kontext> {
-    const { rechte, freigaben } = await ladeRechte(ids.mandant, ids.mitarbeiter, "MITARBEITER");
+    const { rechte, freigaben, umfang } = await ladeRechte(ids.mandant, ids.mitarbeiter, "MITARBEITER");
     return {
       benutzer: { id: ids.benutzer, name: "Mia Test", email: `${kennung}@test.local` },
       mandant: { id: ids.mandant, name: "Sichttest", waehrung: "EUR", sprache: "de" },
       rolle: "MITARBEITER",
       mitgliedschaftId: ids.mitarbeiter,
       rechte,
-      umfang: { freigaben },
+      umfang: { freigaben, ...umfang },
+      bereich: null,
       ansichtAls: null,
       mandanten: [],
       db: mandantDb({ mandantId: ids.mandant, benutzerId: ids.benutzer, ausblenden: { mieter: false, dokumenttypen: null } }),
