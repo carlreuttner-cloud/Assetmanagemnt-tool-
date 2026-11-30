@@ -1,0 +1,35 @@
+# Nur für GitHub Codespaces / Dev Container (siehe devcontainer.json). Lokal unter Windows bleibt
+# die docker-compose.yml im Hauptordner maßgeblich.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: sleep infinity
+    volumes:
+      - ../..:/workspaces:cached
+    # Gleiches Netz wie die Datenbank: die App erreicht sie unter localhost:5432,
+    # und Port 3000 wird von Codespaces direkt weitergeleitet.
+    network_mode: service:db
+    env_file:
+      - ../.env
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # POSTGRES_PASSWORD kommt aus der .env (zufällig erzeugt von env-anlegen.sh)
+    env_file:
+      - ../.env
+    environment:
+      POSTGRES_USER: immo
+      POSTGRES_DB: immo
+    volumes:
+      - db-daten:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U immo -d immo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-daten:

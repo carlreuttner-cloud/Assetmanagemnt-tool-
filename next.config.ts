@@ -3,6 +3,14 @@ import { sicherheitsKopfzeilen } from "./src/lib/sicherheit/kopfzeilen";
 
 // Hinweis: `cacheComponents` ist bewusst nicht aktiviert. Fast jede Seite dieser App
 // hängt vom angemeldeten Benutzer und Mandanten ab und wird daher pro Anfrage gerendert.
+// Zusätzliche Adressen, von denen Server-Aktionen kommen dürfen (Schutz gegen CSRF). Nötig hinter
+// einer Weiterleitung, die den Host ändert, z. B. GitHub Codespaces (gesetzt in .devcontainer/bauen.sh).
+// Kommagetrennte Hosts ohne https://, z. B. "name-3000.app.github.dev". Wird beim Build ausgewertet.
+const erlaubteUrspruenge = (process.env.ERLAUBTE_URSPRUENGE ?? "")
+  .split(",")
+  .map((h) => h.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
   output: "standalone",
   // Verrät nicht, womit die App gebaut ist.
@@ -13,7 +21,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     // Dokument-Uploads (höchstens 30 MB, Fotos 10 MB, siehe src/lib/dateispeicher.ts) plus Formularfelder
-    serverActions: { bodySizeLimit: "31mb" },
+    serverActions: { bodySizeLimit: "31mb", ...(erlaubteUrspruenge.length ? { allowedOrigins: erlaubteUrspruenge } : {}) },
   },
   turbopack: {
     rules: {
