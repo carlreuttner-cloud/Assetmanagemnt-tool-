@@ -155,6 +155,8 @@ export interface AmpelGrund {
 
 export interface AmpelStand {
   ampel: Ampel;
+  /** konkrete Werte neben der Ampel */
+  werte?: StatusWerte;
   /** Sortierwert: dringende Warnungen × 10 + Warnungen zum Beobachten */
   punkte: number;
   gruende: AmpelGrund[];
@@ -183,3 +185,64 @@ export function ampelJeGesellschaft(eintraege: Array<{ warnung: Warnung; gesells
   return ergebnis;
 }
 
+
+// ---------------------------------------------------------------------------
+// Statuswerte je Gesellschaft (neben der Ampel): Leerstand, Rückstände, nächste Zinsbindung, Covenant
+// ---------------------------------------------------------------------------
+
+export interface StatusWerte {
+  /** Leerstand nach Fläche in Prozent; null ohne Fläche */
+  leerstand: Decimal | null;
+  /** Summe der Mietrückstände laut letzter Liste; null ohne Leserecht für Rückstände */
+  rueckstand: Decimal | null;
+  /** nächstes Ende einer Zinsbindung (ab Stichtag) eines Kredits mit Restschuld */
+  zinsbindung: { bis: IsoDatum; kreditId: string } | null;
+  /** knappster Covenant der Gesellschaft (kleinster Abstand zur Grenze) */
+  covenant: { kennzahl: string; eingehalten: boolean; wert: Decimal; schwellenwert: Decimal; abstandRelativ: Decimal | null; kreditId: string } | null;
+  /** Anzahl Covenants mit berechenbarem Puffer */
+  covenants: number;
+}
+
+export function statusWerte(
+  gesellschaftId: string,
+  haeuser: HausDaten[],
+  kredite: KreditDaten[],
+  covenants: CovenantDaten[],
+  referenzwerte: ReferenzWert[],
+  stichtag: IsoDatum,
+  mitRueckstand: boolean,
+): StatusWerte {
+  const hs = haeuser.filter((h) => h.gesellschaftId === gesellschaftId);
+  const ks = kredite.filter((k) => k.gesellschaftId === gesellschaftId);
+  let flaeche = dezimal(0);
+  let leer = dezimal(0);
+  for (const h of hs) {
+    const kz = hausKennzahlen(h, [], referenzwerte, stichtag);
+    flaeche = flaeche.plus(kz.flaeche);
+    if (kz.leerstandQuote) leer = leer.plus(kz.flaeche.times(kz.leerstandQuote).dividedBy(100));
+  }
+  const rueckstand = mitRueckstand ? hs.flatMap((h) => h.einheiten.flatMap((e) => e.mietverhaeltnisse)).reduce((s, m) => (m.rueckstand.greaterThan(0) ? s.plus(m.rueckstand) : s), dezimal(0)) : null;
+  let zb: StatusWerte["zinsbindung"] = null;
+  for (const k of ks) {
+    const z = zinsbindung(k, stichtag);
+    const rest = restschuld(k, stichtag);
+    if (!z.bis || z.bis < stichtag || (rest !== null && !rest.greaterThan(0))) continue;
+    if (!zb || z.bis < zb.bis) zb = { bis: z.bis, kreditId: k.id };
+  }
+  let cov: StatusWerte["covenant"] = null;
+  let anzahl = 0;
+  for (const k of ks) {
+    const eigene = covenants.filter((c) => c.kreditId === k.id);
+    if (eigene.length === 0) continue;
+    const kz = covenantKennzahlen(k, haeuser, kredite, referenzwerte, stichtag);
+    for (const c of eigene) {
+      const p = covenantPuffer(c, kz);
+      if (!p) continue;
+      anzahl++;
+      const kandidat = { kennzahl: c.kennzahl.trim().toUpperCase(), eingehalten: p.eingehalten, wert: p.wert, schwellenwert: p.schwellenwert, abstandRelativ: p.abstandRelativ, kreditId: k.id };
+      const schlechter = !cov || (cov.eingehalten && !p.eingehalten) || (cov.eingehalten === p.eingehalten && (p.abstandRelativ ?? dezimal(0)).lessThan(cov.abstandRelativ ?? dezimal(0)));
+      if (schlechter) cov = kandidat;
+    }
+  }
+  return { leerstand: flaeche.greaterThan(0) ? leer.dividedBy(flaeche).times(100) : null, rueckstand, zinsbindung: zb, covenant: cov, covenants: anzahl };
+}

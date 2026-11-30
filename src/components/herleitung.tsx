@@ -127,8 +127,9 @@ export type GlossarBegriff = Exclude<keyof Texte["glossar"], "titel">;
 export function Begriff({ k, t, children }: { k: GlossarBegriff; t: Texte; children?: ReactNode }) {
   const b = t.glossar[k];
   return (
-    <abbr title={b.lang} className="cursor-help decoration-dotted underline-offset-2">
-      {children ?? b.kurz}
+    <abbr title={`${b.kurz}: ${b.lang}`} className="cursor-help no-underline">
+      <span className="underline decoration-dotted underline-offset-2">{children ?? b.kurz}</span>
+      <sup aria-hidden data-sortierung-ignorieren className="ml-0.5 text-[10px] font-normal normal-case text-slate-400">ⓘ</sup>
     </abbr>
   );
 }

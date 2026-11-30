@@ -39,7 +39,9 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
       </div>
     );
   }
-  const hausId = liste.find((h) => h.id === wert("h"))?.id ?? liste[0].id;
+  // Ohne Auswahl: das erste Haus mit gespeicherter Rechnung, sonst das erste Haus
+  const mitRechnung = wert("h") ? null : await kontext.db.exitrechnung.findFirst({ where: { hausId: { in: liste.map((h) => h.id) } }, orderBy: { geaendertAm: "desc" }, select: { hausId: true } });
+  const hausId = liste.find((h) => h.id === wert("h"))?.id ?? mitRechnung?.hausId ?? liste[0].id;
   const daten = haeuser.find((h) => h.id === hausId)!;
   const [haus, gespeicherte] = await Promise.all([
     kontext.db.haus.findFirst({

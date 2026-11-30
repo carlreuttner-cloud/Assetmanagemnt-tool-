@@ -7,7 +7,7 @@
 import { hilfeEintrag, wichtigkeit, type HilfeBezug, type HilfeFeld } from "./datenhilfe";
 import type { IsoDatum } from "./datum";
 import { istAktiv, type HausDaten } from "./kennzahlen";
-import { restschuldNachweis, type KreditDaten } from "./kredit";
+import { kapitaldienstJahr, restschuldNachweis, type KreditDaten, type ReferenzWert } from "./kredit";
 
 export interface LueckenHaus extends HausDaten {
   name: string;
@@ -35,7 +35,7 @@ export interface FehlenderWert {
 }
 
 /** Alle fehlenden Ausgangswerte zum Stichtag, wichtigste zuerst. */
-export function ermittleFehlendeDaten(haeuser: LueckenHaus[], kredite: LueckenKredit[], stichtag: IsoDatum): FehlenderWert[] {
+export function ermittleFehlendeDaten(haeuser: LueckenHaus[], kredite: LueckenKredit[], stichtag: IsoDatum, referenzwerte?: ReferenzWert[]): FehlenderWert[] {
   const liste: FehlenderWert[] = [];
   const neu = (feld: HilfeFeld, objektId: string, objektName: string, gesellschaftId: string, hausId: string | null) =>
     liste.push({ feld, bezug: hilfeEintrag(feld).bezug, objektId, objektName, gesellschaftId, hausId, rang: wichtigkeit(feld) });
@@ -60,6 +60,8 @@ export function ermittleFehlendeDaten(haeuser: LueckenHaus[], kredite: LueckenKr
     if (k.zinsArt === "FEST" && k.sollzins === null) neu("sollzins", k.id, name, k.gesellschaftId, hausId);
     if (k.zinsArt === "FEST" && k.zinsbindungBis === null) neu("zinsbindung", k.id, name, k.gesellschaftId, hausId);
     if (k.laufzeitBis === null) neu("laufzeit", k.id, name, k.gesellschaftId, hausId);
+    // Kapitaldienst unbekannt (keine Zins-/Tilgungsbuchungen und keine Hochrechnung möglich)
+    if (referenzwerte && kapitaldienstJahr(k, referenzwerte, stichtag) === null && restschuldNachweis(k, stichtag) !== null) neu("kapitaldienst", k.id, name, k.gesellschaftId, hausId);
   }
 
   return liste.sort((a, b) => b.rang - a.rang || a.objektName.localeCompare(b.objektName, "de"));
@@ -85,4 +87,60 @@ export function jeGesellschaft(liste: FehlenderWert[]): Map<string, { anzahl: nu
     }
   }
   return karte;
+}
+
+// ---------------------------------------------------------------------------
+// Weitere Lücken: Unterlagen und Vergleichswerte außerhalb der Tabelle DATENHILFE
+// ---------------------------------------------------------------------------
+
+/** Arten weiterer Lücken (Texte in `t.fehlendeDaten.weitere`). */
+export type WeitereLueckeArt = "dokument" | "dokumentVeraltet" | "marktmiete" | "energieausweis" | "tilgungsplan" | "sondertilgungsrecht" | "hausbudget";
+
+export const WEITERE_GEWICHT: Record<WeitereLueckeArt, 1 | 2 | 3 | 4> = {
+  dokument: 3,
+  dokumentVeraltet: 2,
+  marktmiete: 2,
+  energieausweis: 2,
+  tilgungsplan: 2,
+  sondertilgungsrecht: 1,
+  hausbudget: 1,
+};
+
+export interface WeitereLuecke {
+  art: WeitereLueckeArt;
+  /** z. B. Name der Dokumentvorgabe */
+  was: string | null;
+  objektId: string;
+  objektName: string;
+  gesellschaftId: string;
+  hausId: string | null;
+  href: string;
+}
+
+export interface WeitereEingabe {
+  haeuser: Array<{ id: string; name: string; gesellschaftId: string; hatWohnungen: boolean; marktmiete: boolean; energieausweisGueltig: boolean; hausbudget: boolean }>;
+  kredite: Array<{ id: string; name: string; gesellschaftId: string; hausId: string | null; tilgungsplanNoetig: boolean; tilgungsplan: boolean; sondertilgungUnbekannt: boolean }>;
+  dokumente: Array<{ art: "dokument" | "dokumentVeraltet"; was: string; objektId: string; objektName: string; gesellschaftId: string; hausId: string | null; href: string }>;
+}
+
+/** Fehlende Unterlagen und Vergleichswerte, wichtigste zuerst. Nichts wird ergänzt. */
+export function ermittleWeitereLuecken(e: WeitereEingabe): WeitereLuecke[] {
+  const liste: WeitereLuecke[] = [...e.dokumente];
+  for (const h of e.haeuser) {
+    const basis = { was: null, objektId: h.id, objektName: h.name, gesellschaftId: h.gesellschaftId, hausId: h.id };
+    if (h.hatWohnungen && !h.marktmiete) liste.push({ ...basis, art: "marktmiete", href: "/maerkte" });
+    if (!h.energieausweisGueltig) liste.push({ ...basis, art: "energieausweis", href: `/energie` });
+    if (!h.hausbudget) liste.push({ ...basis, art: "hausbudget", href: "/budget" });
+  }
+  for (const k of e.kredite) {
+    const basis = { was: null, objektId: k.id, objektName: k.name, gesellschaftId: k.gesellschaftId, hausId: k.hausId, href: `/gesellschaften/kredite/${k.id}` };
+    if (k.tilgungsplanNoetig && !k.tilgungsplan) liste.push({ ...basis, art: "tilgungsplan" });
+    if (k.sondertilgungUnbekannt) liste.push({ ...basis, art: "sondertilgungsrecht", href: `/gesellschaften/kredite/${k.id}/bearbeiten` });
+  }
+  return liste.sort((a, b) => WEITERE_GEWICHT[b.art] - WEITERE_GEWICHT[a.art] || a.objektName.localeCompare(b.objektName, "de"));
+}
+
+export function weitereStufe(art: WeitereLueckeArt): "hoch" | "mittel" | "gering" {
+  const g = WEITERE_GEWICHT[art];
+  return g >= 4 ? "hoch" : g >= 2 ? "mittel" : "gering";
 }

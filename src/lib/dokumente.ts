@@ -83,6 +83,9 @@ export function zaehleStatus(liste: DokumentStatus[]): StatusZaehlung {
 }
 
 export type Bezug = "GESELLSCHAFT" | "HAUS" | "KREDIT";
+
+/** Pfadteil der Dokument-Checkliste je Bezug (`/dokumente/<teil>/<id>`). */
+export const BEZUG_PFAD_DOKUMENTE: Record<Bezug, string> = { GESELLSCHAFT: "gesellschaft", HAUS: "haus", KREDIT: "kredit" };
 export type Automatik = "GUTACHTEN" | "JAHRESABSCHLUSS" | "SALDENBESTAETIGUNG";
 
 /**

@@ -1,8 +1,9 @@
 /**
  * Investorenrenditen aus den erfassten Kapitalbewegungen: IRR (XIRR, Act/365), Eigenkapital-Multiple
  * (Rückflüsse ÷ Einlagen) und Cash-on-Cash je Jahr. Gerechnet wird nur mit datierten Zahlungen; Zahlungen
- * ohne Datum werden gezählt und die Werte als unvollständig gekennzeichnet. Ein Restwert der Beteiligung
- * ist nicht enthalten (realisierte Rendite). Reine Funktionen.
+ * ohne Datum werden gezählt und die Werte als unvollständig gekennzeichnet. `rendite` ist realisiert (ohne
+ * Restwert der Beteiligung); `renditeInklNav` setzt zusätzlich den heutigen Anteil am NAV als Rückfluss am
+ * Stichtag an (unrealisiert). Reine Funktionen.
  */
 import type { IsoDatum } from "./datum";
 import { dezimal, type Decimal } from "./geld";
@@ -154,3 +155,24 @@ export function rendite(bewegungen: Bewegung[], stichtag: IsoDatum, jahre = 5): 
   };
 }
 
+
+/** IRR und Multiple einschließlich des heutigen Werts der Beteiligung (Anteil am NAV) als Rückfluss am Stichtag. */
+export interface RenditeInklNav {
+  /** angesetzter Restwert (negativer NAV-Anteil wird wegen beschränkter Haftung mit 0 angesetzt) */
+  restwert: Decimal;
+  /** NAV-Anteil vor der Untergrenze 0 */
+  navAnteil: Decimal;
+  stichtag: IsoDatum;
+  multiple: Decimal | null;
+  irr: Decimal | null;
+  irrGrund: IrrGrund | null;
+}
+
+export function renditeInklNav(bewegungen: Bewegung[], stichtag: IsoDatum, navAnteil: Decimal): RenditeInklNav {
+  const r = rendite(bewegungen, stichtag, 1);
+  const restwert = navAnteil.isNegative() ? dezimal(0) : navAnteil;
+  const { zahlungen } = zahlungsstrom(bewegungen, stichtag);
+  const mitRestwert = restwert.isZero() ? zahlungen : [...zahlungen, { datum: stichtag, betrag: restwert }];
+  const { irr, grund } = xirr(mitRestwert);
+  return { restwert, navAnteil, stichtag, multiple: r.einlagen.isZero() ? null : r.rueckfluesse.plus(restwert).dividedBy(r.einlagen), irr, irrGrund: grund };
+}

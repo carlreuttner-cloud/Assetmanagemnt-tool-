@@ -57,7 +57,7 @@ export async function aufgabeAnlegen(_v: AktionsErgebnis, fd: FormData): Promise
 }
 
 /** Aufgabe aus einer Frist: die Frist wird auf dem Server neu ermittelt (nur sichtbare Daten). */
-export async function aufgabeAusFrist(schluessel: string): Promise<AktionsErgebnis> {
+export async function aufgabeAusFrist(schluessel: string, zustaendig?: string | null): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
     const { kontext, db, t } = await schreibKontext();
     const ta = t.aufgaben;
@@ -67,6 +67,7 @@ export async function aufgabeAusFrist(schluessel: string): Promise<AktionsErgebn
     const frist = fristen.find((x) => fristSchluessel(x) === schluessel);
     if (!frist) throw new EingabeFehler(ta.nichtMehrDa);
     await pruefeDoppelt(kontext, schluessel, ta.gibtEsSchon);
+    const zustaendigId = zustaendig ? await pruefeZustaendig(kontext, zustaendig, ta.zustaendigUngueltig) : kontext.benutzer.id;
     await db.aufgabe.create({
       data: {
         titel: `${t.fristen.arten[frist.art]}: ${frist.titel}`.slice(0, 200),
@@ -76,7 +77,7 @@ export async function aufgabeAusFrist(schluessel: string): Promise<AktionsErgebn
         href: frist.href,
         grundlage: [frist.unter, frist.grundlage].filter(Boolean).join(" · ").slice(0, 2000),
         gesellschaftId: frist.gesellschaftId,
-        zustaendigId: kontext.benutzer.id,
+        zustaendigId,
         erstelltVon: kontext.benutzer.name,
       } as never,
     });
@@ -160,7 +161,8 @@ export async function aufgabeLoeschen(id: string): Promise<AktionsErgebnis> {
  * weil die Listen mehrere hundert Einträge haben können). Nach dem Anlegen zeigt die Zeile „Aufgabe offen“.
  */
 export async function aufgabeAusFristKnopf(fd: FormData): Promise<void> {
-  await aufgabeAusFrist(String(fd.get("schluessel") ?? ""));
+  const zustaendig = fd.get("zustaendigId");
+  await aufgabeAusFrist(String(fd.get("schluessel") ?? ""), typeof zustaendig === "string" && zustaendig ? zustaendig : null);
 }
 
 export async function aufgabeAusWarnungKnopf(fd: FormData): Promise<void> {

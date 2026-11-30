@@ -58,6 +58,14 @@ services:
       # E-Mail-Eingang: Domain der Import-Adressen; Webhook für einen echten Mail-Dienst nur mit Schlüssel
       EINGANG_MAIL_DOMAIN: ${EINGANG_MAIL_DOMAIN:-}
       EINGANG_MAIL_SCHLUESSEL: ${EINGANG_MAIL_SCHLUESSEL:-}
+      # Mailversand (Anfragen an Hausverwaltungen, nur auf Klick „Senden“). Lokal: Testpostfach Mailpit
+      # unter http://localhost:8025, nichts verlässt den Rechner. Echter Versand: Werte in .env setzen.
+      MAIL_VERSAND_HOST: ${MAIL_VERSAND_HOST:-mailpit}
+      MAIL_VERSAND_PORT: ${MAIL_VERSAND_PORT:-1025}
+      MAIL_VERSAND_TLS: ${MAIL_VERSAND_TLS:-aus}
+      MAIL_VERSAND_BENUTZER: ${MAIL_VERSAND_BENUTZER:-}
+      MAIL_VERSAND_PASSWORT: ${MAIL_VERSAND_PASSWORT:-}
+      MAIL_VERSAND_ABSENDER: ${MAIL_VERSAND_ABSENDER:-demo@cr-demo.local}
     ports:
       - "3000:3000"
     volumes:
@@ -87,6 +95,13 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  # Lokales Testpostfach für den Mailversand: fängt alle Mails ab, Ansicht unter http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
 
 volumes:
   db-daten:

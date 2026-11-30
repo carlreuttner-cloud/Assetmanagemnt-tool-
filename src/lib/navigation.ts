@@ -45,6 +45,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "mieter", pfad: "/mieter", textSchluessel: "mieter" },
       { bereich: "mieter", pfad: "/indexmieten", textSchluessel: "indexmieten" },
       { bereich: "mieter", pfad: "/serienbriefe", textSchluessel: "serienbriefe" },
+      { bereich: "mieter", pfad: "/mailversand", textSchluessel: "mailversand", aktion: "schreiben" },
       { bereich: "haeuser", pfad: "/gewerbe", textSchluessel: "gewerbe" },
       { bereich: "haeuser", pfad: "/stellplaetze", textSchluessel: "stellplaetze" },
       { bereich: "haeuser", pfad: "/investitionen", textSchluessel: "investitionen" },
@@ -90,6 +91,7 @@ export const NAVIGATION: NavGruppe[] = [
     reiter: [
       { bereich: "kiAssistent", pfad: "/ki-fragen", textSchluessel: "kiFragen" },
       { bereich: "kiAssistent", pfad: "/ki-assistent", textSchluessel: "kiAssistent" },
+      { bereich: "uebersicht", pfad: "/glossar", textSchluessel: "glossar" },
     ],
   },
   {
@@ -112,7 +114,7 @@ export const NAVIGATION: NavGruppe[] = [
  * Reiter mit einzelnen Einheiten, Mietern, Mieternamen oder Rückständen; ohne den Schalter
  * „Hausverwaltungsdetails“ sind sie gesperrt (Summen und Kennzahlen bleiben auf den anderen Seiten).
  */
-export const DETAIL_REITER = ["/einheiten", "/mieter", "/indexmieten", "/serienbriefe", "/gewerbe", "/stellplaetze"];
+export const DETAIL_REITER = ["/einheiten", "/mieter", "/indexmieten", "/serienbriefe", "/mailversand", "/gewerbe", "/stellplaetze"];
 
 /** Reiter, die sich nicht abschalten lassen (Verwaltung bleibt beim Bereich Benutzerverwaltung). */
 export const FESTE_REITER = ["/rechte"];

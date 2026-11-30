@@ -71,7 +71,13 @@ export function RenditeWert({ m, a, t, f, art }: P & { art: "rendite" | "amortis
   const formel = fuelle(art === "rendite" ? tm.renditeFormel : tm.amortisationFormel, { basis: basis ?? tm.basisIst });
   return (
     <MitHerleitung
-      wert={wert === null ? <Unbekannt t={t} /> : art === "rendite" ? f.prozent(wert, 1) : fuelle(tm.jahre, { jahre: wert.toDecimalPlaces(1).toFixed(1).replace(".", ",") })}
+      wert={
+        wert === null && art === "amortisation" && a.mehrmieteJahr?.isZero() ? (
+          <span className="text-slate-500">{tm.keineAmortisation}</span>
+        ) : wert === null ? (
+          <Unbekannt t={t} />
+        ) : art === "rendite" ? f.prozent(wert, 1) : fuelle(tm.jahre, { jahre: wert.toDecimalPlaces(1).toFixed(1).replace(".", ",") })
+      }
       herleitung={{
         berechnung: formel,
         werte: [

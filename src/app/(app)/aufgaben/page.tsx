@@ -69,6 +69,19 @@ export default async function AufgabenSeite({ searchParams }: PageProps<"/aufgab
                       )}
                       {objekt && <div className="text-xs text-slate-500">{objekt}</div>}
                       {a.beschreibung && <div className="mt-1 whitespace-pre-line text-xs text-slate-700">{a.beschreibung}</div>}
+                      {a.mails.length > 0 && (
+                        <ul className="mt-1 text-xs" data-aufgabe-mails>
+                          {a.mails.map((m) => (
+                            <li key={m.id}>
+                              ✉{" "}
+                              <Link href={`/mailversand/${m.id}`} className="text-sky-700 hover:underline">
+                                {m.betreff}
+                              </Link>{" "}
+                              <span className="text-slate-500">({t.mailversand.stati[m.status]})</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {a.grundlage && (
                         <details className="mt-1 text-xs text-slate-600">
                           <summary className="cursor-pointer">{ta.grundlage}</summary>

@@ -143,6 +143,8 @@ model Mandant {
   zahlauslesen              Zahlauslese[]
   berichte                  Bericht[]
   berichtsvorlagen          Berichtsvorlage[]
+  vergleichsobjekte         Vergleichsobjekt[]
+  mailversand               Mailversand[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -337,6 +339,7 @@ model Haus {
   gesellschaft       Gesellschaft              @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
   verkehrswerte      Verkehrswert[]
   marktdaten         Marktdatum[]
+  vergleichsobjekte  Vergleichsobjekt[]
   gutachten          Gutachten[]
   budgets            Hausbudget[]
   fotos              Foto[]
@@ -2457,6 +2460,7 @@ model Hausverwaltung {
 
   mandant     Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   zuordnungen HausverwaltungZuordnung[]
+  mails       Mailversand[]
 
   @@index([mandantId])
 }
@@ -2585,6 +2589,12 @@ enum MarktArt {
   ZINS
   /// Kaufpreisfaktor am Markt (Kaufpreis ÷ Jahresnettokaltmiete)
   KAUFPREISFAKTOR
+  /// Marktmiete Stellplatz, Euro je Stellplatz und Monat
+  MIETE_STELLPLATZ
+  /// Bodenrichtwert, Euro je m² Grundstücksfläche
+  BODENRICHTWERT
+  /// Leerstandsquote am Markt in Prozent
+  LEERSTAND
 }
 
 /// Marktwert zum Vergleich (Mietspiegel, Marktbericht, Bankkondition) mit Quelle und Stichtag.
@@ -2989,6 +2999,7 @@ model Aufgabe {
   gesellschaft Gesellschaft? @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
   haus         Haus?         @relation(fields: [hausId], references: [id], onDelete: SetNull)
   zustaendig   Benutzer?     @relation(fields: [zustaendigId], references: [id], onDelete: SetNull)
+  mails        Mailversand[]
 
   @@index([mandantId, status])
   @@index([mandantId, schluessel])
@@ -3188,4 +3199,72 @@ model Anmeldeversuch {
   @@index([email, zeit])
   @@index([ip, zeit])
   @@index([zeit])
+}
+
+/// Vergleichsfläche (Vergleichsobjekt) zu einem Haus: angebotene oder abgeschlossene Miete einer
+/// ähnlichen Fläche in der Nähe, mit Quelle und Datum. Gespeichert werden nur Monatsmiete und Fläche;
+/// die Miete je m² rechnet die App.
+model Vergleichsobjekt {
+  id          String     @id @default(cuid())
+  mandantId   String
+  hausId      String
+  art         EinheitArt
+  /// Lage bzw. Anschrift des Vergleichsobjekts
+  bezeichnung String
+  /// Fläche in m²; bei Stellplätzen leer
+  flaeche     Decimal?   @db.Decimal(10, 2)
+  /// Nettokaltmiete je Monat laut Quelle
+  mieteMonat  Decimal    @db.Decimal(14, 2)
+  /// Entfernung zum eigenen Haus in Metern; null = unbekannt
+  entfernungM Int?
+  baujahr     Int?
+  /// Angebots- bzw. Abschlussdatum
+  datum       DateTime   @db.Date
+  quelle      String
+  notiz       String?
+  erstelltVon String?
+  erstelltAm  DateTime   @default(now())
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, hausId])
+}
+
+enum MailversandStatus {
+  ENTWURF
+  GESENDET
+  FEHLER
+}
+
+/// Ausgehende E-Mail (z. B. Anfrage an die Hausverwaltung). Wird nie automatisch versendet: Entwurf aus
+/// einer Vorlage, Vorschau und Bearbeiten, dann „Senden“ durch Admin oder Mitarbeiter. Empfänger nur
+/// Hausverwaltungen oder ausdrücklich eingegebene Adressen, nie Investoren.
+model Mailversand {
+  id                 String            @id @default(cuid())
+  mandantId          String
+  /// MIETERHOEHUNG, RUECKSTAND oder FREI
+  anlass             String
+  an                 String
+  cc                 String?
+  betreff            String
+  text               String
+  status             MailversandStatus @default(ENTWURF)
+  fehler             String?
+  hausverwaltungId   String?
+  aufgabeId          String?
+  /// betroffene Mietverhältnisse (Verlauf beim Mieter)
+  mietverhaeltnisIds String[]
+  erstelltVon        String
+  erstelltAm         DateTime          @default(now())
+  gesendetVon        String?
+  gesendetAm         DateTime?
+  nachrichtId        String?
+
+  mandant        Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  hausverwaltung Hausverwaltung? @relation(fields: [hausverwaltungId], references: [id], onDelete: SetNull)
+  aufgabe        Aufgabe?        @relation(fields: [aufgabeId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, status])
+  @@index([aufgabeId])
 }

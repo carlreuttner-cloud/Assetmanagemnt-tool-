@@ -57,6 +57,11 @@ export interface MarktHausZeile {
   potenzial: Decimal | null;
   verkehrswert: { wert: Decimal; stichtag: IsoDatum } | null;
   sollJahr: Decimal;
+  /** Soll-Miete der vermieteten Stellplätze je Monat und deren Anzahl */
+  stellplatzSollMonat: Decimal;
+  stellplaetzeVermietet: number;
+  /** leere Fläche ohne Stellplätze (für den Vergleich mit dem Marktleerstand) */
+  leerFlaeche: Decimal;
 }
 
 export interface MarktGruppe {
@@ -84,6 +89,13 @@ export interface MarktGruppe {
   marktFaktor: { faktor: Decimal; treffer: Treffer; ausRendite: boolean } | null;
   /** Soll-JNKM × Marktfaktor (nur zum Vergleich, ersetzt nie den Verkehrswert) */
   wertLautMarktfaktor: Decimal | null;
+  /** Ø Soll-Miete je vermietetem Stellplatz; null ohne vermietete Stellplätze */
+  stellplatzMiete: Decimal | null;
+  stellplatzMarkt: Treffer | null;
+  /** eigener Leerstand nach Fläche in Prozent; null ohne Fläche */
+  leerstandProzent: Decimal | null;
+  leerstandMarkt: Treffer | null;
+  bodenrichtwert: Treffer | null;
 }
 
 export interface Stadt extends MarktGruppe {
@@ -91,6 +103,8 @@ export interface Stadt extends MarktGruppe {
   /** Lage für die Karte: Mittel der Hauskoordinaten, sonst Stadtmitte aus der Tabelle; null = unbekannt */
   lage: { breite: number; laenge: number; quelle: "haeuser" | "stadt" } | null;
 }
+
+const summeAnzahl = (zeilen: MarktHausZeile[]) => zeilen.reduce((s, z) => s + z.stellplaetzeVermietet, 0);
 
 function gruppe(schluessel: string, name: string | null, zeilen: MarktHausZeile[], ort: string | null, stadtteil: string | null, markt: Marktdatum[], stichtag: IsoDatum): MarktGruppe {
   const summe = (w: (z: MarktHausZeile) => Decimal) => zeilen.reduce((s, z) => s.plus(w(z)), dezimal(0));
@@ -128,6 +142,11 @@ function gruppe(schluessel: string, name: string | null, zeilen: MarktHausZeile[
     potenzialHaeuser: mitMarkt.length,
     marktFaktor,
     wertLautMarktfaktor: marktFaktor && sollJahr.greaterThan(0) ? sollJahr.times(marktFaktor.faktor) : null,
+    stellplatzMiete: summeAnzahl(zeilen) > 0 ? summe((z) => z.stellplatzSollMonat).dividedBy(summeAnzahl(zeilen)) : null,
+    stellplatzMarkt: passenderMarktwert(markt, "MIETE_STELLPLATZ", { ort, stadtteil }, stichtag),
+    leerstandProzent: flaeche.greaterThan(0) ? summe((z) => z.leerFlaeche).dividedBy(flaeche).times(100) : null,
+    leerstandMarkt: passenderMarktwert(markt, "LEERSTAND", { ort, stadtteil }, stichtag),
+    bodenrichtwert: passenderMarktwert(markt, "BODENRICHTWERT", { ort, stadtteil }, stichtag),
   };
 }
 
@@ -149,6 +168,9 @@ export function maerkte(haeuser: MarktHaus[], markt: Marktdatum[], stichtag: Iso
       potenzial: mietpotenzialJahr(mieteM2, marktMiete?.datum.wert ?? null, vermietet),
       verkehrswert: verkehrswertEintragAm(h.daten, stichtag),
       sollJahr: jahresNettokaltmiete(s.sollMonat),
+      stellplatzSollMonat: s.nachArt.STELLPLATZ.sollMonat,
+      stellplaetzeVermietet: s.nachArt.STELLPLATZ.einheiten - s.nachArt.STELLPLATZ.leereEinheiten,
+      leerFlaeche: s.leerFlaeche,
     };
   });
   const jeStadt = new Map<string, MarktHausZeile[]>();

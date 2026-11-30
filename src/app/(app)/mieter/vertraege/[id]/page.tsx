@@ -50,6 +50,10 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
   const indexRegel = indexRegelAus(mv, mv.einheit.art);
   const indexErgebnis = mv.indexmiete ? indexAnpassung(indexRegel, await ladeIndexwerte(kontext), stichtag) : null;
   const vertragsangaben = await ladeVertragsangaben(kontext, { art: "MIETVERTRAG", id });
+  const mailDetails = kontext.rechte.hausverwaltungsdetails && darf(kontext.rechte, "mieter", "schreiben");
+  const mails = mailDetails
+    ? await kontext.db.mailversand.findMany({ where: { mietverhaeltnisIds: { has: id } }, orderBy: { erstelltAm: "desc" }, take: 20, select: { id: true, betreff: true, status: true, erstelltAm: true, gesendetAm: true, hausverwaltung: { select: { name: true } } } })
+    : [];
 
   const beginn = isoDatum(mv.beginn);
   const ende = isoDatum(mv.ende);
@@ -194,6 +198,37 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
         )}
       </Karte>
       <VertragsangabenKarte art="MIETVERTRAG" zielId={id} daten={vertragsangaben} auslesen={darfAuslesen(kontext, "MIETVERTRAG")} t={t} f={f} />
+
+      {mailDetails && (
+        <Karte titel={t.mailversand.verlaufMieter}>
+          <div className="mb-3 flex flex-wrap gap-3 text-sm">
+            <Link href={`/mailversand/neu?anlass=MIETERHOEHUNG&mv=${id}`} className="text-sky-700 hover:underline">
+              ✉ {t.mailversand.anlaesse.MIETERHOEHUNG}
+            </Link>
+            {rueckstand.greaterThan(0) && (
+              <Link href={`/mailversand/neu?anlass=RUECKSTAND&mv=${id}`} className="text-sky-700 hover:underline">
+                ✉ {t.mailversand.anlaesse.RUECKSTAND}
+              </Link>
+            )}
+          </div>
+          {mails.length === 0 ? (
+            <Leer>{t.mailversand.keine}</Leer>
+          ) : (
+            <ul className="space-y-2 text-sm" data-mailverlauf>
+              {mails.map((m) => (
+                <li key={m.id} className="border-l-2 border-slate-200 pl-3">
+                  <Link href={`/mailversand/${m.id}`} className="font-medium hover:underline">
+                    {m.betreff}
+                  </Link>
+                  <div className="text-xs text-slate-500">
+                    {f.datum(isoDatum(m.gesendetAm ?? m.erstelltAm))} · {t.mailversand.stati[m.status]} · {m.hausverwaltung?.name ?? t.mailversand.ohneHv}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Karte>
+      )}
 
       <Karte titel={tm.verlauf}>
         {verlauf.length === 0 ? (

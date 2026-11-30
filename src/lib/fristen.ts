@@ -11,8 +11,39 @@ import { testTermine } from "./covenant-nachweis";
 import { plusMonate, type IsoDatum } from "./datum";
 import { DRINGEND_MONATE, refinanzierungsEreignis, vorbereitungAb } from "./refinanzierung";
 import type { Nutzungsart } from "./nutzungsart";
+import type { Decimal } from "./geld";
 
-export const FRIST_ARTEN = ["refinanzierung", "kapitalabruf", "sondertilgung", "zinsbindung", "kreditende", "sicherungsende", "covenanttest", "mietende", "mieterhoehung", "indexanpassung", "energieausweis"] as const;
+/** Reihenfolge = Wichtigkeit: erst Finanzierung, dann Mietverträge, zuletzt Gebäude. */
+export const FRIST_ARTEN = [
+  "zinsbindung",
+  "kreditende",
+  "sicherungsende",
+  "covenanttest",
+  "sondertilgung",
+  "refinanzierung",
+  "kapitalabruf",
+  "mietrueckstand",
+  "mietende",
+  "mieterhoehung",
+  "indexanpassung",
+  "energieausweis",
+] as const;
+
+/** Gruppen für die Anzeige (Kacheln, Filter) in der Reihenfolge der Wichtigkeit. */
+export const FRIST_GRUPPEN = {
+  finanzierung: ["zinsbindung", "kreditende", "sicherungsende", "covenanttest", "sondertilgung", "refinanzierung", "kapitalabruf"],
+  mietvertraege: ["mietrueckstand", "mietende", "mieterhoehung", "indexanpassung"],
+  gebaeude: ["energieausweis"],
+} as const satisfies Record<string, readonly FristArt[]>;
+
+/** Rückstand ab diesem Vielfachen der Monatsmiete ist eine eigene Frist/Warnung (§ 543 Abs. 2 Nr. 3 BGB). */
+export const RUECKSTAND_MONATSMIETEN = 2;
+
+/** Sortierung nach Wichtigkeit der Art, dann Datum, dann Titel. */
+export function nachWichtigkeit<T extends { art: FristArt; datum: IsoDatum; titel: string }>(liste: T[]): T[] {
+  const rang = (a: FristArt) => FRIST_ARTEN.indexOf(a);
+  return [...liste].sort((a, b) => rang(a.art) - rang(b.art) || (a.datum === b.datum ? a.titel.localeCompare(b.titel) : a.datum < b.datum ? -1 : 1));
+}
 
 /** Ohne Zeitraumgrenze werden Covenant-Tests so weit im Voraus gezeigt. */
 export const COVENANT_VORLAUF_MONATE = 24;
@@ -64,6 +95,8 @@ export type FristTexte = {
   grundKapitalabruf?: string;
   /** mit {art}, {klasse} */
   grundEnergieausweis?: string;
+  /** mit {betrag}, {monatsmieten}, {stand} */
+  grundMietrueckstand?: string;
   /** mit {offen}, {datum}, {regel}, {verfall} */
   grundSondertilgung?: string;
   sondertilgungVerfall?: string;
@@ -85,6 +118,8 @@ export type FristEingabe = {
   kapitalabrufe?: Array<{ id: string; bezeichnung: string; gesellschaftId: string; gesellschaft: string; faelligAm: IsoDatum; offen: string; betrag: string; offeneGesellschafter: number }>;
   /** maßgeblicher Energieausweis je Haus mit Gültigkeitsende */
   energieausweise?: Array<{ hausId: string; haus: string; gesellschaftId: string; gesellschaft: string; gueltigBis: IsoDatum; art: string; klasse: string }>;
+  /** Mietrückstände über RUECKSTAND_MONATSMIETEN Monatsmieten (nur mit Recht auf Hausverwaltungsdetails) */
+  rueckstaende?: Array<{ id: string; mieter: string; einheit: string; haus: string; gesellschaftId: string; stand: IsoDatum; betrag: string; betragWert: Decimal; monatsmieten: string }>;
   mietverhaeltnisse: Array<{
     id: string;
     mieter: string;
@@ -198,6 +233,20 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
       href: `/energie/${a.hausId}`,
       gesellschaftId: a.gesellschaftId,
       grundlage: fuelle(t.grundEnergieausweis, { art: a.art, klasse: a.klasse }),
+    });
+  }
+
+  // Mietrückstand: Datum = Stand der Rückstandsliste, damit er oben unter „fällig“ steht.
+  for (const r of e.rueckstaende ?? []) {
+    if (!t.grundMietrueckstand) continue;
+    fristen.push({
+      art: "mietrueckstand",
+      datum: r.stand,
+      titel: `${r.einheit} · ${r.haus}`,
+      unter: r.mieter,
+      href: `/mieter/vertraege/${r.id}`,
+      gesellschaftId: r.gesellschaftId,
+      grundlage: fuelle(t.grundMietrueckstand, { betrag: r.betrag, monatsmieten: r.monatsmieten, stand: datum(r.stand) }),
     });
   }
 

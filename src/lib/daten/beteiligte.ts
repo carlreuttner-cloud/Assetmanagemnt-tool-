@@ -42,7 +42,7 @@ export async function ladeBeteiligungen(
   const ergebnisse = await Promise.all(
     gesellschaften.map(async (g) => {
       const grundlage = await ladeGebuehrenGrundlage(kontext, g.id);
-      return grundlage ? grundlage.waterfallAm(stichtag) : null;
+      return grundlage ? grundlage.waterfallAm(stichtag, { ohneKosten: true }) : null;
     }),
   );
   const beteiligungen: Beteiligung[] = gesellschaften.flatMap((g, i) => {

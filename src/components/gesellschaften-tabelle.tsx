@@ -49,7 +49,11 @@ export function GesellschaftenTabelle({
       <thead>
         <tr>
           <th>{t.gesellschaften.name}</th>
-          {ampel && <th title={t.gesellschaften.ampel.erklaerung}>{t.gesellschaften.ampel.titel}</th>}
+          {ampel && (
+            <th title={t.gesellschaften.ampel.erklaerung}>
+              <Begriff k="Ampel" t={t}>{t.gesellschaften.ampel.titel}</Begriff>
+            </th>
+          )}
           {mitPortfolio && <th>{t.portfolios.portfolio}</th>}
           <th className={rechts}>{t.kennzahlen.kredite}</th>
           <th className={rechts}>{t.kennzahlen.verkehrswert}</th>
@@ -87,7 +91,7 @@ export function GesellschaftenTabelle({
                 </ul>
               )}
             </td>
-            {ampel && <AmpelZelle stand={ampel.get(id) ?? AMPEL_GRUEN} t={t} />}
+            {ampel && <AmpelZelle stand={ampel.get(id) ?? AMPEL_GRUEN} t={t} f={f} stichtag={stichtag} />}
             {mitPortfolio && (
               <td>
                 {portfolio ? (
@@ -160,9 +164,12 @@ export function GesellschaftenTabelle({
 
 const AMPEL_FARBE = { rot: "bg-red-600", gelb: "bg-amber-400", gruen: "bg-emerald-500" } as const;
 
-/** Ampel mit kurzen Gründen; Sortwert = dringende Warnungen × 10 + Warnungen zum Beobachten. */
-function AmpelZelle({ stand, t }: { stand: AmpelStand; t: Texte }) {
+/** Ampel mit kurzen Gründen und konkreten Werten; Sortwert = dringende Warnungen × 10 + Warnungen zum Beobachten. */
+function AmpelZelle({ stand, t, f, stichtag }: { stand: AmpelStand; t: Texte; f: Formatierer; stichtag: IsoDatum }) {
   const ta = t.gesellschaften.ampel;
+  const tw = ta.werte;
+  const w = stand.werte;
+  const prozent = (k: string, x: Parameters<Formatierer["prozent"]>[0]) => (k === "LTV" ? f.prozent(x, 1) : f.faktor(x, 2));
   return (
     <td data-sortwert={String(stand.punkte)} title={ta.erklaerung}>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -181,7 +188,37 @@ function AmpelZelle({ stand, t }: { stand: AmpelStand; t: Texte }) {
           })}
         </ul>
       )}
+      {w && (
+        <ul className="mt-1 space-y-0.5 border-t border-slate-100 pt-1 text-xs leading-tight text-slate-600" data-statuswerte>
+          {w.leerstand !== null && (
+            <li>
+              <Begriff k="Leerstandsquote" t={t}>{fuelle(tw.leerstand, { wert: f.prozent(w.leerstand, 1) })}</Begriff>
+            </li>
+          )}
+          {w.rueckstand !== null && (
+            <li className={w.rueckstand.greaterThan(0) ? "text-amber-700" : undefined}>
+              <Begriff k="Mietrueckstand" t={t}>{w.rueckstand.greaterThan(0) ? fuelle(tw.rueckstand, { wert: f.betragGanz(w.rueckstand) }) : tw.keinRueckstand}</Begriff>
+            </li>
+          )}
+          <li className={w.zinsbindung && w.zinsbindung.bis < `${Number(stichtag.slice(0, 4)) + 1}${stichtag.slice(4)}` ? "text-amber-700" : undefined}>
+            <Begriff k="Zinsbindung" t={t}>{w.zinsbindung ? fuelle(tw.zinsbindung, { datum: f.datum(w.zinsbindung.bis) }) : tw.keineZinsbindung}</Begriff>
+          </li>
+          <li className={w.covenant && !w.covenant.eingehalten ? "text-red-700" : undefined}>
+            <Begriff k="Headroom" t={t}>
+              {w.covenant
+                ? w.covenant.eingehalten
+                  ? fuelle(tw.covenantOk, {
+                      kennzahl: w.covenant.kennzahl,
+                      wert: prozent(w.covenant.kennzahl, w.covenant.wert),
+                      schwelle: prozent(w.covenant.kennzahl, w.covenant.schwellenwert),
+                      puffer: w.covenant.abstandRelativ ? f.prozent(w.covenant.abstandRelativ, 1) : t.allgemein.unbekannt,
+                    })
+                  : fuelle(tw.covenantVerletzt, { kennzahl: w.covenant.kennzahl, wert: prozent(w.covenant.kennzahl, w.covenant.wert), schwelle: prozent(w.covenant.kennzahl, w.covenant.schwellenwert) })
+                : tw.keineCovenants}
+            </Begriff>
+          </li>
+        </ul>
+      )}
     </td>
   );
 }
-

@@ -46,23 +46,34 @@ export default async function BeleihungsreserveSeite({ searchParams }: PageProps
   const lueckenText = (h: HausReserve) => h.luecken.map((l) => tb.luecken[l]).join(", ");
   const spanne = (g: GruppenReserve) => (g.stichtagVon && g.stichtagBis ? fuelle(tb.stichtage, { von: f.datum(g.stichtagVon), bis: f.datum(g.stichtagBis) }) : undefined);
 
+  /** Wert einer Gruppe; fehlen Häuser, steht ein Hinweis darunter (Summe nur der vollständigen Häuser). */
+  const teil = (g: GruppenReserve, inhalt: ReactNode) =>
+    g.vollstaendig || g.bekannt === 0 ? (
+      inhalt
+    ) : (
+      <>
+        {inhalt}
+        <div className="text-xs font-normal text-amber-700">{fuelle(tb.teilweise, { bekannt: g.bekannt, gesamt: g.anzahl })}</div>
+      </>
+    );
   const gruppenZeile = (name: ReactNode, g: GruppenReserve, schluessel: string) => (
     <tr key={schluessel} data-reserve-gruppe={schluessel}>
       <td className="font-medium">{name}</td>
       <td className={rechts}>{g.anzahl}</td>
-      <td className={rechts}>{betrag(g.verkehrswert, fuelle(tb.luecken.gruppe, { anzahl: g.anzahl - g.bekannt }))}</td>
-      <td className={rechts}>{betrag(g.restschuld, fuelle(tb.luecken.gruppe, { anzahl: g.anzahl - g.bekannt }))}</td>
-      <td className={rechts}>{g.ltvIst === null ? <Unbekannt t={t} /> : f.prozent(g.ltvIst, 1)}</td>
+      <td className={rechts}>{teil(g, betrag(g.verkehrswert, fuelle(tb.luecken.gruppe, { anzahl: g.anzahl - g.bekannt })))}</td>
+      <td className={rechts}>{teil(g, betrag(g.restschuld, fuelle(tb.luecken.gruppe, { anzahl: g.anzahl - g.bekannt })))}</td>
+      <td className={rechts}>{teil(g, g.ltvIst === null ? <Unbekannt t={t} /> : f.prozent(g.ltvIst, 1))}</td>
       <td className={rechts}>
-        {reserveWert(
+        {teil(g, reserveWert(
           g.reserve,
           {
             berechnung: tb.herleitungGruppe,
             werte: g.verkehrswert && g.restschuld ? [[tb.spalten.verkehrswert, f.betragGanz(g.verkehrswert)], [t.glossar.ZielLtv.kurz, ltvText], [tb.spalten.restschuld, f.betragGanz(g.restschuld)]] : [],
             stichtag: spanne(g),
+            fehlt: g.vollstaendig ? undefined : [fuelle(tb.luecken.gruppe, { anzahl: g.anzahl - g.bekannt })],
           },
           fuelle(tb.luecken.gruppe, { anzahl: g.anzahl - g.bekannt }),
-        )}
+        ))}
       </td>
       <td className={rechts}>{betrag(g.reservePositiv)}</td>
     </tr>
@@ -118,12 +129,12 @@ export default async function BeleihungsreserveSeite({ searchParams }: PageProps
           <Kacheln>
             <Kachel
               titel={<Begriff k="Beleihungsreserve" t={t}>{tb.kacheln.reserve}</Begriff>}
-              wert={portfolio.reserve === null ? <Unbekannt t={t} grund={fuelle(tb.luecken.gruppe, { anzahl: portfolio.anzahl - portfolio.bekannt })} /> : f.betragGanz(portfolio.reserve)}
+              wert={portfolio.reserve === null ? <Unbekannt t={t} grund={fuelle(tb.luecken.gruppe, { anzahl: portfolio.anzahl - portfolio.bekannt })} /> : teil(portfolio, f.betragGanz(portfolio.reserve))}
               unter={fuelle(tb.reserveUnter, { ltv: ltvText })}
               ton={portfolio.reserve?.isNegative() ? "schlecht" : undefined}
             />
-            <Kachel titel={tb.kacheln.reservePositiv} wert={betrag(portfolio.reservePositiv)} unter={tb.positivUnter} />
-            <Kachel titel={<Begriff k="LTV" t={t}>{tb.kacheln.ltvIst}</Begriff>} wert={portfolio.ltvIst === null ? <Unbekannt t={t} /> : f.prozent(portfolio.ltvIst, 1)} unter={spanne(portfolio)} />
+            <Kachel titel={tb.kacheln.reservePositiv} wert={teil(portfolio, betrag(portfolio.reservePositiv))} unter={tb.positivUnter} />
+            <Kachel titel={<Begriff k="LTV" t={t}>{tb.kacheln.ltvIst}</Begriff>} wert={portfolio.ltvIst === null ? <Unbekannt t={t} /> : teil(portfolio, f.prozent(portfolio.ltvIst, 1))} unter={spanne(portfolio)} />
             <Kachel titel={tb.kacheln.vollstaendig} wert={fuelle(tb.vollstaendigWert, { bekannt: portfolio.bekannt, gesamt: portfolio.anzahl })} />
           </Kacheln>
 

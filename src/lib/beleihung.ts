@@ -5,7 +5,8 @@
  *
  * Nur aus dem letzten Verkehrswert bis zum Stichtag und belegten Restschulden (Salden bzw.
  * Kontostände nach Bankbuchung, siehe `restschuldNachweis`). Fehlt ein Teil, bleibt die
- * Reserve unbekannt (null) und die Lücke wird genannt. Kredite werden mit ihrem Anteil am Haus
+ * Reserve des Hauses unbekannt (null) und die Lücke wird genannt; Gruppen rechnen mit den
+ * vollständigen Häusern und nennen die fehlenden. Kredite werden mit ihrem Anteil am Haus
  * angerechnet. Eine negative Reserve heißt: Der Ziel-LTV ist schon überschritten.
  */
 import type { IsoDatum } from "./datum";
@@ -81,6 +82,8 @@ export interface GruppenReserve {
   anzahl: number;
   /** Häuser mit vollständigen Angaben */
   bekannt: number;
+  /** alle Häuser vollständig; sonst gelten die Summen nur für die `bekannt` vollständigen Häuser */
+  vollstaendig: boolean;
   verkehrswert: Decimal | null;
   restschuld: Decimal | null;
   ltvIst: Decimal | null;
@@ -93,31 +96,35 @@ export interface GruppenReserve {
   stichtagBis: IsoDatum | null;
 }
 
-/** Fasst Häuser zusammen. Unvollständige Häuser machen die Summen unbekannt (nie als 0 ergänzt). */
+/**
+ * Fasst Häuser zusammen. Summen nur über Häuser mit vollständigen Angaben; fehlt bei Häusern etwas,
+ * ist die Gruppe `vollstaendig: false` und nennt die Zahl (nie als 0 ergänzt). Ohne ein einziges
+ * vollständiges Haus bleiben die Summen unbekannt.
+ */
 export function gruppenReserve(haeuser: HausReserve[], zielLtv: Decimal): GruppenReserve {
-  let vw: Decimal | null = dezimal(0);
-  let rs: Decimal | null = dezimal(0);
-  let pos: Decimal | null = dezimal(0);
+  const voll = haeuser.filter((h) => h.luecken.length === 0);
+  let vw = dezimal(0);
+  let rs = dezimal(0);
+  let pos = dezimal(0);
   const tage: IsoDatum[] = [];
-  let bekannt = 0;
-  for (const h of haeuser) {
-    vw = h.verkehrswert && vw !== null ? vw.plus(h.verkehrswert.wert) : null;
-    rs = h.restschuld !== null && rs !== null ? rs.plus(h.restschuld) : null;
-    pos = h.reserve !== null && pos !== null ? (h.reserve.greaterThan(0) ? pos.plus(h.reserve) : pos) : null;
-    if (h.luecken.length === 0) bekannt++;
-    if (h.verkehrswert) tage.push(h.verkehrswert.stichtag);
+  for (const h of voll) {
+    vw = vw.plus(h.verkehrswert!.wert);
+    rs = rs.plus(h.restschuld!);
+    if (h.reserve!.greaterThan(0)) pos = pos.plus(h.reserve!);
+    tage.push(h.verkehrswert!.stichtag);
     for (const k of h.kredite) if (k.nachweis && k.nachweis.herkunft !== "nichtAusgezahlt") tage.push(k.nachweis.stichtag);
   }
   tage.sort();
-  const unvollstaendig = bekannt < haeuser.length;
+  const leer = voll.length === 0;
   return {
     anzahl: haeuser.length,
-    bekannt,
-    verkehrswert: unvollstaendig ? null : vw,
-    restschuld: unvollstaendig ? null : rs,
-    ltvIst: !unvollstaendig && vw && rs && vw.greaterThan(0) ? rs.dividedBy(vw).times(100) : null,
-    reserve: !unvollstaendig && vw && rs ? vw.times(zielLtv).dividedBy(100).minus(rs) : null,
-    reservePositiv: unvollstaendig ? null : pos,
+    bekannt: voll.length,
+    vollstaendig: voll.length === haeuser.length,
+    verkehrswert: leer ? null : vw,
+    restschuld: leer ? null : rs,
+    ltvIst: !leer && vw.greaterThan(0) ? rs.dividedBy(vw).times(100) : null,
+    reserve: leer ? null : vw.times(zielLtv).dividedBy(100).minus(rs),
+    reservePositiv: leer ? null : pos,
     stichtagVon: tage[0] ?? null,
     stichtagBis: tage[tage.length - 1] ?? null,
   };

@@ -4,7 +4,7 @@ import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { heute, isoDatum } from "@/lib/datum";
 import { dezimal, formatProzent } from "@/lib/geld";
-import { naechsteMieterhoehung, type FristEingabe } from "@/lib/fristen";
+import { naechsteMieterhoehung, RUECKSTAND_MONATSMIETEN, type FristEingabe } from "@/lib/fristen";
 import { brauchtHistorie, kappungsgrenze, kappungText } from "@/lib/kappungsgrenze";
 import { wirksamAb } from "@/lib/serienbrief";
 import { historieFuer, ladeMiethistorie } from "./miethistorie";
@@ -59,6 +59,8 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
             id: true,
             ende: true,
             ...INDEX_FELDER,
+            rueckstand: true,
+            rueckstandStichtag: true,
             mieter: { select: { name: true } },
             einheit: { select: { id: true, bezeichnung: true, art: true, haus: { select: { bezeichnung: true, gesellschaftId: true } } } },
           },
@@ -98,7 +100,30 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     const k = kappungsgrenze({ aktuelleMiete: dezimal(m.sollMiete.toString()), ...b, historie: historieFuer(historie.get(m.einheit.id), b.beginn) });
     return kappungText(k, t.kappung, f);
   };
+  // Rückstände gehören zu den Hausverwaltungsdetails (wie in der Übersicht).
+  const rueckstaende = kontext.rechte.hausverwaltungsdetails
+    ? mvs.flatMap((m) => {
+        const rueck = dezimal(m.rueckstand.toString());
+        const soll = dezimal(m.sollMiete.toString());
+        if ((m.ende && isoDatum(m.ende)! < stichtag) || !soll.greaterThan(0) || !rueck.greaterThan(soll.times(RUECKSTAND_MONATSMIETEN))) return [];
+        return [
+          {
+            id: m.id,
+            mieter: m.mieter.name,
+            einheit: m.einheit.bezeichnung,
+            haus: m.einheit.haus.bezeichnung,
+            gesellschaftId: m.einheit.haus.gesellschaftId,
+            stand: isoDatum(m.rueckstandStichtag) ?? stichtag,
+            betrag: f.betrag(rueck),
+            betragWert: rueck,
+            monatsmieten: f.faktor(rueck.dividedBy(soll), 1),
+            sollMiete: soll,
+          },
+        ];
+      })
+    : [];
   return {
+    rueckstaende,
     energieausweise: ausweise.map((h) => ({
       hausId: h.id,
       haus: h.bezeichnung,

@@ -11,14 +11,14 @@ import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { maerkte, type MarktGruppe } from "@/lib/maerkte";
-import { type Marktdatum, type Treffer } from "@/lib/marktvergleich";
+import { marktEinheit, type MarktArt, type Marktdatum, type Treffer } from "@/lib/marktvergleich";
 import { kiModus } from "@/lib/ki-claude";
 import type { Vorschlag } from "@/lib/marktrecherche";
 import { gleicherOrt } from "@/lib/daten/maerkte";
 import { marktdatumAnlegen } from "../marktvergleich/aktionen";
 import { rechercheStarten } from "./aktionen";
 
-const MARKT_ARTEN_STADT = ["MIETE_WOHNEN", "MIETE_GEWERBE", "KAUFPREISFAKTOR", "RENDITE"] as const;
+const MARKT_ARTEN_STADT = ["MIETE_WOHNEN", "MIETE_GEWERBE", "MIETE_STELLPLATZ", "KAUFPREISFAKTOR", "RENDITE", "BODENRICHTWERT", "LEERSTAND"] as const;
 
 /** Eigener Bestand je Stadt und Stadtteil neben den erfassten Marktwerten (nur zum Vergleich). */
 export default async function MaerkteSeite() {
@@ -65,6 +65,19 @@ export default async function MaerkteSeite() {
   const potenzial = mitMarkt.reduce((s, z) => (z.potenzial!.greaterThan(0) ? s.plus(z.potenzial!) : s), dezimal(0));
   const stadtteile = staedte.flatMap((s) => s.stadtteile.map((x) => ({ stadt: s.name ?? tm.ortUnbekannt, ...x })));
   const fmtM2 = (w: Decimal) => `${f.betrag(w)}/m²`;
+  const marktFmt = (art: MarktArt, w: Decimal) => {
+    const e = marktEinheit(art);
+    return e === "m2" ? fmtM2(w) : e === "stellplatz" ? f.betrag(w) : e === "faktor" ? f.faktor(w, 1) : f.prozent(w, 2);
+  };
+  const marktZelle = (tr: Treffer | null, art: MarktArt) =>
+    tr ? (
+      <>
+        {marktFmt(art, tr.datum.wert)}
+        <div className="text-xs text-slate-500">{spanne(tr.datum, (w) => marktFmt(art, w))}</div>
+      </>
+    ) : (
+      <Unbekannt t={t} grund={tm.keinWert} />
+    );
   const ortswerte = (ort: string | null) => daten.filter((d) => d.ort && ort && d.ort.trim().toLocaleLowerCase("de-DE") === ort.trim().toLocaleLowerCase("de-DE"));
   // „Zuletzt aktualisiert“: Tag der letzten Recherche, sonst jüngstes Abrufdatum eines erfassten Werts.
   const aktualisiert = (ort: string | null) => {
@@ -406,6 +419,64 @@ export default async function MaerkteSeite() {
             </Tabelle>
           </Karte>
 
+          <Karte titel={tm.weitere}>
+            <p className="mb-3 text-xs text-slate-500">{tm.weitereHinweis}</p>
+            <Tabelle>
+              <thead>
+                <tr>
+                  <th>{tm.spalten.stadt}</th>
+                  <th className={rechts}>{tm.spalten.stellplatzEigen}</th>
+                  <th className={rechts}>{tm.spalten.stellplatzMarkt}</th>
+                  <th className={rechts}>
+                    <Begriff k="Leerstandsquote" t={t}>{tm.spalten.leerstandEigen}</Begriff>
+                  </th>
+                  <th className={rechts}>{tm.spalten.leerstandMarkt}</th>
+                  <th className={rechts}>
+                    <Begriff k="Bodenrichtwert" t={t}>{tm.spalten.bodenrichtwert}</Begriff>
+                  </th>
+                  <th>{tm.spalten.quelle}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {staedte
+                  .filter((s) => s.name)
+                  .map((s) => (
+                    <tr key={s.schluessel} data-weitere-stadt={s.name}>
+                      <td className="font-medium">{s.name}</td>
+                      <td className={rechts} data-sortwert={s.stellplatzMiete?.toFixed(2) ?? ""}>
+                        {s.stellplatzMiete ? (
+                          <MitHerleitung
+                            ausrichtung="rechts"
+                            wert={f.betrag(s.stellplatzMiete)}
+                            herleitung={{ berechnung: fuelle(tm.formeln.stellplatz, { miete: f.betrag(s.haeuser.reduce((x, z) => x.plus(z.stellplatzSollMonat), dezimal(0))), anzahl: s.haeuser.reduce((x, z) => x + z.stellplaetzeVermietet, 0) }), stichtag: f.datum(stichtag) }}
+                            t={t}
+                          />
+                        ) : (
+                          <Unbekannt t={t} grund={tm.keineStellplaetze} />
+                        )}
+                      </td>
+                      <td className={rechts} data-sortwert={s.stellplatzMarkt?.datum.wert.toFixed(2) ?? ""}>{marktZelle(s.stellplatzMarkt, "MIETE_STELLPLATZ")}</td>
+                      <td className={rechts} data-sortwert={s.leerstandProzent?.toFixed(4) ?? ""}>
+                        {s.leerstandProzent ? (
+                          <MitHerleitung
+                            ausrichtung="rechts"
+                            wert={f.prozent(s.leerstandProzent, 1)}
+                            herleitung={{ berechnung: fuelle(tm.formeln.leerstand, { leer: f.flaeche(s.haeuser.reduce((x, z) => x.plus(z.leerFlaeche), dezimal(0))), flaeche: f.flaeche(s.flaeche) }), stichtag: f.datum(stichtag) }}
+                            t={t}
+                          />
+                        ) : (
+                          <Unbekannt t={t} />
+                        )}
+                      </td>
+                      <td className={rechts} data-sortwert={s.leerstandMarkt?.datum.wert.toFixed(4) ?? ""}>{marktZelle(s.leerstandMarkt, "LEERSTAND")}</td>
+                      <td className={rechts} data-sortwert={s.bodenrichtwert?.datum.wert.toFixed(2) ?? ""}>{marktZelle(s.bodenrichtwert, "BODENRICHTWERT")}</td>
+                      <td>{quelle(s.bodenrichtwert ?? s.leerstandMarkt ?? s.stellplatzMarkt, tm.keinWert)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </Tabelle>
+          </Karte>
+
           <Karte titel={tm.potenzial}>
             <p className="mb-3 text-xs text-slate-500">{tm.potenzialHinweis}</p>
             {mitMarkt.length === 0 ? (
@@ -476,7 +547,7 @@ export default async function MaerkteSeite() {
               {daten
                 .filter((d) => d.ort)
                 .map((d) => {
-                  const fmt = (w: Decimal) => (d.art === "MIETE_WOHNEN" || d.art === "MIETE_GEWERBE" ? fmtM2(w) : d.art === "KAUFPREISFAKTOR" ? f.faktor(w, 1) : f.prozent(w, 2));
+                  const fmt = (w: Decimal) => marktFmt(d.art, w);
                   return (
                     <tr key={d.id} data-marktwert={d.art}>
                       <td>{d.ort}</td>

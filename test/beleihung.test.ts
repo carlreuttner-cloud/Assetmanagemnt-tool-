@@ -52,6 +52,18 @@ describe("Beleihungsreserve", () => {
     const g = gruppenReserve([ohneSaldo, ohneWert], dezimal(60));
     expect(g.reserve).toBeNull();
     expect(g.bekannt).toBe(0);
+    expect(g.vollstaendig).toBe(false);
+  });
+
+  it("rechnet Gruppen mit den vollständigen Häusern und kennzeichnet fehlende", () => {
+    const voll = hausReserve(haus("h1", "1000000"), [kredit("k1", [["h1", 100]], "500000")], dezimal(60), "2026-11-28");
+    const ohneWert = hausReserve(haus("h2", null), [], dezimal(60), "2026-11-28");
+    const g = gruppenReserve([voll, ohneWert], dezimal(60));
+    expect(g.vollstaendig).toBe(false);
+    expect(g.bekannt).toBe(1);
+    expect(g.anzahl).toBe(2);
+    expect(g.verkehrswert?.toString()).toBe("1000000");
+    expect(g.reserve?.toString()).toBe("100000");
   });
 
   it("nimmt keinen Verkehrswert nach dem Stichtag", () => {

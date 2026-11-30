@@ -5,7 +5,7 @@ import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleit
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
-import { bewerteHaus, portfolioJahre, portfolioStand, type HausBewertung, type Teilsumme } from "@/lib/bewertung";
+import { bewerteHaus, portfolioJahre, portfolioStand, type HausBewertung, type PortfolioJahr, type Teilsumme, type Vorjahresvergleich } from "@/lib/bewertung";
 import { heute } from "@/lib/datum";
 import { ladeBewertung } from "@/lib/daten/bewertung";
 import { formatierer, type Formatierer } from "@/lib/format";
@@ -26,13 +26,19 @@ export default async function BewertungSeite() {
     <Summe s={s} formel={formel} stichtag={spanne(stand.stichtageVon, stand.stichtageBis)} extra={extra} t={t} f={f} />
   );
 
-  // Diagramm nur aus vollständigen Jahren: unvollständige Summen würden einen Wertverlust vortäuschen.
-  const punkt = (j: (typeof jahre)[number], s: Teilsumme) => ({ x: j.stichtag, y: s.vollstaendig ? s.summe : null });
+  // Unvollständige Jahre werden gezeichnet, aber unter dem Diagramm mit fehlenden Häusern genannt.
+  const punkt = (j: (typeof jahre)[number], s: Teilsumme) => ({ x: j.stichtag, y: s.summe });
+  const unvollstaendigeJahre = jahre.filter((j) => !j.wert.vollstaendig || !j.bodenwert.vollstaendig || !j.gebaeudewert.vollstaendig);
   const reihen = [
     { name: tb.diagrammSumme, punkte: jahre.map((j) => punkt(j, j.wert)) },
     { name: tb.diagrammBoden, punkte: jahre.map((j) => punkt(j, j.bodenwert)), gestrichelt: true },
     { name: tb.diagrammGebaeude, punkte: jahre.map((j) => punkt(j, j.gebaeudewert)), gestrichelt: true },
   ];
+
+  // Kachel: letztes abgeschlossenes Jahr gegen das Jahr davor (laufendes Jahr hat oft noch keine neuen Gutachten).
+  const abgeschlossen = jahre.filter((j) => j.jahr < Number(stichtag.slice(0, 4)) && j.vorjahr?.wert);
+  const letztesJahr = abgeschlossen.at(-1) ?? null;
+  const vgl = (j: PortfolioJahr, v: Vorjahresvergleich | null | undefined) => <VorjahrZelle j={j} v={v ?? null} t={t} f={f} />;
 
   const gruppen =
     auswahl.art === "alle"
@@ -59,14 +65,29 @@ export default async function BewertungSeite() {
               unter={tb.kachelAusGutachten}
             />
             <Kachel titel={t.gutachten.letztes} wert={fuelle(tb.vonHaeusern, { bekannt: stand.verkehrswertGutachten.bekannt, gesamt: stand.verkehrswertGutachten.gesamt })} />
+            {letztesJahr && (
+              <Kachel
+                titel={tb.kachelVorjahr}
+                wert={vgl(letztesJahr, letztesJahr.vorjahr?.wert)}
+                unter={fuelle(tb.kachelVorjahrUnter, { vorjahr: String(letztesJahr.jahr - 1), jahr: String(letztesJahr.jahr) })}
+              />
+            )}
           </Kacheln>
 
           <Karte titel={tb.jahre}>
             <p className="mb-3 text-xs text-slate-500">{tb.jahreHinweis}</p>
-            {jahre.some((j) => j.wert.vollstaendig) && (
+            {jahre.some((j) => j.wert.summe !== null) && (
               <div className="mb-4 max-w-3xl">
                 <h3 className="mb-1 text-sm font-medium">{tb.diagrammJahre}</h3>
                 <Liniendiagramm reihen={reihen} formatY={(w) => f.betragKurz(w)} formatX={(d) => d.slice(0, 4)} ab0 />
+                {unvollstaendigeJahre.length > 0 && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    {fuelle(tb.diagrammUnvollstaendig, {
+                      jahre: unvollstaendigeJahre.map((j) => j.jahr).join(", "),
+                      fehlt: Math.max(...unvollstaendigeJahre.map((j) => j.bodenwert.gesamt - Math.min(j.wert.bekannt, j.bodenwert.bekannt, j.gebaeudewert.bekannt))),
+                    })}
+                  </p>
+                )}
               </div>
             )}
             <Tabelle>
@@ -74,9 +95,11 @@ export default async function BewertungSeite() {
                 <tr>
                   <th>{tb.jahr}</th>
                   <th className={rechts}>{tb.wert}</th>
-                  <th className={rechts}>{tb.veraenderungVorjahr}</th>
+                  <th className={rechts}>{tb.veraenderungWert}</th>
                   <th className={rechts}>{tb.kachelBoden}</th>
+                  <th className={rechts}>{tb.veraenderungBoden}</th>
                   <th className={rechts}>{tb.kachelGebaeude}</th>
+                  <th className={rechts}>{tb.veraenderungGebaeude}</th>
                   <th>{tb.haeuserMitWert}</th>
                   <th>{tb.stichtagSpanne}</th>
                 </tr>
@@ -90,15 +113,15 @@ export default async function BewertungSeite() {
                       <td className={rechts}>
                         <Summe s={j.wert} formel={tb.summeFormel} stichtag={sp} t={t} f={f} />
                       </td>
-                      <td className={rechts}>
-                        <Veraenderung wert={j.veraenderung} prozent={null} f={f} />
-                      </td>
+                      <td className={rechts} data-sortwert={j.vorjahr?.wert?.differenz.toFixed(2) ?? ""}>{vgl(j, j.vorjahr?.wert)}</td>
                       <td className={rechts}>
                         <Summe s={j.bodenwert} formel={tb.bodenFormel} stichtag={sp} t={t} f={f} />
                       </td>
+                      <td className={rechts} data-sortwert={j.vorjahr?.bodenwert?.differenz.toFixed(2) ?? ""}>{vgl(j, j.vorjahr?.bodenwert)}</td>
                       <td className={rechts}>
                         <Summe s={j.gebaeudewert} formel={tb.gebaeudeFormel} stichtag={sp} t={t} f={f} />
                       </td>
+                      <td className={rechts} data-sortwert={j.vorjahr?.gebaeudewert?.differenz.toFixed(2) ?? ""}>{vgl(j, j.vorjahr?.gebaeudewert)}</td>
                       <td>{fuelle(tb.vonHaeusern, { bekannt: j.wert.bekannt, gesamt: j.wert.gesamt })}</td>
                       <td className="text-xs text-slate-600">{sp ?? "–"}</td>
                     </tr>
@@ -303,6 +326,29 @@ function GebaeudeWert({ b, t, f }: { b: HausBewertung; t: Texte; f: Formatierer 
       }
       t={t}
       ausrichtung="rechts"
+    />
+  );
+}
+
+/** Veränderung zum Vorjahr (gleicher Bestand) mit Herleitung. */
+function VorjahrZelle({ j, v, t, f }: { j: PortfolioJahr; v: Vorjahresvergleich | null; t: Texte; f: Formatierer }) {
+  const tb = t.bewertung;
+  if (!v) return <span className="text-slate-400">–</span>;
+  const vorjahr = String(j.jahr - 1);
+  return (
+    <MitHerleitung
+      ausrichtung="rechts"
+      wert={<Veraenderung wert={v.differenz} prozent={v.prozent} f={f} />}
+      herleitung={{
+        berechnung: fuelle(tb.vorjahrFormel, { jahr: String(j.jahr), vorjahr }),
+        werte: [
+          [fuelle(tb.vorjahrWert, { datum: f.datum(`${vorjahr}-12-31`) }), f.betragGanz(v.vorjahr)],
+          [fuelle(tb.vorjahrWert, { datum: f.datum(j.stichtag) }), f.betragGanz(v.aktuell)],
+          ["", fuelle(tb.vorjahrHaeuser, { anzahl: v.haeuser })],
+        ],
+        hinweis: v.ohneVergleich ? fuelle(tb.vorjahrOhne, { anzahl: v.ohneVergleich }) : undefined,
+      }}
+      t={t}
     />
   );
 }
