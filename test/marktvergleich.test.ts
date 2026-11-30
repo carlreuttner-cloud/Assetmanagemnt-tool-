@@ -24,6 +24,13 @@ describe("Marktvergleich", () => {
     expect(passenderMarktwert(daten, "MIETE_WOHNEN", { ort: "Hamburg" }, "2026-01-01")?.datum.id).toBe("o1");
   });
 
+  it("nimmt den Stadtteil vor dem Ort, aber nie den Wert eines anderen Stadtteils", () => {
+    const d = [...daten, m({ id: "s", art: "MIETE_WOHNEN", ort: "Hamburg", stadtteil: "Altona", wert: dezimal("16.4"), stichtag: "2026-03-31" })];
+    expect(passenderMarktwert(d, "MIETE_WOHNEN", { ort: "Hamburg", stadtteil: "altona" }, "2026-11-29")).toMatchObject({ geltung: "stadtteil", datum: { id: "s" } });
+    expect(passenderMarktwert(d, "MIETE_WOHNEN", { ort: "Hamburg", stadtteil: "Eimsbüttel" }, "2026-11-29")).toMatchObject({ geltung: "ort", datum: { id: "o2" } });
+    expect(passenderMarktwert(d, "MIETE_WOHNEN", { ort: "Hamburg" }, "2026-11-29")?.datum.id).toBe("o2");
+  });
+
   it("Zins nach nächstliegender Zinsbindung, variabel nur gegen variabel", () => {
     expect(passenderMarktwert(daten, "ZINS", { zinsbindungJahre: 8 }, "2026-11-29")?.datum.id).toBe("z10");
     expect(passenderMarktwert(daten, "ZINS", { zinsbindungJahre: 7 }, "2026-11-29")?.datum.id).toBe("z5");

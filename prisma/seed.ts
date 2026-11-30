@@ -7,7 +7,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "@node-rs/argon2";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, type Prisma } from "../src/generated/prisma/client";
-import { BANKEN, erzeugePortfolio, PORTFOLIOS, type TestPortfolio } from "./testdaten/portfolio";
+import { BANKEN, erzeugePortfolio, PORTFOLIOS, STADTTEIL_JE_PLZ, type TestPortfolio } from "./testdaten/portfolio";
 import { baueFinanzen } from "./testdaten/finanzen";
 import { GEBUEHRENREGELN } from "./testdaten/gebuehren";
 import { baueWaterfall } from "./testdaten/waterfall";
@@ -168,7 +168,7 @@ async function legePortfolioAn(mandantId: string, p: TestPortfolio) {
   await db.haus.createMany({
     data: p.haeuser.map((h) => ({
       id: haus.get(h.schluessel)!, mandantId, gesellschaftId: gesellschaft.get(h.gesellschaft)!,
-      bezeichnung: h.bezeichnung, strasse: h.strasse, plz: h.plz, ort: h.ort,
+      bezeichnung: h.bezeichnung, strasse: h.strasse, plz: h.plz, ort: h.ort, stadtteil: STADTTEIL_JE_PLZ[h.plz] ?? null,
       kaufpreis: geld(h.kaufpreis), kaufdatum: tag(h.kaufdatum),
     })),
   });

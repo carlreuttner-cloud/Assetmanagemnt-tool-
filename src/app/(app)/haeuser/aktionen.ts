@@ -33,12 +33,18 @@ export async function hausSpeichern(id: string | null, _v: AktionsErgebnis, fd: 
     const f = formularLeser(fd, sprache);
     const h = t.haeuser;
     const kaufdatum = f.datumOptional("kaufdatum", h.kaufdatum);
+    const breitengrad = f.zahlOptional("breitengrad", h.breitengrad);
+    const laengengrad = f.zahlOptional("laengengrad", h.laengengrad);
+    if ((breitengrad === null) !== (laengengrad === null) || (breitengrad && (breitengrad.abs().greaterThan(90) || laengengrad!.abs().greaterThan(180)))) throw new EingabeFehler(h.koordinatenFehler);
     const daten = {
       gesellschaftId: f.pflicht("gesellschaftId", h.gesellschaft),
       bezeichnung: f.pflicht("bezeichnung", h.bezeichnung),
       strasse: f.text("strasse"),
       plz: f.text("plz"),
       ort: f.text("ort"),
+      stadtteil: f.text("stadtteil"),
+      breitengrad: breitengrad ? breitengrad.toFixed(6) : null,
+      laengengrad: laengengrad ? laengengrad.toFixed(6) : null,
       kaufpreis: zuText(f.betragOptional("kaufpreis", h.kaufpreis)),
       kaufdatum: kaufdatum ? alsDbDatum(kaufdatum) : null,
       notiz: f.text("notiz"),

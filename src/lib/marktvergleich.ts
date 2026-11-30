@@ -1,15 +1,15 @@
 /**
  * Marktvergleich: eigene Miete, Rendite und Zinsen gegen erfasste Marktwerte. Reine Funktionen.
  *
- * Ein Marktwert gilt für ein Haus, einen Ort oder allgemein; genommen wird der spezifischste und
- * davon der jüngste (Haus vor Ort vor allgemein). Es wird nichts geschätzt: Ohne passenden
+ * Ein Marktwert gilt für ein Haus, einen Stadtteil, einen Ort oder allgemein; genommen wird der
+ * spezifischste und davon der jüngste (Haus vor Stadtteil vor Ort vor allgemein). Es wird nichts geschätzt: Ohne passenden
  * Marktwert bleibt der Vergleich unbekannt. Jeder Marktwert trägt Quelle und Stichtag; Werte, die
  * älter als 12 Monate sind, werden als veraltet gekennzeichnet.
  */
 import { monatsNummer, type IsoDatum } from "./datum";
 import type { Decimal } from "./geld";
 
-export const MARKT_ARTEN = ["MIETE_WOHNEN", "MIETE_GEWERBE", "RENDITE", "ZINS"] as const;
+export const MARKT_ARTEN = ["MIETE_WOHNEN", "MIETE_GEWERBE", "RENDITE", "ZINS", "KAUFPREISFAKTOR"] as const;
 export type MarktArt = (typeof MARKT_ARTEN)[number];
 
 export interface Marktdatum {
@@ -21,9 +21,16 @@ export interface Marktdatum {
   stichtag: IsoDatum;
   quelle: string;
   zinsbindungJahre: number | null;
+  /** Stadtteil innerhalb des Orts (Ansicht „Märkte“) */
+  stadtteil?: string | null;
+  /** Spanne laut Quelle */
+  wertVon?: Decimal | null;
+  wertBis?: Decimal | null;
+  link?: string | null;
+  abgerufenAm?: IsoDatum | null;
 }
 
-export type Geltung = "haus" | "ort" | "allgemein";
+export type Geltung = "haus" | "stadtteil" | "ort" | "allgemein";
 
 export interface Treffer {
   datum: Marktdatum;
@@ -42,7 +49,7 @@ export function veraltet(stichtag: IsoDatum, heute: IsoDatum): boolean {
 export function passenderMarktwert(
   daten: Marktdatum[],
   art: MarktArt,
-  ziel: { hausId?: string | null; ort?: string | null; zinsbindungJahre?: number | null },
+  ziel: { hausId?: string | null; ort?: string | null; stadtteil?: string | null; zinsbindungJahre?: number | null },
   heute: IsoDatum,
 ): Treffer | null {
   let kandidaten = daten.filter((d) => d.art === art && d.stichtag <= heute);
@@ -59,9 +66,14 @@ export function passenderMarktwert(
       kandidaten = naechste.filter((d) => d.zinsbindungJahre === laengste);
     }
   }
-  const stufe = (d: Marktdatum): Geltung | null =>
-    d.hausId ? (d.hausId === ziel.hausId ? "haus" : null) : d.ort ? (norm(d.ort) === norm(ziel.ort ?? null) ? "ort" : null) : "allgemein";
-  for (const g of ["haus", "ort", "allgemein"] as const) {
+  const stufe = (d: Marktdatum): Geltung | null => {
+    if (d.hausId) return d.hausId === ziel.hausId ? "haus" : null;
+    if (!d.ort) return "allgemein";
+    if (norm(d.ort) !== norm(ziel.ort ?? null)) return null;
+    if (!d.stadtteil) return "ort";
+    return norm(d.stadtteil) === norm(ziel.stadtteil ?? null) ? "stadtteil" : null;
+  };
+  for (const g of ["haus", "stadtteil", "ort", "allgemein"] as const) {
     const passend = kandidaten.filter((d) => stufe(d) === g).sort((a, b) => (a.stichtag < b.stichtag ? 1 : a.stichtag > b.stichtag ? -1 : 0));
     if (passend[0]) return { datum: passend[0], geltung: g, veraltet: veraltet(passend[0].stichtag, heute) };
   }

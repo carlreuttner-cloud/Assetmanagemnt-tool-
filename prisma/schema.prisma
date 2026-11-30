@@ -319,6 +319,11 @@ model Haus {
   strasse        String?
   plz            String?
   ort            String?
+  /// Stadtteil bzw. Bezirk (für die Ansicht „Märkte“); null = unbekannt
+  stadtteil      String?
+  /// Lage für die Karte (WGS84); null = unbekannt, wird nie geschätzt
+  breitengrad    Decimal?  @db.Decimal(9, 6)
+  laengengrad    Decimal?  @db.Decimal(9, 6)
   land           String    @default("DE")
   kaufpreis      Decimal?  @db.Decimal(14, 2)
   kaufdatum      DateTime? @db.Date
@@ -2576,6 +2581,8 @@ enum MarktArt {
   RENDITE
   /// Bauzins bzw. Darlehenszins am Markt in Prozent, je Zinsbindung
   ZINS
+  /// Kaufpreisfaktor am Markt (Kaufpreis ÷ Jahresnettokaltmiete)
+  KAUFPREISFAKTOR
 }
 
 /// Marktwert zum Vergleich (Mietspiegel, Marktbericht, Bankkondition) mit Quelle und Stichtag.
@@ -2587,7 +2594,15 @@ model Marktdatum {
   hausId           String?
   /// Ort wie beim Haus (Vergleich ohne Groß-/Kleinschreibung)
   ort              String?
+  /// Stadtteil innerhalb des Orts (nur zusammen mit ort)
+  stadtteil        String?
   wert             Decimal  @db.Decimal(12, 4)
+  /// Spanne laut Quelle (von–bis); null = Quelle nennt keine Spanne
+  wertVon          Decimal? @db.Decimal(12, 4)
+  wertBis          Decimal? @db.Decimal(12, 4)
+  /// Link zur Quelle und Datum des Abrufs
+  link             String?
+  abgerufenAm      DateTime? @db.Date
   stichtag         DateTime @db.Date
   quelle           String
   /// nur bei ZINS: Zinsbindung in Jahren; null = variabel

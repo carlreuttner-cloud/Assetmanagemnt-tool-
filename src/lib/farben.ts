@@ -60,3 +60,6 @@ export const ENTWURF_FARBE = { schraffur: "#ccfbf1", legende: "#99f6e4" } as con
 
 /** Kurzes Hervorheben eines Sprungziels. */
 export const SPRUNGZIEL_FARBE = "#fef9c3";
+
+/** Übersichtskarte „Märkte“: Landfläche und Schrift auf den Stadtkreisen. */
+export const KARTEN_FARBE = { land: "#f8fafc", schrift: "#ffffff" } as const;
