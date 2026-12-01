@@ -28,6 +28,7 @@ export const STAND_MODELLE: Record<string, { feld: string; leer: boolean }> = {
   Kapitalbewegung: { feld: "datum", leer: true },
   Kapitalabruf: { feld: "abrufAm", leer: false },
   Energieausweis: { feld: "ausgestelltAm", leer: true },
+  Mietaenderung: { feld: "datum", leer: false },
 };
 
 /** Ende des Stichtags (UTC), damit auch Zeitstempel am Stichtag selbst zählen. */

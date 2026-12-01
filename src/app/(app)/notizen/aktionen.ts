@@ -22,7 +22,7 @@ async function schreibKontext(art: NotizArt) {
 
 /** Prüft das Objekt (Daten-Umfang) und liefert die Bezugsfelder der Notiz. */
 async function bezugFuer(kontext: Kontext, art: NotizArt, id: string, fehlt: string) {
-  const leer = { gesellschaftId: null as string | null, hausId: null as string | null, kreditId: null as string | null, mieterId: null as string | null, dokumentId: null as string | null };
+  const leer = { gesellschaftId: null as string | null, hausId: null as string | null, kreditId: null as string | null, mieterId: null as string | null, einheitId: null as string | null, dokumentId: null as string | null };
   if (art === "gesellschaft") {
     await pruefeSichtbar(kontext, "gesellschaft", id);
     const g = await kontext.db.gesellschaft.findFirst({ where: { id }, select: { id: true } });
@@ -40,6 +40,12 @@ async function bezugFuer(kontext: Kontext, art: NotizArt, id: string, fehlt: str
     const k = await kontext.db.kredit.findFirst({ where: { id }, select: { gesellschaftId: true } });
     if (!k) throw new EingabeFehler(fehlt);
     return { ...leer, kreditId: id, gesellschaftId: k.gesellschaftId };
+  }
+  if (art === "einheit") {
+    await pruefeSichtbar(kontext, "einheit", id);
+    const e = await kontext.db.einheit.findFirst({ where: { id }, select: { hausId: true, haus: { select: { gesellschaftId: true } } } });
+    if (!e) throw new EingabeFehler(fehlt);
+    return { ...leer, einheitId: id, hausId: e.hausId, gesellschaftId: e.haus.gesellschaftId };
   }
   if (art === "mieter") {
     await pruefeSichtbar(kontext, "mieter", id);
@@ -117,11 +123,32 @@ export async function notizAnlegen(_v: AktionsErgebnis, fd: FormData): Promise<A
   });
 }
 
+/**
+ * Schnelleingabe in den Listen Einheiten, Mieter und Leerstand: Notiz an der Einheit, intern sichtbar,
+ * ohne Fälligkeit. Erscheint auch in der Notizübersicht und am Haus. Braucht kein Bearbeiten-Recht,
+ * nur das Recht, Notizen zu schreiben (intern, nicht nur lesend, Bereich „Häuser“).
+ */
+export async function notizSchnell(einheitId: string, text: string): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { kontext, db, t } = await schreibKontext("einheit");
+    const inhalt = text.trim();
+    if (!inhalt) throw new EingabeFehler(t.notizSpalte.leer);
+    if (inhalt.length > MAX_TEXT) throw new EingabeFehler(fuelle(t.notizen.zuLang, { max: MAX_TEXT }));
+    const bezug = await bezugFuer(kontext, "einheit", einheitId, t.notizen.objektFehlt);
+    await db.notiz.create({
+      data: { text: inhalt, ...bezug, sichtbarkeit: "INTERN", erstelltVonId: kontext.benutzer.id, erstelltVonName: kontext.benutzer.name } as never,
+      select: { id: true },
+    });
+    refresh();
+    return { ok: t.notizSpalte.gespeichert };
+  });
+}
+
 /** Eigene Notiz (oder als Admin jede) laden und Objekt prüfen. */
 async function eigeneNotiz(id: string) {
   const basis = await pruefeZugriff("uebersicht");
   const t = texte(basis.mandant.sprache);
-  const n = await basis.db.notiz.findFirst({ where: { id }, select: { id: true, erstelltVonId: true, erwaehntId: true, gesellschaftId: true, hausId: true, kreditId: true, mieterId: true, dokumentId: true, aufgabeId: true } });
+  const n = await basis.db.notiz.findFirst({ where: { id }, select: { id: true, erstelltVonId: true, erwaehntId: true, gesellschaftId: true, hausId: true, kreditId: true, mieterId: true, einheitId: true, dokumentId: true, aufgabeId: true } });
   const b = n && notizBezug(n);
   if (!n || !b) throw new EingabeFehler(t.notizen.nichtGefunden);
   const { kontext, db } = await schreibKontext(b.art);

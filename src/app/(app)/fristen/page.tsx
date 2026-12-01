@@ -257,6 +257,11 @@ function FristTabelle({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
                 {x.titel}
               </Link>
               <div className="text-xs text-slate-500">{x.unter}</div>
+              {x.minderung && (
+                <div className="mt-0.5" title={x.minderung} data-minderung>
+                  <Marke ton="warnung">{x.minderung.split(" (")[0]}</Marke>
+                </div>
+              )}
             </td>
             <td className="max-w-md text-xs text-slate-600">{x.grundlage}</td>
             {ag && (
@@ -335,7 +340,8 @@ function FaelligListe({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
               .map(([haus, liste]) => (
                 <details key={haus} className="rounded border border-slate-100 px-3 py-1.5">
                   <summary className="cursor-pointer text-sm">
-                    <span className="font-medium">{haus}</span> <span className="text-slate-500">· {fuelle(t.fristen.proHaus, { anzahl: liste.length })}</span>
+                    <span className="font-medium">{haus}</span> <span className="text-slate-500">· {fuelle(t.fristen.proHaus, { anzahl: liste.filter((x) => !x.minderung).length })}</span>
+                    {liste.some((x) => x.minderung) && <span className="ml-2 text-xs text-amber-800">{fuelle(t.mietaenderungen.mitMinderung, { anzahl: liste.filter((x) => x.minderung).length })}</span>}
                   </summary>
                   <div className="mt-2">
                     <FristTabelle fristen={liste} t={t} datum={datum} ag={ag} />

@@ -40,6 +40,10 @@ import { FlaechenJeArt, LeerstandKreis, NutzungsartMarke } from "@/components/nu
 import { inFlaeche } from "@/lib/nutzungsart";
 import { ladeZuordnungen } from "@/lib/daten/hausverwaltung";
 import { zuordnungAm } from "@/lib/hausverwaltung";
+import { MietverlaufDiagramm } from "@/components/mietverlauf-diagramm";
+import { ladeMietverlauf } from "@/lib/daten/mieterstand";
+import { mietverlauf, zeitraumAb } from "@/lib/mietverlauf";
+import { MitHerleitung } from "@/components/herleitung";
 
 export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) {
   const { id } = await params;
@@ -87,6 +91,9 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const zp = { z, t, f, ersatz: daten.kaufdatum && daten.kaufdatum > z.vorjahrDatum ? fuelle(t.design.nochNichtImBestand, { datum: f.datum(daten.kaufdatum) }) : undefined };
   const ersterKredit = haus.kredite[0]?.kredit.id;
   const notizListe = await ladeNotizen(kontext, { bezug: { art: "haus", id } });
+  // Jahresnettokaltmiete im Zeitverlauf aus allen gespeicherten Mieterlisten seit Ankauf
+  const tv = t.mietverlauf;
+  const mietPunkte = mietverlauf(await ladeMietverlauf(kontext, id), { kaufdatum: isoDatum(haus.kaufdatum), stichtag });
   const notizen = { art: "haus" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   const p = {
     k,
@@ -474,6 +481,66 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
           )}
         </Karte>
       )}
+
+      <Karte
+        titel={<span id="mietverlauf">{tv.titel}</span>}
+        aktionen={
+          mietPunkte.length > 0 ? (
+            <span className="text-xs text-slate-500">
+              <MitHerleitung
+                wert={tv.einheit}
+                herleitung={{
+                  berechnung: fuelle(tv.herleitung, {
+                    anzahl: mietPunkte.length,
+                    von: f.datum(mietPunkte[0].stichtag),
+                    bis: f.datum(mietPunkte[mietPunkte.length - 1].stichtag),
+                    kauf: haus.kaufdatum ? f.datum(haus.kaufdatum) : tv.ohneKaufdatum,
+                  }),
+                  hinweis: mietPunkte.some((x) => x.luecke) ? fuelle(tv.luecken, { anzahl: mietPunkte.filter((x) => x.luecke).length }) : undefined,
+                }}
+                t={t}
+                ausrichtung="rechts"
+              />
+            </span>
+          ) : undefined
+        }
+      >
+        <p className="mb-2 text-xs text-slate-500">{tv.beschreibung}</p>
+        {mietPunkte.length === 0 ? (
+          <Leer>{tv.keineStaende}</Leer>
+        ) : (
+          <MietverlaufDiagramm
+            sprache={f.sprache}
+            ab={{ "12m": zeitraumAb("12m", stichtag), "3j": zeitraumAb("3j", stichtag), alle: null }}
+            punkte={mietPunkte.map((x) => ({
+              x: x.stichtag,
+              soll: x.sollJahr?.toFixed(2) ?? null,
+              ist: x.istJahr?.toFixed(2) ?? null,
+              sollText: x.sollJahr ? f.betrag(x.sollJahr) : t.allgemein.unbekannt,
+              istText: x.istJahr ? f.betrag(x.istJahr) : t.allgemein.unbekannt,
+              sollUnvollstaendig: x.sollUnvollstaendig,
+              istUnvollstaendig: x.istUnvollstaendig,
+              stichtagText: f.datum(x.stichtag),
+              quelle: fuelle(tv.quelleText, { datum: f.datum(x.stichtag), quelle: x.quelle }),
+              luecke: x.luecke,
+            }))}
+            texte={{
+              zeitraeume: tv.zeitraeume,
+              zeitraum: tv.zeitraum,
+              istZeigen: tv.istZeigen,
+              soll: tv.soll,
+              ist: tv.ist,
+              stichtag: tv.stichtag,
+              quelle: tv.quelle,
+              unvollstaendig: tv.unvollstaendig,
+              unbekannt: tv.unbekannt,
+              keineDaten: tv.keineDaten,
+              einheit: tv.einheit,
+              luecke: tv.luecke,
+            }}
+          />
+        )}
+      </Karte>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Karte titel={<span id="wertentwicklung">{th.wertentwicklung}</span>}>

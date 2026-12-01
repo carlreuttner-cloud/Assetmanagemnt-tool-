@@ -1,3 +1,6 @@
+import { artText, MinderungMarke } from "@/components/mietaenderungen";
+import { ladeMietaenderungen } from "@/lib/daten/mietaenderungen";
+import { laufendeMinderung, letzteMietaenderung } from "@/lib/mietaenderung";
 import Link from "next/link";
 import { Formular } from "@/components/formular";
 import { IndexStatus, NeueMiete } from "@/components/indexmiete";
@@ -5,7 +8,7 @@ import { Feld, Felder, Karte, Leer, Seitenkopf, Tabelle, rechts } from "@/compon
 import { fuelle, texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { formatMonat } from "@/lib/datum";
+import { formatMonat, isoDatum } from "@/lib/datum";
 import { ladeIndexmieten } from "@/lib/daten/indexmieten";
 import { formatierer } from "@/lib/format";
 import { vpiAbrufEingerichtet } from "@/lib/vpi-abruf";
@@ -20,6 +23,9 @@ export default async function IndexmietenSeite() {
   const stichtag = ansichtStichtag(kontext);
   const schreiben = darf(kontext.rechte, "mieter", "schreiben");
   const { zeilen, werte } = await ladeIndexmieten(kontext, stichtag);
+  // Letzte Mietänderung laut Mieterlisten bei der Ausgangsmiete (befristete Minderungen zählen nicht)
+  const mvs = await kontext.db.mietverhaeltnis.findMany({ where: { id: { in: zeilen.map((z) => z.id) } }, select: { id: true, einheitId: true, beginn: true, ende: true } });
+  const aenderungen = await ladeMietaenderungen(kontext, mvs.map((m) => ({ id: m.id, einheitId: m.einheitId, beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), indexmiete: true })));
   const reihen = [...new Set(werte.map((w) => w.basisjahr))].sort((a, b) => b - a).map((jahr) => {
     const r = werte.filter((w) => w.basisjahr === jahr);
     return { jahr, letzter: r[r.length - 1], anzahl: r.length, juengste: r.slice(-13).reverse() };
@@ -69,6 +75,21 @@ export default async function IndexmietenSeite() {
                       <div className="text-xs text-slate-500">
                         {t.allgemein.jahr} {f.jahresmiete(r.miete)}
                       </div>
+                      {(() => {
+                        const c = letzteMietaenderung(aenderungen.get(z.id) ?? [], stichtag);
+                        const m = laufendeMinderung(aenderungen.get(z.id) ?? [], stichtag);
+                        return (
+                          <div className="text-xs font-normal text-slate-500" data-letzte-mietaenderung>
+                            {t.mietaenderungen.letzte}:{" "}
+                            {c ? fuelle(t.mietaenderungen.letzteText, { datum: f.datum(c.datum), von: f.betrag(c.von), auf: f.betrag(c.auf), art: artText(c, t) }) : fuelle(t.mietaenderungen.letzteKeine, { datum: f.datum(r.beginn) })}
+                            {m && (
+                              <div className="mt-0.5">
+                                <MinderungMarke m={m} t={t} f={f} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className={rechts}>
                       {e.art === "berechnet" ? f.zahl(e.basis.wert, 1) : "–"}

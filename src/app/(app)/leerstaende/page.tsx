@@ -15,6 +15,8 @@ import { dezimal, type Decimal } from "@/lib/geld";
 import { leerSeit } from "@/lib/hausverwaltung";
 import { aktuelleLeerstaende, ehemaligeLeerstaende, summeImZeitraum, type HausDurchschnitt, type Vormiete } from "@/lib/leerstand";
 import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus } from "@/lib/nutzungsart";
+import { darfEinheitNotiz, notizFilterAus, notizSortwert, NotizSpalteZelle, passtNotizFilter } from "@/components/notiz-spalte";
+import { ladeEinheitNotizen } from "@/lib/daten/notizen";
 
 const PFAD = "/leerstaende";
 
@@ -108,7 +110,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const tl = t.leerstaende;
   const stichtag = ansichtStichtag(kontext);
   const ansicht = sp.ansicht === "ehemalig" ? "ehemalig" : "aktuell";
-  const filter = { ansicht: ansicht === "ehemalig" ? "ehemalig" : undefined, g: einParam(sp.g), h: einParam(sp.h), art: nutzungsartAus(sp.art) };
+  const filter = { ansicht: ansicht === "ehemalig" ? "ehemalig" : undefined, g: einParam(sp.g), h: einParam(sp.h), art: nutzungsartAus(sp.art), notiz: notizFilterAus(sp.notiz) };
   const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h, art: filter.art });
   const mieterSichtbar = darf(kontext.rechte, "mieter", "lesen");
   const gesellschaften = [...new Map(daten.haeuser.map((h) => [h.gesellschaftId, { id: h.gesellschaftId, name: h.gesellschaft }])).values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -116,8 +118,17 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const zuEinheit = new Map(daten.einheiten.map((e) => [e.id, e]));
   const investSumme = (id: string) => (daten.investitionen.get(id) ?? []).reduce((s, i) => s.plus(i.betrag), dezimal(0));
 
-  const aktuell = aktuelleLeerstaende(daten.einheiten, stichtag);
-  const ehemalig = daten.einheiten.flatMap((e) => ehemaligeLeerstaende(e, stichtag)).sort((a, b) => (a.bis < b.bis ? 1 : -1));
+  // Notizen je Einheit (Spalte „Notizen“, Filter mit/ohne Notiz); der Filter wirkt auf beide Reiter
+  const notizen = await ladeEinheitNotizen(kontext, daten.einheiten.map((e) => e.id));
+  const notizSchreiben = darfEinheitNotiz(kontext);
+  const passt = (id: string) => passtNotizFilter(filter.notiz, notizen, id);
+  const aktuell = aktuelleLeerstaende(daten.einheiten, stichtag).filter((x) => passt(x.einheit.id));
+  const ehemalig = daten.einheiten.flatMap((e) => ehemaligeLeerstaende(e, stichtag)).filter((x) => passt(x.einheit.id)).sort((a, b) => (a.bis < b.bis ? 1 : -1));
+  const notizZelle = (id: string) => (
+    <td data-sortwert={notizSortwert(notizen, id) ?? ""}>
+      <NotizSpalteZelle einheitId={id} notizen={notizen} schreiben={notizSchreiben} t={t} f={f} />
+    </td>
+  );
 
   const einheitZelle = (id: string) => {
     const e = zuEinheit.get(id)!;
@@ -168,6 +179,14 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
           label={t.nutzung.nutzungsart}
           optionen={auswahlOptionen(PFAD, filter, "art", t.nutzung.alle, NUTZUNGSARTEN.map((a) => ({ id: a, name: t.nutzungsarten[a] })))}
         />
+        <AuswahlFilter
+          name="notiz"
+          label={t.notizSpalte.filter}
+          optionen={auswahlOptionen(PFAD, filter, "notiz", t.notizSpalte.filterAlle, [
+            { id: "mit", name: t.notizSpalte.filterMit },
+            { id: "ohne", name: t.notizSpalte.filterOhne },
+          ])}
+        />
       </FilterZeile>
       <Reiter
         eintraege={[
@@ -212,6 +231,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                       <Begriff k="Hausdurchschnitt" t={t}>{tl.hausDurchschnitt}</Begriff>
                     </th>
                     <th className={rechts}>{tl.investitionen}</th>
+                    <th>{t.notizSpalte.titel}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -259,6 +279,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                           <Prozent wert={x.gegenHaus} formel={tl.formelGegenHaus} text={tl.gegenHaus} t={t} f={f} />
                         </td>
                         {investZelle(e.id)}
+                        {notizZelle(e.id)}
                       </tr>
                     );
                   })}
@@ -292,6 +313,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                     </th>
                     <th className={rechts}>{tl.neuvermietung}</th>
                     <th className={rechts}>{tl.imLeerstand}</th>
+                    <th>{t.notizSpalte.titel}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -340,6 +362,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                           <Prozent wert={x.veraenderung} formel={tl.formelGegenVormiete} text={tl.gegenVormiete} t={t} f={f} />
                         </td>
                         {investZelle(e.id, f.betragGanz(imLeer.summe), imLeer.anzahl)}
+                        {notizZelle(e.id)}
                       </tr>
                     );
                   })}

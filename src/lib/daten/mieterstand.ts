@@ -18,6 +18,7 @@ import {
   type StandZeile,
   type ZeilenVergleich,
 } from "@/lib/mieterstand";
+import type { StandMieten } from "@/lib/mietverlauf";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 
 type Db = Kontext["db"];
@@ -132,6 +133,50 @@ export async function ladeStandSummen(kontext: Kontext, hausFilter: string | { i
     zeilen: [] as StandZeile[],
     summen: summenAusGruppen(jeStand.get(s.id) ?? []),
   }));
+}
+
+/**
+ * Mieten je Mieterlisten-Stand eines Hauses für das Diagramm „Jahresnettokaltmiete im Zeitverlauf“
+ * (src/lib/mietverlauf.ts): Soll und Ist der vermieteten Einheiten, ohne erwartete Mieten leerer Einheiten.
+ * Fehlt bei einer vermieteten Zeile die Miete oder ist der Status einer Zeile unbekannt, ist die Summe unvollständig;
+ * reine Leerstandslisten haben keine Mieten (unbekannt).
+ */
+export async function ladeMietverlauf(kontext: Kontext, hausId: string): Promise<StandMieten[]> {
+  const [koepfe, gruppen] = await Promise.all([
+    kontext.db.mieterstand.findMany({ where: { hausId }, select: { id: true, stichtag: true, erstelltAm: true, art: true, quelle: true } }),
+    kontext.db.mieterstandZeile.groupBy({
+      by: ["standId", "leer"],
+      where: { stand: { hausId } },
+      _sum: { sollMiete: true, istMiete: true },
+      _count: { _all: true, sollMiete: true, istMiete: true },
+    }),
+  ]);
+  const jeStand = new Map<string, typeof gruppen>();
+  for (const g of gruppen) jeStand.set(g.standId, [...(jeStand.get(g.standId) ?? []), g]);
+  return koepfe.map((s) => {
+    const g = jeStand.get(s.id) ?? [];
+    const vermietet = g.filter((x) => x.leer === false);
+    const unklar = g.some((x) => x.leer === null);
+    const wert = (feld: "sollMiete" | "istMiete") => {
+      const anzahl = vermietet.reduce((n, x) => n + x._count._all, 0);
+      const bekannt = vermietet.reduce((n, x) => n + x._count[feld], 0);
+      const summe = vermietet.reduce((d, x) => (x._sum[feld] === null ? d : d.plus(dezimal(String(x._sum[feld])))), dezimal(0));
+      if (s.art === "NUR_LEERSTAND" || bekannt === 0) return { wert: null, unvollstaendig: true };
+      return { wert: summe, unvollstaendig: bekannt < anzahl || unklar };
+    };
+    const soll = wert("sollMiete");
+    const ist = wert("istMiete");
+    return {
+      id: s.id,
+      stichtag: isoDatum(s.stichtag),
+      erstelltAm: s.erstelltAm.toISOString(),
+      quelle: s.quelle,
+      sollMonat: soll.wert,
+      sollUnvollstaendig: soll.unvollstaendig,
+      istMonat: ist.wert,
+      istUnvollstaendig: ist.unvollstaendig,
+    };
+  });
 }
 
 export interface HausVergleich {

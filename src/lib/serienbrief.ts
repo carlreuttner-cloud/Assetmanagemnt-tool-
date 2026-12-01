@@ -83,7 +83,8 @@ export function rechneErhoehung(aktuell: Decimal, vorgabe: ErhoehungVorgabe): Er
   return { neueMiete, betrag, prozent, ueberKappung: prozent !== null && prozent.greaterThan(KAPPUNGSGRENZE_PROZENT) };
 }
 
-export type EmpfaengerGrund = "keinWohnraum" | "nochNicht" | null;
+/** minderung: befristete Minderung läuft (kein normaler Kandidat, src/lib/mietaenderung.ts) */
+export type EmpfaengerGrund = "keinWohnraum" | "nochNicht" | "minderung" | null;
 
 /** Kann jetzt eine Erhöhung nach § 558 BGB verlangt werden? */
 export function erhoehungMoeglich(mv: { einheitArt: Nutzungsart; beginn: IsoDatum; letzteMieterhoehung: IsoDatum | null }, stichtag: IsoDatum) {

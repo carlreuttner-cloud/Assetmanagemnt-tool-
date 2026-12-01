@@ -128,7 +128,7 @@ export async function NotizenKarte({ kontext, t, f, art, id, vorgeladen, gesells
         ) : undefined
       }
     >
-      {notizen.length === 0 ? <Leer>{tn.keine}</Leer> : <ul data-notizen>{notizen.map((n) => <NotizEintrag key={n.id} n={n} kontext={kontext} t={t} f={f} />)}</ul>}
+      {notizen.length === 0 ? <Leer>{tn.keine}</Leer> : <ul data-notizen>{notizen.map((n) => <NotizEintrag key={n.id} n={n} kontext={kontext} t={t} f={f} mitObjekt={n.art !== art} />)}</ul>}
       {auswahl && (
         <details className="mt-3 print:hidden" data-notiz-neu>
           <summary className="cursor-pointer text-sm font-medium text-slate-700">{tn.neu}</summary>

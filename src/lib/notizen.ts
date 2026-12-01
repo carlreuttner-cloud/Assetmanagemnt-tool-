@@ -10,11 +10,11 @@
  */
 import type { Bereich } from "@/lib/auth/rechte";
 
-export const NOTIZ_ARTEN = ["gesellschaft", "haus", "kredit", "mieter", "dokument"] as const;
+export const NOTIZ_ARTEN = ["gesellschaft", "haus", "kredit", "mieter", "einheit", "dokument"] as const;
 export type NotizArt = (typeof NOTIZ_ARTEN)[number];
 
 /** Bereich, dessen Recht für Notizen an diesem Objekt nötig ist. */
-export const NOTIZ_BEREICH: Record<NotizArt, Bereich> = { gesellschaft: "gesellschaften", haus: "haeuser", kredit: "gesellschaften", mieter: "mieter", dokument: "dokumente" };
+export const NOTIZ_BEREICH: Record<NotizArt, Bereich> = { gesellschaft: "gesellschaften", haus: "haeuser", kredit: "gesellschaften", mieter: "mieter", einheit: "haeuser", dokument: "dokumente" };
 
 /** Zahlen, auf die sich eine Notiz beziehen kann (Schlüssel wie die Kennzahlen der Ansichten). */
 export const NOTIZ_ZAHLEN = [
@@ -57,12 +57,13 @@ export function notizBedingung(leser: NotizLeser | undefined): Record<string, un
   return { sichtbarkeit: "GRUPPEN", gruppen: { some: { gruppeId: { in: leser.gruppenIds } } } };
 }
 
-type Bezug = { gesellschaftId: string | null; hausId: string | null; kreditId: string | null; mieterId: string | null; dokumentId: string | null };
+type Bezug = { gesellschaftId: string | null; hausId: string | null; kreditId: string | null; mieterId: string | null; einheitId?: string | null; dokumentId: string | null };
 
 /** Engstes Objekt einer Notiz mit Link zur Ansicht. */
 export function notizBezug(n: Bezug): { art: NotizArt; id: string; href: string } | null {
   if (n.dokumentId) return { art: "dokument", id: n.dokumentId, href: `/import/dokumente/${n.dokumentId}` };
   if (n.mieterId) return { art: "mieter", id: n.mieterId, href: `/mieter/personen/${n.mieterId}` };
+  if (n.einheitId) return { art: "einheit", id: n.einheitId, href: n.hausId ? `/haeuser/${n.hausId}#einheit-${n.einheitId}` : `/haeuser/einheiten/${n.einheitId}` };
   if (n.kreditId) return { art: "kredit", id: n.kreditId, href: `/gesellschaften/kredite/${n.kreditId}` };
   if (n.hausId) return { art: "haus", id: n.hausId, href: `/haeuser/${n.hausId}` };
   if (n.gesellschaftId) return { art: "gesellschaft", id: n.gesellschaftId, href: `/gesellschaften/${n.gesellschaftId}` };
