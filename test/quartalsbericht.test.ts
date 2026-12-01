@@ -69,6 +69,8 @@ describe("Quartalsbericht", () => {
   });
 
   it("friert Werte zum Quartalsende ein und vergleicht mit dem Vorquartal", () => {
+    expect(b.hausIds).toEqual(["h1"]);
+    expect(b.bewerteteHausIds).toEqual(["h1"]);
     expect(b.stichtag).toBe("2026-09-30");
     expect(b.aktuell.verkehrswert).toBe("1100000");
     expect(b.vorquartal.stichtag).toBe("2026-06-30");

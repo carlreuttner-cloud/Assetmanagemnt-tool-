@@ -7,12 +7,14 @@ import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, isoDatum, istIsoDatum, type IsoDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
-import { ladeMieterBestand } from "@/lib/daten/import";
+import { mitBankimport, type BankimportDb } from "@/lib/db/mandant";
+import { importKredite, ladeMieterBestand } from "@/lib/daten/import";
 import { legeStandAn, standZeilenAusListe } from "@/lib/daten/mieterstand";
 import { dezimal, zuText } from "@/lib/geld";
 import { EingabeFehler, fuehreAus } from "@/lib/formular";
 import { dekodiere } from "@/lib/import/csv";
-import { buchungsSchluessel, leseKreditbuchungen } from "@/lib/import/kreditbuchungen";
+import { gleicheStapelAb } from "@/lib/import/bankabgleich";
+import { leseKreditbuchungen } from "@/lib/import/kreditbuchungen";
 import { leseMieterliste, planeMieterImport, type ListenFeld, type PlanAktion, type PlanZeile } from "@/lib/import/mieterliste";
 import type { BuchungsArt } from "@/lib/kredit";
 
@@ -213,19 +215,15 @@ type Eingang = { dateiname: string; text: string; kreditId: string | null };
 async function kreditKontext() {
   const { kontext, db, t } = await importKontext();
   if (!darf(kontext.rechte, "gesellschaften", "schreiben")) throw new EingabeFehler(t.fehler.unbekannt);
-  const sicht = await sichtbarkeit(kontext);
-  const kredite = await db.kredit.findMany({
-    where: { gesellschaftId: erlaubt(sicht.gesellschaftIds) },
-    select: { id: true, iban: true, kreditnummer: true },
-  });
-  return { kontext, db, t, kredite };
+  return { kontext, db, t };
 }
 
 const ibanKey = (iban: string | null) => (iban ? iban.replace(/\s/g, "").toUpperCase() : null);
 
 /** Liest Dateien, ordnet Kredite zu und vergleicht mit vorhandenen Buchungen. */
-async function pruefeDateien(eingaenge: Eingang[], db: Awaited<ReturnType<typeof kreditKontext>>["db"], kredite: Array<{ id: string; iban: string | null; kreditnummer: string | null }>) {
+async function pruefeDateien(eingaenge: Eingang[], db: BankimportDb, kredite: Array<{ id: string; iban: string | null; kreditnummer: string | null }>) {
   const ergebnis: DateiVorschau[] = [];
+  const jeKredit = new Map<string, DateiVorschau[]>();
   for (const e of eingaenge) {
     const gelesen = leseKreditbuchungen(e.text);
     let kreditId: string | null = null;
@@ -242,19 +240,7 @@ async function pruefeDateien(eingaenge: Eingang[], db: Awaited<ReturnType<typeof
       erkanntUeber = perIban ? "iban" : perNummer ? "kreditnummer" : null;
     }
 
-    // Dubletten als Mehrfachmenge: zwei gleiche Gebühren am selben Tag sind zwei Buchungen
-    const vorhanden = new Map<string, number>();
-    if (kreditId) {
-      const alt = await db.kreditbuchung.findMany({ where: { kreditId }, select: { datum: true, art: true, betrag: true } });
-      for (const b of alt) {
-        const key = buchungsSchluessel({ datum: isoDatum(b.datum), art: b.art, betrag: dezimal(b.betrag) });
-        vorhanden.set(key, (vorhanden.get(key) ?? 0) + 1);
-      }
-    }
     const buchungen = gelesen.buchungen.map((b): BuchungVorschau => {
-      const key = buchungsSchluessel(b);
-      const rest = vorhanden.get(key) ?? 0;
-      if (rest > 0) vorhanden.set(key, rest - 1);
       return {
         zeile: b.zeile,
         datum: b.datum,
@@ -262,10 +248,10 @@ async function pruefeDateien(eingaenge: Eingang[], db: Awaited<ReturnType<typeof
         betrag: b.betrag.toFixed(2),
         saldoNach: b.saldoNach ? b.saldoNach.toFixed(2) : null,
         text: b.text,
-        neu: rest === 0,
+        neu: true,
       };
     });
-    ergebnis.push({
+    const datei: DateiVorschau = {
       dateiname: e.dateiname,
       text: e.text,
       aufbau: gelesen.aufbau,
@@ -275,10 +261,28 @@ async function pruefeDateien(eingaenge: Eingang[], db: Awaited<ReturnType<typeof
       erkanntUeber,
       buchungen,
       unlesbar: gelesen.fehler.filter((f) => f.zeile > 0).map((f) => f.zeile),
-      neu: buchungen.filter((b) => b.neu).length,
-      doppelt: buchungen.filter((b) => !b.neu).length,
+      neu: buchungen.length,
+      doppelt: 0,
       ohneTabelle: gelesen.fehler.some((f) => f.grund === "kopfzeile"),
-    });
+    };
+    ergebnis.push(datei);
+    if (kreditId) {
+      const dateien = jeKredit.get(kreditId) ?? [];
+      dateien.push(datei);
+      jeKredit.set(kreditId, dateien);
+    }
+  }
+  for (const [kreditId, dateien] of jeKredit) {
+    const alt = await db.kreditbuchung.findMany({ where: { kreditId }, select: { datum: true, art: true, betrag: true, saldoNach: true, notiz: true } });
+    const bestand = alt.map((b) => ({
+      datum: isoDatum(b.datum), art: b.art, betrag: b.betrag.toFixed(2), saldoNach: b.saldoNach?.toFixed(2) ?? null, text: b.notiz ?? "",
+    }));
+    const neu = gleicheStapelAb(bestand, dateien.map((d) => d.buchungen));
+    for (const [i, d] of dateien.entries()) {
+      d.buchungen.forEach((b, j) => { b.neu = neu[i][j]; });
+      d.neu = neu[i].filter(Boolean).length;
+      d.doppelt = d.buchungen.length - d.neu;
+    }
   }
   return ergebnis;
 }
@@ -298,7 +302,7 @@ function leseEingaenge(fd: FormData): Eingang[] {
 export async function kreditbuchungenVorschau(_v: KreditVorschauErgebnis, fd: FormData): Promise<KreditVorschauErgebnis> {
   let dateien: DateiVorschau[] | undefined;
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, kredite } = await kreditKontext();
+    const { kontext, db, t } = await kreditKontext();
     let eingaenge = leseEingaenge(fd);
     if (eingaenge.length === 0) {
       const hochgeladen = fd.getAll("dateien").filter((d): d is File => d instanceof File && d.size > 0);
@@ -308,47 +312,50 @@ export async function kreditbuchungenVorschau(_v: KreditVorschauErgebnis, fd: Fo
         hochgeladen.map(async (d) => ({ dateiname: d.name, text: dekodiere(new Uint8Array(await d.arrayBuffer())), kreditId: null })),
       );
     }
-    dateien = await pruefeDateien(eingaenge, db, kredite);
+    dateien = await pruefeDateien(eingaenge, db, await importKredite(kontext, db));
   });
   return ergebnis.fehler ? { fehler: ergebnis.fehler } : { dateien };
 }
 
 export async function kreditbuchungenUebernehmen(_v: { fehler?: string; ok?: string }, fd: FormData) {
   return fuehreAus(async () => {
-    const { kontext, db, t, kredite } = await kreditKontext();
+    const { kontext, t } = await kreditKontext();
     const eingaenge = leseEingaenge(fd);
     if (eingaenge.length === 0) throw new EingabeFehler(t.importe.keineDatei);
-    const dateien = await pruefeDateien(eingaenge, db, kredite);
-    const ohneKredit = dateien.find((d) => !d.kreditId && d.neu > 0);
-    if (ohneKredit) throw new EingabeFehler(fuelle(t.importe.kreditFehlt, { datei: ohneKredit.dateiname }));
+    const { neu, doppelt } = await mitBankimport({ mandantId: kontext.mandant.id, benutzerId: kontext.benutzer.id }, async (db) => {
+      const dateien = await pruefeDateien(eingaenge, db, await importKredite(kontext, db));
+      const ohneKredit = dateien.find((d) => !d.kreditId && d.neu > 0);
+      if (ohneKredit) throw new EingabeFehler(fuelle(t.importe.kreditFehlt, { datei: ohneKredit.dateiname }));
 
-    let neu = 0;
-    let doppelt = 0;
-    for (const d of dateien) {
-      const zeilen = d.buchungen.filter((b) => b.neu);
-      doppelt += d.doppelt;
-      if (zeilen.length === 0 || !d.kreditId) continue;
-      await db.kreditbuchung.createMany({
-        data: zeilen.map((b) => ({
-          kreditId: d.kreditId,
-          datum: alsDbDatum(b.datum),
-          art: b.art,
-          betrag: zuText(b.betrag),
-          saldoNach: b.saldoNach,
-          notiz: b.text ? b.text.slice(0, 500) : null,
-        })) as never,
-      });
-      neu += zeilen.length;
-      await db.importvorgang.create({
-        data: {
-          art: "KREDITBUCHUNGEN",
-          dateiname: d.dateiname.slice(0, 200),
-          benutzerId: kontext.benutzer.id,
-          kreditId: d.kreditId,
-          ergebnis: { neu: zeilen.length, dublette: d.doppelt },
-        } as never,
-      });
-    }
+      let neu = 0;
+      let doppelt = 0;
+      for (const d of dateien) {
+        const zeilen = d.buchungen.filter((b) => b.neu);
+        doppelt += d.doppelt;
+        if (zeilen.length === 0 || !d.kreditId) continue;
+        await db.kreditbuchung.createMany({
+          data: zeilen.map((b) => ({
+            kreditId: d.kreditId,
+            datum: alsDbDatum(b.datum),
+            art: b.art,
+            betrag: zuText(b.betrag),
+            saldoNach: b.saldoNach,
+            notiz: b.text ? b.text.slice(0, 500) : null,
+          })) as never,
+        });
+        neu += zeilen.length;
+        await db.importvorgang.create({
+          data: {
+            art: "KREDITBUCHUNGEN",
+            dateiname: d.dateiname.slice(0, 200),
+            benutzerId: kontext.benutzer.id,
+            kreditId: d.kreditId,
+            ergebnis: { neu: zeilen.length, dublette: d.doppelt },
+          } as never,
+        });
+      }
+      return { neu, doppelt };
+    });
     refresh();
     return { ok: fuelle(t.importe.uebernommen, { zusammenfassung: zusammenfassung({ neu, dublette: doppelt }, t) || t.importe.nichtsZuTun }) };
   });

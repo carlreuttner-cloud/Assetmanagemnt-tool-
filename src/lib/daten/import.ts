@@ -1,5 +1,7 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
+import { idFilter, sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import type { BankimportDb } from "@/lib/db/mandant";
 import { isoDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
 import type { BestandEinheit } from "@/lib/import/mieterliste";
@@ -29,4 +31,12 @@ export async function ladeMieterBestand(db: Kontext["db"], hausId: string): Prom
       letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
     })),
   }));
+}
+
+export async function importKredite(kontext: Kontext, db: BankimportDb) {
+  const sicht = await sichtbarkeit(kontext);
+  return db.kredit.findMany({
+    where: { gesellschaftId: idFilter(sicht.gesellschaftIds) },
+    select: { id: true, iban: true, kreditnummer: true },
+  });
 }

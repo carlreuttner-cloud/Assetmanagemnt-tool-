@@ -5,9 +5,9 @@ import { refresh } from "next/cache";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import { mitBankimport, type BankimportDb } from "@/lib/db/mandant";
 import { alsDbDatum, formatDatum, type IsoDatum } from "@/lib/datum";
-import { erlaubt } from "@/lib/daten/portfolio";
+import { importKredite } from "@/lib/daten/import";
 import { EingabeFehler, fuehreAus } from "@/lib/formular";
 import { dezimal } from "@/lib/geld";
 import { dekodiere } from "@/lib/import/csv";
@@ -53,19 +53,15 @@ async function auszugKontext() {
   const t = texte(kontext.mandant.sprache);
   // Salden gehören zu den Krediten: Schreibrecht für Gesellschaften nötig.
   if (!darf(kontext.rechte, "gesellschaften", "schreiben")) throw new EingabeFehler(t.fehler.unbekannt);
-  const sicht = await sichtbarkeit(kontext);
-  const kredite: KreditKennung[] = await kontext.db.kredit.findMany({
-    where: { gesellschaftId: erlaubt(sicht.gesellschaftIds) },
-    select: { id: true, iban: true, kreditnummer: true },
-  });
-  return { kontext, t, kredite };
+  return { kontext, t };
 }
 
 const FORMAT_NAME: Record<string, string> = { CAMT053: "CAMT.053", MT940: "MT940" };
 
-async function pruefe(kontext: Kontext, eingaenge: Eingang[], kredite: KreditKennung[]): Promise<AuszugDatei[]> {
+async function pruefe(kontext: Kontext, db: BankimportDb, eingaenge: Eingang[], kredite: KreditKennung[]): Promise<AuszugDatei[]> {
   const erlaubteIds = new Set(kredite.map((k) => k.id));
   const dateien: AuszugDatei[] = [];
+  const salden = new Map<string, Set<string>>();
   for (const e of eingaenge) {
     const gelesen = leseKontoauszuege(e.text);
     const auszuege: AuszugVorschau[] = [];
@@ -83,15 +79,23 @@ async function pruefe(kontext: Kontext, eingaenge: Eingang[], kredite: KreditKen
       else if (a.waehrung && a.waehrung !== kontext.mandant.waehrung) status = "waehrung";
       else if (!kreditId) status = "ohneKredit";
       else {
-        const gleicherTag = await kontext.db.kreditsaldo.findMany({
-          where: { kreditId, stichtag: alsDbDatum(s.datum), art: art! },
-          select: { betrag: true },
-        });
-        if (gleicherTag.some((g) => dezimal(g.betrag).equals(s.betrag))) status = "vorhanden";
-        else if (gleicherTag.length > 0) {
-          status = "abweichend";
-          vorhandenBetrag = dezimal(gleicherTag[0].betrag).toFixed(2);
+        const key = `${kreditId}|${s.datum}|${art}`;
+        let betraege = salden.get(key);
+        if (!betraege) {
+          const belegt = await db.kreditsaldo.findMany({
+            where: { kreditId, stichtag: alsDbDatum(s.datum), art: art!, status: "BELEGT" },
+            select: { betrag: true }, orderBy: { id: "asc" },
+          });
+          betraege = new Set(belegt.map((g) => dezimal(g.betrag).toFixed(2)));
+          salden.set(key, betraege);
         }
+        const betrag = s.betrag.toFixed(2);
+        if (betraege.has(betrag)) status = "vorhanden";
+        else if (betraege.size) {
+          status = "abweichend";
+          vorhandenBetrag = betraege.values().next().value!;
+        }
+        betraege.add(betrag);
       }
       auszuege.push({
         schluessel,
@@ -142,7 +146,7 @@ function leseEingaenge(fd: FormData): Eingang[] {
 export async function kontoauszugVorschau(_v: AuszugVorschauErgebnis, fd: FormData): Promise<AuszugVorschauErgebnis> {
   let dateien: AuszugDatei[] | undefined;
   const ergebnis = await fuehreAus(async () => {
-    const { kontext, t, kredite } = await auszugKontext();
+    const { kontext, t } = await auszugKontext();
     let eingaenge = leseEingaenge(fd);
     if (eingaenge.length === 0) {
       const hochgeladen = fd.getAll("dateien").filter((d): d is File => d instanceof File && d.size > 0);
@@ -150,7 +154,7 @@ export async function kontoauszugVorschau(_v: AuszugVorschauErgebnis, fd: FormDa
       if (hochgeladen.some((d) => d.size > MAX_MB * 1024 * 1024)) throw new EingabeFehler(fuelle(t.importe.dateiZuGross, { mb: MAX_MB }));
       eingaenge = await Promise.all(hochgeladen.map(async (d) => ({ dateiname: d.name, text: dekodiere(new Uint8Array(await d.arrayBuffer())), auswahl: {} })));
     }
-    dateien = await pruefe(kontext, eingaenge, kredite);
+    dateien = await pruefe(kontext, kontext.db, eingaenge, await importKredite(kontext, kontext.db));
   });
   return ergebnis.fehler ? { fehler: ergebnis.fehler } : { dateien };
 }
@@ -167,44 +171,47 @@ function quelleText(d: AuszugDatei, a: AuszugVorschau, t: Texte, sprache: string
 /** Übernimmt die Schlusssalden als belegte Salden; alles wird aus dem Dateitext neu gelesen, nie aus Formularwerten. */
 export async function kontoauszugUebernehmen(_v: { fehler?: string; ok?: string }, fd: FormData) {
   return fuehreAus(async () => {
-    const { kontext, t, kredite } = await auszugKontext();
+    const { kontext, t } = await auszugKontext();
     const eingaenge = leseEingaenge(fd);
     if (eingaenge.length === 0) throw new EingabeFehler(t.importe.keineDatei);
-    const dateien = await pruefe(kontext, eingaenge, kredite);
-    let neu = 0;
-    let vorhanden = 0;
-    for (const d of dateien) {
-      const uebernehmen = d.auszuege.filter((a) => (a.status === "neu" || a.status === "abweichend") && a.kreditId);
-      vorhanden += d.auszuege.filter((a) => a.status === "vorhanden").length;
-      if (uebernehmen.length === 0) continue;
-      const krediteDerDatei = [...new Set(uebernehmen.map((a) => a.kreditId))];
-      const vorgang = await kontext.db.importvorgang.create({
-        data: {
-          art: "KONTOAUSZUG",
-          dateiname: d.dateiname,
-          benutzerId: kontext.benutzer.id,
-          kreditId: krediteDerDatei.length === 1 ? krediteDerDatei[0] : null,
-          ergebnis: { neu: uebernehmen.length, dublette: d.auszuege.filter((a) => a.status === "vorhanden").length, format: d.format, sha256: d.pruefsumme },
-        } as never,
-        select: { id: true },
-      });
-      for (const a of uebernehmen) {
-        await kontext.db.kreditsaldo.create({
+    const { neu, vorhanden } = await mitBankimport({ mandantId: kontext.mandant.id, benutzerId: kontext.benutzer.id }, async (db) => {
+      const dateien = await pruefe(kontext, db, eingaenge, await importKredite(kontext, db));
+      let neu = 0;
+      let vorhanden = 0;
+      for (const d of dateien) {
+        const uebernehmen = d.auszuege.filter((a) => (a.status === "neu" || a.status === "abweichend") && a.kreditId);
+        vorhanden += d.auszuege.filter((a) => a.status === "vorhanden").length;
+        if (uebernehmen.length === 0) continue;
+        const krediteDerDatei = [...new Set(uebernehmen.map((a) => a.kreditId))];
+        const vorgang = await db.importvorgang.create({
           data: {
-            kreditId: a.kreditId,
-            stichtag: alsDbDatum(a.stichtag!),
-            art: a.art,
-            betrag: a.betrag,
-            quelle: "KONTOAUSZUG",
-            quelleText: quelleText(d, a, t, kontext.mandant.sprache),
-            status: "BELEGT",
-            notiz: fuelle(t.kontoauszuege.notiz, { konto: a.konto, umsaetze: a.umsaetze, sha: d.pruefsumme.slice(0, 16) }),
-            importvorgangId: vorgang.id,
+            art: "KONTOAUSZUG",
+            dateiname: d.dateiname,
+            benutzerId: kontext.benutzer.id,
+            kreditId: krediteDerDatei.length === 1 ? krediteDerDatei[0] : null,
+            ergebnis: { neu: uebernehmen.length, dublette: d.auszuege.filter((a) => a.status === "vorhanden").length, format: d.format, sha256: d.pruefsumme },
           } as never,
+          select: { id: true },
         });
-        neu++;
+        for (const a of uebernehmen) {
+          await db.kreditsaldo.create({
+            data: {
+              kreditId: a.kreditId,
+              stichtag: alsDbDatum(a.stichtag!),
+              art: a.art,
+              betrag: a.betrag,
+              quelle: "KONTOAUSZUG",
+              quelleText: quelleText(d, a, t, kontext.mandant.sprache),
+              status: "BELEGT",
+              notiz: fuelle(t.kontoauszuege.notiz, { konto: a.konto, umsaetze: a.umsaetze, sha: d.pruefsumme.slice(0, 16) }),
+              importvorgangId: vorgang.id,
+            } as never,
+          });
+          neu++;
+        }
       }
-    }
+      return { neu, vorhanden };
+    });
     refresh();
     return { ok: fuelle(t.kontoauszuege.uebernommen, { neu, vorhanden }) };
   });

@@ -1,5 +1,8 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
+import { darf } from "@/lib/auth/rechte";
+import { ladeRechte } from "@/lib/auth/lade-rechte";
+import { quartalsberichtFilter } from "./quartalsbericht";
 import { ansichtStichtag } from "@/lib/stand";
 import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal } from "@/lib/geld";
@@ -34,6 +37,22 @@ export async function ladeInvestoren(kontext: Kontext) {
   return m.map((x) => ({ id: x.id, name: x.benutzer.name ?? x.benutzer.email }));
 }
 
+/** Im eigenen Portal zählen die wirksamen Freigaben, einschließlich Gruppen. In der Vorschau
+ * gelten zusätzlich der Berichtsbereich des Betrachters und die Freigaben des gewählten Investors. */
+export async function portalBerichtFilter(kontext: Kontext, vorschauId?: string, id?: string) {
+  const portal = { ...kontext, bereich: "investorenportal" as const };
+  const lesefilter = await quartalsberichtFilter(portal, id);
+  if (kontext.rolle === "INVESTOR") return lesefilter;
+  if (!vorschauId) return { id: { in: [] } };
+  const investor = await kontext.db.mitgliedschaft.findFirst({ where: { id: vorschauId, rolle: "INVESTOR" }, select: { id: true } });
+  if (!investor) return { id: { in: [] } };
+  const { rechte, umfang, freigaben } = await ladeRechte(kontext.mandant.id, investor.id, "INVESTOR");
+  if (!darf(rechte, "investorenportal")) return { id: { in: [] } };
+  const filter = [lesefilter, await quartalsberichtFilter({ ...portal, rolle: "INVESTOR", rechte, umfang: { ...umfang, freigaben } }, id)];
+  if (darf(kontext.rechte, "berichte")) filter.push(await quartalsberichtFilter({ ...kontext, bereich: "berichte" }, id));
+  return { AND: filter };
+}
+
 /**
  * Alles, was ein Investor im Portal sieht: nur die ihm zugewiesenen Gesellschaften, dort nur die mit
  * seiner Mitgliedschaft verknüpften Kapitalkonten, freigegebene Gesellschafts-Quartalsberichte und
@@ -51,6 +70,7 @@ export async function ladePortal(kontext: Kontext, vorschauMitgliedschaftId?: st
   if (!m) return null;
   const ids = m.gesellschaftZuweisungen.map((z) => z.gesellschaft.id);
   const stichtag = ansichtStichtag(kontext);
+  const berichteFilter = await portalBerichtFilter(kontext, m.id);
   const [gesellschafter, berichte, dokumente] = await Promise.all([
     db.gesellschafter.findMany({
       where: { mitgliedschaftId: m.id, gesellschaftId: { in: ids } },
@@ -72,7 +92,7 @@ export async function ladePortal(kontext: Kontext, vorschauMitgliedschaftId?: st
       },
     }),
     db.quartalsbericht.findMany({
-      where: { status: "FREIGEGEBEN", gesellschaftId: { in: ids } },
+      where: berichteFilter,
       orderBy: [{ stichtag: "desc" }],
       select: { id: true, jahr: true, quartal: true, stichtag: true, freigegebenAm: true, gesellschaft: { select: { name: true } } },
     }),

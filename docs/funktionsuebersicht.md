@@ -292,8 +292,8 @@ Fehlt eine Ausgangszahl, zeigt die App „unbekannt“ und nennt, was fehlt. Sum
 | Import | Format | Was übernommen wird | Klickpfad | Status |
 | --- | --- | --- | --- | --- |
 | Mieterliste | CSV, auch aus gängigen Hausverwaltungsprogrammen | Einheiten, Mieter, Mieten, Rückstände, je Stand gespeichert | Dokumente und Berichte → Dateien und Importe → Mieterliste | fertig |
-| Kreditbuchungen | CSV | Zins, Tilgung, Sondertilgung, Gebühr, Auszahlung | Dokumente und Berichte → Dateien und Importe → Kreditbuchungen | fertig |
-| Kontoauszug | CAMT.053, MT940 | Schlusssalden als belegte Restschuld | Dokumente und Berichte → Dateien und Importe → Kontoauszug | fertig |
+| Kreditbuchungen | CSV | Zins, Tilgung, Sondertilgung, Gebühr und Auszahlung mit gemeinsamem Abgleich je Kredit | Dokumente und Berichte → Dateien und Importe → Kreditbuchungen | fertig |
+| Kontoauszug | CAMT.053, MT940 | Belegte Darlehenssalden und Guthaben je Stichtag | Dokumente und Berichte → Dateien und Importe → Kontoauszug | fertig |
 | Leerstandsliste | CSV, mehrere Häuser und Stichtage | Leerstände im Zeitverlauf | Dokumente und Berichte → Dateien und Importe → Leerstandsliste | fertig |
 | DATEV | Summen- und Saldenliste als CSV | GuV und Bilanz eines Geschäftsjahres als Entwurf | Dokumente und Berichte → Dateien und Importe → DATEV | fertig |
 | Dokumente | PDF und Bilder | Ablage mit Zuordnung, Texterkennung | Dokumente und Berichte → Dokumente → Posteingang | fertig |
@@ -302,6 +302,10 @@ Fehlt eine Ausgangszahl, zeigt die App „unbekannt“ und nennt, was fehlt. Sum
 
 Jeder Import zeigt vor der Übernahme, was neu ist, was sich ändert und was doppelt wäre. Übernommen wird erst nach Bestätigung.
 
+Monats- und Quartalsauszüge können gemeinsam hochgeladen werden. Die Vorschau vergleicht jede Buchung mit dem Bestand des Kredits und den anderen Dateien. Zwei gleich hohe Gebühren im selben Auszug bleiben zwei Buchungen. Bei gleichen Beträgen helfen Buchungszweck und Folgesaldo bei der Zuordnung. Fehlen beide Angaben, können gleichartige Einzelbuchungen aus verschiedenen Auszügen mehrdeutig sein. Beim Bestätigen prüft die App den aktuellen Bestand erneut.
+
+Bei CAMT.053 und MT940 zählt jeder belegte Schlussbetrag pro Kredit, Stichtag und Saldoart einmal. Weichen zwei belegte Beträge voneinander ab, bleiben beide zur Prüfung erhalten. Ein vorhandener Entwurf verhindert die Übernahme des Belegs nicht.
+
 ---
 
 ## 6. Berichte und Exporte
@@ -309,7 +313,7 @@ Jeder Import zeigt vor der Übernahme, was neu ist, was sich ändert und was dop
 | Bericht oder Export | Inhalt | Format | Klickpfad | Status |
 | --- | --- | --- | --- | --- |
 | Bankbericht | Kennzahlen, Mieterliste, Kredite und Covenants zum Stichtag | PDF | Dokumente und Berichte → Berichte | fertig |
-| Quartalsbericht | Entwicklung je Gesellschaft für Investoren, mit Freigabe | PDF | Dokumente und Berichte → Berichte | fertig |
+| Quartalsbericht | Entwicklung des Portfolios oder einer Gesellschaft, mit Vier-Augen-Freigabe | PDF | Dokumente und Berichte → Berichte | fertig |
 | Unterlagen für Wirtschaftsprüfer und Jahresabschluss | Salden, Belege und Listen zum Geschäftsjahr | PDF, Excel | Dokumente und Berichte → Berichte | fertig |
 | Eigene Berichtsvorlagen | Frei gewählte Bausteine | PDF | Dokumente und Berichte → Berichte → Vorlagen | fertig |
 | Covenant-Nachweis | Alle Covenants eines Kredits mit Herleitung | PDF | Kreditseite | fertig |
@@ -319,6 +323,10 @@ Jeder Import zeigt vor der Übernahme, was neu ist, was sich ändert und was dop
 | Export jeder Ansicht | Tabelle und Kennzahlen der aktuellen Seite mit Quellen | Excel, PDF | Knöpfe oben rechts | fertig |
 | Datenpaket für KI-Analyse | Zahlen einer Gesellschaft zum Prüfen | JSON | Analyse → KI → KI-Analyse | fertig |
 | Offene Schnittstelle (API) | Lesender Zugriff mit Schlüssel je Mandant | JSON | Verwaltung → Benutzer und Rechte | fertig |
+
+Ein Quartalsbericht lässt sich für eine vollständig sichtbare Gesellschaft erstellen. Das gesamte Portfolio setzt uneingeschränkte Gesellschafts-, Haus- und Bewertungsrechte voraus. Beim Öffnen prüft die App die heutigen Freigaben für alle im Bericht erfassten Häuser und Bewertungen. Fehlt eine Freigabe, bleiben auch Summen und PDF geschützt. Im Investorenportal erscheinen nur freigegebene Gesellschaftsberichte. Dabei zählen auch Freigaben über Gruppen.
+
+Ältere Quartalsberichte enthalten keine Haus-IDs. Bei eingeschränkten Haus- oder Bewertungsrechten bleibt ein solcher Bericht gesperrt, weil sein historischer Umfang unbekannt ist. Mit vollständigem Objektzugriff gelten die üblichen Gesellschafts-, Rollen- und Statusregeln.
 
 ![Berichte mit Vier-Augen-Freigabe](bilder/10-berichte.jpg)
 
