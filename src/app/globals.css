@@ -203,3 +203,10 @@
     font-size: 10pt;
   }
 }
+
+/* Eingeklappte Tabelle (src/components/einklappen.tsx): Seitennavigation darunter ebenfalls ausblenden */
+@media screen {
+  [data-tabelle-einklappbar][data-eingeklappt] + [data-seitennavigation] {
+    display: none;
+  }
+}

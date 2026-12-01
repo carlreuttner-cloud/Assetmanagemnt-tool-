@@ -17,12 +17,14 @@ import { leseGemerkt, leseZellwert, naechsterZustand, sortiere, sortSchluessel, 
  * - Seitenweise Listen (`server`): Der Klick setzt den URL-Parameter `sortierung`, der Server sortiert über
  *   alle Seiten (src/lib/seiten.ts); gemerkt wird ebenso, beim nächsten Aufruf ohne Parameter wird er gesetzt.
  */
-export function TabellenRahmen({ children, hinweis, server }: { children: ReactNode; hinweis: string; server?: { zustand: SortZustand } }) {
+export function TabellenRahmen({ children, hinweis, server }: { children: ReactNode; hinweis: string; server?: { zustand: SortZustand; parameter?: { seite: string; sortierung: string } } }) {
   const rahmen = useRef<HTMLDivElement>(null);
   const pfad = usePathname();
   const router = useRouter();
   const serverModus = !!server;
   const serverZustand = server?.zustand ? `${server.zustand.spalte}-${server.zustand.richtung}` : "";
+  const paramSeite = server?.parameter?.seite ?? "seite";
+  const paramSortierung = server?.parameter?.sortierung ?? "sortierung";
 
   useEffect(() => {
     const el = rahmen.current;
@@ -43,7 +45,7 @@ export function TabellenRahmen({ children, hinweis, server }: { children: ReactN
     if (spalten.length === 0) return;
     const schluessel = sortSchluessel(pfad, Array.from(kopf.cells).map((c) => c.textContent?.trim()).join("|"));
 
-    if (serverModus) return serverSortierung(tabelle, spalten, schluessel, { zustandText: serverZustand, pfad, hinweis, router });
+    if (serverModus) return serverSortierung(tabelle, spalten, schluessel, { zustandText: serverZustand, pfad, hinweis, router, paramSeite, paramSortierung });
     let zustand: SortZustand = null;
     try {
       zustand = leseGemerkt(window.localStorage.getItem(schluessel));
@@ -168,7 +170,7 @@ export function TabellenRahmen({ children, hinweis, server }: { children: ReactN
       b.disconnect();
       for (const a of aufraeumen) a();
     };
-  }, [pfad, hinweis, serverModus, serverZustand, router]);
+  }, [pfad, hinweis, serverModus, serverZustand, router, paramSeite, paramSortierung]);
 
   return (
     <div ref={rahmen} className="overflow-x-auto" data-tabelle-rahmen>
@@ -182,19 +184,26 @@ function serverSortierung(
   tabelle: HTMLTableElement,
   spalten: Array<{ th: HTMLTableCellElement; index: number }>,
   schluessel: string,
-  { zustandText, pfad, hinweis, router }: { zustandText: string; pfad: string; hinweis: string; router: ReturnType<typeof useRouter> },
+  {
+    zustandText,
+    pfad,
+    hinweis,
+    router,
+    paramSeite,
+    paramSortierung,
+  }: { zustandText: string; pfad: string; hinweis: string; router: ReturnType<typeof useRouter>; paramSeite: string; paramSortierung: string },
 ) {
   const zustand = leseSortierungText(zustandText);
   const url = (z: SortZustand) => {
     const p = new URLSearchParams(window.location.search);
-    p.delete("seite");
-    if (z) p.set("sortierung", `${z.spalte}-${z.richtung}`);
-    else p.delete("sortierung");
+    p.delete(paramSeite);
+    if (z) p.set(paramSortierung, `${z.spalte}-${z.richtung}`);
+    else p.delete(paramSortierung);
     const text = p.toString();
     return text ? `${pfad}?${text}` : pfad;
   };
   // Gemerkte Sortierung beim Aufruf ohne Parameter übernehmen
-  if (!new URLSearchParams(window.location.search).has("sortierung")) {
+  if (!new URLSearchParams(window.location.search).has(paramSortierung)) {
     let gemerkt: SortZustand = null;
     try {
       gemerkt = leseGemerkt(window.localStorage.getItem(schluessel));

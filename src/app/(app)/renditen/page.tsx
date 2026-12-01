@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
-import { Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, rechts } from "@/components/ui";
+import { Seitennavigation } from "@/components/seitennavigation";
+import { Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
@@ -13,12 +14,18 @@ import type { Bewegung } from "@/lib/kapitalkonto";
 import { rendite, renditeInklNav, type Rendite, type RenditeInklNav } from "@/lib/rendite";
 import { ladeNavJeGesellschaft } from "@/lib/daten/gebuehren";
 import type { Decimal } from "@/lib/geld";
+import { seitenweise, seitenweiseGruppen, sortiereNach, zahlWert, type Spalten } from "@/lib/seiten";
 
 /** Teil einer Rendite inkl. NAV: Zahlungen und heutiger NAV-Anteil (null = unbekannt). */
 type Anteil = { name: string; bewegungen: Bewegung[]; navAnteil: Decimal | null; grund: string | null };
 type InklNav = { wert: RenditeInklNav; fehlen: Anteil[]; anteile: Anteil[] } | { wert: null; fehlen: Anteil[]; anteile: Anteil[] };
 
-export default async function RenditenSeite() {
+/** Eine Tabellenzeile mit ihren Werten (für Anzeige und Sortierung auf dem Server). */
+type Zeile = { name: string; r: Rendite; n: InklNav };
+
+export default async function RenditenSeite({ searchParams }: PageProps<"/renditen">) {
+  const sp = await searchParams;
+  const suche = typeof sp.q === "string" ? sp.q.trim() : "";
   const kontext = await pruefeZugriff("gesellschaften");
   const t = texte(kontext.mandant.sprache);
   const tr = t.renditen;
@@ -161,6 +168,7 @@ export default async function RenditenSeite() {
       />
     );
   };
+  const cocQuote = (r: Rendite) => r.cashOnCash.find((c) => c.jahr === vorjahr)?.quote ?? null;
   const cocWert = (r: Rendite): ReactNode => {
     const j = r.cashOnCash.find((c) => c.jahr === vorjahr);
     if (!j || j.quote === null) return <Unbekannt t={t} />;
@@ -197,7 +205,7 @@ export default async function RenditenSeite() {
       </tr>
     </thead>
   );
-  const zeile = (name: ReactNode, r: Rendite, n: InklNav, schluessel: string, attr: Record<string, string>, fett = false) => (
+  const zeile = (name: ReactNode, { r, n }: Zeile, schluessel: string, attr: Record<string, string>, fett = false) => (
     <tr key={schluessel} {...attr} className={fett ? "font-semibold" : undefined}>
       <td>
         {name}
@@ -214,9 +222,40 @@ export default async function RenditenSeite() {
       <td className={rechts} data-sortwert={n.wert?.multiple?.toFixed(4) ?? ""}>{multipleNavWert(n)}</td>
       <td className={rechts} data-sortwert={r.irr?.toFixed(4) ?? ""}>{irrWert(r)}</td>
       <td className={rechts} data-sortwert={n.wert?.irr?.toFixed(4) ?? ""}>{irrNavWert(n)}</td>
-      <td className={rechts}>{cocWert(r)}</td>
+      <td className={rechts} data-sortwert={zahlWert(cocQuote(r)) ?? ""}>{cocWert(r)}</td>
     </tr>
   );
+
+  // Seitenweise Tabellen (100 je Seite): sortiert und gefiltert auf dem Server über alle Einträge
+  const spalten: Spalten<Zeile> = [
+    (z) => z.name,
+    (z) => zahlWert(z.r.einlagen),
+    (z) => zahlWert(z.r.rueckfluesse),
+    (z) => zahlWert(z.r.multiple),
+    (z) => zahlWert(z.n.wert?.multiple),
+    (z) => zahlWert(z.r.irr),
+    (z) => zahlWert(z.n.wert?.irr),
+    (z) => zahlWert(cocQuote(z.r)),
+  ];
+  const passt = (...namen: string[]) => !suche || namen.some((x) => x.toLocaleLowerCase("de").includes(suche.toLocaleLowerCase("de")));
+  const gesellschaftZeilen = gesellschaften
+    .map((g) => {
+      const kinder = g.gesellschafter.filter((gs) => passt(g.name, gs.name));
+      return {
+        g,
+        name: g.name,
+        r: rendite(g.gesellschafter.flatMap((gs) => gs.bewegungen), stichtag),
+        n: inklNav([gesamtAnteil(g)]),
+        kinder: kinder.map((gs) => ({ gs, name: gs.name, r: rendite(gs.bewegungen, stichtag), n: inklNav([anteilVon(g, gs)]) })),
+      };
+    })
+    .filter((z) => z.kinder.length > 0);
+  const investorZeilen = [...investoren.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "de"))
+    .filter(([name, i]) => passt(name, ...i.gesellschaften))
+    .map(([name, i]) => ({ name, i, r: rendite(i.bewegungen, stichtag), n: inklNav(i.anteile) }));
+  const seiteGes = seitenweiseGruppen(gesellschaftZeilen, sp, spalten, (z) => 1 + z.kinder.length);
+  const seiteInv = seitenweise(investorZeilen, sp, spalten, undefined, "inv");
 
   return (
     <div className="max-w-7xl space-y-6">
@@ -240,48 +279,72 @@ export default async function RenditenSeite() {
             <Kachel titel={tr.kacheln.rueckfluesse} wert={f.betragGanz(portfolio.rueckfluesse)} unter={`${tr.rueckzahlungen} ${f.betragGanz(portfolio.rueckzahlungen)} · ${tr.ausschuettungen} ${f.betragGanz(portfolio.ausschuettungen)}`} />
           </Kacheln>
 
+          <form action="/renditen" className="flex flex-wrap items-end gap-2 text-sm">
+            <input name="q" defaultValue={suche} placeholder={tr.suche} aria-label={tr.suche} className="w-72 rounded-md border border-slate-300 bg-white px-2.5 py-1.5" />
+            <button className={knopfKlasse("sekundaer")}>{tr.filtern}</button>
+            {suche && (
+              <Link href="/renditen" className="px-1 text-sm text-slate-600 hover:underline">
+                {tr.zuruecksetzen}
+              </Link>
+            )}
+          </form>
+          {suche && <p className="-mt-3 text-xs text-slate-500">{fuelle(tr.treffer, { gesellschaften: gesellschaftZeilen.length, investoren: investorZeilen.length, suche })}</p>}
+
           <Karte titel={tr.jeGesellschaft}>
-            <Tabelle>
-              {kopf(tr.spalten.name)}
-              <tbody>
-                {gesellschaften.flatMap((g) => [
-                  zeile(
-                    <Link href={`/gesellschaften/${g.id}/gesellschafter`} className="hover:underline">
-                      {g.name}
-                    </Link>,
-                    rendite(g.gesellschafter.flatMap((gs) => gs.bewegungen), stichtag),
-                    inklNav([gesamtAnteil(g)]),
-                    g.id,
-                    { "data-rendite-gesellschaft": g.name },
-                    true,
-                  ),
-                  ...g.gesellschafter.map((gs) => zeile(<span className="pl-4">{gs.name}</span>, rendite(gs.bewegungen, stichtag), inklNav([anteilVon(g, gs)]), gs.id, { "data-rendite-gesellschafter": gs.name })),
-                ])}
-              </tbody>
-            </Tabelle>
+            <p className="-mt-2 mb-3 text-xs text-slate-500">{tr.seitenHinweis}</p>
+            {gesellschaftZeilen.length === 0 ? (
+              <Leer>{tr.keineTreffer}</Leer>
+            ) : (
+              <>
+                <Tabelle seite={seiteGes}>
+                  {kopf(tr.spalten.gesellschaft)}
+                  <tbody>
+                    {seiteGes.zeilen.flatMap((z) => [
+                      zeile(
+                        <Link href={`/gesellschaften/${z.g.id}/gesellschafter`} className="hover:underline">
+                          {z.g.name}
+                        </Link>,
+                        z,
+                        z.g.id,
+                        { "data-rendite-gesellschaft": z.g.name },
+                        true,
+                      ),
+                      ...sortiereNach(z.kinder, seiteGes.sortierung, spalten).map((k) =>
+                        zeile(<span className="pl-4">{k.gs.name}</span>, k, k.gs.id, { "data-rendite-gesellschafter": k.gs.name, "data-sortierung-anhang": "" }),
+                      ),
+                    ])}
+                  </tbody>
+                </Tabelle>
+                <Seitennavigation seite={seiteGes} pfad="/renditen" sp={sp} t={t} f={f} />
+              </>
+            )}
           </Karte>
 
           <Karte titel={tr.jeInvestor}>
             <p className="-mt-2 mb-3 text-xs text-slate-500">{tr.jeInvestorHinweis}</p>
-            <Tabelle>
-              {kopf(tr.spalten.name)}
-              <tbody>
-                {[...investoren.entries()]
-                  .sort(([a], [b]) => a.localeCompare(b, "de"))
-                  .map(([name, i]) =>
-                    zeile(
-                      <>
-                        {name}
-                        <div className="text-xs font-normal text-slate-500">{i.gesellschaften.join(", ")}</div>
-                      </>,
-                      rendite(i.bewegungen, stichtag),
-                      inklNav(i.anteile),
-                      name,
-                      { "data-rendite-investor": name },
-                    ),
-                  )}
-              </tbody>
-            </Tabelle>
+            {investorZeilen.length === 0 ? (
+              <Leer>{tr.keineTreffer}</Leer>
+            ) : (
+              <>
+                <Tabelle seite={seiteInv}>
+                  {kopf(tr.spalten.investor)}
+                  <tbody>
+                    {seiteInv.zeilen.map((z) =>
+                      zeile(
+                        <>
+                          {z.name}
+                          <div className="text-xs font-normal text-slate-500">{z.i.gesellschaften.join(", ")}</div>
+                        </>,
+                        z,
+                        z.name,
+                        { "data-rendite-investor": z.name },
+                      ),
+                    )}
+                  </tbody>
+                </Tabelle>
+                <Seitennavigation seite={seiteInv} pfad="/renditen" sp={sp} t={t} f={f} />
+              </>
+            )}
           </Karte>
         </>
       )}

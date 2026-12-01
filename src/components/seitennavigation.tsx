@@ -13,9 +13,9 @@ export function Seitennavigation({ seite, pfad, sp, t, f }: { seite: Seite<unkno
   if (seite.seiten <= 1) return null;
   const tb = t.blaettern;
   const klasse = "rounded-md px-2.5 py-1 text-sm ring-1 ring-inset";
-  const link = (n: number) => seitenLink(pfad, sp, n);
+  const link = (n: number) => seitenLink(pfad, sp, n, seite.parameter.seite);
   return (
-    <nav aria-label={tb.navigation} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
+    <nav aria-label={tb.navigation} data-seitennavigation className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
       <p className="text-sm text-slate-600" title={fuelle(tb.hinweis, { proSeite: PRO_SEITE })}>
         {fuelle(tb.bereich, { von: f.zahl(seite.von), bis: f.zahl(seite.bis), gesamt: f.zahl(seite.gesamt) })}
       </p>
