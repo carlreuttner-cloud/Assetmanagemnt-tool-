@@ -68,6 +68,7 @@ export const NAVIGATION: NavGruppe[] = [
       { bereich: "gesellschaften", pfad: "/beleihungsreserve", textSchluessel: "beleihungsreserve" },
       { bereich: "gesellschaften", pfad: "/kredite/angebote", textSchluessel: "bankangebote", aktion: "schreiben" },
       { bereich: "gesellschaften", pfad: "/tilgungsplaene", textSchluessel: "tilgungsplaene" },
+      { bereich: "gesellschaften", pfad: "/quartalszahlungen", textSchluessel: "quartalszahlungen" },
       { bereich: "gesellschaften", pfad: "/liquiditaet", textSchluessel: "liquiditaet" },
       { bereich: "gesellschaften", pfad: "/ausschuettungen", textSchluessel: "ausschuettungen" },
       { bereich: "gesellschaften", pfad: "/gesellschaften/referenzzinsen", textSchluessel: "referenzzinsen" },

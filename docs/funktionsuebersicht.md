@@ -1,6 +1,6 @@
 # Funktionsübersicht
 
-Immobilien-Portfolio: Stand 30.11.2026. Geprüft im Browser mit dem Demo-Mandanten „CR Demo Immobilien GmbH“.
+Immobilien-Portfolio: Stand 01.12.2026. Geprüft im Browser mit dem Demo-Mandanten „CR Demo Immobilien GmbH“.
 
 Diese Übersicht wird mit jeder neuen Funktion aktualisiert (Regel in `CLAUDE.md` und `AGENTS.md`). Das PDF `docs/Funktionsuebersicht.pdf` entsteht aus dieser Datei mit `node scripts/funktionsuebersicht-pdf.mjs`.
 
@@ -110,6 +110,7 @@ Die Gruppen entsprechen der Navigation links. Der Klickpfad nennt erst die Grupp
 | Beleihungsreserve | Rechnet die mögliche Nachfinanzierung bis zu einem Ziel-LTV. | Man sieht, wo noch Finanzierungsspielraum ist. | Finanzierung → Beleihungsreserve | fertig |
 | Bankangebote | Liest Angebote aus und vergleicht sie mit Gesamtkosten und Effektivzins. | Das beste Angebot ist belegt. | Finanzierung → Bankangebote | fertig |
 | Tilgungspläne | Zeigt die hinterlegten Tilgungspläne je Kredit. | Plan und Ist lassen sich vergleichen. | Finanzierung → Tilgungspläne | fertig |
+| Zins & Tilgung je Quartal | Zeigt je Quartalsende Zinsen, Tilgung und Zinsen + Tilgung je Kredit, Gesellschaft und Portfolio: vergangene Monate aus gebuchten Ist-Zahlungen, kommende als Plan aus Tilgungsplan bzw. Konditionen; Sondertilgungen und Schlusszahlungen getrennt, fehlende Kontoauszüge als Lücke. | Man sieht vorab, wie viel zum Quartalsende abgebucht wird, und kann die Liquidität danach planen. | Finanzierung → Zins & Tilgung je Quartal | fertig (Plan nach Ende der Zinsbindung rechnet mit dem bisherigen Zinssatz und ist als „Annahme“ markiert) |
 | Liquidität | Plant zwölf Monate je Gesellschaft aus Mieten, Kapitaldienst, Investitionen und Ausschüttungen. | Engpässe sind Monate vorher sichtbar. | Finanzierung → Liquidität | fertig |
 | Ausschüttungen | Prüft geplante Ausschüttungen gegen Liquidität, Sperren und Covenants. | Keine Ausschüttung verletzt eine Bankauflage. | Finanzierung → Ausschüttungen | fertig |
 | Referenzzinsen | Führt Euribor und andere Referenzzinsen mit Stand. | Variable Kredite rechnen mit aktuellen Sätzen. | Finanzierung → Referenzzinsen | fertig |
@@ -227,6 +228,7 @@ Die Tabelle zeigt die Grundrollen. Über Gruppen lassen sich Bereiche, einzelne 
 | NAV | Nettovermögen einer Gesellschaft. | Verkehrswerte + Guthaben + liquide Mittel − Restschulden |
 | Cashflow nach Kapitaldienst | Was von der Miete nach Zins und Tilgung bleibt. | Ist-JNKM − Kapitaldienst (ohne Bewirtschaftungskosten) |
 | Klumpenrisiko | Abhängigkeit vom größten Posten. | Anteil der größten Bank bzw. des größten Mieters an der Summe |
+| Zinsen + Tilgung je Quartal | Abbuchung für Zins und planmäßige Tilgung bis zum Quartalsende (ohne Sondertilgung, ohne Schlusszahlung). | Summe der Monate im Quartal: Ist = gebuchte Zins- und Tilgungsbuchungen, Plan = Tilgungsplan bzw. Restschuld × Zinssatz ÷ Zahlungen je Jahr und Rate |
 
 Fehlt eine Ausgangszahl, zeigt die App „unbekannt“ und nennt, was fehlt. Summen mit fehlenden Teilen sind als unvollständig markiert. Das Glossar in der App erklärt alle Begriffe (Analyse → Glossar).
 

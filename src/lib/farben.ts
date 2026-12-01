@@ -63,3 +63,6 @@ export const SPRUNGZIEL_FARBE = "#fef9c3";
 
 /** Übersichtskarte „Märkte“: Landfläche und Schrift auf den Stadtkreisen. */
 export const KARTEN_FARBE = { land: "#f8fafc", schrift: "#ffffff" } as const;
+
+/** Zahlungen in Diagrammen: Ist (gebucht) kräftig, Plan hell. */
+export const ZAHLUNG_FARBE = { ist: "#0f766e", plan: "#99d5cf" } as const;
