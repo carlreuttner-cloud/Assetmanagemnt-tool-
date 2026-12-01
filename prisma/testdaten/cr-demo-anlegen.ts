@@ -225,7 +225,7 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
       standZeilen.push({
         mandantId, standId, einheitId: einheit.get(z.einheit)!, einheit: z.bezeichnung, art: z.art, flaeche: geldOder(z.flaeche), leer: z.leer, mieter: z.mieter,
         beginn: z.beginn ? tag(z.beginn) : null, ende: z.ende ? tag(z.ende) : null, sollMiete: geldOder(z.sollMiete), istMiete: geldOder(z.istMiete),
-        nebenkosten: geldOder(z.nebenkosten), erwarteteMiete: geldOder(z.erwarteteMiete),
+        nebenkosten: geldOder(z.nebenkosten), erwarteteMiete: geldOder(z.erwarteteMiete), rueckstand: geldOder(z.rueckstand),
       });
     }
   }

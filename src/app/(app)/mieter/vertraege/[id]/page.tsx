@@ -20,6 +20,8 @@ import { VertragsangabenKarte } from "@/components/vertragsangaben";
 import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
 import { mieterhoehungErfassen, mietverhaeltnisBeenden } from "../../aktionen";
 import { datumFormat } from "@/lib/intl";
+import { EntwicklungMarke, RueckstandVerlauf, entwicklungTooltip } from "@/components/rueckstand";
+import { entwicklungText, ladeEntwicklungen, vergleichGrundText } from "@/lib/daten/rueckstaende";
 
 /** Felder, die im Änderungsverlauf angezeigt werden, und wie. */
 const VERLAUF_FELDER = ["sollMiete", "istMiete", "beginn", "ende", "letzteMieterhoehung", "rueckstand", "rueckstandStichtag", "kaution"] as const;
@@ -67,6 +69,11 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
   // Bearbeiten-Modus (Grundregel 3)
   const rb = bearbeitenRechte(kontext);
   const qMv = await ladeWertquellen(kontext, "Mietverhaeltnis", [id]);
+  // Entwicklung des Rückstands zum Vormonat laut Mieterlisten (nur heute, wie der angezeigte Rückstand)
+  const entw = kontext.standZum
+    ? null
+    : ((await ladeEntwicklungen(kontext, [{ id, einheitId: mv.einheitId, beginn: beginn!, istMiete: ist, rueckstand, rueckstandStichtag: isoDatum(mv.rueckstandStichtag) }])).get(id) ?? null);
+  const entwGrund = entw && entw.vergleich.betrag === null ? vergleichGrundText(entw, beginn!, t, f) : "";
   const mb = { tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f };
 
   const feldName: Record<(typeof VERLAUF_FELDER)[number], string> = {
@@ -126,7 +133,23 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
         <Kachel
           titel={tm.rueckstand}
           wert={f.betrag(rueckstand)}
-          unter={mv.rueckstandStichtag ? `${tm.rueckstandStichtag} ${f.datum(mv.rueckstandStichtag)}` : undefined}
+          unter={
+            <>
+              {mv.rueckstandStichtag ? `${tm.rueckstandStichtag} ${f.datum(mv.rueckstandStichtag)}` : null}
+              {entw && entw.entwicklung !== "keiner" && (
+                <div className="mt-1 space-y-1" data-rueckstand-entwicklung>
+                  <div className="flex items-center gap-2">
+                    <EntwicklungMarke entwicklung={entw.entwicklung} titel={entwicklungTooltip(entw, entwGrund, t, f)} t={t} />
+                    <RueckstandVerlauf verlauf={entw.verlauf} entwicklung={entw.entwicklung} t={t} f={f} />
+                  </div>
+                  <div>{entwicklungText(entw, beginn!, t, f)}</div>
+                  <Link href={`/rueckstaende?q=${encodeURIComponent(mv.mieter.name)}`} className="text-sky-700 hover:underline">
+                    {tm.zurRueckstandsliste}
+                  </Link>
+                </div>
+              )}
+            </>
+          }
           ton={rueckstand.greaterThan(0) ? "schlecht" : undefined}
         />
         <Kachel

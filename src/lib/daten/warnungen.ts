@@ -7,6 +7,7 @@ import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { formatMonat, type IsoDatum } from "@/lib/datum";
 import { ladeLiquiditaet } from "@/lib/daten/liquiditaet";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
+import { ladeVormonatJeHaus } from "@/lib/daten/rueckstaende";
 import type { Formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { AMPEL_GRUEN, ampelJeGesellschaft, ermittleWarnungen, statusWerte, type AmpelStand, type Warnung } from "@/lib/warnungen";
@@ -46,6 +47,13 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
     liquiditaet.map((l) => ({ gesellschaftId: l.id, plan: l.plan })),
   ).filter((w) => details || w.art !== "rueckstand");
 
+  // Entwicklung zum Vormonat je Haus (Summe laut Mieterliste des Vormonats); ändert keine Warnung, nur den Text.
+  const rueckstandWarnungen = warnungen.filter((w) => w.art === "rueckstand");
+  if (rueckstandWarnungen.length) {
+    const vormonat = await ladeVormonatJeHaus(kontext, rueckstandWarnungen.map((w) => w.hausId), stichtag);
+    for (const w of rueckstandWarnungen) w.vormonat = vormonat.get(w.hausId) ?? { summe: null, stichtag: null };
+  }
+
   const hausName = new Map(hausNamen.map((h) => [h.id, h.bezeichnung]));
   const hausGesellschaft = new Map(hausNamen.map((h) => [h.id, h.gesellschaftId]));
   const kreditName = new Map(kredite.map((k) => [k.id, k.bezeichnung]));
@@ -59,7 +67,7 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
     if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") {
       return { href: darfGesellschaften ? `/gesellschaften/kredite/${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
     }
-    const href = w.art === "rueckstand" && darfMieter ? `/mieter?status=rueckstand&haus=${w.hausId}` : darfHaeuser ? `/haeuser/${w.hausId}` : null;
+    const href = w.art === "rueckstand" && darfMieter ? `/rueckstaende?haus=${w.hausId}` : darfHaeuser ? `/haeuser/${w.hausId}` : null;
     return { href, name: hausName.get(w.hausId) ?? "" };
   };
   /** Zuordnung für Aufgaben (Sichtbarkeit): Gesellschaft und ggf. Haus */
@@ -125,7 +133,19 @@ export function warnungText(w: Warnung, t: Texte, f: Formatierer, stichtag: IsoD
       return fuelle(w.stufe === "hoch" ? tu.covenantVerletzt : tu.covenantKnapp, werte);
     }
     case "rueckstand":
-      return fuelle(tu.rueckstandText, { anzahl: w.anzahl, summe: f.betrag(w.summe) }) + (w.anzahlHoch > 0 ? fuelle(tu.rueckstandHoch, { anzahl: w.anzahlHoch }) : "");
+      return (
+        fuelle(tu.rueckstandText, { anzahl: w.anzahl, summe: f.betrag(w.summe) }) +
+        (w.anzahlHoch > 0 ? fuelle(tu.rueckstandHoch, { anzahl: w.anzahlHoch }) : "") +
+        (!w.vormonat
+          ? ""
+          : w.vormonat.summe === null
+            ? tu.rueckstandVormonatUnbekannt
+            : fuelle(tu.rueckstandVormonat, {
+                datum: f.datum(w.vormonat.stichtag),
+                summe: f.betrag(w.vormonat.summe),
+                veraenderung: `${w.summe.greaterThan(w.vormonat.summe) ? "+" : ""}${f.betrag(w.summe.minus(w.vormonat.summe))}`,
+              }))
+      );
     case "liquiditaet":
       return w.stufe === "hoch"
         ? fuelle(tu.liquiditaetEngpass, { monat: formatMonat(w.monat), bestand: f.betragGanz(w.bestand) })

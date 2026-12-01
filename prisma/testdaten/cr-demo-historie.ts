@@ -44,6 +44,8 @@ export interface CrStandZeile {
   istMiete: Decimal | null;
   nebenkosten: Decimal | null;
   erwarteteMiete: Decimal | null;
+  /** Rückstand laut Liste; null = Liste ohne Rückstandsspalte (unbekannt) */
+  rueckstand: Decimal | null;
 }
 
 export interface CrMieterstand {
@@ -188,6 +190,42 @@ export function sollAm(v: CrVertrag, stichtag: string): Decimal {
   return v.sollMiete;
 }
 
+/**
+ * Rückstand je Monat (Monatsnummer → Betrag) für die Mieterlisten, passend zum heutigen Rückstand des
+ * Mietverhältnisses (Stand CR_HEUTE). Eigener Zufall je Vertrag, damit die übrigen Demo-Zahlen gleich bleiben.
+ * Fälle zum Vormonat: gestiegen, gesunken, unverändert, neu und (bei heute 0) ausgeglichen.
+ * Monate ohne Eintrag: kein Rückstand (0).
+ */
+export function rueckstandsVerlauf(v: CrVertrag, problem: boolean): Map<number, Decimal> {
+  const verlauf = new Map<number, Decimal>();
+  const z = zufall(`cr-rueckstand-${v.schluessel}`);
+  const soll = v.sollMiete;
+  const r = v.rueckstand;
+  if (v.ende !== null && v.ende < CR_HEUTE) return verlauf;
+  let vormonat: Decimal;
+  if (r.greaterThan(0)) {
+    verlauf.set(HEUTE_NR, r);
+    const monate = r.dividedBy(soll).toNumber();
+    const wurf = z.ganz(1, 100);
+    if (monate <= 2 && wurf <= 25) vormonat = NULL; // neu im Rückstand
+    else if (wurf <= 55) vormonat = monate >= 2 ? r.minus(soll) : aufCent(r.times(z.ganz(30, 70)).dividedBy(100)); // gestiegen
+    else if (wurf <= 75) vormonat = r; // unverändert
+    else vormonat = r.plus(aufCent(soll.times(z.ganz(50, 150)).dividedBy(100))); // gesunken (Teilzahlung)
+  } else {
+    // ausgeglichen: im Vormonat noch Rückstand, inzwischen bezahlt
+    if (!z.chance(problem ? 12 : 1)) return verlauf;
+    vormonat = soll.times(z.ganz(1, 2));
+  }
+  // Rückwärts: der Rückstand ist über die Monate aufgelaufen (je Monat höchstens eine Miete, manchmal gleich)
+  let wert = vormonat;
+  const beginnNr = monatsNummer(v.beginn);
+  for (let m = HEUTE_NR - 1; m >= beginnNr && wert.greaterThan(0); m--) {
+    verlauf.set(m, wert);
+    if (!z.chance(35)) wert = wert.minus(soll).greaterThan(0) ? wert.minus(soll) : NULL;
+  }
+  return verlauf;
+}
+
 /** Ist-Miete am Stichtag: vor Beginn einer Minderung gleich der Soll-Miete */
 export function istAm(v: CrVertrag, stichtag: string): Decimal {
   if (v.minderungAb && stichtag >= v.minderungAb) return v.istMiete;
@@ -273,6 +311,23 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
 
   // --- Monatliche Mieterlisten und Mieteinnahmen je Monat -------------------------
   const mieterstaende: CrMieterstand[] = [];
+  // Rückstände je Vertrag; in einem Haus der Rückstands-Gesellschaft fehlt in der Liste des Vormonats die
+  // Rückstandsspalte (Fall „Vormonat unbekannt“).
+  const rueckstandG = d.gesellschaften.find((g) => g.problem === "rueckstand")?.schluessel;
+  // Haus mit laufenden Rückständen unter zwei Monatsmieten, aber ohne Fall für den Fristen-Kalender (dort soll die Entwicklung sichtbar sein)
+  const laufendeRueckstaende = (h: CrHaus) => h.einheiten.flatMap((e) => e.vertraege).filter((v) => v.ende === null && v.rueckstand.greaterThan(0));
+  const passtFuerLuecke = (h: CrHaus) => laufendeRueckstaende(h).length >= 2 && laufendeRueckstaende(h).every((v) => v.rueckstand.lessThanOrEqualTo(v.sollMiete.times(2)));
+  const ohneRueckstandsspalte = {
+    haus: (d.haeuser.find((h) => h.gesellschaft === rueckstandG && passtFuerLuecke(h)) ?? d.haeuser.find(passtFuerLuecke))?.schluessel,
+    monat: HEUTE_NR - 1,
+  };
+  const verlaeufe = new Map<string, Map<number, Decimal>>();
+  const rueckstandAm = (v: CrVertrag, haus: CrHaus, m: number): Decimal | null => {
+    if (haus.schluessel === ohneRueckstandsspalte.haus && m === ohneRueckstandsspalte.monat) return null;
+    let verlauf = verlaeufe.get(v.schluessel);
+    if (!verlauf) verlaeufe.set(v.schluessel, (verlauf = rueckstandsVerlauf(v, haus.gesellschaft === rueckstandG)));
+    return verlauf.get(m) ?? NULL;
+  };
   /** Ist-Kaltmiete und Nebenkosten je Haus und Monat (auch in Monaten ohne Mieterliste) */
   const einnahmen = new Map<string, Map<number, { kalt: Decimal; nk: Decimal }>>();
   for (const h of d.haeuser) {
@@ -295,12 +350,14 @@ export function erzeugeCrHistorie(d: CrDemo): CrHistorie {
           return {
             einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.flaeche,
             leer: false, mieter: name(v.mieter), beginn: v.beginn, ende: v.ende, sollMiete: sollAm(v, stichtag), istMiete: ist, nebenkosten, erwarteteMiete: null,
+            rueckstand: rueckstandAm(v, h, m),
           };
         }
         return {
           einheit: e.schluessel, bezeichnung: e.bezeichnung, art: e.art, flaeche: e.flaeche,
           leer: true, mieter: null, beginn: null, ende: null, sollMiete: null, istMiete: null, nebenkosten: null,
           erwarteteMiete: e.marktmiete,
+          rueckstand: null,
         };
       });
       jeMonat.set(m, { kalt, nk });

@@ -10,6 +10,7 @@ import { naechsteMieterhoehung, RUECKSTAND_MONATSMIETEN, type FristEingabe } fro
 import { brauchtHistorie, kappungsgrenze, kappungText } from "@/lib/kappungsgrenze";
 import { wirksamAb } from "@/lib/serienbrief";
 import { historieFuer, ladeMiethistorie } from "./miethistorie";
+import { entwicklungText, ladeEntwicklungen } from "./rueckstaende";
 import { texte, type Texte } from "@/i18n";
 import { formatierer, type Formatierer } from "@/lib/format";
 import { erlaubt } from "./portfolio";
@@ -63,6 +64,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
             ...INDEX_FELDER,
             rueckstand: true,
             rueckstandStichtag: true,
+            istMiete: true,
             mieter: { select: { name: true } },
             einheit: { select: { id: true, bezeichnung: true, art: true, haus: { select: { bezeichnung: true, gesellschaftId: true } } } },
           },
@@ -121,10 +123,27 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
             betragWert: rueck,
             monatsmieten: f.faktor(rueck.dividedBy(soll), 1),
             sollMiete: soll,
+            entwicklung: "",
           },
         ];
       })
     : [];
+  // Entwicklung zum Vormonat (Mieterlisten) für die Warnung und die Anfrage an die Hausverwaltung
+  if (rueckstaende.length) {
+    const basis = mvs.filter((m) => rueckstaende.some((r) => r.id === m.id));
+    const entw = await ladeEntwicklungen(
+      kontext,
+      basis.map((m) => ({
+        id: m.id, einheitId: m.einheit.id, beginn: isoDatum(m.beginn)!, istMiete: dezimal(m.istMiete.toString()),
+        rueckstand: dezimal(m.rueckstand.toString()), rueckstandStichtag: isoDatum(m.rueckstandStichtag),
+      })),
+    );
+    for (const r of rueckstaende) {
+      const e = entw.get(r.id);
+      const m = basis.find((x) => x.id === r.id);
+      if (e && m) r.entwicklung = entwicklungText(e, isoDatum(m.beginn)!, t, f);
+    }
+  }
   return {
     notizen: await ladeNotizFristen(kontext),
     rueckstaende,

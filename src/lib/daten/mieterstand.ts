@@ -221,6 +221,8 @@ export interface NeueStandZeile {
   istMiete: Decimal | null;
   nebenkosten: Decimal | null;
   erwarteteMiete: Decimal | null;
+  /** Rückstand laut Liste; fehlt bzw. null = unbekannt (Liste ohne Rückstandsspalte) */
+  rueckstand?: Decimal | null;
 }
 
 /** Legt einen neuen Stand an. Vorhandene Stände werden nie geändert. */
@@ -248,6 +250,7 @@ export async function legeStandAn(
         istMiete: zuText(z.istMiete),
         nebenkosten: zuText(z.nebenkosten),
         erwarteteMiete: zuText(z.erwarteteMiete),
+        rueckstand: zuText(z.rueckstand ?? null),
       })) as never,
     });
   }
@@ -258,7 +261,7 @@ export async function legeStandAn(
  * Zeilen eines Stands aus einer importierten Mieterliste. Werte stammen aus der Liste; Art und
  * Fläche fehlen dort oft und werden dann aus den Stammdaten der Einheit genommen.
  */
-export async function standZeilenAusListe(db: Db, hausId: string, zeilen: ListenZeile[], stichtag: IsoDatum): Promise<NeueStandZeile[]> {
+export async function standZeilenAusListe(db: Db, hausId: string, zeilen: ListenZeile[], stichtag: IsoDatum, mitRueckstand = false): Promise<NeueStandZeile[]> {
   const einheiten = await db.einheit.findMany({ where: { hausId }, select: { id: true, bezeichnung: true, art: true, flaeche: true, erwarteteMiete: true } });
   const nachName = new Map(einheiten.map((e) => [e.bezeichnung.toLowerCase().replace(/\s+/g, " ").trim(), e]));
   const ergebnis: NeueStandZeile[] = [];
@@ -281,6 +284,8 @@ export async function standZeilenAusListe(db: Db, hausId: string, zeilen: Listen
       istMiete: leer ? null : z.istMiete,
       nebenkosten: leer ? null : z.nebenkosten,
       erwarteteMiete: leer ? (z.erwarteteMiete ?? zahl(e?.erwarteteMiete ?? null)) : null,
+      // Mit Rückstandsspalte gilt eine leere Zelle als 0 (wie beim Übernehmen ins Mietverhältnis), ohne Spalte unbekannt.
+      rueckstand: leer || !mitRueckstand ? null : (z.rueckstand ?? dezimal(0)),
     });
   }
   return ergebnis;

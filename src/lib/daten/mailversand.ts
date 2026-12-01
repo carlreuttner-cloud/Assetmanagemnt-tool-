@@ -24,7 +24,7 @@ export async function ladeAnfragePosten(kontext: Kontext, anlass: "MIETERHOEHUNG
   if (anlass === "RUECKSTAND") {
     const liste = (eingabe.rueckstaende ?? []).filter((r) => (!filter.g || r.gesellschaftId === filter.g) && (!filter.mv || r.id === filter.mv));
     ids = liste.map((r) => r.id);
-    for (const r of liste) details.set(r.id, tm.detailRueckstand.replace("{betrag}", r.betrag).replace("{monatsmieten}", r.monatsmieten).replace("{stand}", f.datum(r.stand)));
+    for (const r of liste) details.set(r.id, tm.detailRueckstand.replace("{betrag}", r.betrag).replace("{monatsmieten}", r.monatsmieten).replace("{stand}", f.datum(r.stand)).replace("{entwicklung}", r.entwicklung ?? ""));
   } else {
     // schon mögliche Mieterhöhungen (Datum bis heute); mit `mv` auch eine künftige
     const { fristen } = sammleFristen(eingabe, stichtag, null, t.fristen, (d) => f.datum(d));
