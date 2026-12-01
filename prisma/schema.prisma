@@ -34,6 +34,13 @@ enum Navigationsart {
   KLASSISCH
 }
 
+/// Aussehen der Oberfläche (nur Farben, Schrift, Abstände; Zahlen und Inhalte bleiben gleich). Farben in src/lib/farben.ts.
+enum Design {
+  KLASSISCH
+  WARM
+  MODERN
+}
+
 /// Vorlage, aus der eine Benutzergruppe angelegt wurde (danach frei anpassbar)
 enum GruppenVorlage {
   INVESTOR
@@ -55,6 +62,8 @@ model Mandant {
   istDemo     Boolean  @default(false)
   /// Voreinstellung der Navigation für alle Benutzer des Mandanten (neu = nach Ebenen, klassisch = bisherige Gruppen).
   navigation  Navigationsart @default(NEU)
+  /// Voreinstellung des Designs für alle Benutzer des Mandanten.
+  design      Design         @default(KLASSISCH)
   erstelltAm  DateTime @default(now())
   geaendertAm DateTime @updatedAt
 
@@ -194,6 +203,8 @@ model Mitgliedschaft {
   rolle      Rolle
   /// Eigene Wahl der Navigation; null = Voreinstellung des Mandanten.
   navigation Navigationsart?
+  /// Eigene Wahl des Designs; null = Voreinstellung des Mandanten.
+  design     Design?
   erstelltAm DateTime @default(now())
 
   mandant                 Mandant                 @relation(fields: [mandantId], references: [id], onDelete: Cascade)

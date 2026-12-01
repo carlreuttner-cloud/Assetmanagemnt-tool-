@@ -9,6 +9,7 @@ import ExcelJS from "exceljs";
 import { fuelle, type Texte } from "@/i18n";
 import type { BerichtInhalt, BerichtStatusAngabe, Zelle } from "@/lib/bericht";
 import type { Formatierer } from "@/lib/format";
+import { DESIGN_PALETTE, DESIGN_STANDARD, type Design } from "@/lib/farben";
 import { dezimal } from "@/lib/geld";
 import { DATEV_SPALTEN, datevBelegdatum } from "@/lib/jahresabschluss";
 
@@ -50,7 +51,13 @@ function setze(zelle: ExcelJS.Cell, z: Zelle) {
   if (z.pruefen || z.hinweis) zelle.note = [z.hinweis, z.pruefen].filter(Boolean).join("\n");
 }
 
-export async function berichtExcel(inhalt: BerichtInhalt, status: BerichtStatusAngabe, t: Texte, f: Formatierer): Promise<Uint8Array> {
+/** Excel-Farbe (ARGB) aus „#rrggbb“. */
+const argb = (hex: string) => `FF${hex.slice(1).toUpperCase()}`;
+
+/** `design`: Aussehen des Benutzers (Akzent für Titel, Kopfzeilen der Tabellen); Werte und Formate bleiben gleich. */
+export async function berichtExcel(inhalt: BerichtInhalt, status: BerichtStatusAngabe, t: Texte, f: Formatierer, design: Design = DESIGN_STANDARD): Promise<Uint8Array> {
+  const farben = DESIGN_PALETTE[design].export;
+  const kopfFuellung: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(farben.kopfHintergrund) } };
   const tw = t.berichtswesen;
   const mappe = new ExcelJS.Workbook();
   mappe.creator = inhalt.erstelltVon;
@@ -59,7 +66,7 @@ export async function berichtExcel(inhalt: BerichtInhalt, status: BerichtStatusA
   const kopf = { bold: true };
 
   const info = mappe.addWorksheet(blattName(tw.blatt.inhalt, vergeben));
-  info.addRow([inhalt.titel]).font = { bold: true, size: 16 };
+  info.addRow([inhalt.titel]).font = { bold: true, size: 16, color: { argb: argb(farben.akzent) } };
   info.addRow([inhalt.untertitel]);
   if (inhalt.kennzeichnung) info.addRow([inhalt.kennzeichnung]).font = { bold: true, color: { argb: ROT } };
   if (status.status !== "FREIGEGEBEN") info.addRow([tw.entwurfHinweis]).font = { bold: true, color: { argb: ROT } };
@@ -78,7 +85,7 @@ export async function berichtExcel(inhalt: BerichtInhalt, status: BerichtStatusA
     const name = blattName(a.titel, vergeben);
     namen.push(name);
     const blatt = mappe.addWorksheet(name);
-    blatt.addRow([a.titel]).font = { bold: true, size: 13 };
+    blatt.addRow([a.titel]).font = { bold: true, size: 13, color: { argb: argb(farben.akzent) } };
     const breiten: number[] = [];
     const breite = (i: number, w: number) => (breiten[i] = Math.min(60, Math.max(breiten[i] ?? 10, w)));
     for (const b of a.bloecke) {
@@ -96,7 +103,9 @@ export async function berichtExcel(inhalt: BerichtInhalt, status: BerichtStatusA
         }
       } else {
         if (b.titel) blatt.addRow([b.titel]).font = kopf;
-        blatt.addRow(b.spalten.map((s) => s.titel)).font = kopf;
+        const kopfzeile = blatt.addRow(b.spalten.map((s) => s.titel));
+        kopfzeile.font = { bold: true, color: { argb: argb(farben.kopfText) } };
+        b.spalten.forEach((_, i) => (kopfzeile.getCell(i + 1).fill = kopfFuellung));
         b.spalten.forEach((s, i) => breite(i, s.titel.length + 2));
         for (const zeile of [...b.zeilen, ...(b.summe ? [b.summe] : [])]) {
           const r = blatt.addRow([]);

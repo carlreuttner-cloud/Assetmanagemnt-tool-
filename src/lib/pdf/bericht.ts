@@ -55,7 +55,7 @@ export async function berichtPdf(inhalt: BerichtInhalt, status: BerichtStatusAng
   await markenKopf(doc, s, marke);
   s.y -= 120;
   s.text(inhalt.mandant, { groesse: 11, farbe: GRAU });
-  s.text(inhalt.titel, { groesse: 26, fett: true, farbe: s.akzent, abstand: 6 });
+  s.text(inhalt.titel, { groesse: 26, titel: true, farbe: s.akzent, abstand: 6 });
   s.text(inhalt.untertitel, { groesse: 13, abstand: 10 });
   if (inhalt.kennzeichnung) s.text(inhalt.kennzeichnung, { groesse: 11, fett: true, farbe: ROT, abstand: 10 });
   s.y -= 20;

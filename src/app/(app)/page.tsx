@@ -16,6 +16,7 @@ import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
 import { AufgabeKnopf } from "./aufgaben/aufgabe-knopf";
 import { LeerstandKreis, LeerstandZelle } from "@/components/nutzungsart";
 import { SeitLogin } from "@/components/seit-login";
+import { CovenantZeile, Verlaufslinie, Vorjahr, covenantGrenzen, designZusatz } from "@/components/kennzahl-verlauf";
 
 import { BEDEUTUNG_FARBE } from "@/lib/farben";
 const MAX_WARNUNGEN = 12;
@@ -79,6 +80,9 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   };
 
   const p = { k: gesamt, t, f, stichtag };
+  // Vorjahreswert und Covenant-Grenzen unter den Kennzahlen; Verlaufslinie (letzte 12 Monate der Entwicklung) nur im Design „Modern“
+  const z = designZusatz(haeuser, kredite, stichtag, { mitVerlauf: kontext.design?.art === "MODERN", verlauf: reiheVorher.slice(-12) });
+  const zp = { z, t, f };
   const gesamtMiete = jeGesellschaft.reduce((s, x) => s.plus(x.k.sollJahr), dezimal(0));
 
   return (
@@ -91,6 +95,8 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
         <Kachel
           titel={tk.verkehrswert}
           wert={<Kennzahl art="verkehrswert" {...p} ganz />}
+          vergleich={<Vorjahr {...zp} art="verkehrswert" format={f.betragGanz} />}
+          verlauf={<Verlaufslinie z={z} art="verkehrswert" name={tk.verkehrswert} einheit="€" t={t} />}
           unter={
             <>
               {tk.kaufpreis}: <Kennzahl art="kaufpreis" {...p} ganz />
@@ -100,6 +106,13 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
         <Kachel
           titel={<Begriff k="Restschuld" t={t}>{tk.restschuld}</Begriff>}
           wert={<Kennzahl art="restschuld" {...p} ganz />}
+          vergleich={
+            <>
+              <Vorjahr {...zp} art="restschuld" format={f.betragGanz} />
+              <CovenantZeile g={covenantGrenzen(covenants, "LTV")} kennzahl={<Begriff k="LTV" t={t} />} format={(w) => f.prozent(w, w.isInteger() ? 0 : 1)} t={t} />
+            </>
+          }
+          verlauf={<Verlaufslinie z={z} art="restschuld" name={tk.restschuld} einheit="€" t={t} />}
           unter={
             <>
               <Begriff k="LTV" t={t} />: <Kennzahl art="ltv" {...p} />
@@ -115,6 +128,8 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
             </>
           }
           wert={<Kennzahl art="sollJahr" {...p} />}
+          vergleich={<Vorjahr {...zp} art="sollJahr" format={f.betrag} />}
+          verlauf={<Verlaufslinie z={z} art="sollJahr" name={tk.sollMieteJahr} einheit="€" t={t} />}
           unter={
             <>
               {tk.sollMieteMonat}: <Kennzahl art="sollMonat" {...p} /> · {tk.istMieteJahr}: <Kennzahl art="istJahr" {...p} />
@@ -143,6 +158,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
             </>
           }
           wert={<Kennzahl art="dscr" {...p} />}
+          vergleich={<CovenantZeile g={covenantGrenzen(covenants, "DSCR")} kennzahl={<Begriff k="DSCR" t={t} />} format={(w) => f.zahl(w, 2)} t={t} />}
           unter={
             <>
               <Begriff k="Kapitaldienst" t={t}>{tk.kapitaldienstJahr}</Begriff>: <Kennzahl art="kapitaldienst" {...p} ganz /> · <Begriff k="ICR" t={t} />:{" "}

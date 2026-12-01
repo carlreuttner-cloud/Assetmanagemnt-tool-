@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { abmelden, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
+import { abmelden, designWaehlen, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
+import { DesignSchalter } from "@/components/design-schalter";
+import { DESIGN_STANDARD, designAttribut } from "@/lib/farben";
 import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
 import Link from "next/link";
@@ -70,15 +72,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     const mit = new Set(mitListe.map((m) => m.hausId));
     ohneMieterliste = { anzahl: haeuser.filter((h) => !mit.has(h.id)).length, gesamt: haeuser.length };
   }
+  const design = kontext.design?.art ?? DESIGN_STANDARD;
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
   const praesentationAn = (await cookies()).get(PRAESENTATION_COOKIE)?.value === "an";
   const auswahlWert = auswahl?.art === "portfolio" ? auswahl.id : auswahl?.art === "ohne" ? AUSWAHL_OHNE : "";
   const auswahlName = auswahl?.art === "portfolio" ? auswahl.name : auswahl?.art === "ohne" ? t.auswahl.ohne : null;
 
   return (
-    <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} className="flex min-h-screen">
+    <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} className="flex min-h-screen">
       {/* Volle Fensterhöhe, bleibt beim Scrollen stehen. Nur der mittlere Teil scrollt; Suche und Konto bleiben unten. */}
-      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-slate-900 text-white">
+      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-leiste text-white">
         <div className="shrink-0 px-7 pb-4 pt-4">
           <div className="text-sm font-semibold">{t.app.titel}</div>
           <div className="mt-1 text-xs text-slate-400">{kontext.mandant.name}</div>
@@ -166,11 +169,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             schnell={standSchnellwahl(heuteIso).map((x) => ({ datum: x.datum, text: formatDatum(x.datum, kontext.mandant.sprache), titel: t.stand.schnell[x.art] }))}
             texte={{ label: t.stand.label, heute: t.stand.heute, hinweis: t.stand.hinweis }}
           />
-          {darf(kontext.rechte, "uebersicht") && (
-            <Link href="/stichtagsvergleich" className="text-xs text-slate-600 hover:underline">
-              {t.stand.vergleichLink}
-            </Link>
-          )}
+          <div className="ml-auto flex flex-wrap items-center gap-4">
+            {darf(kontext.rechte, "uebersicht") && (
+              <Link href="/stichtagsvergleich" className="text-xs text-slate-600 hover:underline">
+                {t.stand.vergleichLink}
+              </Link>
+            )}
+            <DesignSchalter
+              design={design}
+              aktion={designWaehlen}
+              texte={{ schalter: t.design.schalter, hinweis: t.design.hinweis, KLASSISCH: t.design.KLASSISCH, WARM: t.design.WARM, MODERN: t.design.MODERN }}
+            />
+          </div>
         </div>
         {kontext.standZum && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900" data-stand-banner>

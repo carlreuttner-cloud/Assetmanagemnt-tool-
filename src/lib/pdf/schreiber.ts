@@ -5,6 +5,7 @@
 import "server-only";
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { einpassen, farbeAlsRgb } from "@/lib/branding";
+import { DESIGN_PALETTE, DESIGN_STANDARD, type Design } from "@/lib/farben";
 import type { Marke } from "@/lib/daten/branding";
 
 export const A4 = { breite: 595.28, hoehe: 841.89 };
@@ -30,13 +31,20 @@ export class Schreiber {
   seiten: PDFPage[] = [];
   seite!: PDFPage;
   y = 0;
-  /** Farbe der Überschriften (Branding des Mandanten) */
+  /** Farbe der Überschriften (Branding des Mandanten, sonst Akzent des Designs) */
   akzent = DUNKEL;
+  /** Design (nur Aussehen): Tabellenlinien, Kopfzeile der Tabellen, Schrift der Überschriften */
+  linie = rgb(0.8, 0.82, 0.85);
+  kopfHintergrund: ReturnType<typeof rgb> | null = null;
+  kopfText = GRAU;
+  /** Schrift für Titel und Überschriften (Design „Warm“: Serifenschrift) */
+  titelFett: PDFFont;
   constructor(
     private doc: PDFDocument,
     private normal: PDFFont,
     private fett: PDFFont,
   ) {
+    this.titelFett = fett;
     this.neueSeite();
   }
   neueSeite() {
@@ -62,9 +70,9 @@ export class Schreiber {
     }
     return ergebnis;
   }
-  text(text: string, o: { groesse?: number; fett?: boolean; farbe?: ReturnType<typeof rgb>; abstand?: number } = {}) {
+  text(text: string, o: { groesse?: number; fett?: boolean; titel?: boolean; farbe?: ReturnType<typeof rgb>; abstand?: number } = {}) {
     const groesse = o.groesse ?? 9.5;
-    const font = o.fett ? this.fett : this.normal;
+    const font = o.titel ? this.titelFett : o.fett ? this.fett : this.normal;
     for (const z of this.zeilen(text, groesse, A4.breite - 2 * RAND, font)) {
       this.platz(groesse * 1.4);
       this.seite.drawText(z, { x: RAND, y: this.y - groesse, size: groesse, font, color: o.farbe ?? DUNKEL });
@@ -75,7 +83,7 @@ export class Schreiber {
   ueberschrift(text: string) {
     this.platz(40);
     this.y -= 6;
-    this.text(text, { groesse: 12, fett: true, abstand: 4, farbe: this.akzent });
+    this.text(text, { groesse: 12, titel: true, abstand: 4, farbe: this.akzent });
   }
   tabelle(spalten: Spalte[], zeilen: Array<Array<{ text: string; farbe?: ReturnType<typeof rgb>; fett?: boolean }>>, o: { groesse?: number } = {}) {
     const groesse = o.groesse ?? 8.5;
@@ -86,18 +94,19 @@ export class Schreiber {
       const umbrochen = zellen.map((c, i) => this.zeilen(c.text, groesse, breiten[i] - 6, kopf || c.fett ? this.fett : this.normal));
       const hoehe = Math.max(...umbrochen.map((u) => u.length)) * groesse * 1.3 + 4;
       this.platz(hoehe);
+      if (kopf && this.kopfHintergrund) this.seite.drawRectangle({ x: RAND, y: this.y - hoehe, width: A4.breite - 2 * RAND, height: hoehe, color: this.kopfHintergrund });
       let x = RAND;
       umbrochen.forEach((u, i) => {
         const font = kopf || zellen[i].fett ? this.fett : this.normal;
         u.forEach((t, j) => {
           const w = font.widthOfTextAtSize(t, groesse);
           const tx = spalten[i].rechts ? x + breiten[i] - 3 - w : x + 3;
-          this.seite.drawText(t, { x: tx, y: this.y - groesse - 2 - j * groesse * 1.3, size: groesse, font, color: kopf ? GRAU : (zellen[i].farbe ?? DUNKEL) });
+          this.seite.drawText(t, { x: tx, y: this.y - groesse - 2 - j * groesse * 1.3, size: groesse, font, color: kopf ? this.kopfText : (zellen[i].farbe ?? DUNKEL) });
         });
         x += breiten[i];
       });
       this.y -= hoehe;
-      this.seite.drawLine({ start: { x: RAND, y: this.y }, end: { x: A4.breite - RAND, y: this.y }, thickness: kopf ? 0.8 : 0.3, color: rgb(0.8, 0.82, 0.85) });
+      this.seite.drawLine({ start: { x: RAND, y: this.y }, end: { x: A4.breite - RAND, y: this.y }, thickness: kopf ? 0.8 : 0.3, color: this.linie });
     };
     zeile(spalten.map((s) => ({ text: s.titel })), true);
     for (const z of zeilen) zeile(z, false);
@@ -118,12 +127,31 @@ export async function neuesPdf(titel: string, erstellt: Date) {
 
 const LOGO_MAX = { breite: 160, hoehe: 36 };
 
+const hexRgb = (h: string) => {
+  const { r, g, b } = farbeAlsRgb(h);
+  return rgb(r, g, b);
+};
+
 /**
- * Branding am Anfang des Berichts: Logo oben links (falls hinterlegt) und Akzentfarbe für Überschriften.
- * Ohne Marke bleibt der Bericht neutral.
+ * Design des Benutzers auf den Bericht anwenden (nur Aussehen): Akzent der Überschriften, Linien,
+ * Kopfzeile der Tabellen, im Design „Warm“ Serifenschrift für Titel. Zahlen und Inhalte bleiben gleich.
+ */
+export async function designAnwenden(doc: PDFDocument, s: Schreiber, design: Design = DESIGN_STANDARD) {
+  const e = DESIGN_PALETTE[design].export;
+  s.akzent = hexRgb(e.akzent);
+  s.linie = hexRgb(e.linie);
+  s.kopfHintergrund = hexRgb(e.kopfHintergrund);
+  s.kopfText = hexRgb(e.kopfText);
+  if (e.titelSerif) s.titelFett = await doc.embedFont(StandardFonts.TimesRomanBold);
+}
+
+/**
+ * Branding am Anfang des Berichts: Design des Benutzers, Logo oben links (falls hinterlegt) und
+ * Akzentfarbe der Marke für Überschriften (geht vor dem Akzent des Designs). Ohne Marke bleibt der Bericht neutral.
  */
 export async function markenKopf(doc: PDFDocument, s: Schreiber, marke: Marke | null | undefined) {
   if (!marke) return;
+  if (marke.design) await designAnwenden(doc, s, marke.design);
   if (marke.farbe) {
     const { r, g, b } = farbeAlsRgb(marke.farbe);
     s.akzent = rgb(r, g, b);
@@ -139,7 +167,7 @@ export async function markenKopf(doc: PDFDocument, s: Schreiber, marke: Marke | 
 /** Fußzeile mit Seitenzahl auf jeder Seite; optional „Entwurf“ quer über jede Seite und die Fußzeile der Marke. */
 export function fusszeilen(s: Schreiber, font: PDFFont, text: (seite: number, seiten: number) => string, wasserzeichen?: string, marke?: Marke | null) {
   s.seiten.forEach((p, i) => {
-    if (marke?.farbe) p.drawLine({ start: { x: RAND, y: A4.hoehe - RAND + 14 }, end: { x: A4.breite - RAND, y: A4.hoehe - RAND + 14 }, thickness: 2, color: s.akzent });
+    if (marke?.farbe || marke?.design) p.drawLine({ start: { x: RAND, y: A4.hoehe - RAND + 14 }, end: { x: A4.breite - RAND, y: A4.hoehe - RAND + 14 }, thickness: marke?.farbe ? 2 : 0.8, color: s.akzent });
     if (marke?.fusszeile) p.drawText(pdfText(marke.fusszeile).slice(0, 160), { x: RAND, y: RAND - 30, size: 7, font, color: GRAU });
     p.drawText(pdfText(text(i + 1, s.seiten.length)), { x: RAND, y: RAND - 20, size: 7.5, font, color: GRAU });
     if (wasserzeichen) {

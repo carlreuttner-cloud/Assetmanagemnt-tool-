@@ -13,6 +13,7 @@ import { Begriff, Kennzahl } from "./herleitung";
 import type { ZahlNotizen } from "./notiz-symbol";
 import { Kachel, Kacheln } from "./ui";
 import { LeerstandKreis } from "./nutzungsart";
+import { CovenantZeile, Verlaufslinie, Vorjahr, covenantGrenzen, type CovenantAngabe, type DesignZusatz } from "./kennzahl-verlauf";
 
 export function KennzahlKacheln({
   k,
@@ -22,7 +23,10 @@ export function KennzahlKacheln({
   mitEinheiten = true,
   ueberschreiben,
   notizen,
+  zusatz,
 }: {
+  /** Vorjahreswerte, Covenant-Grenzen und (Design „Modern“) Verlaufslinien unter den Kennzahlen */
+  zusatz?: { z: DesignZusatz; covenants: CovenantAngabe[] };
   /** Notiz-Symbole neben den Zahlen (siehe `Kennzahl`) */
   notizen?: ZahlNotizen;
   k: Kennzahlen;
@@ -35,6 +39,7 @@ export function KennzahlKacheln({
 }) {
   const tk = t.kennzahlen;
   const p = { k, t, f, stichtag, notizen };
+  const zp = zusatz ? { z: zusatz.z, t, f } : null;
   const wert = (kennzahl: UeberschreibKennzahl, label: string, berechnet: ReactNode) =>
     ueberschreiben ? <Ueberschreibbar {...ueberschreiben} kennzahl={kennzahl} label={label} berechnet={berechnet} t={t} f={f} /> : berechnet;
   return (
@@ -42,11 +47,22 @@ export function KennzahlKacheln({
       <Kachel
         titel={tk.verkehrswert}
         wert={<Kennzahl art="verkehrswert" {...p} ganz />}
+        vergleich={zp && <Vorjahr {...zp} art="verkehrswert" format={f.betragGanz} />}
+        verlauf={zp && <Verlaufslinie z={zp.z} art="verkehrswert" name={tk.verkehrswert} einheit="€" t={t} />}
         unter={mitEinheiten ? `${k.haeuser} ${tk.haeuser}, ${k.einheiten} ${tk.einheiten}` : undefined}
       />
       <Kachel
         titel={<Begriff k="Restschuld" t={t}>{tk.restschuld}</Begriff>}
         wert={<Kennzahl art="restschuld" {...p} ganz />}
+        vergleich={
+          zp && (
+            <>
+              <Vorjahr {...zp} art="restschuld" format={f.betragGanz} />
+              <CovenantZeile g={covenantGrenzen(zusatz!.covenants, "LTV")} kennzahl={<Begriff k="LTV" t={t} />} format={(w) => f.prozent(w, w.isInteger() ? 0 : 1)} t={t} />
+            </>
+          )
+        }
+        verlauf={zp && <Verlaufslinie z={zp.z} art="restschuld" name={tk.restschuld} einheit="€" t={t} />}
         unter={
           <>
             <Begriff k="LTV" t={t} /> {wert("ltv", "LTV", <Kennzahl art="ltv" {...p} />)}
@@ -56,6 +72,8 @@ export function KennzahlKacheln({
       <Kachel
         titel={tk.sollMieteMonat}
         wert={<Kennzahl art="sollMonat" {...p} />}
+        vergleich={zp && <Vorjahr {...zp} art="sollMonat" format={f.betrag} />}
+        verlauf={zp && <Verlaufslinie z={zp.z} art="sollMonat" name={tk.sollMieteMonat} einheit="€" t={t} />}
         unter={
           <>
             {tk.sollMieteJahr} (<Begriff k="JNKM" t={t} />): <Kennzahl art="sollJahr" {...p} />
@@ -99,6 +117,7 @@ export function KennzahlKacheln({
           </>
         }
         wert={wert("dscr", "DSCR", <Kennzahl art="dscr" {...p} />)}
+        vergleich={zusatz && <CovenantZeile g={covenantGrenzen(zusatz.covenants, "DSCR")} kennzahl={<Begriff k="DSCR" t={t} />} format={(w) => f.zahl(w, 2)} t={t} />}
         unter={
           <>
             <Begriff k="ICR" t={t} /> {wert("icr", "ICR", <Kennzahl art="icr" {...p} />)}

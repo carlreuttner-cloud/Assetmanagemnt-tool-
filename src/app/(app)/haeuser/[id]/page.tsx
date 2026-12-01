@@ -25,6 +25,7 @@ import { formatierer } from "@/lib/format";
 import { DokumenteKarte } from "@/components/dokumente";
 import { ladeCheckliste } from "@/lib/daten/dokumente";
 import { hausKennzahlen, istAktiv } from "@/lib/kennzahlen";
+import { CovenantZeile, Verlaufslinie, Vorjahr, covenantGrenzen, designZusatz } from "@/components/kennzahl-verlauf";
 import { GutachtenKarte } from "./gutachten/gutachten-karte";
 import { restschuldNachweis, zinsbindung } from "@/lib/kredit";
 import {
@@ -72,6 +73,18 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const daten = grundlage.haeuser.find((h) => h.id === id)!;
   const { kredite, referenzwerte } = grundlage;
   const k = hausKennzahlen(daten, kredite, referenzwerte, stichtag);
+  // Vorjahr und (Design „Modern“) Verlauf je Haus: Verkehrswert und Soll-Miete; Restschuld je Haus nur über die Kreditseiten.
+  // Covenant-Grenzen aus den Kreditverträgen der Kredite, die das Haus belasten.
+  const z = designZusatz([daten], [], stichtag, { mitVerlauf: kontext.design?.art === "MODERN" });
+  // Monate vor dem Kauf gehören nicht in die Linie (nicht als 0 zeigen)
+  if (z.verlauf && daten.kaufdatum) z.verlauf = z.verlauf.filter((x) => x.datum >= daten.kaufdatum!);
+  const hausCovenants = (
+    await kontext.db.covenant.findMany({
+      where: { kreditId: { in: haus.kredite.map((kh) => kh.kredit.id) } },
+      select: { kreditId: true, kennzahl: true, schwellenwert: true, folge: true },
+    })
+  ).map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null }));
+  const zp = { z, t, f, ersatz: daten.kaufdatum && daten.kaufdatum > z.vorjahrDatum ? fuelle(t.design.nochNichtImBestand, { datum: f.datum(daten.kaufdatum) }) : undefined };
   const ersterKredit = haus.kredite[0]?.kredit.id;
   const notizListe = await ladeNotizen(kontext, { bezug: { art: "haus", id } });
   const notizen = { art: "haus" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
@@ -209,11 +222,19 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         <Kachel
           titel={tk.verkehrswert}
           wert={vwEingabe}
+          vergleich={<Vorjahr {...zp} art="verkehrswert" format={f.betragGanz} />}
+          verlauf={<Verlaufslinie z={z} art="verkehrswert" name={tk.verkehrswert} einheit="€" t={t} />}
           unter={kaufpreisEingabe}
         />
         <Kachel
           titel={<Begriff k="Restschuld" t={t}>{tk.restschuld}</Begriff>}
           wert={<Kennzahl art="restschuld" {...p} ganz />}
+          vergleich={
+            <>
+              <CovenantZeile g={covenantGrenzen(hausCovenants, "LTV")} kennzahl={<Begriff k="LTV" t={t} />} format={(w) => f.prozent(w, w.isInteger() ? 0 : 1)} t={t} />
+              <CovenantZeile g={covenantGrenzen(hausCovenants, "DSCR")} kennzahl={<Begriff k="DSCR" t={t} />} format={(w) => f.zahl(w, 2)} t={t} />
+            </>
+          }
           unter={
             <>
               <Begriff k="LTV" t={t} /> <Ueberschreibbar {...ub} kennzahl="ltv" label="LTV" berechnet={<Kennzahl art="ltv" {...p} />} angaben={angabenLtv} /> ·{" "}
@@ -236,6 +257,8 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         <Kachel
           titel={tk.sollMieteMonat}
           wert={<Kennzahl art="sollMonat" {...p} />}
+          vergleich={<Vorjahr {...zp} art="sollMonat" format={f.betrag} />}
+          verlauf={<Verlaufslinie z={z} art="sollMonat" name={tk.sollMieteMonat} einheit="€" t={t} />}
           unter={
             <>
               {tk.sollMieteJahr} (<Begriff k="JNKM" t={t} />): <Kennzahl art="sollJahr" {...p} />

@@ -30,7 +30,7 @@ export function HilfeBlock({ verweis, t, kompakt = false }: { verweis: HilfeVerw
       )}
       {verweis.id && (
         <div className="flex flex-wrap gap-2 pt-1" data-nicht-drucken>
-          <a href={hilfePfad({ feld: verweis.feld, id: verweis.id }, "hochladen")} className="rounded bg-slate-900 px-2 py-0.5 text-white hover:bg-slate-700">
+          <a href={hilfePfad({ feld: verweis.feld, id: verweis.id }, "hochladen")} className="rounded bg-knopf px-2 py-0.5 text-white hover:bg-knopf-hover">
             {th.hochladen}
           </a>
           <a href={hilfePfad({ feld: verweis.feld, id: verweis.id }, "eingeben")} className="rounded px-2 py-0.5 text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">

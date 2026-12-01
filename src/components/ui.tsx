@@ -29,7 +29,9 @@ export function Seitenkopf({
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">{titel}</h1>
+          <h1 className="text-2xl font-semibold" data-seitentitel>
+            {titel}
+          </h1>
           {beschreibung && <p className="mt-1 text-slate-600">{beschreibung}</p>}
         </div>
         {aktionen && (
@@ -69,7 +71,7 @@ export function Karte({
       </KarteEinklappbar>
     );
   return (
-    <section className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>
+    <section className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`} data-karte>
       {(titel || aktionen) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           {titel && <h2 className="text-base font-semibold">{titel}</h2>}
@@ -81,7 +83,25 @@ export function Karte({
   );
 }
 
-export function Kachel({ titel, wert, unter, ton }: { titel: ReactNode; wert: ReactNode; unter?: ReactNode; ton?: Ton }) {
+/**
+ * Kennzahl-Kachel. `vergleich` steht klein direkt unter dem Wert (Vorjahreswert, Covenant-Grenze),
+ * `verlauf` ist die Mini-Verlaufslinie (nur im Design „Modern“ sichtbar). Aussehen je Design über CSS.
+ */
+export function Kachel({
+  titel,
+  wert,
+  unter,
+  ton,
+  vergleich,
+  verlauf,
+}: {
+  titel: ReactNode;
+  wert: ReactNode;
+  unter?: ReactNode;
+  ton?: Ton;
+  vergleich?: ReactNode;
+  verlauf?: ReactNode;
+}) {
   return (
     <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 break-words" data-kachel>
       <div className="text-xs font-medium uppercase tracking-wide text-slate-500 hyphens-auto" data-kachel-titel>
@@ -90,6 +110,8 @@ export function Kachel({ titel, wert, unter, ton }: { titel: ReactNode; wert: Re
       <div className={`mt-1 flex flex-wrap items-baseline text-xl font-semibold tabular-nums ${ton ? TON_TEXT[ton] : ""}`} data-kachel-wert>
         {wert}
       </div>
+      {vergleich && <div data-kachel-vergleich>{vergleich}</div>}
+      {verlauf && <div data-kachel-verlauf>{verlauf}</div>}
       {unter && (
         <div className="mt-1 text-xs text-slate-500 [&_summary]:whitespace-normal" data-kachel-unter>
           {unter}
@@ -186,7 +208,7 @@ export function Gekuerzt({ text, className = "" }: { text: string; className?: s
 }
 
 const KNOPF = {
-  primaer: "bg-slate-900 text-white hover:bg-slate-700",
+  primaer: "bg-knopf text-white hover:bg-knopf-hover",
   sekundaer: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50",
   gefahr: "bg-white text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-50",
 };
@@ -332,7 +354,7 @@ export function Reiter({ eintraege }: { eintraege: Array<{ href: string; text: R
           key={e.href}
           href={e.href}
           aria-current={e.aktiv ? "true" : undefined}
-          className={`rounded-full px-3 py-1 ring-1 ring-inset ${e.aktiv ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"}`}
+          className={`rounded-full px-3 py-1 ring-1 ring-inset ${e.aktiv ? "bg-knopf text-white ring-knopf" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"}`}
         >
           {e.text}
         </Link>

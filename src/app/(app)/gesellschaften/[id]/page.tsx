@@ -21,6 +21,7 @@ import { formatierer } from "@/lib/format";
 import { DokumenteKarte } from "@/components/dokumente";
 import { ladeCheckliste } from "@/lib/daten/dokumente";
 import { covenantKennzahlen, gruppenKennzahlen, hausKennzahlen } from "@/lib/kennzahlen";
+import { designZusatz } from "@/components/kennzahl-verlauf";
 import { ladeGeschaeftsjahre } from "@/lib/daten/finanzen";
 import { FinanzKarte } from "./finanzen/finanz-karte";
 import { kapitaldienstJahr, pruefeCovenant, restschuldNachweis, zinsbindung } from "@/lib/kredit";
@@ -139,7 +140,12 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
 
       <FehlendeDatenHinweis kontext={kontext} t={t} filter={{ gesellschaftId: id }} />
 
-      <KennzahlKacheln k={k} t={t} f={f} stichtag={stichtag} notizen={notizen} ueberschreiben={{ bezug: "Gesellschaft", bezugId: id, ueberschreibungen: ueber, darf: rb.gesellschaften, angaben }} />
+      <KennzahlKacheln k={k} t={t} f={f} stichtag={stichtag} notizen={notizen}
+        zusatz={{
+          z: designZusatz(eigeneHaeuser, eigeneKredite, stichtag, { mitVerlauf: kontext.design?.art === "MODERN" }),
+          covenants: g.kredite.flatMap((kr) => kr.covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null }))),
+        }}
+        ueberschreiben={{ bezug: "Gesellschaft", bezugId: id, ueberschreibungen: ueber, darf: rb.gesellschaften, angaben }} />
 
       <Karte titel={<span id="kredite">{t.gesellschaften.kredite}</span>}>
         {g.kredite.length === 0 ? (
