@@ -1,7 +1,8 @@
 import "server-only";
 import { texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
-import { alsDbDatum, heute } from "@/lib/datum";
+import { ansichtStichtag } from "@/lib/stand";
+import { alsDbDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
 import { baueDatenpaket, type AnalyseEingabe, type Datenpaket } from "@/lib/ki-analyse";
@@ -15,7 +16,7 @@ import { erlaubt, ladeRechengrundlage } from "./portfolio";
  */
 export async function ladeDatenpaket(kontext: Kontext, gesellschaftId: string): Promise<Datenpaket | null> {
   const { db } = kontext;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext);
   const g = await db.gesellschaft.findFirst({
     where: { id: erlaubt(grundlage.sicht.gesellschaftIds, gesellschaftId) },

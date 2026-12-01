@@ -1,7 +1,7 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
+import { ansichtStichtag } from "@/lib/stand";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
-import { heute } from "@/lib/datum";
 import { gruppenKennzahlen, type Kennzahlen } from "@/lib/kennzahlen";
 import type { GesellschaftsZeile } from "@/components/gesellschaften-tabelle";
 import { ladeRechengrundlage } from "./portfolio";
@@ -19,7 +19,7 @@ export type PortfolioGruppe = {
  * Leere Portfolios erscheinen mit, damit man ihnen Gesellschaften zuordnen kann.
  */
 export async function ladePortfolioGruppen(kontext: Kontext, optionen: { bereich?: boolean } = {}) {
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const { haeuser, kredite, referenzwerte, sicht } = await ladeRechengrundlage(kontext, { bereich: optionen.bereich });
   const [gesellschaften, portfolios] = await Promise.all([
     kontext.db.gesellschaft.findMany({

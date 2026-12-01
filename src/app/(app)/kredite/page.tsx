@@ -6,9 +6,8 @@ import { aktiveSicherungen } from "@/lib/kredit";
 import { ZinsbindungMarke } from "@/components/kredit-marken";
 import { KnopfLink, Leer, Marke, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute } from "@/lib/datum";
 import { erlaubt, ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
@@ -25,7 +24,7 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
   const f = formatierer(kontext.mandant);
   const tl = t.listen;
   const tk = t.kredite;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const zinsArt = ZINSARTEN.find((z) => z === sp.zins);
   const filter = { g: einParam(sp.g), zins: zinsArt };
 

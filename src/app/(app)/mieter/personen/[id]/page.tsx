@@ -7,10 +7,10 @@ import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Angaben, Ankreuzfeld, Feld, Felder, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { mietStatus } from "@/lib/mietverhaeltnis";
@@ -22,7 +22,7 @@ export default async function MieterPersonSeite({ params }: PageProps<"/mieter/p
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tm = t.mieter;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const sicht = await sichtbarkeit(kontext);
   const hausFilter = erlaubt(sicht.hausIds);
 

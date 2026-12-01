@@ -1,6 +1,7 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
-import { heute, isoDatum, type IsoDatum } from "@/lib/datum";
+import { ansichtStichtag } from "@/lib/stand";
+import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { positionStand, type PositionStand } from "@/lib/kapitalabruf";
 import { kontosummen, type Bewegung, type Kontosummen } from "@/lib/kapitalkonto";
@@ -49,7 +50,7 @@ export async function ladePortal(kontext: Kontext, vorschauMitgliedschaftId?: st
   });
   if (!m) return null;
   const ids = m.gesellschaftZuweisungen.map((z) => z.gesellschaft.id);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const [gesellschafter, berichte, dokumente] = await Promise.all([
     db.gesellschafter.findMany({
       where: { mitgliedschaftId: m.id, gesellschaftId: { in: ids } },

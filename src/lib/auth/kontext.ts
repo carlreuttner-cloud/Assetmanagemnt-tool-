@@ -8,13 +8,17 @@ import { ausblendenAus, ausschnittAus, mandantDb, notizLeserAus } from "@/lib/db
 import type { Rolle } from "@/generated/prisma/enums";
 import { reiterErlaubt } from "@/lib/navigation";
 import { ladeRechte, type Umfaenge } from "./lade-rechte";
-import { darf, startseite, type Aktion, type Bereich, type Rechte } from "./rechte";
+import { darf, nurLesend, startseite, type Aktion, type Bereich, type Rechte } from "./rechte";
 import type { Freigabe } from "./umfang";
+import { heute, type IsoDatum } from "@/lib/datum";
+import { gueltigerStand } from "@/lib/stand";
 
 export const MANDANT_COOKIE = "aktiver_mandant";
 /** „Ansicht als …“: Wert "<mandantId>|<mitgliedschaftId>", nur für Admins wirksam. */
 export const ANSICHT_COOKIE = "ansicht_als";
 /** Vom Proxy (src/proxy.ts) gesetzter Pfad der Anfrage, für die Prüfung der Reiter. */
+/** Stichtags-Ansicht „Stand zum“: Wert "JJJJ-MM-TT"; nur Tage vor heute sind wirksam. */
+export const STAND_COOKIE = "stand_zum";
 export const PFAD_HEADER = "x-app-pfad";
 /** Löscht eine ungültige Sitzung und leitet zur Anmeldung (siehe app/api/sitzung-beenden). */
 export const SITZUNG_BEENDEN = "/api/sitzung-beenden";
@@ -35,6 +39,14 @@ export type Kontext = {
   bereich: Bereich | null;
   /** Gesetzt, wenn ein Admin die App als ein anderer Benutzer ansieht (nur lesen). */
   ansichtAls: { mitgliedschaftId: string; name: string; email: string } | null;
+  /**
+   * Stichtags-Ansicht „Stand zum“: gewählter Tag in der Vergangenheit, sonst null/fehlend (heute).
+   * Ist er gesetzt, liest `db` nur Daten bis zu diesem Tag und alle Rechte sind nur lesend.
+   * Den Stichtag einer Ansicht liefert `ansichtStichtag(kontext)`.
+   */
+  standZum?: IsoDatum | null;
+  /** Datenbankzugriff zu einem anderen Stichtag (null = heute); siehe `kontextZum`. */
+  dbZum?: (stand: IsoDatum | null) => ReturnType<typeof mandantDb>;
   /** Alle Mandanten des Benutzers, für den Mandantenwechsel. */
   mandanten: Array<{ id: string; name: string; rolle: Rolle }>;
   /** Datenbankzugriff, fest auf den aktiven Mandanten beschränkt (blendet gesperrte Details aus). */
@@ -87,9 +99,22 @@ export const getKontext = cache(async (): Promise<Kontext> => {
       ansichtAls = { mitgliedschaftId: ziel.id, name: ziel.benutzer.name, email: ziel.benutzer.email };
     }
   }
-  const { rechte, freigaben, umfang, gruppen } = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
+  const standZum = gueltigerStand(keks.get(STAND_COOKIE)?.value, heute());
+  // In der Stichtags-Ansicht ist nichts änderbar (wie bei „Ansicht als …“).
+  const geladen = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
+  const { freigaben, umfang, gruppen } = geladen;
+  const rechte = standZum ? nurLesend(geladen.rechte) : geladen.rechte;
+  const dbZum = (stand: IsoDatum | null) =>
+    mandantDb({
+      mandantId: mandant.id,
+      benutzerId: benutzer.id,
+      ausblenden: ausblendenAus(rechte),
+      ausschnitt: ausschnittAus(umfang),
+      notizen: notizLeserAus(wirksam.rolle, gruppen),
+      stand: stand ?? undefined,
+    });
 
-  return {
+  const kontext: Kontext = {
     benutzer: { id: benutzer.id, name: benutzer.name, email: benutzer.email },
     mandant: {
       id: mandant.id,
@@ -108,15 +133,20 @@ export const getKontext = cache(async (): Promise<Kontext> => {
       name: m.mandant.name,
       rolle: m.rolle,
     })),
-    db: mandantDb({
-      mandantId: mandant.id,
-      benutzerId: benutzer.id,
-      ausblenden: ausblendenAus(rechte),
-      ausschnitt: ausschnittAus(umfang),
-      notizen: notizLeserAus(wirksam.rolle, gruppen),
-    }),
+    standZum,
+    dbZum,
+    db: dbZum(standZum),
   };
+  return kontext;
 });
+
+/** Derselbe Kontext lesend zu einem anderen Stichtag (null = heute), z. B. für den Vergleich zweier Stichtage. */
+export function kontextZum(kontext: Kontext, stand: IsoDatum | null): Kontext {
+  if (!kontext.dbZum) throw new Error("kontextZum: Kontext ohne dbZum");
+  return { ...kontext, standZum: stand, db: kontext.dbZum(stand), rechte: nurLesend(kontext.rechte) };
+}
+
+export { ansichtStichtag } from "@/lib/stand";
 
 /** Derselbe Kontext mit gemerktem Bereich (je Anfrage und Bereich ein Objekt). */
 const mitBereich = cache((kontext: Kontext, bereich: Bereich): Kontext => ({ ...kontext, bereich }));

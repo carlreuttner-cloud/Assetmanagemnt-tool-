@@ -1,7 +1,8 @@
 import "server-only";
 import { texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
-import { heute, isoDatum } from "@/lib/datum";
+import { ansichtStichtag } from "@/lib/stand";
+import { isoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { baueVorschlagPaket, type VorschlagPaket } from "@/lib/ki-vorschlag";
@@ -12,7 +13,7 @@ import { ladeRechengrundlage } from "./portfolio";
  * nicht existiert oder in der Ansicht nicht sichtbar ist.
  */
 export async function ladeVorschlagPaket(kontext: Kontext, hausId: string): Promise<VorschlagPaket | null> {
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext, { bereich: true });
   const daten = grundlage.haeuser.find((h) => h.id === hausId);
   if (!daten) return null;

@@ -3,9 +3,9 @@ import { Formular } from "@/components/formular";
 import { IndexStatus, NeueMiete } from "@/components/indexmiete";
 import { Feld, Felder, Karte, Leer, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { formatMonat, heute } from "@/lib/datum";
+import { formatMonat } from "@/lib/datum";
 import { ladeIndexmieten } from "@/lib/daten/indexmieten";
 import { formatierer } from "@/lib/format";
 import { vpiAbrufEingerichtet } from "@/lib/vpi-abruf";
@@ -17,7 +17,7 @@ export default async function IndexmietenSeite() {
   const f = formatierer(kontext.mandant);
   const ti = t.indexmieten;
   const tt = ti.tabelle;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const schreiben = darf(kontext.rechte, "mieter", "schreiben");
   const { zeilen, werte } = await ladeIndexmieten(kontext, stichtag);
   const reihen = [...new Set(werte.map((w) => w.basisjahr))].sort((a, b) => b - a).map((jahr) => {

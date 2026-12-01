@@ -5,10 +5,10 @@ import { Ankreuzfeld, Auswahl, Feld, Felder, Karte, KnopfLink, Leer, Seitenkopf,
 import { Liniendiagramm, type Reihe } from "@/components/diagramme";
 import { KapitalkontoTabelle } from "@/components/kapitalkonto-tabelle";
 import { fuelle, texte } from "@/i18n";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
 import { kontoverlauf } from "@/lib/kapitalkonto";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { erlaubt } from "@/lib/daten/portfolio";
@@ -50,7 +50,7 @@ export default async function GesellschafterSeite({ params }: PageProps<"/gesell
   ).map((m) => ({ wert: m.id, text: m.benutzer.name ? `${m.benutzer.name} (${m.benutzer.email})` : m.benutzer.email }));
   const v = g.waterfallvertrag;
   const tk = t.kapitalkonten;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const konten = g.gesellschafter.map((gs) => ({
     id: gs.id,
     name: gs.name,

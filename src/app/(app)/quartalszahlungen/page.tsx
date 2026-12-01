@@ -5,8 +5,8 @@ import { Saeulen } from "@/components/diagramme";
 import { Begriff, Glossar, Hinweismarke, MitHerleitung, Unbekannt, type HerleitungDaten } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts, type Ton } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
-import { formatMonat, heute } from "@/lib/datum";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { formatMonat } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { ZAHLUNG_FARBE } from "@/lib/farben";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
@@ -38,7 +38,7 @@ export default async function QuartalszahlungenSeite({ searchParams }: PageProps
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const filter = { g: einParam(sp.g), k: einParam(sp.k), j: einParam(sp.j), q: einParam(sp.q) };
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const jetzt = quartalVonDatum(stichtag);
 
   // Sichtbarer Ausschnitt (Rechte und Portfolio-Auswahl) wie auf den übrigen Finanzierungsseiten.

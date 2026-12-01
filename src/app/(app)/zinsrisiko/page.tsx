@@ -4,8 +4,7 @@ import { Balkendiagramm } from "@/components/diagramme";
 import { Begriff, Glossar, MitHerleitung, RestschuldWert, Unbekannt } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
-import { heute } from "@/lib/datum";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { DIAGRAMM_FARBEN } from "@/lib/farben";
 import { einParam } from "@/lib/filter";
@@ -22,7 +21,7 @@ export default async function ZinsrisikoSeite({ searchParams }: PageProps<"/zins
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const bp = schockAus(einParam(sp.bp));
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext);
   const risiken = grundlage.kredite.map((k) => kreditRisiko(k, grundlage.referenzwerte, stichtag, bp)).filter((r): r is KreditRisiko => r !== null);
   const [kredite, gesellschaften] = await Promise.all([

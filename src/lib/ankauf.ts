@@ -137,7 +137,7 @@ export function ankaufSummen(e: AnkaufEingabe, stichtag: IsoDatum): Summen {
   s.restschuld = e.darlehen;
   s.zinsenJahr = o.zinsenJahr;
   s.tilgungJahr = o.tilgungJahr;
-  s.luecken = { verkehrswert: bekannt(stichtag), kaufpreis: bekannt(stichtag), restschuld: bekannt(stichtag), kapitaldienst: bekannt(stichtag), erwarteteMiete: { ...bekannt(stichtag), bekannt: 0 } };
+  s.luecken = { verkehrswert: bekannt(stichtag), kaufpreis: bekannt(stichtag), restschuld: bekannt(stichtag), kapitaldienst: bekannt(stichtag), erwarteteMiete: { ...bekannt(stichtag), bekannt: 0 }, miete: bekannt(stichtag) };
   return s;
 }
 

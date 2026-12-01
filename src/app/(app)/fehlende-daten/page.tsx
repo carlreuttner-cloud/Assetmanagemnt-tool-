@@ -2,11 +2,10 @@ import Link from "next/link";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts, type Ton } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { ladeFehlendeDaten } from "@/lib/daten/fehlende-daten";
 import { hilfeEintrag, hilfePfad } from "@/lib/datenhilfe";
-import { heute } from "@/lib/datum";
 import { jeGesellschaft, stufe, weitereStufe } from "@/lib/fehlende-daten";
 
 const TON: Record<ReturnType<typeof stufe>, Ton> = { hoch: "schlecht", mittel: "warnung", gering: "neutral" };
@@ -23,7 +22,7 @@ export default async function FehlendeDatenPage({ searchParams }: PageProps<"/fe
   const sp = await searchParams;
   const g = typeof sp.g === "string" ? sp.g : undefined;
   const h = typeof sp.h === "string" ? sp.h : undefined;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const alle = await ladeFehlendeDaten(kontext, stichtag, {}, { weitere: true });
   const liste = alle.liste.filter((w) => (!g || w.gesellschaftId === g) && (!h || w.hausId === h));
   const weitere = alle.weitere.filter((w) => (!g || w.gesellschaftId === g) && (!h || w.hausId === h));

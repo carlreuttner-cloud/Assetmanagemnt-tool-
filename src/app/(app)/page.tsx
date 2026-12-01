@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Balkendiagramm, Liniendiagramm } from "@/components/diagramme";
-import { Begriff, Glossar, Kennzahl } from "@/components/herleitung";
+import { Begriff, Glossar, Kennzahl, Unbekannt } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, Gekuerzt, Leer, Marke, Reiter, Seitenkopf, Tabelle, rechts, MieteZelle } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { formatMonat, heute, monatsende, monatsNummer } from "@/lib/datum";
+import { formatMonat, monatsende, monatsNummer } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { dezimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
@@ -26,7 +26,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   const tu = t.uebersicht;
   const tk = t.kennzahlen;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const sp = await searchParams;
   const { haeuser, kredite, referenzwerte, sicht } = await ladeRechengrundlage(kontext, { bereich: true });
 
@@ -135,7 +135,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
           }
           ton={gesamt.leerstandQuote && gesamt.leerstandQuote.greaterThanOrEqualTo(10) ? "warnung" : undefined}
         />
-        {details && <Kachel titel={tk.rueckstand} wert={f.betrag(gesamt.rueckstand)} ton={gesamt.rueckstand.greaterThan(0) ? "schlecht" : undefined} />}
+        {details && <Kachel titel={tk.rueckstand} wert={kontext.standZum ? <Unbekannt t={t} grund={t.stand.rueckstandHinweis} /> : f.betrag(gesamt.rueckstand)} ton={gesamt.rueckstand.greaterThan(0) ? "schlecht" : undefined} />}
         <Kachel
           titel={
             <>

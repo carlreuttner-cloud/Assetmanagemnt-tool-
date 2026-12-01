@@ -1,8 +1,7 @@
 import { Karte, Leer, Reiter, Seitenkopf, knopfKlasse } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { ladeAuswertung, ladeMieterMieten } from "@/lib/daten/auswertung";
-import { heute } from "@/lib/datum";
 import { einParam } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
@@ -19,7 +18,7 @@ export default async function AuswertungenSeite({ searchParams }: PageProps<"/au
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const ansicht: Ansicht = ANSICHTEN.find((x) => x === einParam(sp.ansicht)) ?? "verlauf";
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const vergleich = ansicht === "vergleich";
   const filter = vergleich ? {} : { portfolioId: einParam(sp.p), gesellschaftId: einParam(sp.g), hausId: einParam(sp.h) };
   const a = await ladeAuswertung(kontext, stichtag, filter);

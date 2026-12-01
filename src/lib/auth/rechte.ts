@@ -212,6 +212,11 @@ export function loeseRechte({
   };
 }
 
+/** Dieselben Rechte ohne Schreiben (Stichtags-Ansicht „Stand zum“): Bereiche und Datenumfang bleiben, nichts ist änderbar. */
+export function nurLesend(rechte: Rechte): Rechte {
+  return { ...rechte, bereiche: Object.fromEntries(Object.keys(rechte.bereiche).map((b) => [b, "lesen"])) as Rechte["bereiche"], nurLesen: true };
+}
+
 /** Darf der Benutzer (wirksame Rechte) bzw. die Grundrolle im Bereich lesen oder schreiben? */
 export function darf(rechte: Rechte | Rolle, bereich: Bereich, aktion: Aktion = "lesen"): boolean {
   const r = typeof rechte === "string" ? rollenRechte(rechte) : rechte;

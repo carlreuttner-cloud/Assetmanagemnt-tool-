@@ -1,3 +1,5 @@
+import type { IsoDatum } from "@/lib/datum";
+import { standBedingung, standInAuswahl } from "./stand";
 import "server-only";
 import { istIntern, notizBedingung, type NotizLeser } from "@/lib/notizen";
 import { basisDb } from "./client";
@@ -38,6 +40,11 @@ export type DbKontext = {
    * Notizen, die für eine ihrer Gruppen freigegeben sind. Fehlt = interner Leser (keine Einschränkung).
    */
   notizen?: NotizLeser;
+  /**
+   * Stichtags-Ansicht „Stand zum“: gelesen wird nur, was bis zu diesem Tag gilt (src/lib/db/stand.ts).
+   * Fehlt = heutiger Stand.
+   */
+  stand?: IsoDatum;
 };
 
 export type DbUmfang = { gesellschaftIds: string[] | "alle"; hausIds: string[] | "alle" };
@@ -356,7 +363,10 @@ export function mandantDb(ctx: DbKontext) {
             case "aggregate":
             case "groupBy": {
               a.where = mitRechten(model, mitMandant(a.where));
-              const ergebnis = await query(ausschnittInAuswahl(a, auswahlBedingungen, model) as typeof args);
+              const zumStand = ctx.stand ? standBedingung(model, ctx.stand) : undefined;
+              if (zumStand) a.where = und(a.where as Daten, zumStand);
+              const auswahl = ausschnittInAuswahl(a, auswahlBedingungen, model);
+              const ergebnis = await query((ctx.stand ? standInAuswahl(auswahl, model, ctx.stand) : auswahl) as typeof args);
               return ausblenden?.mieter && operation !== "count" && operation !== "aggregate" ? maskiereMieter(ergebnis, model === "Mieter") : ergebnis;
             }
 

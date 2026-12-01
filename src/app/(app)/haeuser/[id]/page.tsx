@@ -14,12 +14,12 @@ import { ZinsbindungMarke } from "@/components/kredit-marken";
 import { Begriff, Glossar, Hinweismarke, Kennzahl, RestschuldWert, Unbekannt, ZinssatzWert } from "@/components/herleitung";
 import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { imAusschnitt } from "@/lib/auth/sichtbarkeit";
 import { darf } from "@/lib/auth/rechte";
 import { MAX_BILD_MB } from "@/lib/dateispeicher";
-import { formatMonat, heute, isoDatum } from "@/lib/datum";
-import { erlaubt, ladeRechengrundlage } from "@/lib/daten/portfolio";
+import { formatMonat, isoDatum } from "@/lib/datum";
+import { erlaubt, ladeMietenZum, ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { dezimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
 import { DokumenteKarte } from "@/components/dokumente";
@@ -45,13 +45,14 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const kontext = await pruefeZugriff("haeuser");
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const th = t.haeuser;
   const tk = t.kennzahlen;
   const verwaltungen = (await ladeZuordnungen(kontext)).filter((z) => z.hausId === id).reverse();
   const aktuelleHv = zuordnungAm(verwaltungen, id, stichtag);
 
   const grundlage = await ladeRechengrundlage(kontext);
+  const mietenZum = kontext.standZum ? await ladeMietenZum(kontext, [id]) : null;
   const haus = await kontext.db.haus.findFirst({
     where: { id: erlaubt(grundlage.sicht.hausIds, id) },
     include: {
@@ -286,7 +287,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
           }
         />
         {mieterDetails ? (
-          <Kachel titel={tk.rueckstand} wert={f.betrag(k.rueckstand)} ton={k.rueckstand.greaterThan(0) ? "schlecht" : undefined} unter={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} waagerecht />} />
+          <Kachel titel={tk.rueckstand} wert={kontext.standZum ? <Unbekannt t={t} grund={t.stand.rueckstandHinweis} /> : f.betrag(k.rueckstand)} ton={k.rueckstand.greaterThan(0) ? "schlecht" : undefined} unter={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} waagerecht />} />
         ) : (
           <Kachel titel={t.nutzung.flaecheJeArt} wert={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} />} />
         )}
@@ -349,9 +350,12 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                 <tbody>
                   {haus.einheiten.map((e) => {
                     const aktiv = e.mietverhaeltnisse.filter((m) => istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag));
-                    const soll = aktiv.reduce((s, m) => s.plus(dezimal(m.sollMiete)), dezimal(0));
-                    const ist = aktiv.reduce((s, m) => s.plus(dezimal(m.istMiete)), dezimal(0));
+                    // Stichtags-Ansicht: Mieten laut Mieterliste zum Stichtag; fehlt sie, bleibt die Miete unbekannt.
+                    const zum = mietenZum ? (mietenZum.get(id)?.zeilen.get(e.id) ?? null) : undefined;
+                    const soll = zum !== undefined ? (zum?.sollMiete ?? dezimal(0)) : aktiv.reduce((s, m) => s.plus(dezimal(m.sollMiete)), dezimal(0));
+                    const ist = zum !== undefined ? (zum?.istMiete ?? dezimal(0)) : aktiv.reduce((s, m) => s.plus(dezimal(m.istMiete)), dezimal(0));
                     const leer = aktiv.length === 0;
+                    const mieteFehlt = zum !== undefined && !leer && (!zum || zum.sollMiete === null || zum.istMiete === null);
                     return (
                       <tr key={e.id} id={`einheit-${e.id}`} className={leer ? "bg-amber-50/40" : undefined}>
                         <td className="font-medium">
@@ -403,6 +407,10 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                                 )
                               }
                             />
+                          ) : mieteFehlt ? (
+                            <Unbekannt t={t} grund={t.herleitung.fehltKurz.miete} />
+                          ) : zum ? (
+                            <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
                           ) : aktiv.length === 1 ? (
                             <Bearbeitbar {...mb(aktiv[0].id)} feld="sollMiete" wert={aktiv[0].sollMiete} rechts anzeige={<MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />} />
                           ) : (
@@ -412,6 +420,10 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                         <td className={`${rechts} ${!leer && ist.lessThan(soll) ? "text-red-700" : ""}`}>
                           {leer ? (
                             "–"
+                          ) : mieteFehlt ? (
+                            <Unbekannt t={t} grund={t.herleitung.fehltKurz.miete} />
+                          ) : zum ? (
+                            <MieteZelle monat={f.betrag(ist)} jahr={f.jahresmiete(ist)} />
                           ) : aktiv.length === 1 ? (
                             <Bearbeitbar {...mb(aktiv[0].id)} feld="istMiete" wert={aktiv[0].istMiete} rechts anzeige={<MieteZelle monat={f.betrag(ist)} jahr={f.jahresmiete(ist)} />} />
                           ) : (

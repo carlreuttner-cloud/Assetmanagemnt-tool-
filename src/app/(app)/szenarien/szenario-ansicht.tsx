@@ -3,9 +3,10 @@ import { Formular } from "@/components/formular";
 import { Feld, Felder, Kachel, Kacheln, Karte, Seitenkopf, Tabelle, Textfeld, knopfKlasse, rechts, type Ton, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
+import { ansichtStichtag } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
-import { alsDbDatum, heute, type IsoDatum } from "@/lib/datum";
+import { alsDbDatum, type IsoDatum } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import type { Decimal } from "@/lib/geld";
@@ -38,7 +39,7 @@ export async function SzenarioAnsicht({
   const t = texte(kontext.mandant.sprache);
   const ts = t.szenarien;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const { haeuser, kredite, referenzwerte, sicht } = await ladeRechengrundlage(kontext, { gesellschaftId: gesellschaftId ?? undefined });
   const [gesellschaften, hausNamen] = await Promise.all([
     kontext.db.gesellschaft.findMany({ where: { id: idFilter(sicht.gesellschaftIds) }, select: { id: true, name: true }, orderBy: { name: "asc" } }),

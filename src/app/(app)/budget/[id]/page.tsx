@@ -3,10 +3,10 @@ import { Formular } from "@/components/formular";
 import { Begriff, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { erlaubt, ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
@@ -27,7 +27,7 @@ export default async function BudgetDetail({ params }: PageProps<"/budget/[id]">
     include: { haus: { select: { id: true, bezeichnung: true, gesellschaftId: true, gesellschaft: { select: { name: true } } } } },
   });
   if (!b) notFound();
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const [{ haeuser }, investitionen] = await Promise.all([
     ladeRechengrundlage(kontext, { hausId: b.hausId }),
     kontext.db.investition.findMany({

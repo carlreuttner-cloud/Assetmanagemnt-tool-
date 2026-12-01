@@ -4,7 +4,9 @@ import { AuthError, CredentialsSignin } from "next-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
-import { ANSICHT_COOKIE, getKontext, MANDANT_COOKIE, pruefeZugriff } from "@/lib/auth/kontext";
+import { ANSICHT_COOKIE, getKontext, MANDANT_COOKIE, pruefeZugriff, STAND_COOKIE } from "@/lib/auth/kontext";
+import { heute } from "@/lib/datum";
+import { gueltigerStand } from "@/lib/stand";
 import { startseite } from "@/lib/auth/rechte";
 import { konfigurierteAnbieter } from "@/lib/auth/sso";
 import { AUSWAHL_OHNE, PORTFOLIO_COOKIE } from "@/lib/auth/auswahl";
@@ -41,6 +43,7 @@ export async function ssoAnmelden(anbieter: string) {
 export async function abmelden() {
   (await cookies()).delete(MANDANT_COOKIE);
   (await cookies()).delete(ANSICHT_COOKIE);
+  (await cookies()).delete(STAND_COOKIE);
   await signOut({ redirectTo: "/login" });
 }
 
@@ -78,6 +81,21 @@ export async function portfolioWaehlen(formular: FormData) {
     });
   }
   // Nur Pfade innerhalb der App, keine fremden Ziele.
+  redirect(zurueck.startsWith("/") && !zurueck.startsWith("//") ? zurueck : "/");
+}
+
+/**
+ * Stichtags-Ansicht „Stand zum“: merkt den gewählten Tag (nur Vergangenheit) und kehrt zur Seite zurück.
+ * Heute, die Zukunft oder eine ungültige Eingabe beenden die Stichtags-Ansicht. Ändert keine Daten.
+ */
+export async function standWaehlen(formular: FormData) {
+  await getKontext();
+  const roh = String(formular.get("schnell") ?? formular.get("stand") ?? "");
+  const zurueck = String(formular.get("zurueck") ?? "/");
+  const stand = gueltigerStand(roh, heute());
+  const speicher = await cookies();
+  if (!stand) speicher.delete(STAND_COOKIE);
+  else speicher.set(STAND_COOKIE, stand, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
   redirect(zurueck.startsWith("/") && !zurueck.startsWith("//") ? zurueck : "/");
 }
 

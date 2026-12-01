@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Kachel, Kacheln, Karte, Leer, Marke, Reiter, Seitenkopf, Tabelle, type Ton } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
-import { alsDbDatum, heute, plusMonate } from "@/lib/datum";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { alsDbDatum, plusMonate } from "@/lib/datum";
 import { ladeFristEingabe } from "@/lib/daten/fristen";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
@@ -34,7 +34,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tf = t.fristen;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const zeitraum = [...SCHNELL, ...MONATE_WAHL].find((z) => z === sp.zeitraum) ?? STANDARD;
   const art = FRIST_ARTEN.find((a) => a === sp.art);
   const filter = { zeitraum: zeitraum === STANDARD ? undefined : zeitraum, art, g: einParam(sp.g) };

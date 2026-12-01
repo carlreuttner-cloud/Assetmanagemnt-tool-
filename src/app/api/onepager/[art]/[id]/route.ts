@@ -1,11 +1,10 @@
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { hausStatus, strengsteGrenzen, verlauf, verlaufStichtage } from "@/lib/auswertung";
 import { ladeAuswertung } from "@/lib/daten/auswertung";
 import { ladeMarke } from "@/lib/daten/branding";
 import { warnungText } from "@/lib/daten/warnungen";
 import { lese } from "@/lib/dateispeicher";
-import { heute } from "@/lib/datum";
 import { DIAGRAMM_FARBEN } from "@/lib/farben";
 import { formatierer } from "@/lib/format";
 import { gruppenKennzahlen, hausKennzahlen, verkehrswertEintragAm, vollstaendig } from "@/lib/kennzahlen";
@@ -26,7 +25,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/onep
   const t = texte(kontext.mandant.sprache);
   const to = t.auswertungen.onepager;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const a = await ladeAuswertung(kontext, stichtag, art === "haus" ? { hausId: id } : { gesellschaftId: id }, false);
   const gesellschaft = a.gesellschaften[0];
   if (!gesellschaft || (art === "haus" && a.haeuser.length !== 1)) return new Response(null, { status: 404 });

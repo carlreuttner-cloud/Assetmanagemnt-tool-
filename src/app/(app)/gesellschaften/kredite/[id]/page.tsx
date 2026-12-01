@@ -14,9 +14,9 @@ import { Jahressaeulen } from "@/components/diagramme";
 import { Begriff, Glossar, Hinweismarke, KapitaldienstWert, MitHerleitung, RestschuldWert, Unbekannt, ZinssatzWert, type GlossarBegriff } from "@/components/herleitung";
 import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute, isoDatum, monatsanfang, monatsNummer, plusMonate } from "@/lib/datum";
+import { isoDatum, monatsanfang, monatsNummer, plusMonate } from "@/lib/datum";
 import { erlaubt, ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { dezimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
@@ -70,7 +70,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const kontext = await pruefeZugriff("gesellschaften");
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const tk = t.kredite;
 
   const grundlage = await ladeRechengrundlage(kontext);

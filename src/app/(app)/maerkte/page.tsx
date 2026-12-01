@@ -4,9 +4,9 @@ import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleit
 import { MarktKarte } from "@/components/markt-karte";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
@@ -27,7 +27,7 @@ export default async function MaerkteSeite() {
   const tm = t.maerkte;
   const tv = t.marktvergleich;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const { haeuser } = await ladeRechengrundlage(kontext, { bereich: true });
   const tr = t.marktrecherche;
   const [stamm, roh, recherchen] = await Promise.all([

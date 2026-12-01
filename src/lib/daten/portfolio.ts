@@ -2,9 +2,9 @@ import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import { idFilter, sichtbarkeit, type Sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { isoDatum } from "@/lib/datum";
-import { dezimal } from "@/lib/geld";
-import type { HausDaten } from "@/lib/kennzahlen";
+import { isoDatum, type IsoDatum } from "@/lib/datum";
+import { dezimal, type Decimal } from "@/lib/geld";
+import type { HausDaten, MietverhaeltnisDaten } from "@/lib/kennzahlen";
 import type { KreditDaten, ReferenzWert, SaldoArt, SaldoQuelle, SaldoStatus } from "@/lib/kredit";
 
 /**
@@ -57,6 +57,19 @@ export async function ladeRechengrundlage(
     db.referenzzinssatz.findMany({ select: { referenz: true, stichtag: true, satz: true } }),
   ]);
 
+  // Stichtags-Ansicht: Mieten aus der letzten vollständigen Mieterliste bis zum Stichtag, nie die heutigen.
+  const stand = kontext.standZum ?? null;
+  const mietenZum = stand ? await ladeMietenZum(kontext, haeuser.map((h) => h.id)) : null;
+  const zumStand = (hausId: string, einheitId: string, m: MietverhaeltnisDaten, erwartet: Decimal | null): { m: MietverhaeltnisDaten; erwartet: Decimal | null } => {
+    if (!stand || !mietenZum) return { m, erwartet };
+    const liste = mietenZum.get(hausId);
+    const zeile = liste?.zeilen.get(einheitId);
+    // Rückstände kennt die App nur mit ihrem letzten Stand; zum früheren Stichtag zählen sie nicht mit.
+    const basis = { ...m, rueckstand: dezimal(0) };
+    if (!liste || !zeile || zeile.sollMiete === null || zeile.istMiete === null) return { m: { ...basis, mieteUnbekannt: true }, erwartet: zeile?.erwarteteMiete ?? null };
+    return { m: { ...basis, sollMiete: zeile.sollMiete, istMiete: zeile.istMiete, mieteStand: liste.stichtag }, erwartet: zeile.erwarteteMiete };
+  };
+
   return {
     sicht,
     haeuser: haeuser.map(
@@ -70,14 +83,16 @@ export async function ladeRechengrundlage(
           id: e.id,
           art: e.art,
           flaeche: dezimal(e.flaeche),
-          erwarteteMiete: e.erwarteteMiete ? dezimal(e.erwarteteMiete) : null,
-          mietverhaeltnisse: e.mietverhaeltnisse.map((m) => ({
-            beginn: isoDatum(m.beginn),
-            ende: isoDatum(m.ende),
-            istMiete: dezimal(m.istMiete),
-            sollMiete: dezimal(m.sollMiete),
-            rueckstand: dezimal(m.rueckstand),
-          })),
+          erwarteteMiete: stand ? (mietenZum?.get(h.id)?.zeilen.get(e.id)?.erwarteteMiete ?? null) : e.erwarteteMiete ? dezimal(e.erwarteteMiete) : null,
+          mietverhaeltnisse: e.mietverhaeltnisse.map(
+            (m) =>
+              zumStand(
+                h.id,
+                e.id,
+                { beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), istMiete: dezimal(m.istMiete), sollMiete: dezimal(m.sollMiete), rueckstand: dezimal(m.rueckstand) },
+                null,
+              ).m,
+          ),
         })),
       }),
     ),
@@ -196,4 +211,29 @@ export function alsKreditDaten(k: KreditZeile): KreditDaten {
       quelle: x.quelle,
     })),
   };
+}
+
+export type MietenZum = Map<string, { stichtag: IsoDatum; zeilen: Map<string, { sollMiete: Decimal | null; istMiete: Decimal | null; erwarteteMiete: Decimal | null; leer: boolean | null }> }>;
+
+/**
+ * Stichtags-Ansicht: je Haus die letzte vollständige Mieterliste bis zum Stichtag (`kontext.db` liest
+ * in dieser Ansicht nur Stände bis dahin) mit Soll-, Ist- und erwarteter Miete je Einheit.
+ * Häuser ohne Liste fehlen in der Karte: ihre Mieten sind zum Stichtag unbekannt.
+ */
+export async function ladeMietenZum(kontext: Kontext, hausIds: string[]): Promise<MietenZum> {
+  const karte: MietenZum = new Map();
+  if (hausIds.length === 0) return karte;
+  const staende = await kontext.db.mieterstand.findMany({
+    where: { hausId: { in: hausIds }, art: "VOLLSTAENDIG" },
+    orderBy: [{ stichtag: "desc" }, { erstelltAm: "desc" }],
+    distinct: ["hausId"],
+    select: { hausId: true, stichtag: true, zeilen: { select: { einheitId: true, leer: true, sollMiete: true, istMiete: true, erwarteteMiete: true } } },
+  });
+  const d = (w: { toFixed(): string } | null) => (w === null ? null : dezimal(w));
+  for (const s of staende) {
+    const zeilen = new Map<string, { sollMiete: Decimal | null; istMiete: Decimal | null; erwarteteMiete: Decimal | null; leer: boolean | null }>();
+    for (const z of s.zeilen) if (z.einheitId) zeilen.set(z.einheitId, { sollMiete: d(z.sollMiete), istMiete: d(z.istMiete), erwarteteMiete: d(z.erwarteteMiete), leer: z.leer });
+    karte.set(s.hausId, { stichtag: isoDatum(s.stichtag), zeilen });
+  }
+  return karte;
 }

@@ -3,8 +3,7 @@ import { Begriff, Glossar, MitHerleitung, Unbekannt, type GlossarBegriff } from 
 import { Karte, Leer, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { ANKAUF_FELDER, differenz, leseAnkauf, objektKennzahlen, vergleich, VERGLEICH_ZEILEN, type AnkaufFeld, type Vergleich, type VergleichZeile } from "@/lib/ankauf";
-import { pruefeZugriff } from "@/lib/auth/kontext";
-import { heute } from "@/lib/datum";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { einParam } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
@@ -20,7 +19,7 @@ export default async function AnkaufSeite({ searchParams }: PageProps<"/ankauf">
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const roh = Object.fromEntries(ANKAUF_FELDER.map((k) => [k, einParam(sp[k]) ?? ""])) as Record<AnkaufFeld, string>;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext);
   const gesellschaften = await kontext.db.gesellschaft.findMany({ where: { id: { in: [...new Set([...grundlage.haeuser, ...grundlage.kredite].map((x) => x.gesellschaftId))] } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const gelesen = leseAnkauf(roh, f.sprache);

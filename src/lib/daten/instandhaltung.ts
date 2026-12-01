@@ -1,8 +1,9 @@
 import "server-only";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
+import { ansichtStichtag } from "@/lib/stand";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum, type IsoDatum } from "@/lib/datum";
+import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { bauteilStatus, istUebernommen, naechsteErneuerung, type BauteilDaten, type BauteilStatus } from "@/lib/instandhaltung";
 
@@ -27,7 +28,7 @@ export interface InstandhaltungHaus {
 /** Bauteile der sichtbaren Häuser (optional nur ein Haus oder eine Gesellschaft). */
 export async function ladeInstandhaltung(kontext: Kontext, filter: { hausId?: string; gesellschaftId?: string } = {}): Promise<{ stichtag: IsoDatum; jahr: number; haeuser: InstandhaltungHaus[] }> {
   const sicht = await bereichsSicht(kontext);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const jahr = Number(stichtag.slice(0, 4));
   const erlaubt = (id: string) => sicht.hausIds === "alle" || sicht.hausIds.includes(id);
   const haeuser = await kontext.db.haus.findMany({

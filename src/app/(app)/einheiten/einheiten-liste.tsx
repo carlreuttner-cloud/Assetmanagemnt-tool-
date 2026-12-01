@@ -13,8 +13,9 @@ import { Kachel, Kacheln, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, 
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
+import { ansichtStichtag } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { ladeHausverwaltungen, ladeZuordnungen, passtZuHv, verwaltungJeHaus } from "@/lib/daten/hausverwaltung";
 import { ladeStaende, standAnsicht } from "@/lib/daten/mieterstand";
 import { hvOptionen } from "../hausverwaltungen/ton";
@@ -49,7 +50,7 @@ export async function EinheitenListe({
   const f = formatierer(kontext.mandant);
   const tl = t.listen;
   const tn = t.nutzung;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const art = festeArt ?? nutzungsartAus(sp.art);
   const filter = { g: einParam(sp.g), h: einParam(sp.h), status: einParam(sp.status), art: festeArt ? undefined : art, hv: einParam(sp.hv), sort: sp.sort === "hv" ? "hv" : undefined };
   const sicht = await bereichsSicht(kontext);

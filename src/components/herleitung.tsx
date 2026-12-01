@@ -182,19 +182,19 @@ const GRUNDLAGEN: Record<KennzahlArt, LueckenArt[]> = {
   restschuld: ["restschuld"],
   eigenkapital: ["verkehrswert", "restschuld"],
   ltv: ["restschuld", "verkehrswert"],
-  dscr: ["kapitaldienst"],
-  icr: ["kapitaldienst"],
-  sollMonat: [],
-  sollJahr: [],
-  istMonat: [],
-  istJahr: [],
+  dscr: ["kapitaldienst", "miete"],
+  icr: ["kapitaldienst", "miete"],
+  sollMonat: ["miete"],
+  sollJahr: ["miete"],
+  istMonat: ["miete"],
+  istJahr: ["miete"],
   erwartetLeerMonat: ["erwarteteMiete"],
   leerstand: [],
   kapitaldienst: ["kapitaldienst"],
   zinsen: ["kapitaldienst"],
-  bruttoanfangsrendite: ["kaufpreis"],
-  kaufpreisfaktor: ["kaufpreis"],
-  mietrendite: ["verkehrswert"],
+  bruttoanfangsrendite: ["kaufpreis", "miete"],
+  kaufpreisfaktor: ["kaufpreis", "miete"],
+  mietrendite: ["verkehrswert", "miete"],
 };
 
 /**
@@ -376,12 +376,15 @@ export function Kennzahl({
       break;
   }
 
+  // Stichtags-Ansicht: Ist zu keinem Mietverhältnis die Miete bekannt, ist der Wert unbekannt (nicht 0).
+  if (grundlagen.includes("miete") && k.luecken.miete.bekannt === 0 && k.luecken.miete.fehlend > 0) wert = null;
+
   // Grundregel 1: fehlt eine Ausgangszahl, nennt die Kennzahl die fehlende Angabe und verlinkt zum Nachtragen.
   const fehlend = grundlagen.filter((g) => k.luecken[g].fehlend > 0);
   const links = fehlend.flatMap((g) => (nachtragen?.[g] ? [{ href: nachtragen[g]!, text: th.fehltKurz[g] }] : []));
   if (links.length) h.nachtragen = links;
   // Teil 3: je fehlender Grundlage „So bekommst du diese Zahl“ aus der zentralen Tabelle.
-  if (fehlend.length) h.hilfe = fehlend.map((g) => ({ feld: LUECKE_ZU_FELD[g], id: hilfeIds?.[g] }));
+  if (fehlend.length) h.hilfe = fehlend.flatMap((g) => (LUECKE_ZU_FELD[g] ? [{ feld: LUECKE_ZU_FELD[g], id: hilfeIds?.[g] }] : []));
   const anzeige =
     wert === null ? (
       <>

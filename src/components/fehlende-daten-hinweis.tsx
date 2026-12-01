@@ -4,15 +4,14 @@
  */
 import Link from "next/link";
 import { fuelle, type Texte } from "@/i18n";
-import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { ladeFehlendeDaten } from "@/lib/daten/fehlende-daten";
-import { heute } from "@/lib/datum";
+import { ansichtStichtag, type Kontext } from "@/lib/auth/kontext";
 import { stufe } from "@/lib/fehlende-daten";
 
 export async function FehlendeDatenHinweis({ kontext, t, filter }: { kontext: Kontext; t: Texte; filter: { gesellschaftId: string } | { hausId: string } }) {
   if (!darf(kontext.rechte, "uebersicht")) return null;
-  const { liste } = await ladeFehlendeDaten(kontext, heute(), filter);
+  const { liste } = await ladeFehlendeDaten(kontext, ansichtStichtag(kontext), filter);
   if (liste.length === 0) return null;
   const tf = t.fehlendeDaten;
   const hoch = liste.filter((w) => stufe(w.feld) === "hoch").length;

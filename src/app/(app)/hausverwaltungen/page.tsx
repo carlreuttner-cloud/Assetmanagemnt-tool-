@@ -5,10 +5,9 @@ import { MitHerleitung } from "@/components/herleitung";
 import { Feld, Felder, Karte, Leer, MieteZelle, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
-import { heute } from "@/lib/datum";
 import { ladeHausBestand, ladeHausverwaltungen, ladeZuordnungen } from "@/lib/daten/hausverwaltung";
 import { ladeStandSummen } from "@/lib/daten/mieterstand";
 import { DIAGRAMM_FARBEN } from "@/lib/farben";
@@ -23,7 +22,7 @@ export default async function HausverwaltungenSeite() {
   const t = texte(kontext.mandant.sprache);
   const th = t.hausverwaltungen;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const sicht = await bereichsSicht(kontext);
   const [verwaltungen, zuordnungen, staende, haeuser] = await Promise.all([
