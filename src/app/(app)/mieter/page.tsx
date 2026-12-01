@@ -184,7 +184,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
     ? new Map()
     : await ladeEntwicklungen(
         kontext,
-        seiteVertraege.zeilen.map((v) => ({ id: v.id, einheitId: v.einheit.id, beginn: v.beginn!, istMiete: v.ist, rueckstand: v.rueckstand, rueckstandStichtag: v.rueckstandStichtag })),
+        seiteVertraege.zeilen.map((v) => ({ id: v.id, einheitId: v.einheit.id, beginn: v.beginn!, istMiete: v.ist, sollMiete: v.soll, rueckstand: v.rueckstand, rueckstandStichtag: v.rueckstandStichtag })),
       );
   const mb = (id: string) => ({ tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f });
   // Mietänderungen laut Mieterlisten für die Zeilen dieser Seite: laufende Minderung, „Mietrückgang prüfen“

@@ -47,7 +47,10 @@ export interface RueckstandEntwicklung {
   vergleichGrund: VergleichGrund;
   /** aktuell − Vergleich; null, wenn einer der Werte unbekannt ist */
   veraenderung: Decimal | null;
-  /** Rückstand ÷ Ist-Monatsmiete; null bei unbekanntem Rückstand oder Ist-Miete ≤ 0 */
+  /** Monatsmiete als Teiler (Ist-Miete, bei Ist 0 die Soll-Miete) und ihre Basis */
+  monatsmiete: Decimal | null;
+  monatsmieteBasis: "ist" | "soll" | null;
+  /** Rückstand ÷ Monatsmiete; null bei unbekanntem Rückstand oder ohne Miete */
   monatsmieten: Decimal | null;
   vergleichMonatsmieten: Decimal | null;
   veraenderungMonatsmieten: Decimal | null;
@@ -58,6 +61,17 @@ export interface RueckstandEntwicklung {
   dauerMonate: number | null;
   /** Verlauf der letzten 12 Monate bis zum aktuellen Stand (älteste zuerst); null = unbekannt */
   verlauf: Array<{ monat: IsoDatum; betrag: Decimal | null }>;
+}
+
+/**
+ * Monatsmiete, durch die der Rückstand geteilt wird: die Ist-Monatsmiete; zahlt der Mieter gar nichts
+ * (Ist-Miete 0 bzw. unbekannt), die vertragliche Soll-Monatsmiete, damit Mieter ohne Zahlung nicht aus
+ * „über 2 Monatsmieten“ herausfallen. Die Basis wird angezeigt.
+ */
+export function monatsmieteBasis(ist: Decimal | null, soll?: Decimal | null): { miete: Decimal | null; basis: "ist" | "soll" | null } {
+  if (ist && ist.greaterThan(0)) return { miete: ist, basis: "ist" };
+  if (soll && soll.greaterThan(0)) return { miete: soll, basis: "soll" };
+  return { miete: null, basis: null };
 }
 
 const UNBEKANNT: RueckstandWert = { betrag: null, stichtag: null, quelle: null };
@@ -107,6 +121,8 @@ export function vergleichsMonat(aktuellStichtag: IsoDatum, vergleich: Rueckstand
 export function rueckstandEntwicklung(eingabe: {
   beginn: IsoDatum;
   istMiete: Decimal;
+  /** Soll-Monatsmiete; nur Basis, wenn die Ist-Miete 0 ist */
+  sollMiete?: Decimal | null;
   aktuell: RueckstandWert;
   punkte: RueckstandPunkt[];
   vergleich: RueckstandVergleich;
@@ -114,7 +130,8 @@ export function rueckstandEntwicklung(eingabe: {
   const { aktuell, beginn } = eingabe;
   const monate = jeMonat(eingabe.punkte);
   const beginnNr = monatsNummer(beginn);
-  const teile = (d: Decimal | null) => (d !== null && eingabe.istMiete.greaterThan(0) ? d.dividedBy(eingabe.istMiete) : null);
+  const { miete, basis } = monatsmieteBasis(eingabe.istMiete, eingabe.sollMiete);
+  const teile = (d: Decimal | null) => (d !== null && miete ? d.dividedBy(miete) : null);
 
   // Vergleichswert
   let vergleichMonat: IsoDatum | null = null;
@@ -183,6 +200,8 @@ export function rueckstandEntwicklung(eingabe: {
     vergleich,
     vergleichGrund,
     veraenderung,
+    monatsmiete: miete,
+    monatsmieteBasis: basis,
     monatsmieten: teile(a),
     vergleichMonatsmieten: teile(v),
     veraenderungMonatsmieten: teile(veraenderung),

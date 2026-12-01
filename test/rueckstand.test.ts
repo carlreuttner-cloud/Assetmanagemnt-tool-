@@ -207,3 +207,15 @@ describe("CR-Demo: alle Fälle der Rückstandsentwicklung", async () => {
     for (const fall of ["gestiegen", "gesunken", "neu", "ausgeglichen", "unveraendert", "unbekannt"]) expect(zaehler[fall] ?? 0, fall).toBeGreaterThan(0);
   });
 });
+
+describe("Basis Monatsmiete", () => {
+  it("Ist-Miete, bei Ist 0 die Soll-Miete", async () => {
+    const { monatsmieteBasis } = await import("@/lib/rueckstand");
+    expect(monatsmieteBasis(d("400"), d("500"))).toEqual({ miete: d("400"), basis: "ist" });
+    expect(monatsmieteBasis(d("0"), d("500"))).toEqual({ miete: d("500"), basis: "soll" });
+    expect(monatsmieteBasis(d("0"), null)).toEqual({ miete: null, basis: null });
+    const e = rueckstandEntwicklung({ beginn: "2020-01-01", istMiete: d("0"), sollMiete: d("500"), aktuell: { betrag: d("1500"), stichtag: "2026-11-30", quelle: "x" }, punkte: [], vergleich: VORMONAT });
+    expect(e.monatsmieten?.toFixed(1)).toBe("3.0");
+    expect(e.monatsmieteBasis).toBe("soll");
+  });
+});

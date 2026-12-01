@@ -13,6 +13,7 @@ import { historieFuer, ladeMiethistorie } from "./miethistorie";
 import { ladeMietaenderungen, mvIdsMitEntscheidung } from "./mietaenderungen";
 import { laufendeMinderung, ohneMinderung, vertraglicheMiete, wirksameLetzteErhoehung, type Mietaenderung } from "@/lib/mietaenderung";
 import { entwicklungText, ladeEntwicklungen } from "./rueckstaende";
+import { monatsmieteBasis } from "@/lib/rueckstand";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { anpassungsTermin } from "@/lib/zinsanpassung";
 import { formatierer, type Formatierer } from "@/lib/format";
@@ -163,7 +164,9 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     ? mvs.flatMap((m) => {
         const rueck = dezimal(m.rueckstand.toString());
         const soll = dezimal(m.sollMiete.toString());
-        if ((m.ende && isoDatum(m.ende)! < stichtag) || !soll.greaterThan(0) || !rueck.greaterThan(soll.times(RUECKSTAND_MONATSMIETEN))) return [];
+        // Monatsmieten wie in der Rückstandsliste: ÷ Ist-Miete, bei Ist 0 ÷ Soll-Miete
+        const { miete, basis } = monatsmieteBasis(dezimal(m.istMiete.toString()), soll);
+        if ((m.ende && isoDatum(m.ende)! < stichtag) || !miete || !rueck.greaterThan(miete.times(RUECKSTAND_MONATSMIETEN))) return [];
         return [
           {
             id: m.id,
@@ -174,7 +177,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
             stand: isoDatum(m.rueckstandStichtag) ?? stichtag,
             betrag: f.betrag(rueck),
             betragWert: rueck,
-            monatsmieten: f.faktor(rueck.dividedBy(soll), 1),
+            monatsmieten: f.faktor(rueck.dividedBy(miete), 1) + (basis === "soll" ? ` ${t.rueckstaende.basisSollKurz}` : ""),
             sollMiete: soll,
             entwicklung: "",
           },
@@ -187,7 +190,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     const entw = await ladeEntwicklungen(
       kontext,
       basis.map((m) => ({
-        id: m.id, einheitId: m.einheit.id, beginn: isoDatum(m.beginn)!, istMiete: dezimal(m.istMiete.toString()),
+        id: m.id, einheitId: m.einheit.id, beginn: isoDatum(m.beginn)!, istMiete: dezimal(m.istMiete.toString()), sollMiete: dezimal(m.sollMiete.toString()),
         rueckstand: dezimal(m.rueckstand.toString()), rueckstandStichtag: isoDatum(m.rueckstandStichtag),
       })),
     );

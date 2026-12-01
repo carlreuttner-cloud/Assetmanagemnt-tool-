@@ -76,7 +76,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
   // Entwicklung des Rückstands zum Vormonat laut Mieterlisten (nur heute, wie der angezeigte Rückstand)
   const entw = kontext.standZum
     ? null
-    : ((await ladeEntwicklungen(kontext, [{ id, einheitId: mv.einheitId, beginn: beginn!, istMiete: ist, rueckstand, rueckstandStichtag: isoDatum(mv.rueckstandStichtag) }])).get(id) ?? null);
+    : ((await ladeEntwicklungen(kontext, [{ id, einheitId: mv.einheitId, beginn: beginn!, istMiete: ist, sollMiete: soll, rueckstand, rueckstandStichtag: isoDatum(mv.rueckstandStichtag) }])).get(id) ?? null);
   const entwGrund = entw && entw.vergleich.betrag === null ? vergleichGrundText(entw, beginn!, t, f) : "";
   const mb = { tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f };
   // Mietänderungen laut Mieterlisten (Art, befristete Minderungen) und Frist ohne Minderungen
