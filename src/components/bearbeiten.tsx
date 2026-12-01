@@ -176,7 +176,7 @@ export function BearbeitenBereich({ texte, kopf, children }: { texte: Bearbeiten
             >
               {texte.verwerfen}
             </button>
-            <button type="button" onClick={speichern} disabled={aenderungen.size === 0 || laeuft} className="rounded-md bg-slate-900 px-3 py-1 font-medium text-white hover:bg-slate-700 disabled:opacity-50" data-bearbeiten-speichern>
+            <button type="button" onClick={speichern} disabled={aenderungen.size === 0 || laeuft} className="rounded-md bg-knopf px-3 py-1 font-medium text-white hover:bg-knopf-hover disabled:opacity-50" data-bearbeiten-speichern>
               {laeuft ? texte.speichert : texte.speichern}
             </button>
           </span>

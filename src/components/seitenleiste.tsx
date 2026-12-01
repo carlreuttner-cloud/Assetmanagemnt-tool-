@@ -108,7 +108,7 @@ export function EbenenReiterzeile({ ebenen, unterseitenText }: { ebenen: NavEben
                 key={z.pfad}
                 href={z.pfad}
                 aria-current={aktiv ? "page" : undefined}
-                className={`rounded-full px-3 py-1 text-xs ${aktiv ? "bg-slate-900 font-medium text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"}`}
+                className={`rounded-full px-3 py-1 text-xs ${aktiv ? "bg-knopf font-medium text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"}`}
               >
                 {z.text}
               </Link>

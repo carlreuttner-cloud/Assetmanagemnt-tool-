@@ -7,6 +7,7 @@ import { basisDb } from "@/lib/db/client";
 import { ausblendenAus, ausschnittAus, mandantDb, notizLeserAus } from "@/lib/db/mandant";
 import type { Rolle } from "@/generated/prisma/enums";
 import { reiterErlaubt, wirksameNavigation, type Navigationsart } from "@/lib/navigation";
+import { alsDesign, wirksamesDesign, type Design } from "@/lib/farben";
 import { ladeRechte, type Umfaenge } from "./lade-rechte";
 import { darf, nurLesend, startseite, type Aktion, type Bereich, type Rechte } from "./rechte";
 import type { Freigabe } from "./umfang";
@@ -49,6 +50,8 @@ export type Kontext = {
   dbZum?: (stand: IsoDatum | null) => ReturnType<typeof mandantDb>;
   /** Darstellung der Navigation: wirksame Art, eigene Wahl des Benutzers (null = Voreinstellung) und Voreinstellung des Mandanten. Fehlt außerhalb der Oberfläche (API, Tests) = „neu“. */
   navigation?: { art: Navigationsart; eigene: Navigationsart | null; voreinstellung: Navigationsart };
+  /** Design der Oberfläche (nur Aussehen): wirksames Design, eigene Wahl (null = Voreinstellung) und Voreinstellung des Mandanten. Fehlt außerhalb der Oberfläche = „klassisch“. */
+  design?: { art: Design; eigene: Design | null; voreinstellung: Design };
   /** Alle Mandanten des Benutzers, für den Mandantenwechsel. */
   mandanten: Array<{ id: string; name: string; rolle: Rolle }>;
   /** Datenbankzugriff, fest auf den aktiven Mandanten beschränkt (blendet gesperrte Details aus). */
@@ -131,6 +134,7 @@ export const getKontext = cache(async (): Promise<Kontext> => {
     bereich: null,
     ansichtAls,
     navigation: { art: wirksameNavigation(mitgliedschaft.navigation, mandant.navigation), eigene: mitgliedschaft.navigation, voreinstellung: mandant.navigation },
+    design: { art: wirksamesDesign(mitgliedschaft.design, mandant.design), eigene: alsDesign(mitgliedschaft.design), voreinstellung: wirksamesDesign(null, mandant.design) },
     mandanten: benutzer.mitgliedschaften.map((m) => ({
       id: m.mandantId,
       name: m.mandant.name,

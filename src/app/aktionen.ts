@@ -16,6 +16,8 @@ import { restMinuten } from "@/lib/sicherheit/login-sperre";
 import { setzeFavorit } from "@/lib/daten/lesezeichen";
 import { BEREICH_JE_ART, pfadPasst } from "@/lib/lesezeichen";
 import { speichereNavigationswahl } from "@/lib/daten/navigationswahl";
+import { speichereDesignwahl } from "@/lib/daten/designwahl";
+import { alsDesign } from "@/lib/farben";
 import { NAVIGATIONSARTEN, type Navigationsart } from "@/lib/navigation";
 
 export type AnmeldeStatus = { fehler?: string };
@@ -117,5 +119,17 @@ export async function navigationWaehlen(art: string): Promise<void> {
   const kontext = await getKontext();
   if (!NAVIGATIONSARTEN.includes(art as Navigationsart)) return;
   await speichereNavigationswahl(kontext, art as Navigationsart);
+  refresh();
+}
+
+/**
+ * Schalter „Design: Klassisch / Warm / Modern“ oben rechts: merkt die Wahl je Benutzer und zeigt die Seite
+ * sofort neu an. Ändert nur das Aussehen, keine Daten, Zahlen oder Adressen; jeder angemeldete Benutzer darf für sich umschalten.
+ */
+export async function designWaehlen(art: string): Promise<void> {
+  const kontext = await getKontext();
+  const design = alsDesign(art);
+  if (!design) return;
+  await speichereDesignwahl(kontext, design);
   refresh();
 }

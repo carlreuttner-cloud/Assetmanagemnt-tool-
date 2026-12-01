@@ -98,7 +98,7 @@ export function KarteEinklappbar({
   const { zu, umschalten } = useEingeklappt(kennung);
   const id = `karte-${useId()}`;
   return (
-    <section className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`} data-eingeklappt={zu ? "" : undefined}>
+    <section className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`} data-karte data-eingeklappt={zu ? "" : undefined}>
       <div className={`flex flex-wrap items-center justify-between gap-2 ${zu ? "print:mb-4" : "mb-4"}`}>
         <h2 ref={kopf} className="text-base font-semibold">
           {titel}

@@ -28,8 +28,12 @@ export const VERMIETET_FARBE = "#d3dae3";
 /** Rand bzw. Platzhalter, z. B. Ring ohne bekannte Fläche. */
 export const NEUTRAL_FARBE = "#cbd5e1";
 
-/** Reihenfolge der Farben für allgemeine Diagramme (Kredite, Gesellschaften …). */
-export const DIAGRAMM_FARBEN = ["#0f766e", "#1d4ed8", "#b45309", "#7c3aed", "#be123c", "#4d7c0f", "#0369a1", "#a16207"];
+/**
+ * Reihenfolge der Farben für allgemeine Diagramme (Kredite, Gesellschaften …) in der Oberfläche:
+ * CSS-Variablen, deren Werte je Design unten in `DESIGN_PALETTE` stehen. Für PDF/Excel feste Werte
+ * über `diagrammFarbenFuer(design)`.
+ */
+export const DIAGRAMM_FARBEN = Array.from({ length: 8 }, (_, i) => `var(--diagramm-${i + 1})`);
 
 /**
  * Gedämpfte Farben für Änderungen zwischen zwei Ständen: Text und heller Hintergrund.
@@ -54,8 +58,8 @@ export const RUECKSTAND_FARBE = {
   unbekannt: { text: "#64748b", hintergrund: "#ffffff", rand: "#cbd5e1" },
 } as const;
 
-/** Achsen und Raster in Diagrammen. */
-export const ACHSE_FARBE = { raster: "#e2e8f0", null: "#94a3b8", text: "#64748b" } as const;
+/** Achsen und Raster in Diagrammen (Oberfläche, je Design; feste Werte für PDF über `achseFarbeFuer`). */
+export const ACHSE_FARBE = { raster: "var(--achse-raster)", null: "var(--achse-null)", text: "var(--achse-text)" } as const;
 
 /** Bedeutungsfarben in Diagrammen (gleiche Töne wie die ersten Diagrammfarben bzw. Tailwind-Paletten). */
 export const BEDEUTUNG_FARBE = {
@@ -79,3 +83,142 @@ export const KARTEN_FARBE = { land: "#f8fafc", schrift: "#ffffff" } as const;
 
 /** Zahlungen in Diagrammen: Ist (gebucht) kräftig, Plan hell. */
 export const ZAHLUNG_FARBE = { ist: "#0f766e", plan: "#99d5cf" } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Designs (umschaltbar je Benutzer, Voreinstellung je Mandant): nur Farben, Schrift und Abstände.
+// Zahlen, Berechnungen und Inhalte sind in allen Designs gleich. Bedeutungsfarben (Nutzungsarten,
+// gut/schlecht/Warnung, Änderungen) bleiben in allen Designs identisch und stehen oben.
+// ---------------------------------------------------------------------------------------------
+
+export const DESIGNS = ["KLASSISCH", "WARM", "MODERN"] as const;
+export type Design = (typeof DESIGNS)[number];
+export const DESIGN_STANDARD: Design = "KLASSISCH";
+
+type Skala = Record<50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950, string>;
+type Teilskala = Partial<Skala>;
+
+export interface DesignPalette {
+  /** Graustufen der Oberfläche (ersetzen die Tailwind-Reihe „slate“); fehlt = Tailwind-Standard */
+  neutral?: Skala;
+  /** Akzent (ersetzt „teal“): aktive Elemente, Sortierpfeil, Fokus */
+  akzent: Teilskala;
+  /** Verweise und Info-Hinweise (ersetzt „sky“) */
+  verweis: Teilskala;
+  /** Flächen: Seite, Karten (ersetzt „white“ als Hintergrund), Seitenleiste */
+  seite: string;
+  karte: string;
+  leiste: string;
+  /** Hauptknopf und Akzent für Text auf hellem Grund */
+  knopf: string;
+  knopfHover: string;
+  /** feine Linien (Kartenrand, Tabellenlinien) */
+  linie: string;
+  /** Diagrammreihen (allgemein, ohne Bedeutung) */
+  diagramm: string[];
+  achse: { raster: string; null: string; text: string };
+  /** Modern: dezente Tönung je Kennzahl-Kachel (der Reihe nach) */
+  kachelToene: string[];
+  /** PDF und Excel: Akzentfarbe der Überschriften, Linien und Kopfzeilen */
+  export: { akzent: string; linie: string; kopfHintergrund: string; kopfText: string; titelSerif: boolean };
+}
+
+export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
+  /** Klassisch: viel Weiß, Dunkelblau als Akzent, feine graue Linien (ruhig wie Bank-Software). */
+  KLASSISCH: {
+    akzent: { 50: "#eef2f8", 100: "#dbe3ef", 200: "#b9c7dd", 600: "#24467d", 700: "#1d3a6a", 800: "#172f56" },
+    verweis: { 50: "#f1f5fb", 100: "#e1e9f5", 200: "#c6d4ea", 700: "#1f4b8a", 800: "#1a3f74", 900: "#14315a" },
+    seite: "#f7f8fa",
+    karte: "#ffffff",
+    leiste: "#14213a",
+    knopf: "#1d3a6a",
+    knopfHover: "#24467d",
+    linie: "#e3e7ee",
+    diagramm: ["#1d3a6a", "#4f7cb8", "#8a6d3b", "#6b5b95", "#2f7f8f", "#8f9db3", "#3f4b5b", "#b0894f"],
+    achse: { raster: "#e6e9ef", null: "#94a3b8", text: "#64748b" },
+    kachelToene: [],
+    export: { akzent: "#1d3a6a", linie: "#d5dbe5", kopfHintergrund: "#eef2f8", kopfText: "#1d3a6a", titelSerif: false },
+  },
+  /** Warm: Sand- und Steintöne, Bronze als Akzent, Serifenschrift für Seitentitel (wie eine Privatbank). */
+  WARM: {
+    neutral: {
+      50: "#f7f3ec",
+      100: "#efe9df",
+      200: "#e2d9cb",
+      300: "#cdc1ae",
+      400: "#a39784",
+      500: "#776c5d",
+      600: "#5c5347",
+      700: "#463f36",
+      800: "#322c25",
+      900: "#221e19",
+      950: "#15120f",
+    },
+    akzent: { 50: "#f6efe4", 100: "#ecdfca", 200: "#dcc4a0", 600: "#8a6635", 700: "#74552b", 800: "#5e4423" },
+    verweis: { 50: "#f7f1e7", 100: "#efe3d0", 200: "#e0cba9", 700: "#7a5627", 800: "#654621", 900: "#4b341a" },
+    seite: "#f3eee5",
+    karte: "#fffdf9",
+    leiste: "#29231c",
+    knopf: "#74552b",
+    knopfHover: "#8a6635",
+    linie: "#e4dacb",
+    diagramm: ["#8a6635", "#4e5b6b", "#a88a5e", "#5f6f52", "#7b5e7b", "#c2a77c", "#3e3a34", "#6f8796"],
+    achse: { raster: "#e8dfd1", null: "#a39784", text: "#776c5d" },
+    kachelToene: [],
+    export: { akzent: "#74552b", linie: "#e0d5c4", kopfHintergrund: "#f3ece0", kopfText: "#5e4423", titelSerif: true },
+  },
+  /** Modern: weiß und luftig, große Kennzahlen in sanft getönten Karten, runde Ecken. */
+  MODERN: {
+    akzent: { 50: "#eef2ff", 100: "#e0e7ff", 200: "#c7d2fe", 600: "#4f46e5", 700: "#4338ca", 800: "#3730a3" },
+    verweis: { 50: "#eef2ff", 100: "#e0e7ff", 200: "#c7d2fe", 700: "#4338ca", 800: "#3730a3", 900: "#312e81" },
+    seite: "#ffffff",
+    karte: "#ffffff",
+    leiste: "#111827",
+    knopf: "#4338ca",
+    knopfHover: "#4f46e5",
+    linie: "#eceff4",
+    diagramm: ["#4f46e5", "#0ea5e9", "#a855f7", "#0891b2", "#db7c26", "#64748b", "#c026d3", "#2563eb"],
+    achse: { raster: "#eef1f5", null: "#94a3b8", text: "#64748b" },
+    kachelToene: ["#eef2ff", "#ecf6fd", "#f4effd", "#ebf7f8", "#fbf3ea", "#f1f3f6"],
+    export: { akzent: "#4338ca", linie: "#e2e6ee", kopfHintergrund: "#eef2ff", kopfText: "#3730a3", titelSerif: false },
+  },
+};
+
+/** Gültiges Design oder null. */
+export function alsDesign(w: string | null | undefined): Design | null {
+  return DESIGNS.includes(w as Design) ? (w as Design) : null;
+}
+
+/** Wirksames Design: eigene Wahl des Benutzers, sonst Voreinstellung des Mandanten, sonst Standard. */
+export function wirksamesDesign(eigene: string | null | undefined, voreinstellung: string | null | undefined): Design {
+  return alsDesign(eigene) ?? alsDesign(voreinstellung) ?? DESIGN_STANDARD;
+}
+
+/** Wert des Attributs `data-design` (klein geschrieben). */
+export const designAttribut = (d: Design) => d.toLowerCase();
+
+/**
+ * CSS-Variablen aller Designs (eingebunden im Wurzel-Layout). Überschreibt die Tailwind-Reihen
+ * slate/teal/sky und „white“ je Design, damit bestehende Klassen ohne Änderung das Design übernehmen,
+ * und setzt eigene Variablen für Seite, Seitenleiste, Knopf, Linien, Diagramme und Kachel-Tönung.
+ * Ohne `data-design` gilt das Standarddesign.
+ */
+export function designCss(): string {
+  return DESIGNS.map((d) => {
+    const p = DESIGN_PALETTE[d];
+    const v: string[] = [];
+    if (p.neutral) for (const [k, w] of Object.entries(p.neutral)) v.push(`--color-slate-${k}:${w}`);
+    for (const [k, w] of Object.entries(p.akzent)) v.push(`--color-teal-${k}:${w}`);
+    for (const [k, w] of Object.entries(p.verweis)) v.push(`--color-sky-${k}:${w}`);
+    v.push(`--color-white:${p.karte}`, `--color-seite:${p.seite}`, `--color-leiste:${p.leiste}`, `--color-knopf:${p.knopf}`, `--color-knopf-hover:${p.knopfHover}`, `--color-linie:${p.linie}`);
+    p.diagramm.forEach((w, i) => v.push(`--diagramm-${i + 1}:${w}`));
+    v.push(`--achse-raster:${p.achse.raster}`, `--achse-null:${p.achse.null}`, `--achse-text:${p.achse.text}`);
+    p.kachelToene.forEach((w, i) => v.push(`--kachel-ton-${i + 1}:${w}`));
+    const auswahl = d === DESIGN_STANDARD ? `:root,[data-design="${designAttribut(d)}"]` : `[data-design="${designAttribut(d)}"]`;
+    return `${auswahl}{${v.join(";")}}`;
+  }).join("\n");
+}
+
+/** Diagrammfarben als feste Werte (PDF, Excel), passend zum Design. */
+export const diagrammFarbenFuer = (d: Design) => DESIGN_PALETTE[d].diagramm;
+/** Achsenfarben als feste Werte (PDF), passend zum Design. */
+export const achseFarbeFuer = (d: Design) => DESIGN_PALETTE[d].achse;

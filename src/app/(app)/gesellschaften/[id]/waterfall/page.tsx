@@ -215,7 +215,7 @@ export default async function WaterfallSeite({ params, searchParams }: PageProps
               </fieldset>
             )}
             {fehler.length > 0 && <p className="text-sm text-red-700">{fehler.join(" ")}</p>}
-            <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+            <button type="submit" className="rounded-md bg-knopf px-3 py-1.5 text-sm font-medium text-white hover:bg-knopf-hover">
               {tw.rechnen}
             </button>
           </form>

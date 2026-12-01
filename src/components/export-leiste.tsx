@@ -5,6 +5,14 @@ import { useEffect, useState } from "react";
 import { exportAuswahlPruefen, type KiPruefErgebnis } from "@/app/(app)/export/aktionen";
 import { blattName, dateiName, zellwert } from "@/lib/export";
 import { abkuerzungenIn, alleAn, auswahlBeschreibung, pruefeAuswahl, type AuswahlTexte, type ExportAuswahl, type ExportTabelleInfo } from "@/lib/export-auswahl";
+import { DESIGN_PALETTE, alsDesign, DESIGN_STANDARD } from "@/lib/farben";
+
+/** Kopfzeilen-Farben (ARGB) des Designs aus dem Attribut `data-design`. */
+function exportFarben(attribut: string | null | undefined) {
+  const e = DESIGN_PALETTE[alsDesign(attribut?.toUpperCase()) ?? DESIGN_STANDARD].export;
+  const argb = (hex: string) => `FF${hex.slice(1).toUpperCase()}`;
+  return { kopfText: argb(e.kopfText), kopfHintergrund: argb(e.kopfHintergrund) };
+}
 
 type Texte = {
   excel: string;
@@ -216,6 +224,12 @@ export function ExportLeiste({ texte, ki }: { texte: Texte; ki: { erlaubt: boole
     setLaeuft(true);
     try {
       const { default: ExcelJS } = await import("exceljs");
+      // Gewähltes Design (nur Aussehen): Kopfzeilen der Tabellen in den Farben des Designs
+      const designExport = exportFarben(document.querySelector("[data-design]")?.getAttribute("data-design"));
+      const kopfStil = (zeile: import("exceljs").Row, spalten: number) => {
+        zeile.font = { bold: true, color: { argb: designExport.kopfText } };
+        for (let i = 1; i <= spalten; i++) zeile.getCell(i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: designExport.kopfHintergrund } };
+      };
       const mappe = new ExcelJS.Workbook();
       mappe.created = new Date();
       const { seitenTitel } = modell;
@@ -274,7 +288,7 @@ export function ExportLeiste({ texte, ki }: { texte: Texte; ki: { erlaubt: boole
       // Kennzahl-Kacheln
       if (auswahl.kacheln && modell.kacheln.length > 0) {
         const blatt = mappe.addWorksheet(blattName(texte.kennzahlen, vergeben));
-        blatt.addRow([texte.titel, texte.wert, texte.zusatz, texte.quellen]).font = { bold: true };
+        kopfStil(blatt.addRow([texte.titel, texte.wert, texte.zusatz, texte.quellen]), 4);
         for (const k of modell.kacheln) {
           const zeile = blatt.addRow([]);
           zeile.getCell(1).value = k.querySelector("[data-kachel-titel]")?.textContent?.trim() ?? "";
@@ -314,7 +328,8 @@ export function ExportLeiste({ texte, ki }: { texte: Texte; ki: { erlaubt: boole
             let notiz = z.notiz;
             if (z.kopf) {
               zelle.value = z.text;
-              zelle.font = { bold: true };
+              zelle.font = { bold: true, color: { argb: designExport.kopfText } };
+              zelle.fill = { type: "pattern", pattern: "solid", fgColor: { argb: designExport.kopfHintergrund } };
             } else notiz = [schreibe(zelle, z.text), z.notiz].filter(Boolean).join("\n");
             if (notiz) zelle.note = notiz;
             breiten[i] = Math.max(breiten[i] ?? 8, Math.min(60, ...z.text.split("\n").map((l) => l.length + 2)));
@@ -483,7 +498,7 @@ export function ExportLeiste({ texte, ki }: { texte: Texte; ki: { erlaubt: boole
               <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50" onClick={schliessen}>
                 {ta.abbrechen}
               </button>
-              <button type="button" className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-700 disabled:opacity-50" onClick={excel} disabled={laeuft || nichtsGewaehlt} data-export-start>
+              <button type="button" className="rounded-md bg-knopf px-3 py-1.5 font-medium text-white hover:bg-knopf-hover disabled:opacity-50" onClick={excel} disabled={laeuft || nichtsGewaehlt} data-export-start>
                 {laeuft ? texte.laeuft : ta.exportieren}
               </button>
             </div>

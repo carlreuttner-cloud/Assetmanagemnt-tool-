@@ -54,6 +54,22 @@ Links steht die Ebene, auf der man arbeitet, oben stehen höchstens sieben Reite
 
 Klassisch bleibt wie bisher: links Überblick, Hausverwaltung, Finanzierung, Dokumente, Analyse, Investorenportal und Verwaltung, oben alle Reiter der Gruppe. Finanzen, Gesellschafter und Waterfall stehen in beiden Varianten an der einzelnen Gesellschaft, Gutachten am einzelnen Haus. Covenants (am Kredit und auf der Startseite) und Mietrückstände (in der Mieterliste) haben keine eigene Seite.
 
+### 2.0a Design: Klassisch, Warm, Modern
+
+Oben rechts wählt jeder Benutzer „Design: Klassisch / Warm / Modern“. Das Design wirkt sofort, wird je Benutzer gespeichert und gilt auch für PDFs (One-Pager, Berichte, Covenant-Nachweis, Quartalsbericht, Ausdruck über „PDF“) und Excel-Exporte. Es ändert nur Farben, Schrift und Abstände: Zahlen, Berechnungen, Rundungen, Inhalte und Navigation sind in allen drei Designs gleich (geprüft mit dem Textvergleich von 14 Seiten je Demo-Mandant vor und nach der Änderung, in allen drei Designs ohne Abweichung). Die Bedeutungsfarben (Wohnen, Gewerbe, Stellplatz, gut/Warnung/schlecht, Änderungen) sind überall gleich.
+
+- **Klassisch** (Voreinstellung): viel Weiß, Dunkelblau als Akzent, feine graue Linien, weiße Kennzahl-Karten mit dünnem Rahmen.
+- **Warm**: Sand- und Steintöne, Bronze als Akzent, Seitentitel in Serifenschrift, Kennzahlen mit schmaler Akzentlinie links statt Karten.
+- **Modern**: weiß und luftig, große Kennzahlen in sanft getönten Karten (je Kennzahl eine Tönung) mit Verlaufslinie der letzten 12 Monate, größere Abstände, runde Ecken.
+
+In allen Designs steht unter den wichtigsten Kennzahlen (Übersicht, Gesellschaft, Haus) klein der Vorjahreswert (gleicher Tag ein Jahr früher, gerechnet wie das Diagramm „Entwicklung“, mit ⓘ) und die Spanne der Covenant-Grenzen aus den Kreditverträgen. Tabellen zeigen Ziffern gleich breit und Zahlen rechtsbündig.
+
+![Übersicht in Klassisch, Warm und Modern (von links)](bilder/design/drei-uebersicht.jpg)
+
+![Gesellschaftsliste in Klassisch, Warm und Modern](bilder/design/drei-gesellschaften.jpg)
+
+![Hausdetail in Klassisch, Warm und Modern](bilder/design/drei-haus.jpg)
+
 ### 2.1 Überblick
 
 ![Startseite mit „Seit deinem letzten Login“ und den Kennzahlen des Portfolios](bilder/01-startseite.jpg)
@@ -193,6 +209,9 @@ Die App verschickt nie automatisch etwas an Investoren. Berichte werden erst nac
 | Anmeldeprotokoll | Zeigt Anmeldungen und gesperrte Zugänge. | Fehlversuche fallen auf. | Verwaltung → Einstellungen → Anmeldeprotokoll | fertig |
 | Navigation neu / klassisch | Schaltet zwischen der neuen Navigation nach Ebenen und der bisherigen Navigation um; wirkt sofort und wird je Benutzer gespeichert. | Wer die alte Gliederung gewohnt ist, behält sie; Adressen, Favoriten und „zuletzt angesehen“ gelten in beiden. | Schalter „Navigation“ unten in der Seitenleiste | fertig |
 | Einstellungen: Voreinstellung der Navigation | Legt für den Mandanten fest, welche Navigation Benutzer sehen, die nicht selbst umgeschaltet haben (Standard: neu); steht im Änderungsprotokoll. | Der Admin entscheidet, womit neue Benutzer starten. | Verwaltung → Einstellungen | fertig |
+| Design Klassisch / Warm / Modern | Schaltet das Aussehen um (Farben, Schrift, Abstände, Kennzahl-Karten, Diagrammfarben); wirkt sofort, wird je Benutzer gespeichert und gilt auch für PDFs und Excel-Exporte. | Jeder arbeitet im Stil, der ihm liegt; Zahlen und Inhalte bleiben in allen Designs gleich. | Schalter „Design“ oben rechts | fertig: Serienbriefe an Mieter bleiben bewusst neutral; Verlaufslinien nur bei Verkehrswert, Restschuld und Soll-Miete (dort gibt es Monatswerte) |
+| Einstellungen: Voreinstellung des Designs | Legt für den Mandanten fest, welches Design Benutzer sehen, die nicht selbst gewählt haben (Standard: Klassisch); steht im Änderungsprotokoll. | Der Admin bestimmt den Auftritt für alle neuen Benutzer. | Verwaltung → Einstellungen | fertig |
+| Vorjahr und Covenant-Grenze unter Kennzahlen | Zeigt klein unter Verkehrswert, Restschuld und Soll-Miete den Wert ein Jahr früher und unter LTV/DSCR die Spanne der Covenant-Grenzen der Kredite. | Entwicklung und Abstand zur Vertragsgrenze auf einen Blick, ohne in die Kreditseiten zu wechseln. | Überblick → Kennzahlen; Gesellschaft; Haus | fertig: Vorjahr der Restschuld nicht je Haus (Kredite mehrerer Häuser), dort nur Covenant-Grenzen |
 | Änderungsprotokoll | Zeigt, wer wann was geändert hat. | Jede Änderung ist nachvollziehbar. | Verwaltung → Änderungsprotokoll | fertig |
 | Bearbeiten-Modus | Macht Ausgangswerte in der Ansicht änderbar, mit Quelle und Verlauf. | Korrekturen gehen schnell und bleiben nachvollziehbar. | Schalter „Bearbeiten“ oben rechts | fertig |
 | Start im Browser ohne Installation | Startet die App in GitHub Codespaces mit Demo-Daten. | Vorführen ohne eigene Installation. | README, Abschnitt „Start im Browser ohne Installation“ | teilweise: in der Entwicklungsumgebung geprüft, noch nicht in einem echten Codespace |

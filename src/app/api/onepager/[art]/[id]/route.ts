@@ -5,7 +5,7 @@ import { ladeAuswertung } from "@/lib/daten/auswertung";
 import { ladeMarke } from "@/lib/daten/branding";
 import { warnungText } from "@/lib/daten/warnungen";
 import { lese } from "@/lib/dateispeicher";
-import { DIAGRAMM_FARBEN } from "@/lib/farben";
+import { DESIGN_STANDARD, diagrammFarbenFuer } from "@/lib/farben";
 import { formatierer } from "@/lib/format";
 import { gruppenKennzahlen, hausKennzahlen, verkehrswertEintragAm, vollstaendig } from "@/lib/kennzahlen";
 import { restschuld } from "@/lib/kredit";
@@ -23,6 +23,8 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/onep
   const kontext = await pruefeZugriff("gesellschaften");
   if (art === "haus") await pruefeZugriff("haeuser");
   const t = texte(kontext.mandant.sprache);
+  // Diagrammfarben passend zum gewählten Design (feste Werte für das PDF)
+  const DIAGRAMM_FARBEN = diagrammFarbenFuer(kontext.design?.art ?? DESIGN_STANDARD);
   const to = t.auswertungen.onepager;
   const f = formatierer(kontext.mandant);
   const stichtag = ansichtStichtag(kontext);

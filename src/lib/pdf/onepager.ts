@@ -8,7 +8,7 @@ import { StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { einpassen, farbeAlsRgb } from "@/lib/branding";
 import type { Marke } from "@/lib/daten/branding";
 import type { IsoDatum } from "@/lib/datum";
-import { ACHSE_FARBE, BEDEUTUNG_FARBE } from "@/lib/farben";
+import { BEDEUTUNG_FARBE, DESIGN_STANDARD, achseFarbeFuer } from "@/lib/farben";
 import type { Decimal } from "@/lib/geld";
 import { A4, DUNKEL, GRAU, RAND, fusszeilen, markenKopf, neuesPdf, pdfText } from "./schreiber";
 
@@ -48,7 +48,7 @@ const hex = (h: string) => {
 };
 const AMPEL = { rot: BEDEUTUNG_FARBE.negativ, gelb: BEDEUTUNG_FARBE.warnung, gruen: BEDEUTUNG_FARBE.gut };
 
-function zeichneDiagramm(p: PDFPage, font: PDFFont, fett: PDFFont, d: OnePagerDiagramm, x0: number, yOben: number, breite: number, hoehe: number, keinDiagramm: string) {
+function zeichneDiagramm(p: PDFPage, font: PDFFont, fett: PDFFont, d: OnePagerDiagramm, x0: number, yOben: number, breite: number, hoehe: number, keinDiagramm: string, ACHSE_FARBE: { raster: string }) {
   p.drawText(pdfText(d.titel), { x: x0, y: yOben - 9, size: 8.5, font: fett, color: DUNKEL });
   const links = x0 + 42;
   const rechts = x0 + breite - 4;
@@ -117,11 +117,12 @@ export async function onePagerPdf(inhalt: OnePagerInhalt, marke?: Marke | null):
   const { doc, s, normal } = await neuesPdf(`${inhalt.titel} ${inhalt.stand}`, new Date());
   const fett = await doc.embedFont(StandardFonts.HelveticaBold);
   await markenKopf(doc, s, marke);
+  const ACHSE_FARBE = achseFarbeFuer(marke?.design ?? DESIGN_STANDARD);
   const p = s.seite;
   const breite = A4.breite - 2 * RAND;
 
   s.text(inhalt.mandant, { groesse: 8.5, farbe: GRAU });
-  s.text(inhalt.titel, { groesse: 18, fett: true, farbe: s.akzent });
+  s.text(inhalt.titel, { groesse: 18, titel: true, farbe: s.akzent });
   s.text(`${inhalt.untertitel} · ${inhalt.stand}`, { groesse: 9.5, farbe: GRAU, abstand: 8 });
 
   // Foto links, Kennzahlen rechts
@@ -164,7 +165,7 @@ export async function onePagerPdf(inhalt: OnePagerInhalt, marke?: Marke | null):
   // Diagramme nebeneinander
   const dh = 128;
   const db = (breite - 16) / 2;
-  inhalt.diagramme.slice(0, 2).forEach((d, i) => zeichneDiagramm(p, normal, fett, d, RAND + i * (db + 16), s.y, db, dh, inhalt.keinDiagramm));
+  inhalt.diagramme.slice(0, 2).forEach((d, i) => zeichneDiagramm(p, normal, fett, d, RAND + i * (db + 16), s.y, db, dh, inhalt.keinDiagramm, ACHSE_FARBE));
   s.y -= dh + 8;
 
   s.ueberschrift(inhalt.krediteTitel);

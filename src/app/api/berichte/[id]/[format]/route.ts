@@ -59,7 +59,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
     const jetzt = new Date();
     const eintraege: ZipEintrag[] = [
       { pfad: `${sichererName(name)}.pdf`, datum: jetzt, komprimieren: false, inhalt: async () => berichtPdf(inhalt, status, t, f, marke) },
-      { pfad: `${sichererName(name)}.xlsx`, datum: jetzt, komprimieren: false, inhalt: async () => berichtExcel(inhalt, status, t, f) },
+      { pfad: `${sichererName(name)}.xlsx`, datum: jetzt, komprimieren: false, inhalt: async () => berichtExcel(inhalt, status, t, f, kontext.design?.art) },
       ...inhalt.belege.flatMap((b) => {
         const d = jeId.get(b.id);
         if (!d) return [];
@@ -70,7 +70,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
     const zip = await zipPuffer(eintraege);
     return new Response(new Uint8Array(zip), { headers: { ...kopf, "Content-Type": "application/zip", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.zip`)}` } });
   }
-  const xlsx = await berichtExcel(inhalt, status, t, f);
+  const xlsx = await berichtExcel(inhalt, status, t, f, kontext.design?.art);
   return new Response(new Uint8Array(xlsx), {
     headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.xlsx`)}` },
   });
