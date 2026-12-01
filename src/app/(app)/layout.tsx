@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { abmelden, mandantWechseln, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
+import { abmelden, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
 import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
 import Link from "next/link";
@@ -14,14 +14,14 @@ import { PortfolioAuswahl } from "@/components/portfolio-auswahl";
 import { PraesentationSchalter } from "@/components/praesentation-schalter";
 import { QuellenSchalter } from "@/components/quellen-schalter";
 import { Sprungziel } from "@/components/sprungziel";
-import { Reiterzeile, SeitenleistenNavigation, type NavGruppeMitText } from "@/components/seitenleiste";
+import { EbenenNavigation, EbenenReiterzeile, NavigationSchalter, Reiterzeile, SeitenleistenNavigation, type NavEbeneMitText, type NavGruppeMitText } from "@/components/seitenleiste";
 import { fuelle, texte } from "@/i18n";
 import { AUSWAHL_OHNE, ladeAuswahl } from "@/lib/auth/auswahl";
 import { ansichtStichtag, getKontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit, sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
 import { formatDatum, heute } from "@/lib/datum";
-import { erlaubteNavigation } from "@/lib/navigation";
+import { NAVIGATION_STANDARD, erlaubteEbenen, erlaubteNavigation } from "@/lib/navigation";
 import { PRAESENTATION_COOKIE, PRAESENTATION_RAHMEN } from "@/lib/praesentation";
 import { QUELLEN_COOKIE } from "@/lib/quellen";
 
@@ -32,6 +32,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ...g,
     text: t.navigationGruppen[g.schluessel],
     reiterTexte: Object.fromEntries(g.reiter.map((r) => [r.pfad, t.navigation[r.textSchluessel]])),
+  }));
+  // Neue Navigation nach Ebenen: dieselbe Liste, dieselben Rechte
+  const navigationsart = kontext.navigation?.art ?? NAVIGATION_STANDARD;
+  const neu = navigationsart === "NEU";
+  const ebenen: NavEbeneMitText[] = erlaubteEbenen((b, aktion) => darf(kontext.rechte, b, aktion), kontext.rechte).map((e) => ({
+    ...e,
+    text: t.navigationEbenen[e.schluessel],
+    reiter: e.reiter.map((r) => ({
+      ...r,
+      text: r.sammel ? t.navigationSammel[r.sammel] : t.navigation[r.textSchluessel],
+      ziele: r.ziele.map((z) => ({ ...z, text: t.navigation[z.textSchluessel] })),
+    })),
   }));
 
   // Portfolio-Auswahl nur für Rollen, die Gesellschaften sehen; nur Portfolios mit sichtbaren Gesellschaften.
@@ -91,7 +103,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         )}
 
-        <SeitenleistenNavigation gruppen={gruppen} />
+        {neu ? <EbenenNavigation ebenen={ebenen} /> : <SeitenleistenNavigation gruppen={gruppen} />}
         {darf(kontext.rechte, "suche") && (
           <Merkliste texte={{ favoriten: t.lesezeichen.favoriten, zuletzt: t.lesezeichen.zuletzt, keineFavoriten: t.lesezeichen.keineFavoriten }} />
         )}
@@ -129,6 +141,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               </div>
             </form>
           )}
+          <NavigationSchalter
+            art={navigationsart}
+            aktion={navigationWaehlen}
+            texte={{ schalter: t.navigationsart.schalter, hinweis: t.navigationsart.hinweis, NEU: t.navigationsart.NEU, KLASSISCH: t.navigationsart.KLASSISCH }}
+          />
           <div>
             <div className="text-slate-200">{kontext.benutzer.name}</div>
             <div>{t.rollen[kontext.mandanten.find((m) => m.id === kontext.mandant.id)?.rolle ?? kontext.rolle]}</div>
@@ -187,7 +204,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           kopf={
             <>
           <div className="min-w-0 flex-1">
-            <Reiterzeile gruppen={gruppen} />
+            {neu ? <EbenenReiterzeile ebenen={ebenen} unterseitenText={t.navigationsart.unterseiten} /> : <Reiterzeile gruppen={gruppen} />}
           </div>
           <div className="mb-4 ml-auto flex flex-wrap items-center gap-2" data-nicht-drucken data-werkzeugleiste>
             <ExportLeiste

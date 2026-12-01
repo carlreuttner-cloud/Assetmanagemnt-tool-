@@ -1,6 +1,7 @@
 "use server";
 
 import { AuthError, CredentialsSignin } from "next-auth";
+import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
@@ -14,6 +15,8 @@ import { fuelle, texte } from "@/i18n";
 import { restMinuten } from "@/lib/sicherheit/login-sperre";
 import { setzeFavorit } from "@/lib/daten/lesezeichen";
 import { BEREICH_JE_ART, pfadPasst } from "@/lib/lesezeichen";
+import { speichereNavigationswahl } from "@/lib/daten/navigationswahl";
+import { NAVIGATIONSARTEN, type Navigationsart } from "@/lib/navigation";
 
 export type AnmeldeStatus = { fehler?: string };
 
@@ -104,4 +107,15 @@ export async function favoritSetzen(art: string, pfad: string, titel: string, fa
   if (!pfadPasst(art, pfad)) return;
   const kontext = await pruefeZugriff(BEREICH_JE_ART[art]);
   await setzeFavorit(kontext, { art, pfad, titel: titel.slice(0, 200) }, favorit);
+}
+
+/**
+ * Schalter „Navigation: neu / klassisch“: merkt die Wahl je Benutzer und zeigt die Seite sofort neu an.
+ * Ändert keine Daten und keine Adressen; jeder angemeldete Benutzer darf für sich umschalten.
+ */
+export async function navigationWaehlen(art: string): Promise<void> {
+  const kontext = await getKontext();
+  if (!NAVIGATIONSARTEN.includes(art as Navigationsart)) return;
+  await speichereNavigationswahl(kontext, art as Navigationsart);
+  refresh();
 }
