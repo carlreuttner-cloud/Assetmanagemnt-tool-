@@ -1,6 +1,9 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
+import { ladeMietaenderungen } from "@/lib/daten/mietaenderungen";
+import { istMinderungGrund, MIETAENDERUNG_ARTEN } from "@/lib/mietaenderung";
 import { fuelle, texte } from "@/i18n";
 import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
@@ -153,4 +156,50 @@ export async function mieterLoeschen(id: string): Promise<AktionsErgebnis> {
   });
   if (ergebnis.fehler) return ergebnis;
   redirect("/mieter?status=alle");
+}
+
+/**
+ * Art einer Mietänderung bestätigen oder korrigieren (Verlauf je Mietverhältnis). Gespeichert wird nur die
+ * Entscheidung mit Datum und Benutzer; Beträge und Quelle kommen weiter aus den Mieterlisten.
+ * „zuruecksetzen“ löscht die Entscheidung, dann gilt wieder der Vorschlag.
+ */
+export async function mietaenderungEntscheiden(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "mietverhaeltnis", id);
+    const f = formularLeser(fd, sprache);
+    const tm = t.mietaenderungen;
+    const datum = f.datum("datum", tm.spalten.datum);
+    const mv = await db.mietverhaeltnis.findUnique({ where: { id }, select: { id: true, einheitId: true, beginn: true, ende: true, indexmiete: true } });
+    if (!mv) notFound();
+    const liste = (await ladeMietaenderungen(kontext, [{ id, einheitId: mv.einheitId, beginn: isoDatum(mv.beginn), ende: isoDatum(mv.ende), indexmiete: mv.indexmiete }])).get(id) ?? [];
+    if (!liste.some((c) => c.datum === datum)) throw new EingabeFehler(tm.nichtGefunden);
+    if (fd.get("aktion") === "zuruecksetzen") {
+      await db.mietaenderung.deleteMany({ where: { mietverhaeltnisId: id, datum: alsDbDatum(datum) } });
+      refresh();
+      return { ok: tm.zurueckgesetzt };
+    }
+    const art = f.auswahl("art", tm.art, MIETAENDERUNG_ARTEN);
+    const minderung = art === "BEFRISTETE_MINDERUNG";
+    const grundText = f.text("grund");
+    if (grundText && !istMinderungGrund(grundText)) throw new EingabeFehler(tm.grund);
+    const von = minderung ? f.datumOptional("von", tm.von) : null;
+    const bis = minderung ? f.datumOptional("bis", tm.bis) : null;
+    if (von && bis && bis < von) throw new EingabeFehler(tm.bisVorVon);
+    const daten = {
+      art,
+      minderungGrund: minderung && grundText && istMinderungGrund(grundText) ? grundText : null,
+      minderungVon: von ? alsDbDatum(von) : null,
+      minderungBis: bis ? alsDbDatum(bis) : null,
+      notiz: f.text("notiz"),
+      entschiedenVonId: kontext.benutzer.id,
+      entschiedenVon: kontext.benutzer.name,
+      entschiedenAm: new Date(),
+    };
+    const vorhanden = await db.mietaenderung.findFirst({ where: { mietverhaeltnisId: id, datum: alsDbDatum(datum) }, select: { id: true } });
+    if (vorhanden) await db.mietaenderung.update({ where: { id: vorhanden.id }, data: daten });
+    else await db.mietaenderung.create({ data: { ...daten, mietverhaeltnisId: id, datum: alsDbDatum(datum) } as never });
+    refresh();
+    return { ok: tm.gespeichert };
+  });
 }

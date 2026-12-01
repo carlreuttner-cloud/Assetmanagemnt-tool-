@@ -61,6 +61,8 @@ export type Frist = {
   gesellschaftId: string;
   /** Kurze Herleitung des Datums (Quelle und Regel) */
   grundlage: string;
+  /** Mieterhöhung während einer befristeten Minderung: Hinweis „Minderung läuft bis …“; zählt nicht als normaler Kandidat */
+  minderung?: string;
 };
 
 export type FristLuecke = { art: FristArt; titel: string; unter: string; href: string; grund: string };
@@ -138,6 +140,8 @@ export type FristEingabe = {
     letzteMieterhoehung: IsoDatum | null;
     /** Hinweis zur Kappungsgrenze (§ 558 Abs. 3 BGB), schon formuliert; fehlt = nicht gezeigt */
     kappung?: string;
+    /** laufende befristete Minderung, schon formuliert („Minderung läuft bis …“); fehlt = keine */
+    minderung?: string | null;
     /** Indexmiete (§ 557b BGB): statt § 558 gilt die Indexregel; null = keine Indexmiete */
     index?: { art: "berechnet"; schwelleErreicht: boolean; fruehestens: IsoDatum; wirksamAb: IsoDatum; neueMiete: string; aenderung: string } | { art: "unbekannt"; grund: string } | null;
   }>;
@@ -299,11 +303,12 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
         unter: m.mieter,
         href,
         gesellschaftId: m.gesellschaftId,
-        grundlage: fuelle(t.grundMieterhoehung, {
+        grundlage: `${m.minderung ? `${m.minderung}. ` : ""}${fuelle(t.grundMieterhoehung, {
           basis: fuelle(erh.basis === "letzteErhoehung" ? t.basisLetzte : t.basisBeginn, { datum: datum(erh.basisDatum) }),
           wirksam: datum(erh.wirksamAb),
           kappung: m.kappung ? ` ${m.kappung}` : "",
-        }),
+        })}`,
+        ...(m.minderung ? { minderung: m.minderung } : {}),
       });
     }
   }

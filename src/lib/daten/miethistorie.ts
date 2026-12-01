@@ -15,6 +15,8 @@ export async function ladeMiethistorie(kontext: Kontext, einheitIds: string[]): 
   const zeilen = await kontext.db.mieterstandZeile.findMany({
     where: { einheitId: { in: einheitIds }, sollMiete: { not: null }, NOT: { leer: true } },
     select: { einheitId: true, sollMiete: true, beginn: true, stand: { select: { stichtag: true, quelle: true } } },
+    // bei mehreren Ständen zum selben Stichtag gilt der zuletzt angelegte (er steht dann zuletzt)
+    orderBy: { stand: { erstelltAm: "asc" } },
   });
   for (const z of zeilen) {
     if (!z.einheitId || z.sollMiete === null) continue;

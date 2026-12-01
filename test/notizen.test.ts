@@ -44,11 +44,12 @@ describe("Notizen: Bezug und Umfang", () => {
     expect(notizBezug({ ...leer, gesellschaftId: "g", kreditId: "k" })?.href).toBe("/gesellschaften/kredite/k");
     expect(notizBezug({ ...leer, gesellschaftId: "g", hausId: "h", mieterId: "m" })?.art).toBe("mieter");
     expect(notizBezug({ ...leer, gesellschaftId: "g", hausId: "h", dokumentId: "d" })?.art).toBe("dokument");
+    expect(notizBezug({ ...leer, gesellschaftId: "g", hausId: "h", einheitId: "e" })?.art).toBe("einheit");
     expect(notizBezug(leer)).toBeNull();
   });
 
   it("jede Art hat einen Bereich, dessen Recht nötig ist", () => {
-    expect(NOTIZ_BEREICH).toEqual({ gesellschaft: "gesellschaften", haus: "haeuser", kredit: "gesellschaften", mieter: "mieter", dokument: "dokumente" });
+    expect(NOTIZ_BEREICH).toEqual({ gesellschaft: "gesellschaften", haus: "haeuser", kredit: "gesellschaften", mieter: "mieter", dokument: "dokumente", einheit: "haeuser" });
   });
 
   it("voller Umfang braucht keine Bedingung, sonst gilt Haus vor Gesellschaft", () => {

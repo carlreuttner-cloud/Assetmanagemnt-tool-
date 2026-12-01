@@ -4,7 +4,7 @@ import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Angaben, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf } from "@/components/ui";
-import { texte } from "@/i18n";
+import { fuelle, texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
@@ -22,6 +22,10 @@ import { mieterhoehungErfassen, mietverhaeltnisBeenden } from "../../aktionen";
 import { datumFormat } from "@/lib/intl";
 import { EntwicklungMarke, RueckstandVerlauf, entwicklungTooltip } from "@/components/rueckstand";
 import { entwicklungText, ladeEntwicklungen, vergleichGrundText } from "@/lib/daten/rueckstaende";
+import { LetzteMietaenderung, MietaenderungenTabelle, MinderungMarke } from "@/components/mietaenderungen";
+import { ladeMietaenderungen, punkteFuer } from "@/lib/daten/mietaenderungen";
+import { ladeMiethistorie } from "@/lib/daten/miethistorie";
+import { laufendeMinderung, ungeklaerteRueckgaenge, wirksameLetzteErhoehung } from "@/lib/mietaenderung";
 
 /** Felder, die im Änderungsverlauf angezeigt werden, und wie. */
 const VERLAUF_FELDER = ["sollMiete", "istMiete", "beginn", "ende", "letzteMieterhoehung", "rueckstand", "rueckstandStichtag", "kaution"] as const;
@@ -75,6 +79,15 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
     : ((await ladeEntwicklungen(kontext, [{ id, einheitId: mv.einheitId, beginn: beginn!, istMiete: ist, rueckstand, rueckstandStichtag: isoDatum(mv.rueckstandStichtag) }])).get(id) ?? null);
   const entwGrund = entw && entw.vergleich.betrag === null ? vergleichGrundText(entw, beginn!, t, f) : "";
   const mb = { tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f };
+  // Mietänderungen laut Mieterlisten (Art, befristete Minderungen) und Frist ohne Minderungen
+  const tma = t.mietaenderungen;
+  const historie = await ladeMiethistorie(kontext, [mv.einheitId]);
+  const mvBasis = { id, einheitId: mv.einheitId, beginn: beginn!, ende, indexmiete: mv.indexmiete };
+  const aenderungen = (await ladeMietaenderungen(kontext, [mvBasis], historie)).get(id) ?? [];
+  const hatListen = punkteFuer(historie.get(mv.einheitId), mvBasis).punkte.length > 0;
+  const minderung = laufendeMinderung(aenderungen, stichtag);
+  const pruefen = ungeklaerteRueckgaenge(aenderungen);
+  const wirksam = wirksameLetzteErhoehung(isoDatum(mv.letzteMieterhoehung), beginn!, aenderungen);
 
   const feldName: Record<(typeof VERLAUF_FELDER)[number], string> = {
     sollMiete: tm.sollMiete,
@@ -123,7 +136,21 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
       />
 
       <Kacheln>
-        <Kachel titel={tk.sollMieteMonat} wert={<Bearbeitbar {...mb} feld="sollMiete" wert={soll} />} unter={`${tk.sollMieteJahr}: ${f.jahresmiete(soll)}`} />
+        <Kachel
+          titel={tk.sollMieteMonat}
+          wert={<Bearbeitbar {...mb} feld="sollMiete" wert={soll} />}
+          unter={
+            <>
+              {`${tk.sollMieteJahr}: ${f.jahresmiete(soll)}`}
+              {minderung && (
+                <div className="mt-1">
+                  <MinderungMarke m={minderung} t={t} f={f} mitMiete />
+                </div>
+              )}
+            </>
+          }
+          ton={minderung ? "warnung" : undefined}
+        />
         <Kachel
           titel={tk.istMieteMonat}
           wert={<Bearbeitbar {...mb} feld="istMiete" wert={ist} />}
@@ -154,10 +181,28 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
         />
         <Kachel
           titel={tm.monateSeitErhoehung}
-          wert={monateSeitErhoehung({ beginn, letzteMieterhoehung: isoDatum(mv.letzteMieterhoehung) }, stichtag)}
-          unter={`${tm.letzteMieterhoehung}: ${f.datum(mv.letzteMieterhoehung)}`}
+          wert={monateSeitErhoehung({ beginn, letzteMieterhoehung: wirksam.datum }, stichtag)}
+          unter={
+            <>
+              {`${tm.letzteMieterhoehung}: ${f.datum(wirksam.datum)}`}
+              {wirksam.ignoriert && <div className="mt-1 text-amber-800">{fuelle(tma.fristIgnoriert, { datum: f.datum(wirksam.ignoriert) })}</div>}
+              {wirksam.herkunft === "mieterliste" && <div className="mt-1">{fuelle(tma.fristMieterliste, { datum: f.datum(wirksam.datum) })}</div>}
+            </>
+          }
         />
       </Kacheln>
+
+      <div className="rounded-xl border border-slate-200 bg-white px-5 py-3" data-letzte-mietaenderung-box>
+        <LetzteMietaenderung liste={aenderungen} stichtag={stichtag} beginn={beginn!} hatListen={hatListen} t={t} f={f} />
+        {pruefen.length > 0 && (
+          <p className="mt-1 text-sm">
+            <a href="#mietaenderungen" className="hover:underline">
+              <Marke ton="schlecht">{tma.pruefen}</Marke>
+            </a>{" "}
+            <span className="text-xs text-slate-600">{tma.pruefenHinweis}</span>
+          </p>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Karte titel={tm.vertragsdaten}>
@@ -178,11 +223,19 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
         {schreiben && status !== "beendet" && (
           <div className="space-y-6">
             <Karte titel={tm.mieterhoehung}>
+              <div className="mb-3">
+                <LetzteMietaenderung liste={aenderungen} stichtag={stichtag} beginn={beginn!} hatListen={hatListen} t={t} f={f} />
+                {minderung && (
+                  <div className="mt-1 text-sm">
+                    <MinderungMarke m={minderung} t={t} f={f} /> <span className="text-xs text-slate-600">{fuelle(tma.vertraglich, { miete: f.betrag(minderung.vertraglicheMiete) })}</span>
+                  </div>
+                )}
+              </div>
               <p className="mb-3 text-xs text-slate-500">{tm.mieterhoehungHinweis}</p>
               <Formular aktion={mieterhoehungErfassen.bind(null, id)} absenden={t.allgemein.speichern}>
                 <Felder>
                   <Feld name="datum" label={tm.wirksamAb} typ="date" wert={stichtag} pflicht />
-                  <Feld name="sollMiete" label={tm.neueSollMiete} wert={f.eingabe(soll, 2)} inputMode="decimal" pflicht />
+                  <Feld name="sollMiete" label={tm.neueSollMiete} wert={f.eingabe(minderung ? minderung.vertraglicheMiete : soll, 2)} inputMode="decimal" pflicht />
                   <Feld name="istMiete" label={tm.neueIstMiete} inputMode="decimal" />
                 </Felder>
               </Formular>
@@ -198,6 +251,12 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
           </div>
         )}
       </div>
+
+      <Karte titel={<span id="mietaenderungen">{tma.titel}</span>}>
+        <p className="mb-1 text-xs text-slate-500">{tma.beschreibung}</p>
+        <p className="mb-3 text-xs font-medium text-amber-800">{tma.rechtlich}</p>
+        <MietaenderungenTabelle id={id} liste={aenderungen} hatListen={hatListen} schreiben={schreiben && !kontext.standZum} t={t} f={f} />
+      </Karte>
 
       <Karte titel={<span id="indexmiete">{t.indexmieten.regel}</span>}>
         {indexErgebnis && (

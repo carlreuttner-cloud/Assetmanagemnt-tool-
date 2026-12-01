@@ -26,6 +26,8 @@ import { dezimal } from "@/lib/geld";
 import { istAktiv, leerstandQuoteArt, type ArtSummen } from "@/lib/kennzahlen";
 import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus, type Nutzungsart } from "@/lib/nutzungsart";
 import { Seitennavigation } from "@/components/seitennavigation";
+import { darfEinheitNotiz, notizFilterAus, notizSortwert, NotizSpalteZelle, passtNotizFilter } from "@/components/notiz-spalte";
+import { ladeEinheitNotizen } from "@/lib/daten/notizen";
 import { seitenweise, zahlWert } from "@/lib/seiten";
 
 type Suche = Record<string, string | string[] | undefined>;
@@ -52,7 +54,7 @@ export async function EinheitenListe({
   const tn = t.nutzung;
   const stichtag = ansichtStichtag(kontext);
   const art = festeArt ?? nutzungsartAus(sp.art);
-  const filter = { g: einParam(sp.g), h: einParam(sp.h), status: einParam(sp.status), art: festeArt ? undefined : art, hv: einParam(sp.hv), sort: sp.sort === "hv" ? "hv" : undefined };
+  const filter = { g: einParam(sp.g), h: einParam(sp.h), status: einParam(sp.status), art: festeArt ? undefined : art, hv: einParam(sp.hv), sort: sp.sort === "hv" ? "hv" : undefined, notiz: notizFilterAus(sp.notiz) };
   const sicht = await bereichsSicht(kontext);
   const darfMieter = darf(kontext.rechte, "mieter");
 
@@ -83,11 +85,14 @@ export async function EinheitenListe({
     select: { id: true, name: true },
   });
 
+  // Notizen je Einheit (Spalte „Notizen“ und Filter mit/ohne Notiz)
+  const notizen = await ladeEinheitNotizen(kontext, einheiten.map((e) => e.id));
+  const notizSchreiben = darfEinheitNotiz(kontext);
   const alleZeilen = einheiten.filter((e) => passtHv(e.hausId)).map((e) => {
     const aktiv = e.mietverhaeltnisse.filter((m) => istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag));
     return { e, aktiv, soll: aktiv.reduce((s, m) => s.plus(dezimal(m.sollMiete)), dezimal(0)), leer: aktiv.length === 0 };
   });
-  const zeilen = filter.status === "leer" ? alleZeilen.filter((z) => z.leer) : [...alleZeilen];
+  const zeilen = (filter.status === "leer" ? alleZeilen.filter((z) => z.leer) : [...alleZeilen]).filter((z) => passtNotizFilter(filter.notiz, notizen, z.e.id));
   // Sortierung nach Hausverwaltung (ohne zuletzt), innerhalb wie bisher
   if (filter.sort === "hv") zeilen.sort((a, b) => (hvJeHaus.get(a.e.hausId)?.name ?? "\uffff").localeCompare(hvJeHaus.get(b.e.hausId)?.name ?? "\uffff", "de"));
   // Seitenweise Ausgabe (100 je Seite), Sortierung per Spaltenklick auf dem Server über alle Seiten
@@ -99,6 +104,7 @@ export async function EinheitenListe({
     (z) => (z.leer ? tl.leerstehend : t.haeuser.vermietet),
     (z) => z.aktiv.map((m) => m.mieter.name).join(", ") || null,
     (z) => (z.leer ? zahlWert(z.e.erwarteteMiete) : zahlWert(z.soll)),
+    (z) => notizSortwert(notizen, z.e.id),
   ]);
   // Bearbeiten-Modus (Grundregel 3)
   const rb = bearbeitenRechte(kontext);
@@ -192,6 +198,15 @@ export async function EinheitenListe({
       <FilterZeile>
         {alleGesellschaften.length > 1 && <AuswahlFilter name="g" label={t.navigation.gesellschaften} optionen={optionenGesellschaft} />}
         {haeuser.length > 1 && <AuswahlFilter name="h" label={t.navigation.haeuser} optionen={optionenHaus} />}
+        <AuswahlFilter
+          name="notiz"
+          label={t.notizSpalte.filter}
+          optionen={[
+            { href: filterHref(pfad, filter, "notiz", undefined), text: t.notizSpalte.filterAlle, aktiv: !filter.notiz },
+            { href: filterHref(pfad, filter, "notiz", "mit"), text: t.notizSpalte.filterMit, aktiv: filter.notiz === "mit" },
+            { href: filterHref(pfad, filter, "notiz", "ohne"), text: t.notizSpalte.filterOhne, aktiv: filter.notiz === "ohne" },
+          ]}
+        />
         {verwaltungen.length > 0 && (
           <>
             <AuswahlFilter name="hv" label={t.hausverwaltungen.filter} optionen={hvOptionen(verwaltungen, filter.hv, (w) => filterHref(pfad, filter, "hv", w), t)} />
@@ -249,6 +264,7 @@ export async function EinheitenListe({
                 <th className={rechts}>
                   {t.kennzahlen.sollMiete} ({t.allgemein.monat} / {t.allgemein.jahr})
                 </th>
+                <th>{t.notizSpalte.titel}</th>
               </tr>
             </thead>
             <tbody>
@@ -315,6 +331,9 @@ export async function EinheitenListe({
                       <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
                     )}
                   </td>
+                  <td>
+                    <NotizSpalteZelle einheitId={e.id} notizen={notizen} stammNotiz={e.notiz} schreiben={notizSchreiben} t={t} f={f} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -344,6 +363,7 @@ export async function EinheitenListe({
                         <td className={rechts}>
                           <MieteZelle monat={f.betrag(soll)} jahr={f.jahresmiete(soll)} />
                         </td>
+                        <td />
                       </tr>
                     );
                   })}
@@ -374,6 +394,7 @@ export async function EinheitenListe({
                       </>
                     )}
                   </td>
+                  <td />
                 </tr>
               </tfoot>
             )}

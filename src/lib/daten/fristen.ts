@@ -10,8 +10,10 @@ import { naechsteMieterhoehung, RUECKSTAND_MONATSMIETEN, type FristEingabe } fro
 import { brauchtHistorie, kappungsgrenze, kappungText } from "@/lib/kappungsgrenze";
 import { wirksamAb } from "@/lib/serienbrief";
 import { historieFuer, ladeMiethistorie } from "./miethistorie";
+import { ladeMietaenderungen, mvIdsMitEntscheidung } from "./mietaenderungen";
+import { laufendeMinderung, ohneMinderung, vertraglicheMiete, wirksameLetzteErhoehung, type Mietaenderung } from "@/lib/mietaenderung";
 import { entwicklungText, ladeEntwicklungen } from "./rueckstaende";
-import { texte, type Texte } from "@/i18n";
+import { fuelle, texte, type Texte } from "@/i18n";
 import { formatierer, type Formatierer } from "@/lib/format";
 import { erlaubt } from "./portfolio";
 import { ladeKapitalabrufe } from "./kapitalabruf";
@@ -85,24 +87,46 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     mitMietern ? ladeIndexwerte(kontext) : [],
   ]);
   const ti = t.indexmieten;
+  const tma = t.mietaenderungen;
   /** Eingaben für die Kappungsgrenze; beendete Verträge zeigt der Kalender nicht (sammleFristen überspringt sie). */
-  const kappungBasis = new Map(
-    mvs.flatMap((m) => {
-      if (m.indexmiete || (m.ende && isoDatum(m.ende)! < stichtag)) return [];
-      const beginn = isoDatum(m.beginn);
-      const letzteMieterhoehung = isoDatum(m.letzteMieterhoehung);
-      const erh = naechsteMieterhoehung({ einheitArt: m.einheit.art, beginn, letzteMieterhoehung });
-      if (erh.art !== "moeglich") return [];
-      return [[m.id, { beginn, letzteMieterhoehung, wirksamAb: wirksamAb(erh.wirksamAb, stichtag) }] as const];
-    }),
+  const basisMit = (m: (typeof mvs)[number], letzteMieterhoehung: string | null) => {
+    if (m.indexmiete || (m.ende && isoDatum(m.ende)! < stichtag)) return null;
+    const beginn = isoDatum(m.beginn);
+    const erh = naechsteMieterhoehung({ einheitArt: m.einheit.art, beginn, letzteMieterhoehung });
+    if (erh.art !== "moeglich") return null;
+    return { beginn, letzteMieterhoehung, wirksamAb: wirksamAb(erh.wirksamAb, stichtag) };
+  };
+  // Die Mieterlisten-Historie (oft zehntausende Zeilen) nur für Verträge laden, bei denen sie gebraucht wird:
+  // Kappungsgrenze mit Erhöhung im Drei-Jahres-Zeitraum und Verträge mit gespeicherter Entscheidung zu Mietänderungen.
+  const mitEntscheidung = mitMietern ? await mvIdsMitEntscheidung(kontext) : new Set<string>();
+  const brauchen = mvs.filter((m) => {
+    if (mitEntscheidung.has(m.id)) return true;
+    const b = basisMit(m, isoDatum(m.letzteMieterhoehung));
+    return !!b && brauchtHistorie(b);
+  });
+  const historie = await ladeMiethistorie(kontext, [...new Set(brauchen.map((m) => m.einheit.id))]);
+  // Mietänderungen (befristete Minderungen zählen nicht für die Frist, src/lib/mietaenderung.ts)
+  const aenderungen: Map<string, Mietaenderung[]> = await ladeMietaenderungen(
+    kontext,
+    brauchen.map((m) => ({ id: m.id, einheitId: m.einheit.id, beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), indexmiete: m.indexmiete })),
+    historie,
   );
-  // Die Mieterlisten-Historie (oft zehntausende Zeilen) nur für Verträge laden, bei denen sie gebraucht wird.
-  const historie = await ladeMiethistorie(kontext, [...new Set(mvs.filter((m) => { const b = kappungBasis.get(m.id); return !!b && brauchtHistorie(b); }).map((m) => m.einheit.id))]);
+  const letzteJe = new Map(mvs.map((m) => [m.id, wirksameLetzteErhoehung(isoDatum(m.letzteMieterhoehung), isoDatum(m.beginn), aenderungen.get(m.id) ?? []).datum] as const));
+  const kappungBasis = new Map(mvs.flatMap((m) => { const b = basisMit(m, letzteJe.get(m.id) ?? null); return b ? [[m.id, b] as const] : []; }));
   const kappung = (m: (typeof mvs)[number]) => {
     const b = kappungBasis.get(m.id);
     if (!b) return undefined;
-    const k = kappungsgrenze({ aktuelleMiete: dezimal(m.sollMiete.toString()), ...b, historie: historieFuer(historie.get(m.einheit.id), b.beginn) });
+    const liste = aenderungen.get(m.id) ?? [];
+    // Grundlage ist die vertragliche Miete ohne Minderung, auch für die Mieterlisten-Werte im Zeitraum
+    const aktuelleMiete = vertraglicheMiete(dezimal(m.sollMiete.toString()), liste, stichtag).miete;
+    const k = kappungsgrenze({ aktuelleMiete, ...b, historie: ohneMinderung(historieFuer(historie.get(m.einheit.id), b.beginn), liste, t.kappung.ohneMinderung) });
     return kappungText(k, t.kappung, f);
+  };
+  const minderungText = (m: (typeof mvs)[number]) => {
+    const x = laufendeMinderung(aenderungen.get(m.id) ?? [], stichtag);
+    if (!x) return null;
+    const text = x.abgelaufen ? fuelle(tma.minderungAbgelaufen, { bis: f.datum(x.bis) }) : x.bis ? fuelle(tma.minderungLaeuft, { bis: f.datum(x.bis) }) : tma.minderungLaeuftOffen;
+    return `${text} (${fuelle(tma.vertraglich, { miete: f.betrag(x.vertraglicheMiete) })}), ${tma.keinKandidat}`;
   };
   // Rückstände gehören zu den Hausverwaltungsdetails (wie in der Übersicht).
   // Stichtags-Ansicht: Rückstände kennt die App nur mit ihrem letzten Stand, also nicht zum früheren Stichtag.
@@ -201,8 +225,9 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
       gesellschaftId: m.einheit.haus.gesellschaftId,
       beginn: isoDatum(m.beginn),
       ende: isoDatum(m.ende),
-      letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
+      letzteMieterhoehung: letzteJe.get(m.id) ?? null,
       kappung: kappung(m),
+      minderung: minderungText(m),
       index: m.indexmiete
         ? (() => {
             const e = indexAnpassung(indexRegelAus(m, m.einheit.art), indexwerte, stichtag);

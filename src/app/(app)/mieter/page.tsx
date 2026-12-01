@@ -21,6 +21,11 @@ import { Seitennavigation } from "@/components/seitennavigation";
 import { seitenweise, zahlWert } from "@/lib/seiten";
 import { EntwicklungMarke, entwicklungTooltip } from "@/components/rueckstand";
 import { ladeEntwicklungen, vergleichGrundText } from "@/lib/daten/rueckstaende";
+import { darfEinheitNotiz, notizFilterAus, notizSortwert, NotizSpalteZelle, passtNotizFilter } from "@/components/notiz-spalte";
+import { ladeEinheitNotizen } from "@/lib/daten/notizen";
+import { MietaenderungHinweis } from "@/components/mietaenderungen";
+import { ladeMietaenderungen } from "@/lib/daten/mietaenderungen";
+import { wirksameLetzteErhoehung } from "@/lib/mietaenderung";
 
 const FILTER = ["aktiv", "rueckstand", "abweichung", "beendet", "alle", "leerstand"] as const;
 type Filter = (typeof FILTER)[number];
@@ -33,6 +38,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const art = nutzungsartAus(sp.art);
   const hv = typeof sp.hv === "string" && sp.hv ? sp.hv : undefined;
   const sort = sp.sort === "hv" ? "hv" : undefined;
+  const notizFilter = notizFilterAus(sp.notiz);
 
   const kontext = await pruefeZugriff("mieter");
   const t = texte(kontext.mandant.sprache);
@@ -60,6 +66,9 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const hvJeHaus = verwaltungJeHaus(zuordnungen, stichtag);
   const passtHv = (hausId: string) => passtZuHv(hv, hvJeHaus.get(hausId));
   const einheiten = alleEinheiten.filter((e) => passtHv(e.hausId));
+  // Notizen je Einheit (Spalte „Notizen“, Filter mit/ohne Notiz)
+  const notizen = await ladeEinheitNotizen(kontext, einheiten.map((e) => e.id));
+  const notizSchreiben = darfEinheitNotiz(kontext);
   const hvName = (hausId: string) => hvJeHaus.get(hausId)?.name ?? "\uffff";
   const staendeAnsicht = standAnsicht(staende, { stand: ein(sp.stand), vergleich: ein(sp.vergleich), art, filter: passtHv });
 
@@ -82,6 +91,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         status: mietStatus({ beginn, ende }, stichtag),
         monate: monateSeitErhoehung({ beginn, letzteMieterhoehung: isoDatum(m.letzteMieterhoehung) }, stichtag),
         letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
+        indexmiete: m.indexmiete,
         notiz: m.notiz,
       };
     }),
@@ -89,6 +99,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const auswahl = vertraege
     .filter((v) => {
       if (suche && !v.mieter.name.toLowerCase().includes(suche)) return false;
+      if (!passtNotizFilter(notizFilter, notizen, v.einheit.id)) return false;
       switch (status) {
         case "aktiv":
           return v.status === "aktiv";
@@ -108,15 +119,16 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const summeSoll = aktive.reduce((s, v) => s.plus(v.soll), dezimal(0));
   const summeIst = aktive.reduce((s, v) => s.plus(v.ist), dezimal(0));
   const summeRueckstand = vertraege.reduce((s, v) => s.plus(v.rueckstand), dezimal(0));
-  const leere = einheiten
+  const alleLeeren = einheiten
     .filter((e) => !e.mietverhaeltnisse.some((m) => istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag)))
     .map((e) => ({ e, leerSeit: e.mietverhaeltnisse.map((m) => isoDatum(m.ende)).filter((x): x is string => !!x && x < stichtag).sort().at(-1) ?? null }));
+  const leere = alleLeeren.filter((x) => passtNotizFilter(notizFilter, notizen, x.e.id));
   if (sort === "hv") leere.sort((a, b) => hvName(a.e.hausId).localeCompare(hvName(b.e.hausId), "de"));
   // Leerstand je Nutzungsart für das Kreisdiagramm (Stellplätze mit eigener Fläche im inneren Ring)
   const leerNachArt = Object.fromEntries(
     NUTZUNGSARTEN.map((a) => {
       const alle = einheiten.filter((e) => e.art === a);
-      const leer = leere.filter((x) => x.e.art === a).map((x) => x.e);
+      const leer = alleLeeren.filter((x) => x.e.art === a).map((x) => x.e);
       const fl = (l: typeof alle) => l.reduce((s, e) => s.plus(dezimal(e.flaeche)), dezimal(0));
       const werte: ArtSummen = {
         einheiten: alle.length, leereEinheiten: leer.length, flaeche: fl(alle), leerFlaeche: fl(leer),
@@ -127,6 +139,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
     }),
   ) as Record<Nutzungsart, ArtSummen>;
   const summeLeer = leere.reduce((s, x) => s.plus(x.e.erwarteteMiete ? dezimal(x.e.erwarteteMiete) : 0), dezimal(0));
+  const summeLeerAlle = alleLeeren.reduce((s, x) => s.plus(x.e.erwarteteMiete ? dezimal(x.e.erwarteteMiete) : 0), dezimal(0));
   const auswahlSoll = auswahl.reduce((s, v) => s.plus(v.soll), dezimal(0));
   const auswahlIst = auswahl.reduce((s, v) => s.plus(v.ist), dezimal(0));
 
@@ -140,6 +153,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
     (v) => zahlWert(v.rueckstand),
     (v) => (v.status === "aktiv" ? zahlWert(v.monate) : null),
     (v) => tm.statusArten[v.status],
+    (v) => notizSortwert(notizen, v.einheit.id),
   ]);
   const seiteLeer = seitenweise(leere, sp, [
     (x) => x.e.haus.bezeichnung,
@@ -147,13 +161,13 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
     (x) => zahlWert(x.e.flaeche),
     (x) => x.leerSeit,
     (x) => zahlWert(x.e.erwarteteMiete),
-    (x) => x.e.notiz,
+    (x) => notizSortwert(notizen, x.e.id) ?? x.e.notiz,
   ]);
 
   const schreiben = darf(kontext.rechte, "mieter", "schreiben");
   const link = (werte: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const alle = { status, haus: hausFilter, art, q: suche || undefined, hv, sort, ...werte };
+    const alle = { status, haus: hausFilter, art, q: suche || undefined, hv, sort, notiz: notizFilter, ...werte };
     for (const [k, v] of Object.entries(alle)) if (v) p.set(k, v);
     return `/mieter?${p.toString()}`;
   };
@@ -173,6 +187,11 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         seiteVertraege.zeilen.map((v) => ({ id: v.id, einheitId: v.einheit.id, beginn: v.beginn!, istMiete: v.ist, rueckstand: v.rueckstand, rueckstandStichtag: v.rueckstandStichtag })),
       );
   const mb = (id: string) => ({ tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f });
+  // Mietänderungen laut Mieterlisten für die Zeilen dieser Seite: laufende Minderung, „Mietrückgang prüfen“
+  const aenderungen = await ladeMietaenderungen(
+    kontext,
+    seiteVertraege.zeilen.filter((v) => v.beginn).map((v) => ({ id: v.id, einheitId: v.einheit.id, beginn: v.beginn!, ende: v.ende, indexmiete: v.indexmiete })),
+  );
   const eb = (id: string) => ({ tabelle: "Einheit" as const, id, darf: rb.haeuser, quellen: qEinheit, t, f });
 
   return (
@@ -188,7 +207,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         t={t}
         f={f}
         pfad="/mieter"
-        erhalten={{ status, haus: hausFilter, art, q: suche || undefined, hv, sort }}
+        erhalten={{ status, haus: hausFilter, art, q: suche || undefined, hv, sort, notiz: notizFilter }}
         nurAenderungen={sp.nur === "1"}
         offen={!!(sp.stand || sp.vergleich || sp.nur)}
       />
@@ -204,16 +223,16 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         <Kachel titel={tk.rueckstand} wert={f.betrag(summeRueckstand)} ton={summeRueckstand.greaterThan(0) ? "schlecht" : undefined} unter={fuelle(tm.anzahl, { anzahl: aktive.length })} />
         <Kachel
           titel={tm.leerstand}
-          wert={`${leere.length} ${tk.einheiten}`}
+          wert={`${alleLeeren.length} ${tk.einheiten}`}
           unter={
             <>
-              {`${tk.erwartetLeer}: ${f.betrag(summeLeer)} / ${f.jahresmiete(summeLeer)}`}
+              {`${tk.erwartetLeer}: ${f.betrag(summeLeerAlle)} / ${f.jahresmiete(summeLeerAlle)}`}
               <div className="mt-2">
                 <LeerstandKreis nachArt={leerNachArt} t={t} f={f} groesse={64} legende />
               </div>
             </>
           }
-          ton={leere.length > 0 ? "warnung" : undefined}
+          ton={alleLeeren.length > 0 ? "warnung" : undefined}
         />
       </Kacheln>
 
@@ -284,6 +303,11 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
               </select>
             </>
           )}
+          <select name="notiz" defaultValue={notizFilter ?? ""} aria-label={t.notizSpalte.filter} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+            <option value="">{t.notizSpalte.filterAlle}</option>
+            <option value="mit">{t.notizSpalte.filterMit}</option>
+            <option value="ohne">{t.notizSpalte.filterOhne}</option>
+          </select>
           {status !== "leerstand" && (
             <input name="q" defaultValue={suche} placeholder={tm.suche} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5" />
           )}
@@ -306,7 +330,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                     <th className={rechts}>{t.einheiten.flaeche}</th>
                     <th>{tm.leerSeit}</th>
                     <th className={rechts}>{tk.erwartetLeer} ({t.allgemein.monat} / {t.allgemein.jahr})</th>
-                    <th>{t.allgemein.notiz}</th>
+                    <th>{t.notizSpalte.titel}</th>
                     {schreiben && <th />}
                   </tr>
                 </thead>
@@ -339,7 +363,9 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                           anzeige={e.erwarteteMiete ? <MieteZelle monat={f.betrag(e.erwarteteMiete)} jahr={f.jahresmiete(e.erwarteteMiete)} /> : "–"}
                         />
                       </td>
-                      <td className="text-slate-500">{e.notiz}</td>
+                      <td>
+                        <NotizSpalteZelle einheitId={e.id} notizen={notizen} stammNotiz={e.notiz} schreiben={notizSchreiben} t={t} f={f} />
+                      </td>
                       {schreiben && (
                         <td className="text-right">
                           <Link href={`/mieter/neu?einheit=${e.id}`} className="text-xs text-slate-600 hover:underline">
@@ -386,6 +412,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                   <th className={rechts}>{tm.rueckstand}</th>
                   <th className={rechts}>{tm.monateSeitErhoehung}</th>
                   <th>{tm.status}</th>
+                  <th>{t.notizSpalte.titel}</th>
                 </tr>
               </thead>
               <tbody>
@@ -424,6 +451,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                     </td>
                     <td className={rechts}>
                       <Bearbeitbar {...mb(v.id)} feld="sollMiete" wert={v.soll} rechts anzeige={<MieteZelle monat={f.betrag(v.soll)} jahr={f.jahresmiete(v.soll)} />} />
+                      {v.status === "aktiv" && <MietaenderungHinweis liste={aenderungen.get(v.id)} stichtag={stichtag} t={t} f={f} />}
                     </td>
                     <td className={`${rechts} ${v.ist.lessThan(v.soll) ? "text-red-700" : ""}`}>
                       <Bearbeitbar {...mb(v.id)} feld="istMiete" wert={v.ist} rechts anzeige={<MieteZelle monat={f.betrag(v.ist)} jahr={f.jahresmiete(v.ist)} />} />
@@ -448,9 +476,20 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                     </td>
                     <td className={rechts} title={v.letzteMieterhoehung ? f.datum(v.letzteMieterhoehung) : undefined}>
                       {v.status === "aktiv" ? v.monate : "–"}
+                      {(() => {
+                        const w = v.status === "aktiv" && v.beginn ? wirksameLetzteErhoehung(v.letzteMieterhoehung, v.beginn, aenderungen.get(v.id) ?? []) : null;
+                        return w?.ignoriert ? (
+                          <div className="text-xs font-normal text-amber-800" title={fuelle(t.mietaenderungen.fristIgnoriert, { datum: f.datum(w.ignoriert) })} data-frist-ignoriert>
+                            ⚠ {monateSeitErhoehung({ beginn: v.beginn!, letzteMieterhoehung: w.datum }, stichtag)}
+                          </div>
+                        ) : null;
+                      })()}
                     </td>
                     <td>
                       <Marke ton={v.status === "aktiv" ? "gut" : "neutral"}>{tm.statusArten[v.status]}</Marke>
+                    </td>
+                    <td>
+                      <NotizSpalteZelle einheitId={v.einheit.id} notizen={notizen} schreiben={notizSchreiben} t={t} f={f} />
                     </td>
                   </tr>
                 ))}
@@ -468,7 +507,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                       <MieteZelle monat={f.betrag(auswahlIst)} jahr={f.jahresmiete(auswahlIst)} />
                     </td>
                     <td className={rechts}>{f.betrag(auswahl.reduce((s, v) => s.plus(v.rueckstand), dezimal(0)))}</td>
-                    <td colSpan={2} />
+                    <td colSpan={3} />
                   </tr>
                 </tfoot>
               )}

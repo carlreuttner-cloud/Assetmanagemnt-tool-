@@ -16,6 +16,9 @@ import { abweichungZumMarkt, MARKT_ARTEN, mietpotenzialJahr, passenderMarktwert,
 import { jahresNettokaltmiete } from "@/lib/miete";
 import { reiterErlaubt } from "@/lib/navigation";
 import { marktdatumAnlegen, marktdatumLoeschen } from "./aktionen";
+import { ladeMietaenderungen, mvIdsMitEntscheidung } from "@/lib/daten/mietaenderungen";
+import { vertraglicheMiete } from "@/lib/mietaenderung";
+import { istAktiv } from "@/lib/kennzahlen";
 
 export default async function MarktvergleichSeite() {
   const kontext = await pruefeZugriff("haeuser");
@@ -53,8 +56,29 @@ export default async function MarktvergleichSeite() {
       <Unbekannt t={t} />
     );
 
+  // Grundlage für den Marktvergleich ist die vertragliche Miete ohne befristete Minderung (src/lib/mietaenderung.ts):
+  // Zuschlag je Haus und Nutzungsart für laufende, bestätigte Minderungen (nur Verträge mit gespeicherter Entscheidung).
+  const mitEntscheidung = await mvIdsMitEntscheidung(kontext);
+  const minderMvs = mitEntscheidung.size
+    ? await kontext.db.mietverhaeltnis.findMany({
+        where: { id: { in: [...mitEntscheidung] }, einheit: { hausId: erlaubt(sicht.hausIds) } },
+        select: { id: true, einheitId: true, beginn: true, ende: true, indexmiete: true, sollMiete: true, einheit: { select: { hausId: true, art: true } } },
+      })
+    : [];
+  const minderAenderungen = await ladeMietaenderungen(kontext, minderMvs.map((m) => ({ id: m.id, einheitId: m.einheitId, beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), indexmiete: m.indexmiete })));
+  const zuschlag = new Map<string, { betrag: Decimal; anzahl: number }>();
+  for (const m of minderMvs) {
+    if (!istAktiv({ beginn: isoDatum(m.beginn), ende: isoDatum(m.ende) }, stichtag)) continue;
+    const soll = dezimal(m.sollMiete);
+    const v = vertraglicheMiete(soll, minderAenderungen.get(m.id) ?? [], stichtag);
+    if (!v.gemindert || !v.miete.greaterThan(soll)) continue;
+    const k = `${m.einheit.hausId}:${m.einheit.art}`;
+    const z = zuschlag.get(k) ?? { betrag: dezimal(0), anzahl: 0 };
+    zuschlag.set(k, { betrag: z.betrag.plus(v.miete.minus(soll)), anzahl: z.anzahl + 1 });
+  }
+
   // Miete je Haus und Nutzungsart
-  type MietZeile = { hausId: string; name: string; ort: string | null; art: "WOHNUNG" | "GEWERBE"; eigen: Decimal | null; sollMonat: Decimal; vermietet: Decimal; markt: Treffer | null; potenzial: Decimal | null };
+  type MietZeile = { hausId: string; name: string; ort: string | null; art: "WOHNUNG" | "GEWERBE"; eigen: Decimal | null; sollMonat: Decimal; vermietet: Decimal; markt: Treffer | null; potenzial: Decimal | null; minderung: { betrag: Decimal; anzahl: number } | null };
   const mietZeilen: MietZeile[] = [];
   const renditeZeilen: Array<{ hausId: string; name: string; ort: string | null; eigen: Decimal | null; jnkm: Decimal; vw: { stichtag: string; wert: Decimal } | null; markt: Treffer | null }> = [];
   for (const h of stamm) {
@@ -64,9 +88,11 @@ export default async function MarktvergleichSeite() {
       const a = s.nachArt[art];
       if (a.einheiten === 0) continue;
       const vermietet = a.flaeche.minus(a.leerFlaeche);
-      const eigen = vermietet.greaterThan(0) ? a.sollMonat.dividedBy(vermietet) : null;
+      const z = zuschlag.get(`${h.id}:${art}`);
+      const sollMonat = z ? a.sollMonat.plus(z.betrag) : a.sollMonat;
+      const eigen = vermietet.greaterThan(0) ? sollMonat.dividedBy(vermietet) : null;
       const markt = passenderMarktwert(daten, art === "WOHNUNG" ? "MIETE_WOHNEN" : "MIETE_GEWERBE", { hausId: h.id, ort: h.ort }, stichtag);
-      mietZeilen.push({ hausId: h.id, name: h.bezeichnung, ort: h.ort, art, eigen, sollMonat: a.sollMonat, vermietet, markt, potenzial: mietpotenzialJahr(eigen, markt?.datum.wert ?? null, vermietet) });
+      mietZeilen.push({ hausId: h.id, name: h.bezeichnung, ort: h.ort, art, eigen, sollMonat, vermietet, markt, potenzial: mietpotenzialJahr(eigen, markt?.datum.wert ?? null, vermietet), minderung: z ?? null });
     }
     const vw = verkehrswertEintragAm(d, stichtag);
     const jnkm = jahresNettokaltmiete(s.sollMonat);
@@ -149,7 +175,7 @@ export default async function MarktvergleichSeite() {
                   <td>{t.nutzungsarten[z.art]}</td>
                   <td className={rechts}>
                     {z.eigen ? (
-                      <MitHerleitung ausrichtung="rechts" wert={fmtM2(z.eigen)} herleitung={{ berechnung: fuelle(tm.eigenFormel, { art: t.nutzungsarten[z.art], miete: f.betrag(z.sollMonat), flaeche: f.flaeche(z.vermietet) }), stichtag: f.datum(stichtag) }} t={t} />
+                      <MitHerleitung ausrichtung="rechts" wert={fmtM2(z.eigen)} herleitung={{ berechnung: fuelle(tm.eigenFormel, { art: t.nutzungsarten[z.art], miete: f.betrag(z.sollMonat), flaeche: f.flaeche(z.vermietet) }), stichtag: f.datum(stichtag), hinweis: z.minderung ? fuelle(t.mietaenderungen.marktHinweis, { anzahl: z.minderung.anzahl, betrag: f.betrag(z.minderung.betrag) }) : undefined }} t={t} />
                     ) : (
                       <Unbekannt t={t} grund={tm.keineVermietung} />
                     )}

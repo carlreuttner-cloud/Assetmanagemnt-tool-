@@ -8,6 +8,8 @@ import { dezimal, type Decimal } from "@/lib/geld";
 import { kappungsgrenze, ueberGrenze, type KappungErgebnis } from "@/lib/kappungsgrenze";
 import { jahresNettokaltmiete } from "@/lib/miete";
 import { historieFuer, ladeMiethistorie } from "./miethistorie";
+import { ladeMietaenderungen } from "./mietaenderungen";
+import { laufendeMinderung, letzteMietaenderung, ohneMinderung, wirksameLetzteErhoehung, type Mietaenderung, type Minderung } from "@/lib/mietaenderung";
 import { betragAusText, erhoehungMoeglich, fuelleVorlage, prozentAusText, rechneErhoehung, wirksamAb, type EmpfaengerGrund, type Erhoehung, type Platzhalter } from "@/lib/serienbrief";
 
 export interface Empfaenger {
@@ -28,6 +30,9 @@ export interface Empfaenger {
   erhoehung: (Erhoehung & { verlangenAb: IsoDatum; wirksamAb: IsoDatum; basis: "letzteErhoehung" | "mietbeginn"; kappung: KappungErgebnis }) | null;
   /** Grund, warum kein Mieterhöhungsbrief möglich ist */
   ausgeschlossen: EmpfaengerGrund;
+  /** nur Mieterhöhung: letzte Mietänderung laut Mieterlisten und laufende befristete Minderung */
+  letzteAenderung?: Mietaenderung | null;
+  minderung?: (Minderung & { abgelaufen: boolean }) | null;
   werte: Partial<Record<Platzhalter, string | null>>;
   betreff: string;
   text: string;
@@ -49,7 +54,7 @@ export interface SerienParameter {
 }
 
 /** Laufende Mietverhältnisse der sichtbaren Häuser mit gefüllter Vorlage. */
-export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Formatierer, fehltText: string): Promise<Empfaenger[]> {
+export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Formatierer, fehltText: string, kappungHinweis = ""): Promise<Empfaenger[]> {
   const sicht = await bereichsSicht(kontext);
   const stichtag = p.datum;
   const liste = await kontext.db.mietverhaeltnis.findMany({
@@ -62,6 +67,8 @@ export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Fo
     select: {
       id: true,
       beginn: true,
+      ende: true,
+      indexmiete: true,
       istMiete: true,
       letzteMieterhoehung: true,
       mieter: { select: { name: true } },
@@ -78,23 +85,31 @@ export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Fo
     },
   });
   const historie = p.art === "MIETERHOEHUNG" ? await ladeMiethistorie(kontext, liste.map((m) => m.einheit.id)) : new Map();
+  // Mietänderungen laut Mieterlisten: befristete Minderungen setzen die Frist nicht neu und schließen während der Laufzeit aus
+  const aenderungen =
+    p.art === "MIETERHOEHUNG"
+      ? await ladeMietaenderungen(kontext, liste.map((m) => ({ id: m.id, einheitId: m.einheit.id, beginn: isoDatum(m.beginn)!, ende: isoDatum(m.ende), indexmiete: m.indexmiete })), historie)
+      : new Map<string, Mietaenderung[]>();
   const ergebnis = liste.map((m): Empfaenger => {
     const e = m.einheit;
     const h = e.haus;
     const beginn = isoDatum(m.beginn)!;
-    const letzte = isoDatum(m.letzteMieterhoehung);
+    const liste = aenderungen.get(m.id) ?? [];
+    const letzte = p.art === "MIETERHOEHUNG" ? wirksameLetzteErhoehung(isoDatum(m.letzteMieterhoehung), beginn, liste).datum : isoDatum(m.letzteMieterhoehung);
     const miete = dezimal(m.istMiete.toString());
     let erhoehung: Empfaenger["erhoehung"] = null;
     let ausgeschlossen: EmpfaengerGrund = null;
+    const minderung = p.art === "MIETERHOEHUNG" ? laufendeMinderung(liste, stichtag) : null;
     if (p.art === "MIETERHOEHUNG") {
       const mo = erhoehungMoeglich({ einheitArt: e.art, beginn, letzteMieterhoehung: letzte }, stichtag);
       if (!mo.moeglich) ausgeschlossen = mo.grund;
+      else if (minderung) ausgeschlossen = "minderung";
       const vorgabe = p.prozent ? { prozent: p.prozent } : p.betrag ? { betrag: p.betrag } : null;
       if (vorgabe && mo.ergebnis.art === "moeglich") {
         const e2 = rechneErhoehung(miete, vorgabe);
         const ab = wirksamAb(mo.ergebnis.wirksamAb, stichtag);
         // Kappungsgrenze nur als Hinweis (§ 558 Abs. 3 BGB): bezogen auf die Miete drei Jahre vor dem Wirksamwerden.
-        const kappung = kappungsgrenze({ aktuelleMiete: miete, beginn, letzteMieterhoehung: letzte, wirksamAb: ab, historie: historieFuer(historie.get(e.id), beginn) });
+        const kappung = kappungsgrenze({ aktuelleMiete: miete, beginn, letzteMieterhoehung: letzte, wirksamAb: ab, historie: ohneMinderung(historieFuer(historie.get(e.id), beginn), liste, kappungHinweis) });
         erhoehung = { ...e2, ueberKappung: ueberGrenze(kappung, e2.neueMiete) ?? e2.ueberKappung, verlangenAb: mo.ergebnis.verlangenAb, wirksamAb: ab, basis: mo.ergebnis.basis, kappung };
       }
     }
@@ -141,6 +156,7 @@ export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Fo
       letzteMieterhoehung: letzte,
       erhoehung,
       ausgeschlossen,
+      ...(p.art === "MIETERHOEHUNG" ? { letzteAenderung: letzteMietaenderung(liste, stichtag), minderung } : {}),
       werte,
       betreff: betreff.text,
       text: text.text,

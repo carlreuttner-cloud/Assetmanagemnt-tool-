@@ -84,6 +84,7 @@ model Mandant {
   einheiten                 Einheit[]
   mieter                    Mieter[]
   mietverhaeltnisse         Mietverhaeltnis[]
+  mietaenderungen           Mietaenderung[]
   kredite                   Kredit[]
   covenants                 Covenant[]
   kreditHaeuser             KreditHaus[]
@@ -552,6 +553,7 @@ model Einheit {
   dokumente         Dokument[]
   standZeilen       MieterstandZeile[]
   zahlauslesen      Zahlauslese[]
+  notizen           Notiz[]
 
   @@index([mandantId])
   @@index([hausId])
@@ -624,10 +626,59 @@ model Mietverhaeltnis {
   dokumente        Dokument[]
   vertragsauslesen Vertragsauslese[]
   vertragsangaben  Vertragsangabe[]
+  mietaenderungen  Mietaenderung[]
 
   @@index([mandantId])
   @@index([einheitId])
   @@index([mieterId])
+}
+
+/// Art einer Mietänderung (Einordnung einer in den Mieterlisten erkannten Änderung der Soll-Miete).
+enum MietaenderungArt {
+  MIETERHOEHUNG
+  INDEXANPASSUNG
+  STAFFEL
+  MIETERWECHSEL
+  KORREKTUR
+  /// befristete Minderung (Schaden, Mangel, Klage, Vergleich …): zählt nicht als Mietänderung
+  BEFRISTETE_MINDERUNG
+  /// Miete steigt nach einer befristeten Minderung wieder auf den vorherigen Wert: keine Mieterhöhung
+  MINDERUNG_ENDE
+}
+
+enum MinderungGrund {
+  SCHADEN
+  MANGEL
+  KLAGE
+  VERGLEICH
+  SONSTIGES
+}
+
+/// Entscheidung zur Art einer Mietänderung. Die Änderung selbst (Datum, von, auf, Quelle) wird immer aus den
+/// gespeicherten Mieterlisten berechnet (src/lib/mietaenderung.ts); gespeichert wird nur die bestätigte oder
+/// korrigierte Art mit Datum und Benutzer. Schlüssel ist der Stichtag der ersten Mieterliste mit dem neuen Wert.
+model Mietaenderung {
+  id                String            @id @default(cuid())
+  mandantId         String
+  mietverhaeltnisId String
+  /// Stichtag der ersten Mieterliste mit der geänderten Miete
+  datum             DateTime          @db.Date
+  art               MietaenderungArt
+  /// nur bei befristeter Minderung
+  minderungGrund    MinderungGrund?
+  /// Zeitraum der Minderung; null = laut Mieterlisten bzw. Ende unbekannt
+  minderungVon      DateTime?         @db.Date
+  minderungBis      DateTime?         @db.Date
+  notiz             String?
+  entschiedenVonId  String?
+  entschiedenVon    String
+  entschiedenAm     DateTime          @default(now())
+
+  mandant         Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  mietverhaeltnis Mietverhaeltnis @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
+
+  @@unique([mietverhaeltnisId, datum])
+  @@index([mandantId])
 }
 
 // ---------------------------------------------------------------------------
@@ -3345,6 +3396,8 @@ model Notiz {
   hausId          String?
   kreditId        String?
   mieterId        String?
+  /// Einheit (Schnelleingabe in den Listen Einheiten, Mieter und Leerstand); hausId ist dann als Rahmen gesetzt
+  einheitId       String?
   dokumentId      String?
   /// Optionale Fälligkeit: erscheint in den Fristen
   faelligAm       DateTime?         @db.Date
@@ -3366,6 +3419,7 @@ model Notiz {
   haus         Haus?         @relation(fields: [hausId], references: [id], onDelete: Cascade)
   kredit       Kredit?       @relation(fields: [kreditId], references: [id], onDelete: Cascade)
   mieter       Mieter?       @relation(fields: [mieterId], references: [id], onDelete: Cascade)
+  einheit      Einheit?      @relation(fields: [einheitId], references: [id], onDelete: Cascade)
   dokument     Dokument?     @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
   erwaehnt     Benutzer?     @relation("NotizErwaehnt", fields: [erwaehntId], references: [id], onDelete: SetNull)
   erstelltVon  Benutzer?     @relation("NotizErstellt", fields: [erstelltVonId], references: [id], onDelete: SetNull)
@@ -3374,6 +3428,7 @@ model Notiz {
 
   @@index([mandantId, gesellschaftId])
   @@index([mandantId, hausId])
+  @@index([mandantId, einheitId])
   @@index([mandantId, faelligAm])
 }
 

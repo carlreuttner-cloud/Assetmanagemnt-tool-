@@ -1,4 +1,5 @@
 import { kappungText } from "@/lib/kappungsgrenze";
+import { artText, MinderungMarke } from "@/components/mietaenderungen";
 import { Fragment } from "react";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung } from "@/components/herleitung";
@@ -34,7 +35,7 @@ export default async function SerienbriefVorschau({ searchParams }: PageProps<"/
   }
   const erhoehung = vorlage.art === "MIETERHOEHUNG";
   // Bei Mieterhöhungen nur Wohnraum: Gewerbe- und Stellplatzmieten folgen dem Vertrag.
-  const empfaenger = (await ladeEmpfaenger(kontext, parameter, f, ts.fehlt)).filter((e) => !erhoehung || e.ausgeschlossen !== "keinWohnraum");
+  const empfaenger = (await ladeEmpfaenger(kontext, parameter, f, ts.fehlt, t.kappung.ohneMinderung)).filter((e) => !erhoehung || e.ausgeschlossen !== "keinWohnraum");
   const bereit = empfaenger.filter(istBereit);
   const ausgeschlossen = empfaenger.filter((e) => e.ausgeschlossen !== null);
   const luecken = empfaenger.filter((e) => e.ausgeschlossen === null && !istBereit(e));
@@ -45,6 +46,13 @@ export default async function SerienbriefVorschau({ searchParams }: PageProps<"/
 
   const status = (e: Empfaenger) => {
     if (e.ausgeschlossen === "keinWohnraum") return <Marke ton="neutral">{ts.stati.keinWohnraum}</Marke>;
+    if (e.ausgeschlossen === "minderung" && e.minderung)
+      return (
+        <>
+          <MinderungMarke m={e.minderung} t={t} f={f} />
+          <div className="text-xs text-slate-500">{t.mietaenderungen.keinKandidat}</div>
+        </>
+      );
     if (e.ausgeschlossen === "nochNicht")
       return (
         <>
@@ -89,6 +97,14 @@ export default async function SerienbriefVorschau({ searchParams }: PageProps<"/
               </td>
               <td className={rechts}>
                 <MieteZelle monat={f.betrag(e.miete)} jahr={f.betrag(jahresNettokaltmiete(e.miete))} />
+                {e.letzteAenderung !== undefined && (
+                  <div className="mt-0.5 text-xs font-normal text-slate-500" data-letzte-mietaenderung>
+                    {t.mietaenderungen.letzte}:{" "}
+                    {e.letzteAenderung
+                      ? fuelle(t.mietaenderungen.letzteText, { datum: f.datum(e.letzteAenderung.datum), von: f.betrag(e.letzteAenderung.von), auf: f.betrag(e.letzteAenderung.auf), art: artText(e.letzteAenderung, t) })
+                      : fuelle(t.mietaenderungen.letzteKeine, { datum: f.datum(e.beginn) })}
+                  </div>
+                )}
               </td>
               {erhoehung && <td>{e.erhoehung && e.ausgeschlossen !== "keinWohnraum" ? f.datum(e.erhoehung.verlangenAb) : "–"}</td>}
               {erhoehung && (

@@ -39,14 +39,18 @@ export type NotizFilter = {
   id?: string;
 };
 
-const FELD: Record<NotizArt, "gesellschaftId" | "hausId" | "kreditId" | "mieterId" | "dokumentId"> = { gesellschaft: "gesellschaftId", haus: "hausId", kredit: "kreditId", mieter: "mieterId", dokument: "dokumentId" };
+const FELD: Record<NotizArt, "gesellschaftId" | "hausId" | "kreditId" | "mieterId" | "einheitId" | "dokumentId"> = { gesellschaft: "gesellschaftId", haus: "hausId", kredit: "kreditId", mieter: "mieterId", einheit: "einheitId", dokument: "dokumentId" };
 
-/** Engere Felder müssen leer sein, damit z. B. Notizen an Krediten nicht bei der Gesellschaft doppelt erscheinen. */
+/**
+ * Engere Felder müssen leer sein, damit z. B. Notizen an Krediten nicht bei der Gesellschaft doppelt erscheinen.
+ * Notizen an Einheiten erscheinen bewusst auch am Haus (mit Angabe der Einheit).
+ */
 const NUR: Record<NotizArt, object> = {
   gesellschaft: { hausId: null, kreditId: null, mieterId: null, dokumentId: null },
   haus: { kreditId: null, mieterId: null, dokumentId: null },
   kredit: { dokumentId: null },
   mieter: { dokumentId: null },
+  einheit: { mieterId: null, dokumentId: null },
   dokument: {},
 };
 
@@ -72,12 +76,13 @@ export async function ladeNotizen(kontext: Kontext, filter: NotizFilter = {}): P
     orderBy: { erstelltAm: "desc" },
     take: 500,
     select: {
-      id: true, text: true, zahl: true, gesellschaftId: true, hausId: true, kreditId: true, mieterId: true, dokumentId: true,
+      id: true, text: true, zahl: true, gesellschaftId: true, hausId: true, kreditId: true, mieterId: true, einheitId: true, dokumentId: true,
       faelligAm: true, erledigtAm: true, sichtbarkeit: true, erstelltVonName: true, erstelltVonId: true, erstelltAm: true,
       gesellschaft: { select: { name: true } },
       haus: { select: { bezeichnung: true } },
       kredit: { select: { bezeichnung: true, bank: true } },
       mieter: { select: { name: true } },
+      einheit: { select: { bezeichnung: true } },
       dokument: { select: { titel: true } },
       erwaehnt: { select: { id: true, name: true } },
       aufgabe: { select: { id: true, status: true } },
@@ -86,7 +91,7 @@ export async function ladeNotizen(kontext: Kontext, filter: NotizFilter = {}): P
   });
   return zeilen.map((n) => {
     const b = notizBezug(n);
-    const objekt = b?.art === "dokument" ? n.dokument?.titel : b?.art === "mieter" ? n.mieter?.name : b?.art === "kredit" ? [n.kredit?.bank, n.kredit?.bezeichnung].filter(Boolean).join(" · ") : b?.art === "haus" ? n.haus?.bezeichnung : n.gesellschaft?.name;
+    const objekt = b?.art === "dokument" ? n.dokument?.titel : b?.art === "mieter" ? n.mieter?.name : b?.art === "einheit" ? [n.einheit?.bezeichnung, n.haus?.bezeichnung].filter(Boolean).join(" · ") : b?.art === "kredit" ? [n.kredit?.bank, n.kredit?.bezeichnung].filter(Boolean).join(" · ") : b?.art === "haus" ? n.haus?.bezeichnung : n.gesellschaft?.name;
     return {
       id: n.id,
       text: n.text,
@@ -107,6 +112,29 @@ export async function ladeNotizen(kontext: Kontext, filter: NotizFilter = {}): P
       erstelltAm: n.erstelltAm,
     };
   });
+}
+
+export type EinheitNotizen = { anzahl: number; neueste: { text: string; autor: string; erstelltAm: string } };
+
+/**
+ * Notizen je Einheit für die Spalte „Notizen“ (Einheiten, Mieter, Leerstand): Anzahl und neueste Notiz.
+ * Gleiche Regeln wie `ladeNotizen` (Sichtbarkeit in `mandantDb`, Recht und Ausschnitt des Bereichs Häuser).
+ */
+export async function ladeEinheitNotizen(kontext: Kontext, einheitIds: string[]): Promise<Map<string, EinheitNotizen>> {
+  const karte = new Map<string, EinheitNotizen>();
+  if (einheitIds.length === 0 || !darf(kontext.rechte, NOTIZ_BEREICH.einheit)) return karte;
+  const zeilen = await kontext.db.notiz.findMany({
+    where: { AND: [{ einheitId: { in: einheitIds } }, notizUmfang(sichtbarkeitFuer(kontext, NOTIZ_BEREICH.einheit)) ?? {}] },
+    orderBy: { erstelltAm: "desc" },
+    select: { einheitId: true, text: true, erstelltVonName: true, erstelltAm: true },
+  });
+  for (const n of zeilen) {
+    if (!n.einheitId) continue;
+    const da = karte.get(n.einheitId);
+    if (da) da.anzahl += 1;
+    else karte.set(n.einheitId, { anzahl: 1, neueste: { text: n.text, autor: n.erstelltVonName, erstelltAm: n.erstelltAm.toISOString() } });
+  }
+  return karte;
 }
 
 /** Auswahl für das Formular: Gruppen (für die Freigabe) und interne Personen (zum Erwähnen). Nur für interne Benutzer. */
@@ -142,6 +170,10 @@ export async function ladeNotizObjekt(kontext: Kontext, art: NotizArt, id: strin
   if (art === "kredit") {
     const x = await kontext.db.kredit.findFirst({ where: { id }, select: { bezeichnung: true, bank: true, gesellschaftId: true } });
     return x && g(x.gesellschaftId) ? { name: [x.bank, x.bezeichnung].filter(Boolean).join(" · "), href: `/gesellschaften/kredite/${id}` } : null;
+  }
+  if (art === "einheit") {
+    const x = await kontext.db.einheit.findFirst({ where: { id }, select: { bezeichnung: true, hausId: true, haus: { select: { bezeichnung: true } } } });
+    return x && h(x.hausId) ? { name: `${x.bezeichnung} · ${x.haus.bezeichnung}`, href: `/haeuser/${x.hausId}#einheit-${id}` } : null;
   }
   if (art === "mieter") {
     const x = await kontext.db.mieter.findFirst({ where: { id }, select: { name: true, mietverhaeltnisse: { select: { einheit: { select: { hausId: true } } } } } });

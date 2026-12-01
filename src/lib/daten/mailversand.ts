@@ -28,7 +28,8 @@ export async function ladeAnfragePosten(kontext: Kontext, anlass: "MIETERHOEHUNG
   } else {
     // schon mögliche Mieterhöhungen (Datum bis heute); mit `mv` auch eine künftige
     const { fristen } = sammleFristen(eingabe, stichtag, null, t.fristen, (d) => f.datum(d));
-    const passend = fristen.filter((x) => x.art === "mieterhoehung" && (filter.mv ? x.href === `/mieter/vertraege/${filter.mv}` : x.datum <= stichtag) && (!filter.g || x.gesellschaftId === filter.g));
+    // Mieter mit laufender befristeter Minderung sind keine normalen Kandidaten (nur einzeln über filter.mv)
+    const passend = fristen.filter((x) => x.art === "mieterhoehung" && (!x.minderung || !!filter.mv) && (filter.mv ? x.href === `/mieter/vertraege/${filter.mv}` : x.datum <= stichtag) && (!filter.g || x.gesellschaftId === filter.g));
     ids = passend.map((x) => x.href.split("/")[3]);
   }
   if (ids.length === 0) return [];
