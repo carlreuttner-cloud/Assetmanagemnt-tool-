@@ -751,6 +751,13 @@ model Kredit {
   referenzzins              String?
   /// Aufschlag auf den Referenzzins in Prozentpunkten
   marge                     Decimal?           @db.Decimal(9, 6)
+  /// Untergrenze (Floor) des Referenzzinses in Prozentpunkten laut Vertrag; leer = nicht erfasst
+  /// (gerechnet wird dann wie bisher mit der üblichen Untergrenze 0 %)
+  zinsFloor                 Decimal?           @db.Decimal(9, 6)
+  /// Abstand der Zinsanpassungen in Monaten bei VARIABEL (z. B. 3 bei 3M-EURIBOR); leer = aus dem Referenzzins abgeleitet
+  zinsanpassungMonate       Int?
+  /// Ein Zinsanpassungstermin laut Vertrag (z. B. der erste); leer = ab Auszahlungsdatum gerechnet
+  zinsanpassungAb           DateTime?          @db.Date
   zinsbindungBis            DateTime?          @db.Date
   laufzeitBis               DateTime?          @db.Date
   zahlweise                 Zahlweise          @default(MONATLICH)

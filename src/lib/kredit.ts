@@ -83,6 +83,12 @@ export interface KreditDaten {
   sollzins: Decimal | null;
   referenzzins: string | null;
   marge: Decimal | null;
+  /** Untergrenze des Referenzzinses (Floor) laut Vertrag; fehlt/null = nicht erfasst, gerechnet mit 0 % */
+  zinsFloor?: Decimal | null;
+  /** Abstand der Zinsanpassungen in Monaten (variabel); fehlt = aus dem Referenzzins abgeleitet */
+  zinsanpassungMonate?: number | null;
+  /** ein Zinsanpassungstermin laut Vertrag; fehlt = ab Auszahlung gerechnet */
+  zinsanpassungAb?: IsoDatum | null;
   ursprungsbetrag: Decimal;
   auszahlungsdatum: IsoDatum | null;
   zinsbindungBis: IsoDatum | null;
@@ -274,6 +280,11 @@ export function zinssatz(
   return gesicherterSatz(k, ref.satz, stichtag, saldo)?.satz ?? null;
 }
 
+/** Untergrenze des Referenzzinses: Floor laut Vertrag, sonst die übliche Klausel 0 %. */
+export function zinsUntergrenze(k: Pick<KreditDaten, "zinsFloor">): Decimal {
+  return k.zinsFloor ?? NULL;
+}
+
 /** Zinssicherungen, die am Stichtag laufen (Beginn und Ende einschließlich). */
 export function aktiveSicherungen(k: Pick<KreditDaten, "sicherungen">, stichtag: IsoDatum): ZinssicherungDaten[] {
   return (k.sicherungen ?? []).filter((x) => x.beginn <= stichtag && x.ende >= stichtag);
@@ -304,13 +315,13 @@ export interface GesicherterSatz {
  * null, wenn eine Sicherung ein Nominal hat, aber die Restschuld unbekannt ist.
  */
 export function gesicherterSatz(
-  k: Pick<KreditDaten, "marge" | "sicherungen">,
+  k: Pick<KreditDaten, "marge" | "sicherungen" | "zinsFloor">,
   referenz: Decimal,
   stichtag: IsoDatum,
   saldo: Decimal | null,
 ): GesicherterSatz | null {
   const marge = k.marge ?? NULL;
-  const basis = Decimal.max(referenz, 0);
+  const basis = Decimal.max(referenz, zinsUntergrenze(k));
   const ungesichert = basis.plus(marge);
   const aktiv = aktiveSicherungen(k, stichtag).sort((a, b) => (a.art === b.art ? a.beginn.localeCompare(b.beginn) : a.art === "SWAP" ? -1 : 1));
   const teile: SicherungsTeil[] = [];

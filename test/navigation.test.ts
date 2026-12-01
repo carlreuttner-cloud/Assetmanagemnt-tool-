@@ -61,7 +61,8 @@ describe("Navigation neu und klassisch aus derselben Liste", () => {
       ueberblick: ["/", "/auswertungen", "/gesellschaften", "/portfolios", "/beteiligte", "/bewertung", "/marktvergleich", "/maerkte", "/kapitalkonten", "/renditen", "/kapitalabrufe", "/plan-ist", "/budget", "/fristen", "/aufgaben", "/notizen", "/stichtagsvergleich", "/fehlende-daten", "/berichte"],
       // neu: Rückstände mit Vormonatsvergleich direkt nach Mieter
       hausverwaltung: ["/haeuser", "/einheiten", "/leerstaende", "/mieter", "/rueckstaende", "/indexmieten", "/serienbriefe", "/mailversand", "/gewerbe", "/stellplaetze", "/investitionen", "/energie", "/instandhaltung", "/hausverwaltungen"],
-      finanzierung: ["/kredite", "/refinanzierung", "/zinsrisiko", "/sondertilgungen", "/sicherheiten", "/beleihungsreserve", "/kredite/angebote", "/tilgungsplaene", "/quartalszahlungen", "/liquiditaet", "/ausschuettungen", "/gesellschaften/referenzzinsen", "/szenarien", "/ankauf", "/exit", "/dcf", "/ki-vorschlag"],
+      // neu: Kreditspiegel nach Kredite, Zinsanpassungen nach Zinsrisiko
+      finanzierung: ["/kredite", "/kreditspiegel", "/refinanzierung", "/zinsrisiko", "/zinsanpassungen", "/sondertilgungen", "/sicherheiten", "/beleihungsreserve", "/kredite/angebote", "/tilgungsplaene", "/quartalszahlungen", "/liquiditaet", "/ausschuettungen", "/gesellschaften/referenzzinsen", "/szenarien", "/ankauf", "/exit", "/dcf", "/ki-vorschlag"],
       dokumente: ["/posteingang", "/dokumente", "/datenraum", "/transaktionen", "/archiv", "/import"],
       analyse: ["/ki-fragen", "/ki-assistent", "/glossar", "/hilfe"],
       portal: ["/portal", "/investoren"],
@@ -106,6 +107,7 @@ describe("Navigation neu und klassisch aus derselben Liste", () => {
     expect(finde("/gesellschaften/abc/finanzen")).toEqual(["gesellschaften", "/gesellschaften", "/gesellschaften"]);
     expect(finde("/gesellschaften/kredite/abc")).toEqual(["finanzierung", "/kredite", "/kredite"]);
     expect(finde("/gesellschaften/referenzzinsen")).toEqual(["finanzierung", "zinsrisiko", "/gesellschaften/referenzzinsen"]);
+    expect(finde("/zinsanpassungen")).toEqual(["finanzierung", "zinsrisiko", "/zinsanpassungen"]);
     expect(finde("/kredite/angebote/neu")).toEqual(["finanzierung", "refinanzierung", "/kredite/angebote"]);
     expect(finde("/haeuser/x/gutachten")).toEqual(["haeuser", "/haeuser", "/haeuser"]);
     expect(finde("/haeuser/einheiten/x")).toEqual(["mieter", "/einheiten", "/einheiten"]);

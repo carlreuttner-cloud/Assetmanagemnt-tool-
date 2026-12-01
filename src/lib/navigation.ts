@@ -93,6 +93,8 @@ export const SEITEN: NavSeite[] = [
   { ebene: "finanzierung", gruppe: "finanzierung", platz: 1, bereich: "gesellschaften", pfad: "/kredite", textSchluessel: "kredite", auch: ["/gesellschaften/kredite"] },
   { ebene: "finanzierung", sammel: "zahlungen", gruppe: "finanzierung", platz: 8, bereich: "gesellschaften", pfad: "/tilgungsplaene", textSchluessel: "tilgungsplaene" },
   { ebene: "finanzierung", sammel: "zahlungen", gruppe: "finanzierung", platz: 9, bereich: "gesellschaften", pfad: "/quartalszahlungen", textSchluessel: "quartalszahlungen" },
+  { ebene: "finanzierung", gruppe: "finanzierung", platz: 1.5, bereich: "gesellschaften", pfad: "/kreditspiegel", textSchluessel: "kreditspiegel" },
+  { ebene: "finanzierung", sammel: "zinsrisiko", gruppe: "finanzierung", platz: 3.5, bereich: "gesellschaften", pfad: "/zinsanpassungen", textSchluessel: "zinsanpassungen" },
   { ebene: "finanzierung", sammel: "zahlungen", gruppe: "finanzierung", platz: 4, bereich: "gesellschaften", pfad: "/sondertilgungen", textSchluessel: "sondertilgungen" },
   { ebene: "finanzierung", sammel: "refinanzierung", gruppe: "finanzierung", platz: 2, bereich: "gesellschaften", pfad: "/refinanzierung", textSchluessel: "refinanzierung" },
   { ebene: "finanzierung", sammel: "refinanzierung", gruppe: "finanzierung", platz: 7, bereich: "gesellschaften", pfad: "/kredite/angebote", textSchluessel: "bankangebote", aktion: "schreiben" },

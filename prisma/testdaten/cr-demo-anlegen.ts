@@ -11,6 +11,7 @@ import { dezimal, type Decimal } from "../../src/lib/geld";
 import { CR_HEUTE, erzeugeCrDemo, rundeAuf } from "./cr-demo";
 import { erzeugeCrHistorie } from "./cr-demo-historie";
 import { ergaenzeCrDemo } from "./cr-demo-ergaenzung";
+import { ergaenzeCrKreditspiegel } from "./cr-demo-kreditspiegel";
 import { baueCrBerichte } from "./cr-demo-berichte";
 import { ergaenzeCrMinderungen } from "./cr-demo-minderungen";
 import { ergaenzeCrAuswertung } from "./cr-demo-auswertung";
@@ -299,6 +300,8 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
     })),
   });
 
+  // Kreditspiegel und Zinsanpassungen: Abweichungen, fehlende Buchung, Sondertilgung, variable Konditionen
+  await ergaenzeCrKreditspiegel(db, mandantId);
   await ergaenzeCrDemo(db, mandantId, d, h, { id: admin.id, name: admin.name });
   await baueCrBerichte(db, mandantId, admin);
   await ergaenzeCrAuswertung(db, mandantId, { id: admin.id, email: admin.email });

@@ -11,13 +11,19 @@
  * - Leerstand: je Haus nach Fläche; ab 10 % hoch, darunter mittel.
  * - Liquidität: je Gesellschaft aus der 12-Monats-Planung; Bestand unter 0 (Engpass) = hoch,
  *   unter der Mindestliquidität = mittel. Ohne Anfangsbestand keine Warnung (unbekannt).
+ * - Kreditspiegel: je Kredit im letzten vollständigen Monat bei Abweichung vom Tilgungsplan (ab 1 €)
+ *   oder fehlender Buchung = mittel (nur Hinweis, zählt nicht für die Ampel).
+ * - Zinsanpassung: variabler Kredit mit Anpassungstermin in den nächsten 90 Tagen = mittel
+ *   (Prognose zum heutigen Referenzzins; nur Hinweis, zählt nicht für die Ampel).
  */
 import { dezimal, type Decimal } from "./geld";
-import type { IsoDatum } from "./datum";
+import { monatsende, plusTage, type IsoDatum } from "./datum";
 import { covenantKennzahlen, hausKennzahlen, istAktiv, type HausDaten } from "./kennzahlen";
 import { covenantPuffer, type Folge } from "./covenant";
 import { restschuld, zinsbindung, type KreditDaten, type ReferenzWert } from "./kredit";
 import type { Liquiditaetsplan } from "./liquiditaet";
+import { handlungsbedarf, letzterVollstaendigerMonat, spiegelMonat, type Markierung } from "./kreditspiegel";
+import { mitZinsanpassung, zinsanpassungPrognose, ZINSANPASSUNG_HINWEIS_TAGE } from "./zinsanpassung";
 
 export type WarnStufe = "hoch" | "mittel";
 
@@ -31,7 +37,17 @@ export type Warnung =
       vormonat?: { summe: Decimal | null; stichtag: IsoDatum | null };
     }
   | { art: "leerstand"; stufe: WarnStufe; hausId: string; quote: Decimal; leereEinheiten: number; einheiten: number; erwartetMonat: Decimal }
-  | { art: "liquiditaet"; stufe: WarnStufe; gesellschaftId: string; monat: IsoDatum; bestand: Decimal; mindest: Decimal | null };
+  | { art: "liquiditaet"; stufe: WarnStufe; gesellschaftId: string; monat: IsoDatum; bestand: Decimal; mindest: Decimal | null }
+  | {
+      art: "kreditspiegel"; stufe: WarnStufe; kreditId: string; monat: IsoDatum; markierungen: Markierung[];
+      /** größte Abweichung Bank gegen Plan (Betrag) unter Zins, Tilgung und Restschuld; null = keine berechenbar */
+      abweichung: Decimal | null;
+      fehlt: Array<"ZINS" | "TILGUNG">;
+    }
+  | { art: "zinsanpassung"; stufe: WarnStufe; kreditId: string; datum: IsoDatum; satzAktuell: Decimal | null; satzNeu: Decimal | null; veraenderungZinsJahr: Decimal | null };
+
+/** Hinweise ohne Einfluss auf die Ampel je Gesellschaft (Datenpflege bzw. Termine, kein Risiko an sich). */
+export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung"];
 
 export interface CovenantWarnung {
   stufe: WarnStufe;
@@ -77,7 +93,39 @@ export function ermittleWarnungen(
     warnungen.push({ art: "liquiditaet", stufe: plan.ersterEngpass ? "hoch" : "mittel", gesellschaftId, monat, bestand: tiefster, mindest: plan.mindestliquiditaet });
   }
 
+  const spiegelMonatNr = letzterVollstaendigerMonat(stichtag);
   for (const k of kredite) {
+    // Kreditspiegel: Abweichung vom Tilgungsplan oder fehlende Buchung im letzten vollständigen Monat
+    const sp = spiegelMonat(k, spiegelMonatNr);
+    const bedarf = handlungsbedarf(sp);
+    if (bedarf.length > 0) {
+      const abw = [sp.abweichung.zins, sp.abweichung.tilgung, sp.abweichung.restschuld].filter((d): d is Decimal => d !== null).map((d) => d.abs());
+      warnungen.push({
+        art: "kreditspiegel",
+        stufe: "mittel",
+        kreditId: k.id,
+        monat: monatsende(spiegelMonatNr),
+        markierungen: sp.markierungen,
+        abweichung: abw.length ? abw.reduce((a, b) => (b.greaterThan(a) ? b : a)) : null,
+        fehlt: sp.fehlt,
+      });
+    }
+    // Nächste Zinsanpassung variabler Kredite in den kommenden 90 Tagen (Prognose zum heutigen Referenzzins)
+    if (mitZinsanpassung(k, stichtag)) {
+      const p = zinsanpassungPrognose(k, referenzwerte, stichtag);
+      if (p.termin && p.termin.naechste <= plusTage(stichtag, ZINSANPASSUNG_HINWEIS_TAGE)) {
+        warnungen.push({
+          art: "zinsanpassung",
+          stufe: "mittel",
+          kreditId: k.id,
+          datum: p.termin.naechste,
+          satzAktuell: p.satzAktuell?.satz ?? null,
+          satzNeu: p.satzNeu?.satz ?? null,
+          veraenderungZinsJahr: p.veraenderungZinsJahr,
+        });
+      }
+    }
+
     const zb = zinsbindung(k, stichtag);
     const rest = restschuld(k, stichtag);
     if (zb.bis && zb.monate !== null && (rest === null || rest.greaterThan(0)) && zb.stufe !== "spaeter" && zb.stufe !== "keine") {
@@ -175,7 +223,7 @@ export const AMPEL_GRUEN: AmpelStand = { ampel: "gruen", punkte: 0, gruende: [] 
 export function ampelJeGesellschaft(eintraege: Array<{ warnung: Warnung; gesellschaftId: string | null }>): Map<string, AmpelStand> {
   const ergebnis = new Map<string, AmpelStand>();
   for (const { warnung: w, gesellschaftId } of eintraege) {
-    if (!gesellschaftId) continue;
+    if (!gesellschaftId || NUR_HINWEIS.includes(w.art)) continue;
     const stand = ergebnis.get(gesellschaftId) ?? { ampel: "gruen" as Ampel, punkte: 0, gruende: [] };
     const kennzahl = w.art === "covenant" || w.art === "sperre" ? w.kennzahl : null;
     const grund = stand.gruende.find((g) => g.art === w.art && g.stufe === w.stufe && g.kennzahl === kennzahl);
