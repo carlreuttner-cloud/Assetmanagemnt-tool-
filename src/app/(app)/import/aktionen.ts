@@ -162,7 +162,7 @@ export async function mieterlisteUebernehmen(_v: { fehler?: string; ok?: string 
     });
     // Jede übernommene Liste wird zusätzlich als eigener Stand gespeichert (nie überschrieben).
     const fehlerZeilen = new Set(plan.zeilen.filter((z) => z.aktion === "fehler").map((z) => z.zeile));
-    const zeilen = await standZeilenAusListe(db, haus.id, liste.zeilen.filter((z) => !fehlerZeilen.has(z.zeile)), stand);
+    const zeilen = await standZeilenAusListe(db, haus.id, liste.zeilen.filter((z) => !fehlerZeilen.has(z.zeile)), stand, liste.spalten.includes("rueckstand"));
     await legeStandAn(db, { hausId: haus.id, stichtag: stand, art: "VOLLSTAENDIG", quelle: dateiname, importvorgangId: vorgang.id, erstelltVon: kontext.benutzer.name }, zeilen);
     refresh();
     return { ok: fuelle(t.importe.uebernommen, { zusammenfassung: zusammenfassung(anzahl, t) }) };

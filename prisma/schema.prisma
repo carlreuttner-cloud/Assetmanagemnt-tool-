@@ -2463,6 +2463,8 @@ model MieterstandZeile {
   nebenkosten    Decimal?   @db.Decimal(14, 2)
   /// erwartete Miete bei Leerstand (Soll-Miete der leeren Einheit)
   erwarteteMiete Decimal?   @db.Decimal(14, 2)
+  /// Offener Mietrückstand laut Liste zum Stichtag; null = unbekannt (Liste ohne Rückstandsspalte)
+  rueckstand     Decimal?   @db.Decimal(14, 2)
 
   mandant  Mandant     @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   stand    Mieterstand @relation(fields: [standId], references: [id], onDelete: Cascade)

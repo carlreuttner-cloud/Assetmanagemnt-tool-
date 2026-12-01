@@ -27,6 +27,11 @@
 2. **Sortieren:** Alle Listen und Tabellen mit `Tabelle` aus `src/components/ui.tsx` bauen (sortiert per Spaltenklick: Zahlen/Daten zuerst absteigend, Text A–Z, dritter Klick ursprünglich; „unbekannt“ immer am Ende; je Ansicht gemerkt). Keine eigenen `<table>` für Listen; abweichende Sortierwerte mit `data-sortwert`.
 3. **Bearbeiten-Modus:** Ausgangswerte in Ansichten mit `Bearbeitbar` (`src/components/bearbeitbar.tsx`) ausgeben, Feld in `BEARBEITBAR` (`src/lib/bearbeiten.ts`) eintragen; nur mit Bearbeiten-Recht des Bereichs (`bearbeitenRechte(kontext)`) änderbar. Gespeichert wird an der Quelle mit „Eingabe am … durch …“ (`Wertquelle`) und Änderungsprotokoll; berechnete Werte nur über `Ueberschreibbar` (markiert „manuell überschrieben“, berechneter Wert bleibt sichtbar, „zurück zur Berechnung“). Im normalen Modus nichts direkt editierbar.
 
+# Design-Änderungen ändern keine Zahlen
+
+- Optische Anpassungen (Layout, Farben, Spalten, Texte) dürfen nie Zahlen, Berechnungen oder Rundungen verändern.
+- Vor und nach jeder Design-Änderung die Kennzahlen der Demo-Mandanten (CR Demo und Demo) vergleichen, z. B. Text der Seiten Übersicht, Gesellschaften, Häuser, Mieter, Fristen, Portfolios, Renditen, Leerstände, Kredite, Auswertungen, Beteiligte. Jede Abweichung ist ein Fehler.
+
 # Funktionsübersicht aktuell halten
 
 - Jede neue oder geänderte Funktion gehört in `docs/funktionsuebersicht.md`: Name, ein Satz was sie tut, ein Satz Nutzen, Klickpfad, Status (fertig, teilweise, geplant). Neue Kennzahlen, Importe, Berichte und Rollen in die jeweilige Tabelle.

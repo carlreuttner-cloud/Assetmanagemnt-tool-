@@ -59,7 +59,8 @@ describe("Navigation neu und klassisch aus derselben Liste", () => {
   it("lässt die klassische Navigation unverändert (Gruppen und Reihenfolge der Reiter)", () => {
     expect(Object.fromEntries(NAVIGATION.map((g) => [g.schluessel, g.reiter.map((r) => r.pfad)]))).toEqual({
       ueberblick: ["/", "/auswertungen", "/gesellschaften", "/portfolios", "/beteiligte", "/bewertung", "/marktvergleich", "/maerkte", "/kapitalkonten", "/renditen", "/kapitalabrufe", "/plan-ist", "/budget", "/fristen", "/aufgaben", "/notizen", "/stichtagsvergleich", "/fehlende-daten", "/berichte"],
-      hausverwaltung: ["/haeuser", "/einheiten", "/leerstaende", "/mieter", "/indexmieten", "/serienbriefe", "/mailversand", "/gewerbe", "/stellplaetze", "/investitionen", "/energie", "/instandhaltung", "/hausverwaltungen"],
+      // neu: Rückstände mit Vormonatsvergleich direkt nach Mieter
+      hausverwaltung: ["/haeuser", "/einheiten", "/leerstaende", "/mieter", "/rueckstaende", "/indexmieten", "/serienbriefe", "/mailversand", "/gewerbe", "/stellplaetze", "/investitionen", "/energie", "/instandhaltung", "/hausverwaltungen"],
       finanzierung: ["/kredite", "/refinanzierung", "/zinsrisiko", "/sondertilgungen", "/sicherheiten", "/beleihungsreserve", "/kredite/angebote", "/tilgungsplaene", "/quartalszahlungen", "/liquiditaet", "/ausschuettungen", "/gesellschaften/referenzzinsen", "/szenarien", "/ankauf", "/exit", "/dcf", "/ki-vorschlag"],
       dokumente: ["/posteingang", "/dokumente", "/datenraum", "/transaktionen", "/archiv", "/import"],
       analyse: ["/ki-fragen", "/ki-assistent", "/glossar", "/hilfe"],

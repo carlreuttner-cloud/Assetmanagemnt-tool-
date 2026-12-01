@@ -136,6 +136,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
                   <th className="text-right">{tf.rueckstand.betrag}</th>
                   <th className="text-right">{tf.rueckstand.monatsmieten}</th>
                   <th>{tf.rueckstand.stand}</th>
+                  <th>{tf.rueckstand.entwicklung}</th>
                   {ag && <th />}
                 </tr>
               </thead>
@@ -156,6 +157,14 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
                       <td className="text-right" data-sortwert={r.betragWert.toFixed(2)}>{r.betrag}</td>
                       <td className="text-right">{r.monatsmieten}</td>
                       <td data-sortwert={r.stand}>{f.datum(r.stand)}</td>
+                      <td className="max-w-xs text-xs text-slate-600" data-entwicklung-text>
+                        {r.entwicklung}
+                        <div>
+                          <Link href={`/rueckstaende?q=${encodeURIComponent(r.mieter)}`} className="text-sky-700 hover:underline">
+                            {t.mieter.zurRueckstandsliste}
+                          </Link>
+                        </div>
+                      </td>
                       {ag && <td className="whitespace-nowrap">{frist && <FristKnoepfe frist={frist} t={t} ag={ag} mvId={r.id} />}</td>}
                     </tr>
                   );

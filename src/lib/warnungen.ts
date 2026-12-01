@@ -25,7 +25,11 @@ export type Warnung =
   | { art: "zinsbindung"; stufe: WarnStufe; kreditId: string; bis: IsoDatum; monate: number; restschuld: Decimal | null }
   | ({ art: "covenant" } & CovenantWarnung)
   | ({ art: "sperre" } & CovenantWarnung)
-  | { art: "rueckstand"; stufe: WarnStufe; hausId: string; anzahl: number; anzahlHoch: number; summe: Decimal }
+  | {
+      art: "rueckstand"; stufe: WarnStufe; hausId: string; anzahl: number; anzahlHoch: number; summe: Decimal;
+      /** Summe der Rückstände laut Mieterliste des Vormonats (null = unbekannt); nur zur Anzeige der Entwicklung */
+      vormonat?: { summe: Decimal | null; stichtag: IsoDatum | null };
+    }
   | { art: "leerstand"; stufe: WarnStufe; hausId: string; quote: Decimal; leereEinheiten: number; einheiten: number; erwartetMonat: Decimal }
   | { art: "liquiditaet"; stufe: WarnStufe; gesellschaftId: string; monat: IsoDatum; bestand: Decimal; mindest: Decimal | null };
 

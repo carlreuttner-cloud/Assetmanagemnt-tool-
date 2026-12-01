@@ -19,6 +19,8 @@ import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus, type Nutzungsart } from "@/li
 import { mietStatus, monateSeitErhoehung } from "@/lib/mietverhaeltnis";
 import { Seitennavigation } from "@/components/seitennavigation";
 import { seitenweise, zahlWert } from "@/lib/seiten";
+import { EntwicklungMarke, entwicklungTooltip } from "@/components/rueckstand";
+import { ladeEntwicklungen, vergleichGrundText } from "@/lib/daten/rueckstaende";
 
 const FILTER = ["aktiv", "rueckstand", "abweichung", "beendet", "alle", "leerstand"] as const;
 type Filter = (typeof FILTER)[number];
@@ -76,6 +78,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         soll,
         ist,
         rueckstand: dezimal(m.rueckstand),
+        rueckstandStichtag: isoDatum(m.rueckstandStichtag),
         status: mietStatus({ beginn, ende }, stichtag),
         monate: monateSeitErhoehung({ beginn, letzteMieterhoehung: isoDatum(m.letzteMieterhoehung) }, stichtag),
         letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
@@ -162,6 +165,13 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
     ladeWertquellen(kontext, "Mieter", seiteVertraege.zeilen.map((v) => v.mieter.id)),
     ladeWertquellen(kontext, "Einheit", seiteLeer.zeilen.map((x) => x.e.id)),
   ]);
+  // Entwicklung des Rückstands zum Vormonat (nur heute; in der Stichtags-Ansicht zeigt die Seite Rückstände die Listenwerte)
+  const entwicklungen = kontext.standZum
+    ? new Map()
+    : await ladeEntwicklungen(
+        kontext,
+        seiteVertraege.zeilen.map((v) => ({ id: v.id, einheitId: v.einheit.id, beginn: v.beginn!, istMiete: v.ist, rueckstand: v.rueckstand, rueckstandStichtag: v.rueckstandStichtag })),
+      );
   const mb = (id: string) => ({ tabelle: "Mietverhaeltnis" as const, id, darf: rb.mieter, quellen: qMv, t, f });
   const eb = (id: string) => ({ tabelle: "Einheit" as const, id, darf: rb.haeuser, quellen: qEinheit, t, f });
 
@@ -207,6 +217,13 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         />
       </Kacheln>
 
+      {status === "rueckstand" && (
+        <p className="text-sm">
+          <Link href="/rueckstaende" className="font-medium text-sky-700 hover:underline">
+            → {tm.zurRueckstandsliste}
+          </Link>
+        </p>
+      )}
       {schreiben && kontext.rechte.hausverwaltungsdetails && status === "rueckstand" && summeRueckstand.greaterThan(0) && (
         <p className="text-sm">
           <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-sky-700 hover:underline">
@@ -411,7 +428,24 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                     <td className={`${rechts} ${v.ist.lessThan(v.soll) ? "text-red-700" : ""}`}>
                       <Bearbeitbar {...mb(v.id)} feld="istMiete" wert={v.ist} rechts anzeige={<MieteZelle monat={f.betrag(v.ist)} jahr={f.jahresmiete(v.ist)} />} />
                     </td>
-                    <td className={`${rechts} ${v.rueckstand.greaterThan(0) ? "font-medium text-red-700" : "text-slate-400"}`}>{f.betrag(v.rueckstand)}</td>
+                    <td className={`${rechts} ${v.rueckstand.greaterThan(0) ? "font-medium text-red-700" : "text-slate-400"}`}>
+                      {f.betrag(v.rueckstand)}
+                      {(() => {
+                        const e = entwicklungen.get(v.id);
+                        if (!e || e.entwicklung === "keiner") return null;
+                        const grund = e.vergleich.betrag === null ? vergleichGrundText(e, v.beginn!, t, f) : "";
+                        return (
+                          <div className="mt-0.5 font-normal" data-teil>
+                            <Link href={`/rueckstaende?q=${encodeURIComponent(v.mieter.name)}`} title={entwicklungTooltip(e, grund, t, f)}>
+                              <EntwicklungMarke entwicklung={e.entwicklung} titel={entwicklungTooltip(e, grund, t, f)} t={t} kurz />
+                              {e.veraenderung && !e.veraenderung.isZero() && (
+                                <span className="ml-1 text-xs text-slate-600">{`${e.veraenderung.greaterThan(0) ? "+" : ""}${f.betrag(e.veraenderung)}`}</span>
+                              )}
+                            </Link>
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className={rechts} title={v.letzteMieterhoehung ? f.datum(v.letzteMieterhoehung) : undefined}>
                       {v.status === "aktiv" ? v.monate : "–"}
                     </td>

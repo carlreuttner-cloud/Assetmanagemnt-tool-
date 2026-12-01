@@ -41,6 +41,19 @@ export const AENDERUNG_FARBE = {
   neutral: { text: "#3f5f7f", hintergrund: "#e7edf4", rand: "#b3c3d6" }, // Schieferblau
 } as const;
 
+/**
+ * Entwicklung eines Mietrückstands zum Vergleichsmonat: gestiegen = gedämpftes Rot, gesunken bzw.
+ * ausgeglichen = Grün, unverändert = neutral, „neu“ mit eigener Markierung (Ocker), unbekannt = grau.
+ * Pfeil und Text stehen immer daneben, damit die Bedeutung ohne Farbe lesbar ist.
+ */
+export const RUECKSTAND_FARBE = {
+  schlechter: AENDERUNG_FARBE.schlechter,
+  besser: AENDERUNG_FARBE.besser,
+  neutral: { text: "#475569", hintergrund: "#f1f5f9", rand: "#cbd5e1" }, // Schiefergrau
+  neu: { text: "#8a5413", hintergrund: "#fbf0dc", rand: "#e4c48f" }, // Ocker
+  unbekannt: { text: "#64748b", hintergrund: "#ffffff", rand: "#cbd5e1" },
+} as const;
+
 /** Achsen und Raster in Diagrammen. */
 export const ACHSE_FARBE = { raster: "#e2e8f0", null: "#94a3b8", text: "#64748b" } as const;
 

@@ -125,7 +125,7 @@ export type FristEingabe = {
   notizen?: Array<{ id: string; text: string; objekt: string; href: string; gesellschaftId: string; gesellschaft: string; faelligAm: IsoDatum; autor: string }>;
   energieausweise?: Array<{ hausId: string; haus: string; gesellschaftId: string; gesellschaft: string; gueltigBis: IsoDatum; art: string; klasse: string }>;
   /** Mietrückstände über RUECKSTAND_MONATSMIETEN Monatsmieten (nur mit Recht auf Hausverwaltungsdetails) */
-  rueckstaende?: Array<{ id: string; mieter: string; einheit: string; haus: string; gesellschaftId: string; stand: IsoDatum; betrag: string; betragWert: Decimal; monatsmieten: string }>;
+  rueckstaende?: Array<{ id: string; mieter: string; einheit: string; haus: string; gesellschaftId: string; stand: IsoDatum; betrag: string; betragWert: Decimal; monatsmieten: string; /** Entwicklung zum Vormonat als Satz */ entwicklung?: string }>;
   mietverhaeltnisse: Array<{
     id: string;
     mieter: string;
@@ -257,7 +257,7 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
       unter: r.mieter,
       href: `/mieter/vertraege/${r.id}`,
       gesellschaftId: r.gesellschaftId,
-      grundlage: fuelle(t.grundMietrueckstand, { betrag: r.betrag, monatsmieten: r.monatsmieten, stand: datum(r.stand) }),
+      grundlage: fuelle(t.grundMietrueckstand, { betrag: r.betrag, monatsmieten: r.monatsmieten, stand: datum(r.stand), entwicklung: r.entwicklung ? `${r.entwicklung.replace(/\.$/, "")}.` : "" }).replace(/\s{2,}/g, " "),
     });
   }
 
