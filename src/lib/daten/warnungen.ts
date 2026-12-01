@@ -12,7 +12,7 @@ import type { Formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { AMPEL_GRUEN, ampelJeGesellschaft, ermittleWarnungen, statusWerte, type AmpelStand, type Warnung } from "@/lib/warnungen";
 
-export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet"] as const;
+export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet", "kreditspiegel", "zinsanpassung"] as const;
 
 type Grundlage = Awaited<ReturnType<typeof ladeRechengrundlage>>;
 
@@ -64,6 +64,8 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
 
   const link = (w: Warnung): { href: string | null; name: string } => {
     if (w.art === "liquiditaet") return { href: `/liquiditaet?g=${w.gesellschaftId}`, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
+    if (w.art === "kreditspiegel") return { href: darfGesellschaften ? `/kreditspiegel?m=${w.monat.slice(0, 7)}#kredit-${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
+    if (w.art === "zinsanpassung") return { href: darfGesellschaften ? `/zinsanpassungen#kredit-${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
     if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") {
       return { href: darfGesellschaften ? `/gesellschaften/kredite/${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
     }
@@ -73,7 +75,7 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
   /** Zuordnung für Aufgaben (Sichtbarkeit): Gesellschaft und ggf. Haus */
   const zuordnung = (w: Warnung): { gesellschaftId: string | null; hausId: string | null } => {
     if (w.art === "liquiditaet") return { gesellschaftId: w.gesellschaftId, hausId: null };
-    if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") return { gesellschaftId: kreditGesellschaft.get(w.kreditId) ?? null, hausId: null };
+    if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre" || w.art === "kreditspiegel" || w.art === "zinsanpassung") return { gesellschaftId: kreditGesellschaft.get(w.kreditId) ?? null, hausId: null };
     return { gesellschaftId: hausGesellschaft.get(w.hausId) ?? null, hausId: w.hausId };
   };
   const covenantDaten = covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null }));
@@ -105,6 +107,10 @@ export function warnungSchluessel(w: Warnung): string {
       return `warnung|${w.art}|${w.hausId}`;
     case "liquiditaet":
       return `warnung|liquiditaet|${w.gesellschaftId}|${w.monat}`;
+    case "kreditspiegel":
+      return `warnung|kreditspiegel|${w.kreditId}|${w.monat}`;
+    case "zinsanpassung":
+      return `warnung|zinsanpassung|${w.kreditId}|${w.datum}`;
   }
 }
 
@@ -150,6 +156,23 @@ export function warnungText(w: Warnung, t: Texte, f: Formatierer, stichtag: IsoD
       return w.stufe === "hoch"
         ? fuelle(tu.liquiditaetEngpass, { monat: formatMonat(w.monat), bestand: f.betragGanz(w.bestand) })
         : fuelle(tu.liquiditaetMindest, { monat: formatMonat(w.monat), bestand: f.betragGanz(w.bestand), mindest: f.betragGanz(w.mindest) });
+    case "kreditspiegel": {
+      const teile = w.markierungen.filter((m) => m === "abweichung" || m === "buchungFehlt" || m === "sondertilgung").map((m) =>
+        m === "abweichung" && w.abweichung
+          ? fuelle(tu.kreditspiegelAbweichung, { betrag: f.betrag(w.abweichung) })
+          : m === "buchungFehlt"
+            ? fuelle(tu.kreditspiegelFehlt, { arten: w.fehlt.map((a) => t.buchungsArten[a]).join(" und ") })
+            : t.kreditspiegel.markierungen[m],
+      );
+      return fuelle(tu.kreditspiegelText, { monat: formatMonat(w.monat), teile: teile.join(", ") });
+    }
+    case "zinsanpassung":
+      return fuelle(tu.zinsanpassungText, {
+        datum: f.datum(w.datum),
+        neu: w.satzNeu ? f.prozent(w.satzNeu, 3) : t.allgemein.unbekannt,
+        alt: w.satzAktuell ? f.prozent(w.satzAktuell, 3) : t.allgemein.unbekannt,
+        zinsJahr: w.veraenderungZinsJahr ? `${w.veraenderungZinsJahr.greaterThan(0) ? "+" : ""}${f.betragGanz(w.veraenderungZinsJahr)}` : t.allgemein.unbekannt,
+      });
     case "leerstand":
       return fuelle(tu.leerstandText, {
         quote: f.prozent(w.quote, 1),

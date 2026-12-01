@@ -86,6 +86,10 @@ export async function kreditSpeichern(id: string | null, _v: AktionsErgebnis, fd
     const marge = f.prozentOptional("marge", k.marge);
     if (zinsArt === "FEST" && !sollzins) throw new EingabeFehler(k.sollzinsFehlt);
     if (zinsArt === "VARIABEL" && (!referenzzins || !marge)) throw new EingabeFehler(k.referenzFehlt);
+    const zinsFloor = f.prozentOptional("zinsFloor", k.zinsFloor);
+    const anpassungText = f.text("zinsanpassungMonate");
+    const zinsanpassungMonate = anpassungText ? Number(anpassungText) : null;
+    if (zinsanpassungMonate !== null && (!Number.isInteger(zinsanpassungMonate) || zinsanpassungMonate < 1 || zinsanpassungMonate > 12)) throw new EingabeFehler(k.zinsanpassungFehlt);
 
     const gesellschaftId = f.pflicht("gesellschaftId", k.gesellschaft);
     const kreditart = f.auswahl("kreditart", k.kreditart, KREDITARTEN);
@@ -110,6 +114,9 @@ export async function kreditSpeichern(id: string | null, _v: AktionsErgebnis, fd
       sollzins: zinsArt === "FEST" ? zuText(sollzins) : null,
       referenzzins: zinsArt === "VARIABEL" ? referenzzins : null,
       marge: zinsArt === "VARIABEL" ? zuText(marge) : null,
+      zinsFloor: zinsArt === "VARIABEL" ? zuText(zinsFloor) : null,
+      zinsanpassungMonate: zinsArt === "VARIABEL" ? zinsanpassungMonate : null,
+      zinsanpassungAb: zinsArt === "VARIABEL" ? datumOderNull(f.datumOptional("zinsanpassungAb", k.zinsanpassungAb)) : null,
       zinsbindungBis: datumOderNull(f.datumOptional("zinsbindungBis", k.zinsbindungBis)),
       laufzeitBis: datumOderNull(f.datumOptional("laufzeitBis", k.laufzeitBis)),
       zahlweise: f.auswahl("zahlweise", k.zahlweise, ZAHLWEISEN),

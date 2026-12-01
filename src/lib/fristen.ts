@@ -16,6 +16,7 @@ import type { Decimal } from "./geld";
 /** Reihenfolge = Wichtigkeit: erst Finanzierung, dann Mietverträge, zuletzt Gebäude. */
 export const FRIST_ARTEN = [
   "zinsbindung",
+  "zinsanpassung",
   "kreditende",
   "sicherungsende",
   "covenanttest",
@@ -32,7 +33,7 @@ export const FRIST_ARTEN = [
 
 /** Gruppen für die Anzeige (Kacheln, Filter) in der Reihenfolge der Wichtigkeit. */
 export const FRIST_GRUPPEN = {
-  finanzierung: ["zinsbindung", "kreditende", "sicherungsende", "covenanttest", "sondertilgung", "refinanzierung", "kapitalabruf"],
+  finanzierung: ["zinsbindung", "zinsanpassung", "kreditende", "sicherungsende", "covenanttest", "sondertilgung", "refinanzierung", "kapitalabruf"],
   mietvertraege: ["mietrueckstand", "mietende", "mieterhoehung", "indexanpassung"],
   gebaeude: ["energieausweis"],
   notizen: ["notiz"],
@@ -82,6 +83,10 @@ export type FristTexte = {
   grundKreditende: string;
   /** mit {art} und {satz} */
   grundSicherungsende?: string;
+  /** mit {referenz}, {marge}, {monate}, {herkunft} */
+  grundZinsanpassung?: string;
+  /** mit {fehlt} */
+  zinsanpassungOhneTermin?: string;
   grundMietende: string;
   grundMieterhoehung: string;
   /** mit {aenderung}, {neu}, {wirksam} */
@@ -117,6 +122,8 @@ export type FristEingabe = {
   kredite: Array<{ id: string; bezeichnung: string; gesellschaftId: string; gesellschaft: string; zinsArt: "FEST" | "VARIABEL"; zinsbindungBis: IsoDatum | null; laufzeitBis: IsoDatum | null; sicherungen?: Array<{ art: string; satz: string; ende: IsoDatum }>; covenants?: Array<{ kennzahl: string; bedingung: string; ersterTest: IsoDatum | null; intervallMonate: number | null }>;
     /** laufendes Sondertilgungsjahr mit offenem Betrag; "unbekannt", wenn das Recht nicht erfasst ist */
     sondertilgung?: { bis: IsoDatum; offen: string; regel: string; uebertragbar: boolean } | "unbekannt" | null;
+    /** nächster Zinsanpassungstermin variabler Kredite (Texte schon formatiert); `fehlt` = nicht berechenbar */
+    zinsanpassung?: { naechste: IsoDatum; referenz: string; marge: string; monate: number; herkunft: string } | { fehlt: string } | null;
   }>;
   /** Kapitalabrufe mit offenem Betrag (Beträge schon formatiert) */
   kapitalabrufe?: Array<{ id: string; bezeichnung: string; gesellschaftId: string; gesellschaft: string; faelligAm: IsoDatum; offen: string; betrag: string; offeneGesellschafter: number }>;
@@ -159,6 +166,20 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
     const href = `/gesellschaften/kredite/${k.id}`;
     if (k.zinsArt === "FEST" && k.zinsbindungBis && imRahmen(k.zinsbindungBis)) {
       fristen.push({ art: "zinsbindung", datum: k.zinsbindungBis, titel: k.bezeichnung, unter: k.gesellschaft, href, gesellschaftId: k.gesellschaftId, grundlage: t.grundZinsbindung });
+    }
+    const za = k.zinsanpassung;
+    if (za && "fehlt" in za) {
+      if (t.zinsanpassungOhneTermin) luecken.push({ art: "zinsanpassung", titel: k.bezeichnung, unter: k.gesellschaft, href, grund: fuelle(t.zinsanpassungOhneTermin, { fehlt: za.fehlt }) });
+    } else if (za && t.grundZinsanpassung && imRahmen(za.naechste)) {
+      fristen.push({
+        art: "zinsanpassung",
+        datum: za.naechste,
+        titel: k.bezeichnung,
+        unter: k.gesellschaft,
+        href: `/zinsanpassungen#kredit-${k.id}`,
+        gesellschaftId: k.gesellschaftId,
+        grundlage: fuelle(t.grundZinsanpassung, { referenz: za.referenz, marge: za.marge, monate: String(za.monate), herkunft: za.herkunft }),
+      });
     }
     if (k.laufzeitBis && imRahmen(k.laufzeitBis)) {
       fristen.push({ art: "kreditende", datum: k.laufzeitBis, titel: k.bezeichnung, unter: k.gesellschaft, href, gesellschaftId: k.gesellschaftId, grundlage: t.grundKreditende });

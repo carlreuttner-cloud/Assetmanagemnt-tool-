@@ -11,7 +11,8 @@ import { brauchtHistorie, kappungsgrenze, kappungText } from "@/lib/kappungsgren
 import { wirksamAb } from "@/lib/serienbrief";
 import { historieFuer, ladeMiethistorie } from "./miethistorie";
 import { entwicklungText, ladeEntwicklungen } from "./rueckstaende";
-import { texte, type Texte } from "@/i18n";
+import { fuelle, texte, type Texte } from "@/i18n";
+import { anpassungsTermin } from "@/lib/zinsanpassung";
 import { formatierer, type Formatierer } from "@/lib/format";
 import { erlaubt } from "./portfolio";
 import { ladeKapitalabrufe } from "./kapitalabruf";
@@ -28,6 +29,30 @@ function sondertilgungFrist(k: Parameters<typeof sondertilgungAusDb>[0], stichta
   const j = laufendesJahr(erg);
   if (!j || !j.offen.greaterThan(0)) return null;
   return { bis: j.bis, offen: f.betragGanz(j.offen), regel: sondertilgungRegel(eingabe, t.sondertilgung, f), uebertragbar: eingabe.uebertragbar };
+}
+
+/** Nächster Zinsanpassungstermin eines variablen Kredits für den Kalender (null bei Festzins). */
+function zinsanpassungFrist(
+  k: { zinsArt: "FEST" | "VARIABEL"; referenzzins: string | null; marge: { toFixed(): string } | null; zinsanpassungMonate: number | null; zinsanpassungAb: Date | null; auszahlungsdatum: Date | null; laufzeitBis: Date | null },
+  stichtag: string,
+  t: Texte,
+  f: Formatierer,
+) {
+  if (k.zinsArt !== "VARIABEL") return null;
+  if (k.laufzeitBis && isoDatum(k.laufzeitBis) < stichtag) return null;
+  const tz = t.zinsanpassungen;
+  const { termin, fehlt } = anpassungsTermin(
+    { zinsArt: k.zinsArt, referenzzins: k.referenzzins, zinsanpassungMonate: k.zinsanpassungMonate, zinsanpassungAb: isoDatum(k.zinsanpassungAb), auszahlungsdatum: isoDatum(k.auszahlungsdatum), laufzeitBis: isoDatum(k.laufzeitBis) },
+    stichtag,
+  );
+  if (!termin) return fehlt.length ? { fehlt: fehlt.map((x) => tz.fehlt[x]).join(", ") } : null;
+  return {
+    naechste: termin.naechste,
+    referenz: k.referenzzins ?? t.allgemein.unbekannt,
+    marge: k.marge ? f.prozent(dezimal(k.marge), 2) : t.allgemein.unbekannt,
+    monate: termin.monate,
+    herkunft: `${tz.intervallHerkunft[termin.intervallHerkunft]}, ${fuelle(tz.terminHerkunft[termin.terminHerkunft], { datum: f.datum(termin.basis) })}`,
+  };
 }
 
 /** Grundlage des Fristen-Kalenders in der gewählten Ansicht; Kredite und Mieter nur mit Leserecht. */
@@ -48,6 +73,10 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
             id: true,
             bezeichnung: true,
             zinsArt: true,
+            referenzzins: true,
+            marge: true,
+            zinsanpassungMonate: true,
+            zinsanpassungAb: true,
             gesellschaft: { select: { id: true, name: true } },
             zinssicherungen: { select: { art: true, satz: true, ende: true } },
             covenants: { select: { kennzahl: true, vergleich: true, schwellenwert: true, ersterTest: true, testIntervallMonate: true } },
@@ -190,6 +219,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
         intervallMonate: c.testIntervallMonate,
       })),
       sondertilgung: sondertilgungFrist(k, stichtag, t, f),
+      zinsanpassung: zinsanpassungFrist(k, stichtag, t, f),
       sicherungen: k.zinssicherungen.map((s) => ({ art: s.art === "CAP" ? "Cap" : "Swap", satz: formatProzent(dezimal(s.satz), { sprache: kontext.mandant.sprache }), ende: isoDatum(s.ende) })),
     })),
     mietverhaeltnisse: mvs.map((m) => ({

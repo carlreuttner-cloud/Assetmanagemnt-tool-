@@ -119,6 +119,9 @@ type KreditZeile = {
   sollzins: { toFixed(): string } | null;
   referenzzins: string | null;
   marge: { toFixed(): string } | null;
+  zinsFloor?: { toFixed(): string } | null;
+  zinsanpassungMonate?: number | null;
+  zinsanpassungAb?: Date | null;
   ursprungsbetrag: { toFixed(): string };
   auszahlungsdatum: Date | null;
   zinsbindungBis: Date | null;
@@ -169,6 +172,9 @@ export function alsKreditDaten(k: KreditZeile): KreditDaten {
     sollzins: d(k.sollzins),
     referenzzins: k.referenzzins,
     marge: d(k.marge),
+    zinsFloor: d(k.zinsFloor ?? null),
+    zinsanpassungMonate: k.zinsanpassungMonate ?? null,
+    zinsanpassungAb: isoDatum(k.zinsanpassungAb ?? null),
     ursprungsbetrag: dezimal(k.ursprungsbetrag),
     auszahlungsdatum: isoDatum(k.auszahlungsdatum),
     zinsbindungBis: isoDatum(k.zinsbindungBis),
