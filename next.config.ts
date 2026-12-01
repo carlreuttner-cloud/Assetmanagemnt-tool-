@@ -6,10 +6,19 @@ import { sicherheitsKopfzeilen } from "./src/lib/sicherheit/kopfzeilen";
 // Zusätzliche Adressen, von denen Server-Aktionen kommen dürfen (Schutz gegen CSRF). Nötig hinter
 // einer Weiterleitung, die den Host ändert, z. B. GitHub Codespaces (gesetzt in .devcontainer/bauen.sh).
 // Kommagetrennte Hosts ohne https://, z. B. "name-3000.app.github.dev". Wird beim Build ausgewertet.
-const erlaubteUrspruenge = (process.env.ERLAUBTE_URSPRUENGE ?? "")
-  .split(",")
-  .map((h) => h.trim())
-  .filter(Boolean);
+// In GitHub Codespaces (Umgebungsvariable CODESPACES, im Build gesetzt durch .devcontainer/bauen.sh)
+// schickt die Weiterleitung `origin: localhost:3000` mit `x-forwarded-host: …app.github.dev`. Damit die
+// Anmeldung dort funktioniert, sind dann beide erlaubt. Lokal (Docker) und in Produktion unverändert.
+const codespacesUrspruenge = process.env.CODESPACES ? ["localhost:3000", "*.app.github.dev"] : [];
+const erlaubteUrspruenge = [
+  ...new Set([
+    ...codespacesUrspruenge,
+    ...(process.env.ERLAUBTE_URSPRUENGE ?? "")
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean),
+  ]),
+];
 
 const nextConfig: NextConfig = {
   output: "standalone",
