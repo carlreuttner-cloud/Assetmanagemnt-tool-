@@ -1,7 +1,12 @@
 # Nur für GitHub Codespaces / Dev Container (siehe devcontainer.json). Lokal unter Windows bleibt
 # die docker-compose.yml im Hauptordner maßgeblich.
+# Fester Projekt- und Image-Name: sonst leitet Docker beide aus dem Repository-Namen ab
+# („assetmanagemnt-tool-_devcontainer-app“), und der Bindestrich am Ende ist kein gültiger Image-Name.
+name: immo-devcontainer
+
 services:
   app:
+    image: immo-devcontainer-app
     build:
       context: .
       dockerfile: Dockerfile
