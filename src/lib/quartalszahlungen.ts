@@ -85,14 +85,14 @@ export interface QuartalSumme {
 }
 
 /** Ob in einem Monat eine Rate fällig ist (nach der Zahlweise, ab dem Monat nach der Auszahlung bis zum Laufzeitende). */
-function zahlungsmonat(k: KreditDaten, m: number): boolean {
+export function zahlungsmonat(k: KreditDaten, m: number): boolean {
   if (k.auszahlungsdatum && m <= monatsNummer(k.auszahlungsdatum)) return false;
   if (k.laufzeitBis && m > monatsNummer(k.laufzeitBis)) return false;
   return (m + 1) % (12 / PERIODEN_PRO_JAHR[k.zahlweise]) === 0;
 }
 
 /** Ob der Kredit zu Beginn des Monats laut Beleg schon vollständig zurückgezahlt war. */
-function zurueckgezahlt(k: KreditDaten, m: number): boolean {
+export function zurueckgezahlt(k: KreditDaten, m: number): boolean {
   const n = restschuldNachweis(k, monatsende(m - 1));
   return n !== null && n.herkunft !== "nichtAusgezahlt" && n.betrag.lessThanOrEqualTo(0);
 }

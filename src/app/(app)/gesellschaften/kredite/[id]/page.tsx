@@ -27,6 +27,8 @@ import { SondertilgungKarte } from "./sondertilgung-karte";
 import { VertragsangabenKarte } from "@/components/vertragsangaben";
 import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
 import { covenantKennzahlen } from "@/lib/kennzahlen";
+import { anpassungsTermin } from "@/lib/zinsanpassung";
+import type { ReactNode } from "react";
 import {
   gesicherterSatz,
   gueltigerTilgungsplan,
@@ -120,6 +122,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const qKredit = await ladeWertquellen(kontext, "Kredit", [id]);
   const kb = { tabelle: "Kredit" as const, id, darf: bearbeitenRechte(kontext).gesellschaften, quellen: qKredit, t, f };
   const rateBerechnet = vertragsrate(daten);
+  const anpassung = anpassungsTermin(daten, stichtag);
   const rateDiff = rateAbweichung(daten.ratenbetrag, rateBerechnet.rate);
   const intervallOptionen = TEST_INTERVALLE.map((m) => ({ wert: String(m), text: tk.intervalle[String(m)] }));
 
@@ -460,6 +463,27 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                   </span>
                 ),
               ],
+              ...(kredit.zinsArt === "VARIABEL"
+                ? ([
+                    [
+                      <Begriff key="fl" k="Floor" t={t}>{tk.zinsFloor}</Begriff>,
+                      <Bearbeitbar key="flw" {...kb} feld="zinsFloor" wert={kredit.zinsFloor} anzeige={kredit.zinsFloor === null ? t.zinsanpassungen.floorStandard : f.prozent(kredit.zinsFloor, 2)} />,
+                    ],
+                    [
+                      <Begriff key="za" k="Zinsanpassung" t={t}>{t.zinsanpassungen.naechste}</Begriff>,
+                      <span key="zaw" className="inline-flex flex-col">
+                        <Link href={`/zinsanpassungen#kredit-${kredit.id}`} className="hover:underline">
+                          {anpassung.termin ? f.datum(anpassung.termin.naechste) : <Unbekannt t={t} grund={anpassung.fehlt.map((x) => t.zinsanpassungen.fehlt[x]).join(", ")} />}
+                        </Link>
+                        {anpassung.termin && (
+                          <span className="text-xs font-normal text-slate-500">
+                            {fuelle(t.zinsanpassungen.alle, { monate: anpassung.termin.monate })} · {t.zinsanpassungen.intervallHerkunft[anpassung.termin.intervallHerkunft]}
+                          </span>
+                        )}
+                      </span>,
+                    ],
+                  ] as Array<[ReactNode, ReactNode]>)
+                : []),
               [tk.zahlweise, t.zahlweisen[kredit.zahlweise]],
               [tk.tilgungsart, t.tilgungsarten[kredit.tilgungsart]],
               [tk.anfaenglicheTilgung, <Bearbeitbar key="at" {...kb} feld="anfaenglicheTilgung" wert={kredit.anfaenglicheTilgung} anzeige={f.prozent(kredit.anfaenglicheTilgung)} />],

@@ -24,6 +24,9 @@ export type KreditFormularDaten = {
   sollzins: Dez;
   referenzzins: string | null;
   marge: Dez;
+  zinsFloor?: Dez;
+  zinsanpassungMonate?: number | null;
+  zinsanpassungAb?: Date | null;
   zinsbindungBis: Date | null;
   laufzeitBis: Date | null;
   zahlweise: string;
@@ -85,6 +88,9 @@ export function KreditFormular({
         <Feld name="zinsbindungBis" label={k.zinsbindungBis} typ="date" wert={isoDatum(kredit?.zinsbindungBis)} hinweis={t.zinsArten.FEST} />
         <Feld name="referenzzins" label={k.referenzzins} wert={kredit?.referenzzins} platzhalter="3M-EURIBOR" hinweis={t.zinsArten.VARIABEL} />
         <Feld name="marge" label={k.marge} wert={f.eingabe(kredit?.marge)} inputMode="decimal" hinweis={t.zinsArten.VARIABEL} />
+        <Feld name="zinsFloor" label={<Begriff k="Floor" t={t}>{k.zinsFloor}</Begriff>} wert={f.eingabe(kredit?.zinsFloor ?? null)} inputMode="decimal" hinweis={`${t.zinsArten.VARIABEL}: ${k.zinsFloorHinweis}`} />
+        <Feld name="zinsanpassungMonate" label={k.zinsanpassungMonate} typ="number" wert={kredit?.zinsanpassungMonate != null ? String(kredit.zinsanpassungMonate) : undefined} hinweis={`${t.zinsArten.VARIABEL}: ${k.zinsanpassungMonateHinweis}`} />
+        <Feld name="zinsanpassungAb" label={<Begriff k="Zinsanpassung" t={t}>{k.zinsanpassungAb}</Begriff>} typ="date" wert={isoDatum(kredit?.zinsanpassungAb)} hinweis={`${t.zinsArten.VARIABEL}: ${k.zinsanpassungAbHinweis}`} />
       </Felder>
 
       <Felder>
