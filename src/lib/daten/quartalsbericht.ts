@@ -1,4 +1,8 @@
 import "server-only";
+import { Prisma } from "@/generated/prisma/client";
+import { darf } from "@/lib/auth/rechte";
+import { idFilter, sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
+import { istVoll } from "@/lib/auth/umfang";
 import type { Kontext } from "@/lib/auth/kontext";
 import { isoDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
@@ -48,7 +52,44 @@ export async function baueQuartalsbericht(kontext: Kontext, gesellschaftId: stri
  * Welche Berichte eine Person sehen darf: Eingeschränkte Rollen (Investor) nur freigegebene Berichte
  * ihrer Gesellschaften, nie Portfolio-Berichte (sie enthalten fremde Gesellschaften).
  */
-export function berichtFilter(rolle: Kontext["rolle"], gesellschaftIds: string[] | "alle") {
-  if (rolle === "ADMIN" || rolle === "MITARBEITER") return {};
-  return { status: "FREIGEGEBEN" as const, gesellschaftId: { in: gesellschaftIds === "alle" ? undefined : gesellschaftIds, not: null } };
+export function berichtFilter(rolle: Kontext["rolle"], gesellschaftIds: string[] | "alle", portfolio = true) {
+  const intern = rolle === "ADMIN" || rolle === "MITARBEITER";
+  if (intern && portfolio && gesellschaftIds === "alle") return {};
+  return { gesellschaftId: { ...idFilter(gesellschaftIds), not: null }, ...(intern ? {} : { status: "FREIGEGEBEN" as const }) };
+}
+
+function berichtsrechte(kontext: Kontext) {
+  const sicht = sichtbarkeitFuer(kontext, kontext.bereich ?? "berichte");
+  const bewertungen = darf(kontext.rechte, "bewertung") ? sichtbarkeitFuer(kontext, "bewertung").hausIds : [];
+  const portfolio = (kontext.rolle === "ADMIN" || kontext.rolle === "MITARBEITER") && kontext.bereich !== "investorenportal" && istVoll(sicht) && bewertungen === "alle";
+  return { sicht, bewertungen, portfolio };
+}
+
+/** Nur Gesellschaften, für die die Rechengrundlage vollständig geladen werden darf. */
+export function erstellUmfang(kontext: Kontext) {
+  const { sicht, bewertungen, portfolio } = berichtsrechte(kontext);
+  const ausgeschlossen: Prisma.HausWhereInput[] = [];
+  for (const ids of [sicht.hausIds, bewertungen]) {
+    if (ids !== "alle") ausgeschlossen.push({ id: { notIn: ids } });
+  }
+  const gesellschaften: Prisma.GesellschaftWhereInput = { id: idFilter(sicht.gesellschaftIds) };
+  if (ausgeschlossen.length) gesellschaften.haeuser = { none: { OR: ausgeschlossen } };
+  return { portfolio, gesellschaften };
+}
+
+/** Der gesamte eingefrorene Bericht einschließlich seiner Summen muss sichtbar sein. */
+export async function quartalsberichtFilter(kontext: Kontext, id?: string): Promise<Prisma.QuartalsberichtWhereInput> {
+  const { sicht, bewertungen, portfolio } = berichtsrechte(kontext);
+  const rolle = kontext.bereich === "investorenportal" ? "INVESTOR" : kontext.rolle;
+  const filter = { ...berichtFilter(rolle, sicht.gesellschaftIds, portfolio), id };
+  if (sicht.hausIds === "alle" && bewertungen === "alle") return filter;
+
+  // JSONB-Teilmengenprüfung: [] ist beweisbar leer, fehlende oder ungültige Felder bleiben gesperrt.
+  const bedingungen = [Prisma.sql`"mandantId" = ${kontext.mandant.id}`];
+  if (id !== undefined) bedingungen.push(Prisma.sql`id = ${id}`);
+  for (const [feld, ids] of [["hausIds", sicht.hausIds], ["bewerteteHausIds", bewertungen]] as const) {
+    if (ids !== "alle") bedingungen.push(Prisma.sql`jsonb_typeof(inhalt -> ${feld}::text) = 'array' AND (inhalt -> ${feld}::text) <@ ${JSON.stringify(ids)}::jsonb`);
+  }
+  const erlaubt = await kontext.db.$queryRaw<{ id: string }[]>`SELECT id FROM "Quartalsbericht" WHERE ${Prisma.join(bedingungen, " AND ")}`;
+  return { ...filter, id: { in: erlaubt.map((b) => b.id) } };
 }

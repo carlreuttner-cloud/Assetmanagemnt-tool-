@@ -26,6 +26,7 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
   const offen = summe((k) => k.abrufe.reduce((s, a) => s.plus(a.stand.offen), null0));
   const ueberfaellig = portal?.konten.flatMap((k) => k.abrufe).filter((a) => a.stand.ueberfaellig).length ?? 0;
   const ohneDatum = portal?.konten.reduce((n, k) => n + k.summen.ohneDatum, 0) ?? 0;
+  const hatZugang = portal && (portal.gesellschaften.length > 0 || portal.berichte.length > 0);
   const vorschauParam = als ? `?als=${als}` : "";
   const quelle = `${tp.quelleKonto}; ${t.herleitung.stichtag} ${fuelle(tp.stichtagHeute, { datum: f.datum(stichtag) })}`;
 
@@ -62,8 +63,8 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
         </Karte>
       )}
 
-      {portal && portal.gesellschaften.length === 0 && <Leer>{tp.keinZugang}</Leer>}
-      {portal && portal.gesellschaften.length > 0 && (
+      {portal && !hatZugang && <Leer>{tp.keinZugang}</Leer>}
+      {hatZugang && (
         <>
           <Kacheln>
             <Kachel titel={tp.kacheln.einlagen} wert={f.betragGanz(summe((k) => k.summen.einlagen))} unter={ohneDatum > 0 ? fuelle(tp.ohneDatum, { anzahl: ohneDatum }) : undefined} />
@@ -202,7 +203,7 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
                       <td>{f.datum(b.stichtag)}</td>
                       <td>{b.freigegebenAm ? f.datum(b.freigegebenAm.toISOString().slice(0, 10)) : "–"}</td>
                       <td className={rechts}>
-                        <a href={`/api/quartalsbericht/${b.id}`} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline">
+                        <a href={`/api/quartalsbericht/${b.id}?portal=1${als ? `&als=${encodeURIComponent(als)}` : ""}`} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline">
                           {tp.oeffnen}
                         </a>
                       </td>

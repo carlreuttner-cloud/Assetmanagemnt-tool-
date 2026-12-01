@@ -2,19 +2,20 @@ import { ladeMarke } from "@/lib/daten/branding";
 import { fuelle, texte } from "@/i18n";
 import { getKontext, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { portalBerichtFilter } from "@/lib/daten/portal";
+import { quartalsberichtFilter } from "@/lib/daten/quartalsbericht";
 import { formatierer } from "@/lib/format";
 import { quartalsberichtPdf } from "@/lib/pdf/quartalsbericht";
 import type { QuartalsberichtInhalt } from "@/lib/quartalsbericht";
 
 /** Quartalsbericht als PDF aus dem eingefrorenen Inhalt (Investoren nur freigegebene Berichte). */
-export async function GET(_anfrage: Request, { params }: RouteContext<"/api/quartalsbericht/[id]">) {
+export async function GET(anfrage: Request, { params }: RouteContext<"/api/quartalsbericht/[id]">) {
   const { id } = await params;
-  // Mitarbeiter über die Berichte, Investoren über das Investorenportal (nur freigegebene, siehe berichtFilter)
-  const kontext = await pruefeZugriff(darf((await getKontext()).rechte, "berichte") ? "berichte" : "investorenportal");
-  const sicht = await sichtbarkeit(kontext);
-  const b = await kontext.db.quartalsbericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) }, select: { inhalt: true, status: true, kommentar: true, freigegebenVonName: true, freigegebenAm: true } });
+  const parameter = new URL(anfrage.url).searchParams;
+  const portal = parameter.has("portal") || !darf((await getKontext()).rechte, "berichte");
+  const kontext = await pruefeZugriff(portal ? "investorenportal" : "berichte");
+  const where = portal ? await portalBerichtFilter(kontext, parameter.get("als") ?? undefined, id) : await quartalsberichtFilter(kontext, id);
+  const b = await kontext.db.quartalsbericht.findFirst({ where, select: { inhalt: true, status: true, kommentar: true, freigegebenVonName: true, freigegebenAm: true } });
   if (!b) return new Response(null, { status: 404 });
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);

@@ -5,8 +5,7 @@ import { Feld, Karte, KnopfLink, Marke, Seitenkopf, Tabelle, Textfeld, rechts } 
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { quartalsberichtFilter } from "@/lib/daten/quartalsbericht";
 import { formatierer } from "@/lib/format";
 import { darfFreigeben, type QuartalsberichtInhalt } from "@/lib/quartalsbericht";
 import { berichtAbschnitte, type Ton } from "@/lib/quartalsbericht-ansicht";
@@ -17,11 +16,10 @@ const FARBE: Record<Ton, string> = { gut: "text-emerald-700", schlecht: "text-re
 export default async function BerichtSeite({ params }: PageProps<"/berichte/[id]">) {
   const { id } = await params;
   const kontext = await pruefeZugriff("berichte");
-  const sicht = await sichtbarkeit(kontext);
   const t = texte(kontext.mandant.sprache);
   const tq = t.quartalsbericht;
   const f = formatierer(kontext.mandant);
-  const b = await kontext.db.quartalsbericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
+  const b = await kontext.db.quartalsbericht.findFirst({ where: await quartalsberichtFilter(kontext, id) });
   if (!b) notFound();
   const inhalt = b.inhalt as unknown as QuartalsberichtInhalt;
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");

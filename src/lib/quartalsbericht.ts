@@ -57,6 +57,9 @@ export interface KennzahlStand {
 
 export interface QuartalsberichtInhalt {
   version: 1;
+  /** Bei Altberichten ist der historische Objektumfang unbekannt. */
+  hausIds?: string[];
+  bewerteteHausIds?: string[];
   umfang: { art: "portfolio" | "gesellschaft"; name: string };
   mandant: string;
   jahr: number;
@@ -164,6 +167,8 @@ export function erstelleQuartalsbericht(e: QuartalsberichtEingabe): Quartalsberi
 
   return {
     version: 1,
+    hausIds: e.haeuser.map((h) => h.id),
+    bewerteteHausIds: e.haeuser.filter((h) => verkehrswertEintragAm(h, stichtag)).map((h) => h.id),
     umfang: e.umfang,
     mandant: e.mandant,
     jahr: e.jahr,

@@ -2,6 +2,7 @@ import type { IsoDatum } from "@/lib/datum";
 import { standBedingung, standInAuswahl } from "./stand";
 import "server-only";
 import { istIntern, notizBedingung, type NotizLeser } from "@/lib/notizen";
+import type { Prisma } from "@/generated/prisma/client";
 import { basisDb } from "./client";
 
 /**
@@ -207,15 +208,17 @@ const RELATIONEN: Record<string, string> = Object.fromEntries(
 );
 
 type Daten = Record<string, unknown>;
+type Abfrage = (daten: unknown) => Promise<unknown>;
 type Delegate = {
   findUnique(args: unknown): Promise<Daten | null>;
   findMany(args: unknown): Promise<Daten[]>;
   count(args: unknown): Promise<number>;
+  createManyAndReturn(args: unknown): Promise<Daten[]>;
 };
 
-function delegate(name: string): Delegate {
+function delegate(db: Prisma.TransactionClient, name: string): Delegate {
   const schluessel = name.charAt(0).toLowerCase() + name.slice(1);
-  return (basisDb as unknown as Record<string, Delegate>)[schluessel];
+  return (db as unknown as Record<string, Delegate>)[schluessel];
 }
 
 function alsJson(wert: unknown) {
@@ -248,6 +251,11 @@ export function ausblendenAus(rechte: { hausverwaltungsdetails: boolean; dokumen
 }
 
 export function mandantDb(ctx: DbKontext) {
+  return mitMandantenregeln(ctx);
+}
+
+function mitMandantenregeln(ctx: DbKontext, transaktion?: Prisma.TransactionClient) {
+  const db = transaktion ?? basisDb;
   const { mandantId, benutzerId, ausblenden, ausschnitt } = ctx;
   const notizFilter = notizBedingung(ctx.notizen);
   if (!mandantId) throw new Error("mandantDb ohne mandantId aufgerufen");
@@ -319,7 +327,7 @@ export function mandantDb(ctx: DbKontext) {
       if (typeof id === "string") pruefungen.push([modell, id]);
     }
     for (const [modell, id] of pruefungen) {
-      const anzahl = await delegate(modell).count({ where: { id, mandantId } });
+      const anzahl = await delegate(db, modell).count({ where: { id, mandantId } });
       if (anzahl === 0) {
         throw new Error(`Verknüpfter Datensatz ${modell}/${id} gehört nicht zu diesem Mandanten`);
       }
@@ -331,7 +339,7 @@ export function mandantDb(ctx: DbKontext) {
     eintraege: Array<{ id: string; aktion: "ERSTELLT" | "GEAENDERT" | "GELOESCHT"; alt?: unknown; neu?: unknown }>,
   ) {
     if (OHNE_PROTOKOLL.has(tabelle) || eintraege.length === 0) return;
-    await basisDb.aenderungsprotokoll.createMany({
+    await db.aenderungsprotokoll.createMany({
       data: eintraege.map((e) => ({
         mandantId,
         benutzerId,
@@ -348,10 +356,15 @@ export function mandantDb(ctx: DbKontext) {
     name: "mandant",
     query: {
       $allModels: {
-        async $allOperations({ model, operation, args, query }) {
+        async $allOperations({ model, operation, args, query: standard }) {
+          // Prisma-Transaktionsclients lassen sich nicht erweitern. Auch die Hauptabfrage muss
+          // deshalb denselben Delegate wie Fremdschlüsselprüfung, Sammelanlage und Protokoll nutzen.
+          const tabelle = delegate(db, model);
+          const query: Abfrage = transaktion
+            ? (daten) => (tabelle as unknown as Record<string, Abfrage>)[operation](daten)
+            : standard as Abfrage;
           if (!model || OHNE_MANDANT.has(model)) return query(args);
           const a = { ...(args as Daten) };
-          const tabelle = delegate(model);
 
           switch (operation) {
             case "findUnique":
@@ -385,9 +398,7 @@ export function mandantDb(ctx: DbKontext) {
               for (const d of a.data as Daten[]) await pruefeVerknuepfungen(d);
               if (operation === "createMany" && !OHNE_PROTOKOLL.has(model)) {
                 // Für das Protokoll werden die IDs gebraucht.
-                const neu = (await (basisDb as unknown as Record<string, { createManyAndReturn(x: unknown): Promise<Daten[]> }>)[
-                  model.charAt(0).toLowerCase() + model.slice(1)
-                ].createManyAndReturn(a)) as Daten[];
+                const neu = await tabelle.createManyAndReturn(a);
                 await protokolliere(model, neu.map((n) => ({ id: n.id as string, aktion: "ERSTELLT" as const, neu: n })));
                 return { count: neu.length };
               }
@@ -433,6 +444,7 @@ export function mandantDb(ctx: DbKontext) {
               await pruefeVerknuepfungen(a.data);
               const alte = await tabelle.findMany({ where: a.where });
               const ergebnis = await query(a as typeof args);
+              if (operation === "updateMany" && (ergebnis as { count: number }).count === 0) return ergebnis;
               const neue = await tabelle.findMany({
                 where: { id: { in: alte.map((x) => x.id) }, mandantId },
               });
@@ -463,3 +475,14 @@ export function mandantDb(ctx: DbKontext) {
 }
 
 export type MandantDb = ReturnType<typeof mandantDb>;
+
+export type BankimportDb = Pick<MandantDb, "kredit" | "kreditbuchung" | "kreditsaldo" | "importvorgang">;
+
+/** Unter ReadCommitted liest der nächste Import nach Erwerb der Sperre den ersten Commit. */
+export function mitBankimport<T>(ctx: DbKontext, arbeit: (db: BankimportDb) => Promise<T>) {
+  return basisDb.$transaction(async (tx) => {
+    const mandant = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Mandant" WHERE id = ${ctx.mandantId} FOR NO KEY UPDATE`;
+    if (!mandant.length) throw new Error("Mandant für Bankimport fehlt");
+    return arbeit(mitMandantenregeln(ctx, tx));
+  }, { isolationLevel: "ReadCommitted", timeout: 120_000 });
+}

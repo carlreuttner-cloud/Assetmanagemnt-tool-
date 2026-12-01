@@ -7,6 +7,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Kontext } from "@/lib/auth/kontext";
 
+vi.mock("@/auth", () => ({ auth: vi.fn() }));
+vi.mock("next/cache", async (lade) => ({ ...(await lade<typeof import("next/cache")>()), refresh: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 
 const mitDb = !!process.env.DATABASE_URL;
@@ -144,6 +146,95 @@ describe.skipIf(!mitDb)("Rechte: keine gesperrten Daten über Suche, KI und Doku
     const ma = await kontextFuer(ids.mitarbeiter, "MITARBEITER");
     expect(await ma.db.vertragsangabe.count()).toBe(1);
     expect((await ma.db.dokument.findMany({ select: { id: true } })).map((d) => d.id)).toContain(ids.mietvertrag);
+  });
+
+  it("prüft eingefrorene Häuser und Bewertungen für Liste, Einzelzugriff, Entwurfsaktionen und Portal", async () => {
+    const berichtsdaten = await import("@/lib/daten/quartalsbericht");
+    const { baueQuartalsbericht, erstellUmfang, quartalsberichtFilter } = berichtsdaten;
+    const { ladePortal } = await import("@/lib/daten/portal");
+    const auth = await import("@/lib/auth/kontext");
+    const aktionen = await import("@/app/(app)/berichte/aktionen");
+    const { GET } = await import("@/app/api/quartalsbericht/[id]/route");
+    const ma = { ...await kontextFuer(ids.mitarbeiter, "MITARBEITER"), bereich: "berichte" as const };
+    const investor = { ...await kontextFuer(ids.investor, "INVESTOR"), bereich: "investorenportal" as const };
+    const sichtbar = investor.umfang.basis;
+    const eigener = { ...ma, umfang: { ...ma.umfang, bereiche: { berichte: sichtbar } } };
+    const ohneWert = { ...ma, umfang: { ...ma.umfang, bereiche: { bewertung: { ...sichtbar, hausIds: [] } } } };
+    const inhalt = await baueQuartalsbericht(ma, ids.g1, 2026, 3, { portfolio: "Portfolio" });
+    expect(inhalt?.hausIds).toEqual([ids.h1]);
+    const anlegen = async (gesellschaftId: string | null, snapshot: object, status: "ENTWURF" | "FREIGEGEBEN" = "ENTWURF") =>
+      (await ma.db.quartalsbericht.create({ data: { gesellschaftId, jahr: 2026, quartal: 3, stichtag: new Date("2026-09-30"), erstelltVonId: ids.benutzer, erstelltVonName: "Test", inhalt: snapshot, status } as never })).id;
+    const mitWert = { ...inhalt, bewerteteHausIds: [ids.h1] };
+    const entwurf = await anlegen(ids.g1, mitWert);
+    const frei = await anlegen(ids.g1, mitWert, "FREIGEGEBEN");
+    const fremd = await anlegen(ids.g2, { hausIds: [], bewerteteHausIds: [] });
+    const portfolio = await anlegen(null, { hausIds: [], bewerteteHausIds: [] });
+    const frueheresHaus = await anlegen(ids.g1, { hausIds: [ids.h1, "verkauftes-haus"], bewerteteHausIds: [] });
+    const alt = await anlegen(ids.g1, {});
+    const leer = await anlegen(ids.g1, { hausIds: [], bewerteteHausIds: [] });
+    const liste = async (k: Kontext) => (await k.db.quartalsbericht.findMany({ where: await quartalsberichtFilter(k), select: { id: true } })).map((b) => b.id).sort();
+    expect(await liste(eigener)).toEqual([entwurf, frei, leer].sort());
+    expect(await liste(investor)).toEqual([frei]);
+    expect(await liste(ma)).toEqual([entwurf, frei, fremd, portfolio, frueheresHaus, alt, leer].sort());
+    expect(await liste(ohneWert)).toEqual([fremd, frueheresHaus, leer].sort());
+    expect((await ladePortal(investor))?.berichte.map((b) => b.id)).toEqual([frei]);
+    expect(erstellUmfang(eigener).portfolio).toBe(false);
+    expect(erstellUmfang(ma).portfolio).toBe(true);
+    expect(await ma.db.gesellschaft.count({ where: erstellUmfang(eigener).gesellschaften })).toBe(1);
+    expect(await ma.db.gesellschaft.count({ where: erstellUmfang(ohneWert).gesellschaften })).toBe(0);
+    const andererMandant = await basisDb.mandant.create({ data: { name: "Andere", slug: kennung + "-andere" } });
+    try {
+      const anderer = await basisDb.quartalsbericht.create({ data: { mandantId: andererMandant.id, jahr: 2026, quartal: 3, stichtag: new Date(), erstelltVonId: "x", erstelltVonName: "Test", inhalt: { hausIds: [], bewerteteHausIds: [] } } });
+      expect((await quartalsberichtFilter(eigener, anderer.id)).id).toEqual({ in: [] });
+    } finally {
+      await basisDb.mandant.delete({ where: { id: andererMandant.id } });
+    }
+
+    const zugriff = vi.spyOn(auth, "pruefeZugriff").mockResolvedValue(eigener);
+    const anmeldung = vi.spyOn(auth, "getKontext").mockResolvedValue(eigener);
+    const fd = new FormData();
+    fd.set("grund", "Veraltet");
+    fd.set("kommentar", "Geprüft");
+    try {
+      for (const id of [fremd, frueheresHaus, alt, portfolio]) {
+        expect(await eigener.db.quartalsbericht.findFirst({ where: await quartalsberichtFilter(eigener, id) })).toBeNull();
+        expect((await aktionen.kommentarSpeichern(id, {}, fd)).fehler).toBeTruthy();
+        expect((await aktionen.berichtFreigeben(id)).fehler).toBeTruthy();
+        expect((await aktionen.berichtVerwerfen(id, {}, fd)).fehler).toBeTruthy();
+        expect(await ma.db.quartalsbericht.findFirst({ where: { id } })).toMatchObject({ status: "ENTWURF", kommentar: null });
+      }
+      fd.set("quartal", "2026-3");
+      for (const umfang of [ids.g2, "portfolio"]) {
+        fd.set("umfang", umfang);
+        expect((await aktionen.berichtErstellen({}, fd)).fehler).toBeTruthy();
+      }
+      const pdf = (id: string, suche = "") => GET(new Request("http://localhost/api/quartalsbericht/" + id + suche), { params: Promise.resolve({ id }) });
+      expect((await pdf(fremd)).status).toBe(404);
+      expect((await pdf(entwurf, "?portal=1")).status).toBe(404);
+      expect((await pdf(entwurf, "?portal=1&als=" + ids.investor)).status).toBe(404);
+      expect((await pdf(frei, "?portal=1&als=" + ids.investor)).status).toBe(200);
+      expect((await pdf(entwurf)).headers.get("content-type")).toBe("application/pdf");
+      expect((await aktionen.kommentarSpeichern(entwurf, {}, fd)).ok).toBeTruthy();
+      expect((await aktionen.berichtFreigeben(entwurf)).fehler).toBeTruthy(); // Vier Augen
+      // Eine zweite Verbindung gibt nach dem Lesen, unmittelbar vor dem Schreibfilter frei.
+      const zwischenzeitlich = vi.spyOn(berichtsdaten, "quartalsberichtFilter")
+        .mockImplementationOnce(quartalsberichtFilter)
+        .mockImplementationOnce(async (k, id) => {
+          await basisDb.quartalsbericht.update({ where: { id: entwurf }, data: { status: "FREIGEGEBEN" } });
+          return quartalsberichtFilter(k, id);
+        });
+      try {
+        fd.set("kommentar", "Spät");
+        expect((await aktionen.kommentarSpeichern(entwurf, {}, fd)).fehler).toBeTruthy();
+      } finally {
+        zwischenzeitlich.mockRestore();
+      }
+      expect((await aktionen.berichtVerwerfen(entwurf, {}, fd)).fehler).toBeTruthy();
+      expect((await ma.db.quartalsbericht.findFirst({ where: { id: entwurf } }))?.kommentar).toBe("Geprüft");
+    } finally {
+      zugriff.mockRestore();
+      anmeldung.mockRestore();
+    }
   });
 
   it("Lese-API: Schlüssel hat die Rechte seines Benutzers, widerrufen = kein Zugriff", async () => {

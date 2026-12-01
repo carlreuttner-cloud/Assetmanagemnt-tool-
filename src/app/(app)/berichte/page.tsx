@@ -7,7 +7,7 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
-import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { berichtFilter, erstellUmfang, quartalsberichtFilter } from "@/lib/daten/quartalsbericht";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { vorlagenFilter } from "@/lib/daten/vorlagen";
 import { formatierer } from "@/lib/format";
@@ -26,9 +26,10 @@ export default async function BerichteSeite() {
   const f = formatierer(kontext.mandant);
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
   const tw = t.berichtswesen;
-  const [berichte, gesellschaften, kredite, archiv, vorlagen] = await Promise.all([
+  const umfang = erstellUmfang(kontext);
+  const [berichte, gesellschaften, kredite, archiv, vorlagen, quartalsgesellschaften] = await Promise.all([
     kontext.db.quartalsbericht.findMany({
-      where: berichtFilter(kontext.rolle, sicht.gesellschaftIds),
+      where: await quartalsberichtFilter(kontext),
       orderBy: [{ jahr: "desc" }, { quartal: "desc" }, { erstelltAm: "desc" }],
       take: 200,
       select: { id: true, jahr: true, quartal: true, status: true, erstelltVonName: true, erstelltAm: true, freigegebenVonName: true, freigegebenAm: true, gesellschaft: { select: { name: true } } },
@@ -44,7 +45,9 @@ export default async function BerichteSeite() {
     schreiben
       ? kontext.db.berichtsvorlage.findMany({ where: { status: "AKTIV", ...vorlagenFilter(sicht) }, orderBy: [{ name: "asc" }, { version: "desc" }], select: { id: true, name: true, version: true, format: true, berichtArt: true, gesellschaft: { select: { name: true } } } })
       : [],
+    schreiben ? kontext.db.gesellschaft.findMany({ where: umfang.gesellschaften, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
   ]);
+  const quartalsumfang = [...(umfang.portfolio ? [{ wert: "portfolio", text: tq.portfolio }] : []), ...quartalsgesellschaften.map((g) => ({ wert: g.id, text: g.name }))];
   const quartale: Array<{ jahr: number; quartal: number }> = [];
   for (let q = letztesQuartal(heute()), i = 0; i < 8; i++, q = vorquartal(q.jahr, q.quartal)) quartale.push(q);
 
@@ -138,14 +141,14 @@ export default async function BerichteSeite() {
         )}
       </Karte>
 
-      {schreiben && (
+      {schreiben && quartalsumfang.length > 0 && (
         <Karte titel={tq.neu}>
           <p className="mb-3 text-sm text-slate-600">
             {tq.neuHinweis} <Begriff k="VierAugen" t={t} />
           </p>
           <Formular aktion={berichtErstellen} absenden={tq.erstellen} laeuftText={tq.laeuft}>
             <Felder>
-              <Auswahl name="umfang" label={tq.umfang} wert="portfolio" pflicht optionen={[{ wert: "portfolio", text: tq.portfolio }, ...gesellschaften.map((g) => ({ wert: g.id, text: g.name }))]} />
+              <Auswahl name="umfang" label={tq.umfang} wert={quartalsumfang[0].wert} pflicht optionen={quartalsumfang} />
               <Auswahl name="quartal" label={tq.quartal} wert={`${quartale[0].jahr}-${quartale[0].quartal}`} pflicht optionen={quartale.map((q) => ({ wert: `${q.jahr}-${q.quartal}`, text: fuelle(tq.quartalWert, q) }))} />
             </Felder>
           </Formular>
