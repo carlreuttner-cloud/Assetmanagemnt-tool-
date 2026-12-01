@@ -83,6 +83,7 @@ export async function ladeRueckstaende(kontext: Kontext, hausIds: string | { in:
       beginn: true,
       ende: true,
       istMiete: true,
+      sollMiete: true,
       rueckstand: true,
       rueckstandStichtag: true,
       einheitId: true,
@@ -98,7 +99,7 @@ export async function ladeRueckstaende(kontext: Kontext, hausIds: string | { in:
     const istMiete = dezimal(m.istMiete.toString());
     const p = punkte.get(m.id) ?? [];
     const aktuell = aktuellerRueckstand({ rueckstand: dezimal(m.rueckstand.toString()), rueckstandStichtag: isoDatum(m.rueckstandStichtag) }, p, standZum, t.rueckstaende.quelleStammdaten);
-    const e = rueckstandEntwicklung({ beginn, istMiete, aktuell, punkte: p, vergleich });
+    const e = rueckstandEntwicklung({ beginn, istMiete, sollMiete: dezimal(m.sollMiete.toString()), aktuell, punkte: p, vergleich });
     if (e.entwicklung === "keiner") continue;
     zeilen.push({
       ...e,
@@ -116,7 +117,7 @@ export async function ladeRueckstaende(kontext: Kontext, hausIds: string | { in:
 /** Entwicklung zum Vormonat für einzelne Mietverhältnisse (Fristen-Warnung, Anfrage an die Hausverwaltung, Detailseite). */
 export async function ladeEntwicklungen(
   kontext: Kontext,
-  mvs: Array<{ id: string; einheitId: string; beginn: IsoDatum; istMiete: Decimal; rueckstand: Decimal; rueckstandStichtag: IsoDatum | null }>,
+  mvs: Array<{ id: string; einheitId: string; beginn: IsoDatum; istMiete: Decimal; sollMiete?: Decimal; rueckstand: Decimal; rueckstandStichtag: IsoDatum | null }>,
   vergleich: RueckstandVergleich = { zurueck: 1 },
 ): Promise<Map<string, RueckstandEntwicklung>> {
   const t = texte(kontext.mandant.sprache);
@@ -126,7 +127,7 @@ export async function ladeEntwicklungen(
     mvs.map((m) => {
       const p = punkte.get(m.id) ?? [];
       const aktuell = aktuellerRueckstand(m, p, standZum, t.rueckstaende.quelleStammdaten);
-      return [m.id, rueckstandEntwicklung({ beginn: m.beginn, istMiete: m.istMiete, aktuell, punkte: p, vergleich })] as const;
+      return [m.id, rueckstandEntwicklung({ beginn: m.beginn, istMiete: m.istMiete, sollMiete: m.sollMiete, aktuell, punkte: p, vergleich })] as const;
     }),
   );
 }

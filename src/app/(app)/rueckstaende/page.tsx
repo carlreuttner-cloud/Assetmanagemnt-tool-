@@ -252,7 +252,7 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
                             </>
                           )}
                         </td>
-                        <td className={rechts} title={`${tr.formelMonatsmieten}: ${f.betrag(z.aktuell.betrag)} ÷ ${f.betrag(z.istMiete)} (${tr.istMiete})`}>
+                        <td className={rechts} title={`${tr.formelMonatsmieten}: ${f.betrag(z.aktuell.betrag)} ÷ ${f.betrag(z.monatsmiete)} (${z.monatsmieteBasis === "soll" ? tr.sollMieteBasis : tr.istMiete})`}>
                           {z.monatsmieten === null ? <Unbekannt t={t} /> : f.faktor(z.monatsmieten, 1)}
                         </td>
                         <td title={tr.formelSeit}>
