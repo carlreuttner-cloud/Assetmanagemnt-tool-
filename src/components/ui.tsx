@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { texte } from "@/i18n";
 import type { SortZustand } from "@/lib/sortierung";
+import type { Parameter } from "@/lib/seiten";
+import { KarteEinklappbar, TabelleEinklappbar } from "./einklappen";
 import { TabellenRahmen } from "./tabellen-sortierung";
 
 export function Seitenkopf({
@@ -40,7 +42,32 @@ export function Seitenkopf({
   );
 }
 
-export function Karte({ titel, aktionen, children, className = "" }: { titel?: ReactNode; aktionen?: ReactNode; children: ReactNode; className?: string }) {
+/** Texte für Minus/Plus (Einklappen) aus src/i18n. */
+const einklappTexte = () => texte().einklappen;
+
+/**
+ * Karte (Abschnitt). Mit Titel ist sie einklappbar (Minus oben rechts, Plus zum Aufklappen, je Ansicht
+ * gemerkt); `einklappbar={false}` schaltet das für kleine Formulare o. Ä. ab.
+ */
+export function Karte({
+  titel,
+  aktionen,
+  children,
+  className = "",
+  einklappbar = true,
+}: {
+  titel?: ReactNode;
+  aktionen?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  einklappbar?: boolean;
+}) {
+  if (titel && einklappbar)
+    return (
+      <KarteEinklappbar titel={titel} aktionen={aktionen} className={className} texte={einklappTexte()}>
+        {children}
+      </KarteEinklappbar>
+    );
   return (
     <section className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>
       {(titel || aktionen) && (
@@ -132,14 +159,16 @@ export function Tabelle({
   className?: string;
   sortierbar?: boolean;
   /** Seitenweise Liste (src/lib/seiten.ts): Spaltenklick sortiert auf dem Server über alle Seiten */
-  seite?: { sortierung: SortZustand };
+  seite?: { sortierung: SortZustand; parameter?: Parameter };
 }) {
   return (
-    <TabellenRahmen hinweis={texte().tabelle.sortieren} server={seite ? { zustand: seite.sortierung } : undefined}>
-      <table className={`tabelle ${className}`} data-nicht-sortieren={sortierbar ? undefined : ""}>
-        {children}
-      </table>
-    </TabellenRahmen>
+    <TabelleEinklappbar texte={einklappTexte()}>
+      <TabellenRahmen hinweis={texte().tabelle.sortieren} server={seite ? { zustand: seite.sortierung, parameter: seite.parameter } : undefined}>
+        <table className={`tabelle ${className}`} data-nicht-sortieren={sortierbar ? undefined : ""}>
+          {children}
+        </table>
+      </TabellenRahmen>
+    </TabelleEinklappbar>
   );
 }
 
