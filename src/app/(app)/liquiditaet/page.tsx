@@ -5,9 +5,9 @@ import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, rechts, type Ton } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { formatMonat, heute, monatsNummer } from "@/lib/datum";
+import { formatMonat, monatsNummer } from "@/lib/datum";
 import { ladeInstandhaltung } from "@/lib/daten/instandhaltung";
 import { ladeLiquiditaet } from "@/lib/daten/liquiditaet";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
@@ -26,7 +26,7 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
   const t = texte(kontext.mandant.sprache);
   const tl = t.liquiditaet;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const sp = await searchParams;
   const basis = await ladeRechengrundlage(kontext, { bereich: true });
   const sichtbar = await kontext.db.gesellschaft.findMany({

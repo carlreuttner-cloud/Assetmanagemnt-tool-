@@ -4,9 +4,9 @@ import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { erlaubt, ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
@@ -22,7 +22,7 @@ export default async function MarktvergleichSeite() {
   const t = texte(kontext.mandant.sprache);
   const tm = t.marktvergleich;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const mitKrediten = darf(kontext.rechte, "gesellschaften", "lesen") && reiterErlaubt(kontext.rechte, "/kredite");
   const { haeuser, kredite, referenzwerte, sicht } = await ladeRechengrundlage(kontext, { bereich: true });
   const [stamm, roh] = await Promise.all([

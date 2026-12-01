@@ -4,9 +4,8 @@ import { Liniendiagramm } from "@/components/diagramme";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { bewerteHaus, portfolioJahre, portfolioStand, type HausBewertung, type PortfolioJahr, type Teilsumme, type Vorjahresvergleich } from "@/lib/bewertung";
-import { heute } from "@/lib/datum";
 import { ladeBewertung } from "@/lib/daten/bewertung";
 import { formatierer, type Formatierer } from "@/lib/format";
 import type { Decimal } from "@/lib/geld";
@@ -16,7 +15,7 @@ export default async function BewertungSeite() {
   const t = texte(kontext.mandant.sprache);
   const tb = t.bewertung;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const { haeuser, portfolios, auswahl } = await ladeBewertung(kontext);
 
   const stand = portfolioStand(haeuser, stichtag);

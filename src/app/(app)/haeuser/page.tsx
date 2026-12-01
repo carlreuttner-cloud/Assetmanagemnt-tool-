@@ -6,9 +6,8 @@ import { Begriff, Kennzahl } from "@/components/herleitung";
 import { LeerstandZelle, NutzungsartPunkt } from "@/components/nutzungsart";
 import { KnopfLink, Leer, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { texte, type Texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute } from "@/lib/datum";
 import { ladeHausverwaltungen, ladeZuordnungen, passtZuHv, verwaltungJeHaus } from "@/lib/daten/hausverwaltung";
 import { erlaubt, ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { formatierer, type Formatierer } from "@/lib/format";
@@ -24,7 +23,7 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
   const kontext = await pruefeZugriff("haeuser");
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const filter = typeof gesellschaft === "string" && gesellschaft ? gesellschaft : undefined;
 
   const grundlage = await ladeRechengrundlage(kontext, { bereich: true });

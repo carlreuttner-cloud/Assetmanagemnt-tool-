@@ -1,8 +1,7 @@
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Auswahl, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, rechts, type Ton } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
-import { heute } from "@/lib/datum";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { ladeMarke } from "@/lib/daten/branding";
 import { ladeInvestoren, ladePortal } from "@/lib/daten/portal";
 import { formatierer } from "@/lib/format";
@@ -21,7 +20,7 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
   const istInvestor = kontext.rolle === "INVESTOR";
   const als = !istInvestor && typeof sp.als === "string" ? sp.als : undefined;
   const [investoren, portal, marke] = await Promise.all([istInvestor ? Promise.resolve([]) : ladeInvestoren(kontext), ladePortal(kontext, als), ladeMarke(kontext)]);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const null0 = dezimal(0);
   const summe = (w: (k: NonNullable<typeof portal>["konten"][number]) => ReturnType<typeof dezimal>) => portal?.konten.reduce((s, k) => s.plus(w(k)), null0) ?? null0;
   const offen = summe((k) => k.abrufe.reduce((s, a) => s.plus(a.stand.offen), null0));

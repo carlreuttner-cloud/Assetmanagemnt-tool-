@@ -232,7 +232,7 @@ export function hilfeEintrag(feld: HilfeFeld): HilfeEintrag {
 }
 
 /** Welches Hilfe-Feld zu einer Lücke der Kennzahlen gehört. */
-export const LUECKE_ZU_FELD: Record<LueckenArt, HilfeFeld> = {
+export const LUECKE_ZU_FELD: Partial<Record<LueckenArt, HilfeFeld>> = {
   verkehrswert: "verkehrswert",
   kaufpreis: "kaufpreis",
   restschuld: "restschuld",

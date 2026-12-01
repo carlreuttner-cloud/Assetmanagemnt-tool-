@@ -3,10 +3,10 @@ import { Formular } from "@/components/formular";
 import { Begriff } from "@/components/herleitung";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { investorFilter } from "@/lib/daten/investoren";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
@@ -25,7 +25,7 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const sicht = await sichtbarkeit(kontext);
   const schreiben = darf(kontext.rechte, "investoren", "schreiben");
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const [investoren, ohneInvestor] = await Promise.all([
     kontext.db.investor.findMany({
       where: { ...investorFilter(sicht.gesellschaftIds), ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { ansprechpartner: { some: { name: { contains: q, mode: "insensitive" } } } }] } : {}) },

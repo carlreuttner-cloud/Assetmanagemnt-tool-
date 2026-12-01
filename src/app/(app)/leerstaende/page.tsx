@@ -5,9 +5,9 @@ import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleit
 import { NutzungsartMarke } from "@/components/nutzungsart";
 import { Kachel, Kacheln, Karte, Leer, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute, type IsoDatum } from "@/lib/datum";
+import { type IsoDatum } from "@/lib/datum";
 import { ladeLeerstandDaten } from "@/lib/daten/leerstand";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer, type Formatierer } from "@/lib/format";
@@ -106,7 +106,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tl = t.leerstaende;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const ansicht = sp.ansicht === "ehemalig" ? "ehemalig" : "aktuell";
   const filter = { ansicht: ansicht === "ehemalig" ? "ehemalig" : undefined, g: einParam(sp.g), h: einParam(sp.h), art: nutzungsartAus(sp.art) };
   const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h, art: filter.art });

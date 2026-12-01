@@ -5,10 +5,10 @@ import { StandVergleich } from "@/components/mieterstand";
 import { LeerstandKreis, NutzungsartMarke, NutzungsartPunkt } from "@/components/nutzungsart";
 import { Kachel, Kacheln, KnopfLink, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { bereichsSicht } from "@/lib/auth/auswahl";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { ladeHausverwaltungen, ladeZuordnungen, passtZuHv, verwaltungJeHaus } from "@/lib/daten/hausverwaltung";
 import { ladeStaende, standAnsicht } from "@/lib/daten/mieterstand";
 import { erlaubt } from "@/lib/daten/portfolio";
@@ -36,7 +36,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tm = t.mieter;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const sicht = await bereichsSicht(kontext);
   const hausIds = erlaubt(sicht.hausIds, hausFilter);
 

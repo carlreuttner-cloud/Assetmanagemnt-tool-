@@ -4,10 +4,10 @@ import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Feld, Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse, rechts, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { bewerteHaus } from "@/lib/bewertung";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { ANNAHMEN, rechneDcf, sensitivitaet, type Annahme, type DcfAnnahmen } from "@/lib/dcf";
 import { formatierer } from "@/lib/format";
@@ -23,7 +23,7 @@ export default async function DcfSeite({ searchParams }: PageProps<"/dcf">) {
   const t = texte(kontext.mandant.sprache);
   const td = t.dcf;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const sp = await searchParams;
   const wert = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
 

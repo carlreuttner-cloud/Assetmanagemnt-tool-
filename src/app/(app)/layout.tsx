@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { abmelden, mandantWechseln, portfolioWaehlen } from "@/app/aktionen";
+import { abmelden, mandantWechseln, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
+import { StandAuswahl } from "@/components/stand-auswahl";
+import { standSchnellwahl } from "@/lib/stand";
+import Link from "next/link";
 import { ansichtBeenden } from "./rechte/aktionen";
 import { BearbeitenBereich, BearbeitenSchalter } from "@/components/bearbeiten";
 import { bearbeitenTexte } from "@/components/bearbeitbar";
@@ -14,9 +17,9 @@ import { Sprungziel } from "@/components/sprungziel";
 import { Reiterzeile, SeitenleistenNavigation, type NavGruppeMitText } from "@/components/seitenleiste";
 import { fuelle, texte } from "@/i18n";
 import { AUSWAHL_OHNE, ladeAuswahl } from "@/lib/auth/auswahl";
-import { getKontext } from "@/lib/auth/kontext";
+import { ansichtStichtag, getKontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import { sichtbarkeit, sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
 import { formatDatum, heute } from "@/lib/datum";
 import { erlaubteNavigation } from "@/lib/navigation";
 import { PRAESENTATION_COOKIE, PRAESENTATION_RAHMEN } from "@/lib/praesentation";
@@ -41,6 +44,20 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         select: { id: true, name: true },
       })
     : [];
+  const heuteIso = heute();
+  const stand = ansichtStichtag(kontext);
+  // Stichtags-Ansicht: Häuser ohne Mieterliste bis zum Stichtag (ihre Mieten sind unbekannt)
+  let ohneMieterliste: { anzahl: number; gesamt: number } | null = null;
+  if (kontext.standZum && darf(kontext.rechte, "haeuser")) {
+    const hausSicht = sichtbarkeitFuer(kontext, "haeuser");
+    const where = hausSicht.hausIds === "alle" ? {} : { id: { in: hausSicht.hausIds } };
+    const [haeuser, mitListe] = await Promise.all([
+      kontext.db.haus.findMany({ where, select: { id: true } }),
+      kontext.db.mieterstand.findMany({ where: { art: "VOLLSTAENDIG" }, distinct: ["hausId"], select: { hausId: true } }),
+    ]);
+    const mit = new Set(mitListe.map((m) => m.hausId));
+    ohneMieterliste = { anzahl: haeuser.filter((h) => !mit.has(h.id)).length, gesamt: haeuser.length };
+  }
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
   const praesentationAn = (await cookies()).get(PRAESENTATION_COOKIE)?.value === "an";
   const auswahlWert = auswahl?.art === "portfolio" ? auswahl.id : auswahl?.art === "ohne" ? AUSWAHL_OHNE : "";
@@ -123,6 +140,34 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <main id="inhalt" data-quellen={quellenAn ? "an" : "aus"} className="min-w-0 flex-1 p-8">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3" data-nicht-drucken>
+          <StandAuswahl
+            aktion={standWaehlen}
+            wert={stand}
+            heute={heuteIso}
+            aktiv={!!kontext.standZum}
+            schnell={standSchnellwahl(heuteIso).map((x) => ({ datum: x.datum, text: formatDatum(x.datum, kontext.mandant.sprache), titel: t.stand.schnell[x.art] }))}
+            texte={{ label: t.stand.label, heute: t.stand.heute, hinweis: t.stand.hinweis }}
+          />
+          {darf(kontext.rechte, "uebersicht") && (
+            <Link href="/stichtagsvergleich" className="text-xs text-slate-600 hover:underline">
+              {t.stand.vergleichLink}
+            </Link>
+          )}
+        </div>
+        {kontext.standZum && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900" data-stand-banner>
+            <span>
+              <span className="font-semibold">{fuelle(t.stand.banner, { datum: formatDatum(kontext.standZum, kontext.mandant.sprache) })}</span> {t.stand.bannerText}
+              {ohneMieterliste && ohneMieterliste.anzahl > 0 && <span data-stand-mieten> {fuelle(t.stand.mietenFehlen, ohneMieterliste)}</span>} <span className="text-amber-800/80">{t.stand.listenHinweis}</span>
+            </span>
+            <form action={standWaehlen} data-nicht-drucken>
+              <input type="hidden" name="schnell" value={heuteIso} />
+              <input type="hidden" name="zurueck" value="/" />
+              <button className="rounded-md bg-white px-3 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-300 ring-inset hover:bg-amber-100">{t.stand.zurueck}</button>
+            </form>
+          </div>
+        )}
         {kontext.ansichtAls && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900" data-ansicht-als data-nicht-drucken>
             <span>{fuelle(t.rechte.ansichtAktiv, { name: kontext.ansichtAls.name, email: kontext.ansichtAls.email })}</span>
@@ -183,7 +228,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           }
         >
         <div className="druckkopf mb-4 border-b border-slate-300 pb-2 text-xs text-slate-600">
-          {fuelle(t.export.druckkopf, { datum: formatDatum(heute(), kontext.mandant.sprache), mandant: kontext.mandant.name })}{" "}
+          {fuelle(t.export.druckkopf, { datum: formatDatum(heuteIso, kontext.mandant.sprache), mandant: kontext.mandant.name })}{" "}
+          {kontext.standZum && <span data-stand-druck>{fuelle(t.stand.banner, { datum: formatDatum(kontext.standZum, kontext.mandant.sprache) })} </span>}
           <span data-ansicht>{auswahlName ?? t.auswahl.alle}</span>
         </div>
         {auswahlName && (

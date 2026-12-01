@@ -4,10 +4,10 @@ import { Formular } from "@/components/formular";
 import { Begriff, MitHerleitung } from "@/components/herleitung";
 import { Auswahl, Feld, Felder, Karte, Leer, Marke, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { investorFilter } from "@/lib/daten/investoren";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
@@ -35,7 +35,7 @@ export default async function InvestorDetail({ params }: PageProps<"/investoren/
   const ti = t.investoren;
   const f = formatierer(kontext.mandant);
   const sicht = await sichtbarkeit(kontext);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const i = await kontext.db.investor.findFirst({
     where: { id, ...investorFilter(sicht.gesellschaftIds) },
     include: {

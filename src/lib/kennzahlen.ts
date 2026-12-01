@@ -29,6 +29,13 @@ export interface MietverhaeltnisDaten {
   istMiete: Decimal;
   sollMiete: Decimal;
   rueckstand: Decimal;
+  /**
+   * Stichtags-Ansicht: Miete zum Stichtag nicht bekannt (keine Mieterliste bis dahin). Soll- und
+   * Ist-Miete zählen dann nicht in Summen, sondern als Lücke „miete“.
+   */
+  mieteUnbekannt?: boolean;
+  /** Stichtag der Mieterliste, aus der die Miete stammt (nur in der Stichtags-Ansicht) */
+  mieteStand?: IsoDatum;
 }
 
 export interface EinheitDaten {
@@ -60,7 +67,7 @@ export interface Vollstaendigkeit {
   geschaetzt: number;
 }
 
-export type LueckenArt = "verkehrswert" | "kaufpreis" | "restschuld" | "kapitaldienst" | "erwarteteMiete";
+export type LueckenArt = "verkehrswert" | "kaufpreis" | "restschuld" | "kapitaldienst" | "erwarteteMiete" | "miete";
 export type Luecken = Record<LueckenArt, Vollstaendigkeit>;
 
 const leer = (): Vollstaendigkeit => ({ bekannt: 0, fehlend: 0, von: null, bis: null, geschaetzt: 0 });
@@ -165,7 +172,7 @@ export function leereSummen(): Summen {
   return {
     haeuser: 0, einheiten: 0, leereEinheiten: 0, flaeche: NULL, leerFlaeche: NULL, nachArt: leereArten(), verkehrswert: NULL, kaufpreis: NULL,
     sollMonat: NULL, istMonat: NULL, erwartetLeerMonat: NULL, rueckstand: NULL, restschuld: NULL, zinsenJahr: NULL, tilgungJahr: NULL,
-    luecken: { verkehrswert: leer(), kaufpreis: leer(), restschuld: leer(), kapitaldienst: leer(), erwarteteMiete: leer() },
+    luecken: { verkehrswert: leer(), kaufpreis: leer(), restschuld: leer(), kapitaldienst: leer(), erwarteteMiete: leer(), miete: leer() },
   };
 }
 
@@ -192,6 +199,7 @@ export function addiere(a: Summen, b: Summen): Summen {
       restschuld: verbinde(a.luecken.restschuld, b.luecken.restschuld),
       kapitaldienst: verbinde(a.luecken.kapitaldienst, b.luecken.kapitaldienst),
       erwarteteMiete: verbinde(a.luecken.erwarteteMiete, b.luecken.erwarteteMiete),
+      miete: verbinde(a.luecken.miete, b.luecken.miete),
     },
   };
 }
@@ -240,6 +248,9 @@ export function hausSummen(h: HausDaten, stichtag: IsoDatum): Summen {
       s.luecken.erwarteteMiete = verbinde(s.luecken.erwarteteMiete, teil(e.erwarteteMiete !== null));
     }
     for (const m of aktiv) {
+      // Stichtags-Ansicht: ohne Mieterliste bis zum Stichtag bleibt die Miete unbekannt (nie die heutige).
+      s.luecken.miete = verbinde(s.luecken.miete, teil(!m.mieteUnbekannt, m.mieteStand ?? null));
+      if (m.mieteUnbekannt) continue;
       s.sollMonat = s.sollMonat.plus(m.sollMiete);
       s.istMonat = s.istMonat.plus(m.istMiete);
       art.sollMonat = art.sollMonat.plus(m.sollMiete);
@@ -282,12 +293,12 @@ export function kennzahlenAus(s: Summen): Kennzahlen {
     kapitaldienstJahr: kapitaldienst,
     leerstandQuote: quote(s.leerFlaeche, s.flaeche, 100),
     ltv: quote(s.restschuld, s.verkehrswert, 100, "restschuld", "verkehrswert"),
-    dscr: quote(istJahr, kapitaldienst, 1, "kapitaldienst"),
-    icr: quote(istJahr, s.zinsenJahr, 1, "kapitaldienst"),
-    bruttoanfangsrendite: quote(sollJahr, s.kaufpreis, 100, "kaufpreis"),
-    kaufpreisfaktor: quote(s.kaufpreis, sollJahr, 1, "kaufpreis"),
-    mietrendite: quote(sollJahr, s.verkehrswert, 100, "verkehrswert"),
-    sollProM2: quote(s.nachArt.WOHNUNG.sollMonat.plus(s.nachArt.GEWERBE.sollMonat), vermieteteFlaeche),
+    dscr: quote(istJahr, kapitaldienst, 1, "kapitaldienst", "miete"),
+    icr: quote(istJahr, s.zinsenJahr, 1, "kapitaldienst", "miete"),
+    bruttoanfangsrendite: quote(sollJahr, s.kaufpreis, 100, "kaufpreis", "miete"),
+    kaufpreisfaktor: quote(s.kaufpreis, sollJahr, 1, "kaufpreis", "miete"),
+    mietrendite: quote(sollJahr, s.verkehrswert, 100, "verkehrswert", "miete"),
+    sollProM2: quote(s.nachArt.WOHNUNG.sollMonat.plus(s.nachArt.GEWERBE.sollMonat), vermieteteFlaeche, 1, "miete"),
     leerstandQuoteNachArt: Object.fromEntries(NUTZUNGSARTEN.map((a) => [a, leerstandQuoteArt(a, s.nachArt[a])])) as Record<Nutzungsart, Decimal | null>,
   };
 }

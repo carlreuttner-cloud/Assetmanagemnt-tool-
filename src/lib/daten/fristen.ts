@@ -2,8 +2,9 @@ import "server-only";
 import { ladeNotizFristen } from "./notizen";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
+import { ansichtStichtag } from "@/lib/stand";
 import { darf } from "@/lib/auth/rechte";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { dezimal, formatProzent } from "@/lib/geld";
 import { naechsteMieterhoehung, RUECKSTAND_MONATSMIETEN, type FristEingabe } from "@/lib/fristen";
 import { brauchtHistorie, kappungsgrenze, kappungText } from "@/lib/kappungsgrenze";
@@ -33,7 +34,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
   const sicht = await bereichsSicht(kontext);
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const mitKrediten = darf(kontext.rechte, "gesellschaften");
   const mitMietern = darf(kontext.rechte, "mieter");
   const mitHaeusern = darf(kontext.rechte, "haeuser");
@@ -102,7 +103,8 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     return kappungText(k, t.kappung, f);
   };
   // Rückstände gehören zu den Hausverwaltungsdetails (wie in der Übersicht).
-  const rueckstaende = kontext.rechte.hausverwaltungsdetails
+  // Stichtags-Ansicht: Rückstände kennt die App nur mit ihrem letzten Stand, also nicht zum früheren Stichtag.
+  const rueckstaende = kontext.rechte.hausverwaltungsdetails && !kontext.standZum
     ? mvs.flatMap((m) => {
         const rueck = dezimal(m.rueckstand.toString());
         const soll = dezimal(m.sollMiete.toString());
@@ -126,7 +128,10 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
   return {
     notizen: await ladeNotizFristen(kontext),
     rueckstaende,
-    energieausweise: ausweise.map((h) => ({
+    // In der Stichtags-Ansicht kann die mitgeladene Liste leer sein (Ausweis erst später ausgestellt).
+    energieausweise: ausweise
+      .filter((h) => h.energieausweise.length > 0)
+      .map((h) => ({
       hausId: h.id,
       haus: h.bezeichnung,
       gesellschaftId: h.gesellschaft.id,

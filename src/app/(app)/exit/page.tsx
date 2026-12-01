@@ -5,10 +5,10 @@ import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Feld, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, knopfKlasse, rechts, EINGABE_KLASSE } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { bewerteHaus } from "@/lib/bewertung";
-import { heute, isoDatum, istIsoDatum } from "@/lib/datum";
+import { isoDatum, istIsoDatum } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { gewaehlterPreis, PREIS_BASEN, preisvorschlaege, rechneExit, type ExitParameter, type PreisBasis } from "@/lib/exit";
 import { formatierer } from "@/lib/format";
@@ -21,7 +21,7 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
   const t = texte(kontext.mandant.sprache);
   const te = t.exit;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const sp = await searchParams;
   const wert = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
 

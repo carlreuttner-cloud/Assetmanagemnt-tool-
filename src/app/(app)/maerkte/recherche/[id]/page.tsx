@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { gleicherOrt, sichtbareOrte } from "@/lib/daten/maerkte";
 import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
@@ -34,7 +34,7 @@ export default async function MarktrechercheSeite({ params }: PageProps<"/maerkt
   const hinweise = (r.hinweise as unknown as string[] | null) ?? [];
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben") && r.status === "OFFEN";
   const fmt = (art: RechercheArt, w: Decimal) => (art === "MIETE_WOHNEN" || art === "MIETE_GEWERBE" ? `${f.betrag(w)}/m²` : art === "KAUFPREISFAKTOR" ? f.faktor(w, 1) : f.prozent(w, 2));
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
 
   return (
     <div className="max-w-6xl space-y-6">

@@ -1,8 +1,9 @@
 import "server-only";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
+import { ansichtStichtag } from "@/lib/stand";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum, type IsoDatum } from "@/lib/datum";
+import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { abrufStand, positionStand, type AbrufStand, type PositionStand } from "@/lib/kapitalabruf";
 
@@ -30,7 +31,7 @@ export interface AbrufZeile {
 /** Kapitalabrufe der sichtbaren Gesellschaften mit Stand je Position (neueste zuerst). */
 export async function ladeKapitalabrufe(kontext: Kontext, filter: { id?: string } = {}): Promise<AbrufZeile[]> {
   const sicht = await bereichsSicht(kontext);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const abrufe = await kontext.db.kapitalabruf.findMany({
     where: { id: filter.id, gesellschaftId: idFilter(sicht.gesellschaftIds) },
     orderBy: [{ faelligAm: "desc" }, { erstelltAm: "desc" }],

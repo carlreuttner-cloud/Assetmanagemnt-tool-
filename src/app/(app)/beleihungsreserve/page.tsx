@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 import { Begriff, Glossar, Hinweismarke, MitHerleitung, RestschuldWert, Unbekannt } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { gruppenReserve, hausReserve, krediteOhneHaus, zielLtvAus, type GruppenReserve, type HausReserve } from "@/lib/beleihung";
-import { heute } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { einParam } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
@@ -18,7 +17,7 @@ export default async function BeleihungsreserveSeite({ searchParams }: PageProps
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const ziel = zielLtvAus(einParam(sp.ltv));
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext);
   const [haeuser, gesellschaften, kreditNamen] = await Promise.all([
     kontext.db.haus.findMany({ where: { id: { in: grundlage.haeuser.map((h) => h.id) } }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true } }),

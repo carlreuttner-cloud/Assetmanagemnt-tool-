@@ -1,8 +1,9 @@
 import "server-only";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
+import { ansichtStichtag } from "@/lib/stand";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum, type IsoDatum } from "@/lib/datum";
+import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { ausweisStatus, massgeblicherAusweis, type AusweisDaten, type AusweisStatus, type Flaeche, type VerbrauchDaten } from "@/lib/energie";
 import { dezimal } from "@/lib/geld";
 
@@ -22,7 +23,7 @@ const d = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.t
 /** Energieausweise und Verbräuche der sichtbaren Häuser (optional nur eines). */
 export async function ladeEnergie(kontext: Kontext, filter: { hausId?: string } = {}): Promise<{ stichtag: IsoDatum; haeuser: EnergieHaus[] }> {
   const sicht = await bereichsSicht(kontext);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const haeuser = await kontext.db.haus.findMany({
     where: { id: filter.hausId ? (sicht.hausIds === "alle" || sicht.hausIds.includes(filter.hausId) ? filter.hausId : { in: [] }) : idFilter(sicht.hausIds) },
     orderBy: { bezeichnung: "asc" },

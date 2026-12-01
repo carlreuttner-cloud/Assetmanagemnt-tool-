@@ -27,6 +27,15 @@ Web-App zur Verwaltung und Analyse eines Immobilienportfolios: Gesellschaften, H
 - **„Seit deinem letzten Login“** auf der Startseite: neue Importe, geänderte Kennzahlen, neue Warnungen, fällige Fristen. Bezug ist die letzte Anmeldung an einem früheren Tag.
 - **Präsentationsmodus** (Knopf „Präsentation“ oben rechts, beenden mit Esc): große Darstellung ohne Seitenleiste und ohne Bearbeiten-Elemente.
 
+## Stichtags-Ansicht „Stand zum“
+
+- Oben in jeder Ansicht steht **„Stand zum“** (Standard heute) mit Schnellwahl für das letzte Monats-, Quartals- und Jahresende. Ein früherer Tag gilt für alle Ansichten, Kennzahlen, Diagramme und Exporte, bis „Heute“ gewählt wird (Cookie `stand_zum`, endet mit der Abmeldung).
+- Gezeigt wird je Wert der **letzte bis zum Stichtag gültige Stand**. Fehlt er, steht dort „unbekannt“, nie der heutige Wert. Ein Balken „Ansicht zum …“ macht den Modus sichtbar, **nichts ist änderbar** (alle Rechte nur lesend, wie bei „Ansicht als“).
+- **Technik:** `kontext.db` filtert in dieser Ansicht alle Modelle mit Wertdatum (`STAND_MODELLE` in `src/lib/db/stand.ts`), auch als mitgeladene Liste. Seiten nehmen den Stichtag aus `ansichtStichtag(kontext)` statt `heute()`. Die Relationsliste `src/lib/db/relationen.ts` wird mit `node scripts/relationen-erzeugen.mjs` aus dem Schema erzeugt (ein Test prüft, dass sie aktuell ist).
+- **Mieten** kommen in der Vergangenheit aus der letzten vollständigen Mieterliste bis zum Stichtag (`ladeMietenZum`); ohne Liste ist die Miete „unbekannt“ (Lücke `miete`). Mietrückstände sind in der Vergangenheit „unbekannt“.
+- **Stichtage vergleichen** (`/stichtagsvergleich`): zwei Stichtage nebeneinander mit Differenz, gesamt und je Gesellschaft.
+- **Grenzen:** Stammdaten (Flächen, Vertragsdaten, Zinssatz), Dokumente, Aufgaben, Notizen und eingefrorene Berichte zeigen ihren letzten Stand; Mieter- und Vertragslisten zeigen die Vertragsmieten.
+
 ## Technik
 
 | Bereich | Wahl |

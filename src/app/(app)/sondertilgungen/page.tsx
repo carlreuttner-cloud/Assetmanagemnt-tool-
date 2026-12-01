@@ -2,8 +2,7 @@ import Link from "next/link";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
-import { heute } from "@/lib/datum";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { SONDERTILGUNG_FELDER, sondertilgungAusDb } from "@/lib/daten/sondertilgung";
 import { formatierer } from "@/lib/format";
@@ -15,7 +14,7 @@ export default async function SondertilgungenSeite() {
   const t = texte(kontext.mandant.sprache);
   const ts = t.sondertilgung;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext);
   const kredite = await kontext.db.kredit.findMany({
     where: { id: { in: grundlage.kredite.map((k) => k.id) } },

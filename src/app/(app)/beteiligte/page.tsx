@@ -16,7 +16,7 @@ import {
   rechts,
 } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import {
   beteiligte,
@@ -26,7 +26,6 @@ import {
   type Beteiligung,
 } from "@/lib/beteiligte";
 import { ladeBeteiligungen } from "@/lib/daten/beteiligte";
-import { heute } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 
@@ -44,7 +43,7 @@ export default async function BeteiligteSeite({
   const art: BeteiligtenArt = ARTEN.includes(sp.art as BeteiligtenArt)
     ? (sp.art as BeteiligtenArt)
     : "PERSON";
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const crm = darf(kontext.rechte, "investoren", "lesen");
   const { beteiligungen, ohneVertrag } = await ladeBeteiligungen(
     kontext,

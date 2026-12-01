@@ -1,6 +1,7 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
-import { heute, type IsoDatum } from "@/lib/datum";
+import { ansichtStichtag } from "@/lib/stand";
+import { type IsoDatum } from "@/lib/datum";
 import type { Decimal } from "@/lib/geld";
 import {
   leereArtWerte,
@@ -96,7 +97,7 @@ export type FrageGrundlage = Awaited<ReturnType<typeof ladeFrageGrundlage>>;
 
 /** Rechengrundlage und sichtbare Objekte mit Kürzeln am heutigen Stichtag. */
 export async function ladeFrageGrundlage(kontext: Kontext) {
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext);
   const { kredite: kreditInfos, ...objekte } = await ladeObjekte(kontext, grundlage);
   return { stichtag, grundlage, objekte: objekte as Objekte, kreditInfos };

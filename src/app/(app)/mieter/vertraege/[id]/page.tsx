@@ -5,10 +5,10 @@ import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Angaben, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf } from "@/components/ui";
 import { texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { dezimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
@@ -30,7 +30,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tm = t.mieter;
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const sicht = await sichtbarkeit(kontext);
 
   const mv = await kontext.db.mietverhaeltnis.findFirst({

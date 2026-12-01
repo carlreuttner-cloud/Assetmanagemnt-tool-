@@ -4,9 +4,9 @@ import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleit
 import { Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
-import { heute, isoDatum } from "@/lib/datum";
+import { isoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import type { Bewegung } from "@/lib/kapitalkonto";
@@ -23,7 +23,7 @@ export default async function RenditenSeite() {
   const t = texte(kontext.mandant.sprache);
   const tr = t.renditen;
   const f = formatierer(kontext.mandant);
-  const stichtag = heute();
+  const stichtag = ansichtStichtag(kontext);
   const vorjahr = Number(stichtag.slice(0, 4)) - 1;
   const sicht = await bereichsSicht(kontext);
   const gesellschaften = (
