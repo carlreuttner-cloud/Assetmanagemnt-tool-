@@ -1,18 +1,28 @@
 # Immobilien-Portfolio
 
-## Start im Browser ohne Installation
+## Codespace in 2 Schritten
 
 Mit GitHub Codespaces läuft die App mit allen Demo-Daten in einem Browser-Tab, ohne Docker oder sonst etwas auf dem eigenen Computer.
 
-1. <https://codespaces.new/carlreuttner-cloud/Assetmanagemnt-tool-> öffnen und **Create codespace** klicken (oder im Repository **Code → Codespaces → Create codespace on main**; Größe „4-core“ ist voreingestellt).
-2. Etwa 5 Minuten warten. Der Codespace legt dabei eine `.env` mit zufälligen Passwörtern an, startet Datenbank und App, spielt die Migrationen ein und lädt die Demo-Daten (inkl. „CR Demo Immobilien GmbH“), wenn die Datenbank noch leer ist. Danach öffnet sich die App in einem neuen Browser-Tab.
-3. Anmelden mit **admin@cr-demo.local** und dem Passwort, das unten im Terminal unter „Passwort:“ steht.
+1. **Codespace erstellen und warten:** <https://codespaces.new/carlreuttner-cloud/Assetmanagemnt-tool-> öffnen, **Create codespace** klicken, etwa 5 bis 10 Minuten warten. Die App öffnet sich in einem neuen Tab. Anmelden mit **admin@cr-demo.local** und dem Passwort, das unten im Terminal unter „Passwort:“ steht.
+2. **Bei Updates:** im Terminal `bash .devcontainer/aktualisieren.sh`.
 
-- Öffnet sich kein Tab: unten im Reiter **Ports** bei Port 3000 auf die Weltkugel klicken. Der Port ist privat, also nur mit deinem GitHub-Konto erreichbar.
-- Beim nächsten Öffnen des Codespace startet die App von selbst wieder; die Daten bleiben erhalten. Neu starten: `bash .devcontainer/starten.sh`, Protokoll: `tail -f /tmp/app.log`.
-- Nach Codeänderungen neu bauen: `bash .devcontainer/bauen.sh && bash .devcontainer/starten.sh`. Demo-Daten neu: `npm run db:seed` (löscht alles) oder `npm run db:seed:cr` (nur CR Demo).
-- Codespaces kosten nach dem Freikontingent von GitHub Geld je Stunde. Nach der Arbeit den Codespace unter <https://github.com/codespaces> stoppen (stoppt nach 30 Minuten ohne Nutzung auch von selbst).
+Sonst nichts. Beim nächsten Öffnen des Codespace startet die App von selbst, die Daten bleiben erhalten.
+
+<details>
+<summary>Was dabei passiert, und Hilfe bei Problemen</summary>
+
+- **Erstellen:** legt eine `.env` mit zufälligen Passwörtern an, installiert die Pakete, erzeugt den Prisma-Client, spielt die Migrationen ein, lädt die Demo-Daten (inkl. „CR Demo Immobilien GmbH“) nur bei leerer Datenbank, baut die App und startet sie.
+- **Jeder Start:** die App startet im Hintergrund auf `0.0.0.0:3000`; der Codespace gilt erst als bereit, wenn `/api/gesund` antwortet (App läuft und erreicht die Datenbank). Erst dann wird Port 3000 geöffnet.
+- **Update** (`aktualisieren.sh`): `git pull`, Pakete nur bei geänderter `package-lock.json`, `prisma generate`, `prisma migrate deploy`, Build, Neustart, Warten auf `/api/gesund`, Anzeige von Adresse und Zugangsdaten. Die laufende App liegt als Kopie außerhalb des Arbeitsordners (`~/.immo-app`). Schlägt ein Schritt fehl, läuft deshalb die bisherige Version weiter, und das Skript sagt, woran es lag. Einschränkung: Migrationen werden vor dem Build eingespielt und nicht zurückgenommen.
+- **Demo-Daten neu laden:** `bash .devcontainer/demo-neu.sh` (löscht alle Daten im Codespace, fragt vorher nach). Nur CR Demo neu: `npm run db:seed:cr`.
+- **Kein Tab geöffnet:** unten im Reiter **Ports** bei Port 3000 auf die Weltkugel klicken. Der Port ist privat, also nur mit deinem GitHub-Konto erreichbar.
+- **App neu starten:** `bash .devcontainer/starten.sh`. Protokoll: `tail -f /tmp/app.log`. Nur bauen: `bash .devcontainer/bauen.sh` (macht dieselben Vorbereitungen wie das Update, ohne `git pull`).
+- **Anmeldung über `*.app.github.dev`:** der Build erlaubt Server-Aktionen von der Codespace-Adresse (`CODESPACES` und `ERLAUBTE_URSPRUENGE` in `bauen.sh`, siehe `next.config.ts`). Deshalb immer über `bauen.sh` bauen, nie mit `npm run build` direkt.
+- **Kosten:** Codespaces kosten nach dem Freikontingent von GitHub Geld je Stunde. Nach der Arbeit den Codespace unter <https://github.com/codespaces> stoppen (stoppt nach 30 Minuten ohne Nutzung auch von selbst).
 - Eine feste Webadresse mit Passwortschutz auf einem eigenen Server beschreibt [docs/hosting.md](docs/hosting.md).
+
+</details>
 
 ## Überblick
 

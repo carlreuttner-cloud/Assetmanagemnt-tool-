@@ -1,7 +1,8 @@
 // GitHub Codespaces / Dev Container: App im Browser ohne Docker-Installation.
 // Ablauf beim Erstellen: .env mit Zufallswerten (env-anlegen.sh, auf dem Host) → Datenbank startet →
-// einrichten.sh (Pakete, Migrationen, Demo-Daten bei leerer Datenbank, Build) → starten.sh (App auf Port 3000).
-// Anleitung: README, Abschnitt „Start im Browser ohne Installation“.
+// einrichten.sh (Pakete, Prisma-Client, Migrationen, Demo-Daten bei leerer Datenbank, Build) → starten.sh
+// (App auf 0.0.0.0:3000, wartet auf /api/gesund). Updates: bash .devcontainer/aktualisieren.sh
+// Anleitung: README, Abschnitt „Codespace in 2 Schritten“.
 {
   "name": "Immobilien-Portfolio (Demo)",
   "dockerComposeFile": "docker-compose.yml",
@@ -13,11 +14,13 @@
   "initializeCommand": "bash .devcontainer/env-anlegen.sh",
   // Einmal beim Erstellen: Pakete, Migrationen, Demo-Daten (nur bei leerer Datenbank), Produktions-Build.
   "postCreateCommand": "bash .devcontainer/einrichten.sh",
-  // Bei jedem Start des Codespace: App im Hintergrund starten.
+  // Bei jedem Start des Codespace: App im Hintergrund starten und warten, bis /api/gesund antwortet.
   "postStartCommand": "bash .devcontainer/starten.sh",
   // Bei jedem Öffnen: Adresse und Demo-Zugang im Terminal anzeigen.
   "postAttachCommand": "bash .devcontainer/zugang-anzeigen.sh",
-  "waitFor": "postCreateCommand",
+  // Der Codespace gilt erst als bereit (Editor verbindet sich, Port 3000 wird geöffnet), wenn die App
+  // antwortet. Vorher lief die Weiterleitung schon, bevor die App da war (HTTP 502 im Browser).
+  "waitFor": "postStartCommand",
 
   "forwardPorts": [3000],
   "portsAttributes": {
