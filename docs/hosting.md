@@ -4,7 +4,7 @@
 
 Ziel: Die Demo (nur Demo-Daten, keine echten Daten) läuft dauerhaft unter einer festen Adresse wie `https://demo.deine-firma.de`, mit HTTPS und einem vorgeschalteten Passwort, damit nur eingeladene Personen sie sehen.
 
-Für schnelle Vorführungen ohne eigenen Server reicht GitHub Codespaces (siehe README, „Start im Browser ohne Installation“). Ein eigener Server lohnt sich, wenn die Demo jederzeit ohne Wartezeit erreichbar sein soll oder Interessenten sie selbst ausprobieren sollen.
+Für schnelle Vorführungen ohne eigenen Server reicht GitHub Codespaces (siehe README, „Codespace in 2 Schritten“). Ein eigener Server lohnt sich, wenn die Demo jederzeit ohne Wartezeit erreichbar sein soll oder Interessenten sie selbst ausprobieren sollen.
 
 ## Empfehlung in einem Satz
 
