@@ -22,7 +22,9 @@
   // antwortet. Vorher lief die Weiterleitung schon, bevor die App da war (HTTP 502 im Browser).
   "waitFor": "postStartCommand",
 
-  "forwardPorts": [3000],
+  // Bewusst kein "forwardPorts": Die fest eingetragene Weiterleitung wird angelegt, bevor die App läuft,
+  // und lieferte im Browser HTTP 502, bis man den Port von Hand entfernte und neu hinzufügte. Ohne den
+  // Eintrag leitet der Codespace Port 3000 von selbst weiter, sobald die App dort hört (Einstellungen unten).
   "portsAttributes": {
     "3000": { "label": "App", "onAutoForward": "openBrowser" }
   },
