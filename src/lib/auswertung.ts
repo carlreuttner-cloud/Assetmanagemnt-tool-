@@ -9,6 +9,7 @@ import { monateZwischen } from "./datum";
 import { dezimal, type Decimal } from "./geld";
 import { gruppenKennzahlen, hausKennzahlen, vollstaendig, type HausDaten, type Kennzahlen } from "./kennzahlen";
 import { restschuld, type KreditDaten, type ReferenzWert } from "./kredit";
+import { monatsmieteBasis } from "./rueckstand";
 import type { Liquiditaetsplan } from "./liquiditaet";
 import type { Ampel, StatusWerte, Warnung } from "./warnungen";
 import { gruppenRisiko, kreditRisiko } from "./zinsrisiko";
@@ -309,7 +310,9 @@ export function matrixZeile(
 
   let rueckstand: MatrixZelle = unbekannt;
   if (status && status.rueckstand !== null) {
-    const monatsmieten = k.sollMonat.isZero() ? null : status.rueckstand.dividedBy(k.sollMonat);
+    // Monatsmieten wie in der Rückstandsliste: Ist-Miete; ohne Ist-Miete die Soll-Miete
+    const { miete } = monatsmieteBasis(k.istMonat, k.sollMonat);
+    const monatsmieten = miete ? status.rueckstand.dividedBy(miete) : null;
     rueckstand = {
       wert: status.rueckstand,
       ampel: status.rueckstand.isZero() ? "gruen" : monatsmieten === null ? "gelb" : stufe(monatsmieten, S.rueckstand.gelb, S.rueckstand.rot, true),

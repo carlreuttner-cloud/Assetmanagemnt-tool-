@@ -20,6 +20,7 @@ import { dezimal, type Decimal } from "./geld";
 import { monatsende, plusTage, type IsoDatum } from "./datum";
 import { covenantKennzahlen, hausKennzahlen, istAktiv, type HausDaten } from "./kennzahlen";
 import { covenantPuffer, type Folge } from "./covenant";
+import { monatsmieteBasis } from "./rueckstand";
 import { restschuld, zinsbindung, type KreditDaten, type ReferenzWert } from "./kredit";
 import type { Liquiditaetsplan } from "./liquiditaet";
 import { handlungsbedarf, letzterVollstaendigerMonat, spiegelMonat, type Markierung } from "./kreditspiegel";
@@ -32,7 +33,9 @@ export type Warnung =
   | ({ art: "covenant" } & CovenantWarnung)
   | ({ art: "sperre" } & CovenantWarnung)
   | {
-      art: "rueckstand"; stufe: WarnStufe; hausId: string; anzahl: number; anzahlHoch: number; summe: Decimal;
+      art: "rueckstand"; stufe: WarnStufe; hausId: string; anzahl: number;
+      /** Mieter mit Rückstand ≥ 2 Monatsmieten (Ist-Miete; bei Ist 0 Soll-Miete, gezählt in anzahlHochSoll) */
+      anzahlHoch: number; anzahlHochSoll?: number; summe: Decimal;
       /** Summe der Rückstände laut Mieterliste des Vormonats (null = unbekannt); nur zur Anzeige der Entwicklung */
       vormonat?: { summe: Decimal | null; stichtag: IsoDatum | null };
     }
@@ -164,14 +167,20 @@ export function ermittleWarnungen(
   for (const h of haeuser) {
     let anzahl = 0;
     let anzahlHoch = 0;
+    let anzahlHochSoll = 0;
     let summe = dezimal(0);
     for (const m of h.einheiten.flatMap((e) => e.mietverhaeltnisse)) {
       if (m.rueckstand.lessThanOrEqualTo(0)) continue;
       anzahl++;
       summe = summe.plus(m.rueckstand);
-      if (m.sollMiete.greaterThan(0) && m.rueckstand.greaterThanOrEqualTo(m.sollMiete.times(SCHWELLEN.rueckstandMonatsmieten))) anzahlHoch++;
+      // Monatsmieten wie in der Rückstandsliste: Ist-Miete, zahlt der Mieter nichts, die Soll-Miete
+      const { miete, basis } = monatsmieteBasis(m.istMiete, m.sollMiete);
+      if (miete && m.rueckstand.greaterThanOrEqualTo(miete.times(SCHWELLEN.rueckstandMonatsmieten))) {
+        anzahlHoch++;
+        if (basis === "soll") anzahlHochSoll++;
+      }
     }
-    if (anzahl > 0) warnungen.push({ art: "rueckstand", stufe: anzahlHoch > 0 ? "hoch" : "mittel", hausId: h.id, anzahl, anzahlHoch, summe });
+    if (anzahl > 0) warnungen.push({ art: "rueckstand", stufe: anzahlHoch > 0 ? "hoch" : "mittel", hausId: h.id, anzahl, anzahlHoch, anzahlHochSoll, summe });
 
     const kz = hausKennzahlen(h, [], referenzwerte, stichtag);
     if (kz.leerstandQuote && kz.leerstandQuote.greaterThan(0)) {

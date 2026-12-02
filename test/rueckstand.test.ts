@@ -219,3 +219,20 @@ describe("Basis Monatsmiete", () => {
     expect(e.monatsmieteBasis).toBe("soll");
   });
 });
+
+describe("Hauswarnung Rückstand: Monatsmieten auf Basis der Ist-Miete", async () => {
+  const { ermittleWarnungen } = await import("@/lib/warnungen");
+  const mv = (soll: string, ist: string, rueckstand: string) => ({ beginn: "2020-01-01", ende: null, sollMiete: d(soll), istMiete: d(ist), rueckstand: d(rueckstand) });
+  it("zählt ab 2 Ist-Monatsmieten; ohne Zahlung zählt die Soll-Miete und wird gesondert gezählt", () => {
+    const haus = {
+      id: "h1", gesellschaftId: "g1", kaufpreis: null, verkehrswerte: [],
+      einheiten: [
+        { id: "e1", art: "WOHNUNG" as const, flaeche: d("60"), erwarteteMiete: null, mietverhaeltnisse: [mv("500", "400", "800")] }, // 2,0 Ist (bisher 1,6 Soll)
+        { id: "e2", art: "WOHNUNG" as const, flaeche: d("60"), erwarteteMiete: null, mietverhaeltnisse: [mv("500", "0", "1000")] }, // Ist 0: 2,0 Soll
+        { id: "e3", art: "WOHNUNG" as const, flaeche: d("60"), erwarteteMiete: null, mietverhaeltnisse: [mv("500", "500", "900")] }, // 1,8
+      ],
+    };
+    const w = ermittleWarnungen([haus], [], [], [], "2026-12-01").find((x) => x.art === "rueckstand");
+    expect(w).toMatchObject({ art: "rueckstand", stufe: "hoch", anzahl: 3, anzahlHoch: 2, anzahlHochSoll: 1 });
+  });
+});
