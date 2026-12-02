@@ -130,6 +130,8 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const notizen = { art: "kredit" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   return (
     <div className="space-y-6">
+      {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}
+      <span hidden data-herkunft-bezug={`gesellschaft:${kredit.gesellschaft.id}`} />
       <Seitenkopf
         titel={<Bearbeitbar {...kb} feld="bezeichnung" wert={kredit.bezeichnung} />}
         beschreibung={
