@@ -188,6 +188,8 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
 
   return (
     <div className="space-y-6">
+      {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}
+      <span hidden data-herkunft-bezug={`gesellschaft:${haus.gesellschaft.id}`} />
       <Seitenkopf
         titel={<Bearbeitbar {...hb} feld="bezeichnung" wert={haus.bezeichnung} />}
         beschreibung={

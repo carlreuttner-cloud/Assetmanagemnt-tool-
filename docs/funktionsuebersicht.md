@@ -1,6 +1,6 @@
 # Funktionsübersicht
 
-Immobilien-Portfolio: Stand 01.12.2026. Geprüft im Browser mit dem Demo-Mandanten „CR Demo Immobilien GmbH“.
+Immobilien-Portfolio: Stand 02.12.2026. Geprüft im Browser mit dem Demo-Mandanten „CR Demo Immobilien GmbH“.
 
 Diese Übersicht wird mit jeder neuen Funktion aktualisiert (Regel in `CLAUDE.md` und `AGENTS.md`). Das PDF `docs/Funktionsuebersicht.pdf` entsteht aus dieser Datei mit `node scripts/funktionsuebersicht-pdf.mjs`.
 
@@ -53,6 +53,17 @@ Links steht die Ebene, auf der man arbeitet, oben stehen höchstens sieben Reite
 ![Neue Navigation: Ebene „Häuser“, Reiter „Investitionen“ mit Unterseiten](bilder/15-navigation-neu.jpg)
 
 Klassisch bleibt wie bisher: links Überblick, Hausverwaltung, Finanzierung, Dokumente, Analyse, Investorenportal und Verwaltung, oben alle Reiter der Gruppe. Finanzen, Gesellschafter und Waterfall stehen in beiden Varianten an der einzelnen Gesellschaft, Gutachten am einzelnen Haus. Covenants (am Kredit und auf der Startseite) und Mietrückstände (in der Mieterliste) haben keine eigene Seite.
+
+**Zurück zum Herkunftsort**
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Zurück-Knopf | Zeigt oben auf jeder Seite (unter der Reiterzeile) „← Zurück zu Haus Lindenhofstraße 12“, „← Zurück zu Elbufer Grundbesitz GmbH“ oder „← Zurück zur Mieterliste“ und bringt genau dorthin zurück. | Man verliert beim Springen zwischen Haus, Kredit, Gesellschaft, Auswertungen und Dokumenten nie den Faden. | jede Seite, die man über einen Link erreicht hat | fertig |
+| Pfad der letzten Stationen | Neben dem Knopf stehen die letzten höchstens 5 Stationen, z. B. „Gesellschaft Elbufer › Haus Lindenhofstraße 12 › Auswertungen“, jede anklickbar; ältere fallen weg. | Auch mehrere Schritte zurück mit einem Klick. | neben dem Zurück-Knopf | fertig |
+| Zustand beim Rücksprung | Stellt Filter, Sortierung, Seite der Liste, Reiter, aufgeklappte Bereiche und die Scroll-Position wieder her; funktioniert auch mit dem Zurück-Knopf des Browsers. | Lange Listen nicht erneut filtern und suchen. | Zurück-Knopf, Pfad oder Browser-Zurück | fertig |
+| Vorauswahl des Herkunftsobjekts | Öffnet man aus einem Haus, einer Gesellschaft oder einem Portfolio eine Seite mit Auswahl (z. B. Auswertungen, Leerstände, Mieter, Kredite, Fristen), ist das Objekt vorausgewählt; aus einem Haus oder Kredit wird auf reinen Gesellschafts-Seiten dessen Gesellschaft gewählt. | Kein erneutes Suchen in Auswahllisten. | Haus → Auswertungen | fertig |
+
+Der Verlauf liegt nur im jeweiligen Browser-Tab (getrennt je Benutzer und Mandant) und wird nicht auf dem Server gespeichert; andere Benutzer sehen ihn nicht. Wird eine Seite direkt aufgerufen (Adresse eingetippt, Link von außen), erscheint kein Knopf. Einschränkungen: Aufgeklappte Bereiche werden nur wiederhergestellt, wenn die Seite gleich aufgebaut ist; der bisherige kleine Link „← Häuser“ im Seitenkopf (eine Ebene höher) bleibt zusätzlich bestehen. Gleich in beiden Navigationen und allen drei Designs.
 
 ### 2.0a Design: Klassisch, Warm, Modern
 

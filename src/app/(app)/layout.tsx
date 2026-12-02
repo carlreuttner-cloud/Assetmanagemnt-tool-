@@ -11,6 +11,7 @@ import { BearbeitenBereich, BearbeitenSchalter } from "@/components/bearbeiten";
 import { bearbeitenTexte } from "@/components/bearbeitbar";
 import { ExportLeiste } from "@/components/export-leiste";
 import { GlobaleSuche } from "@/components/globale-suche";
+import { Herkunft } from "@/components/herkunft";
 import { Merkliste } from "@/components/lesezeichen";
 import { PortfolioAuswahl } from "@/components/portfolio-auswahl";
 import { PraesentationSchalter } from "@/components/praesentation-schalter";
@@ -254,6 +255,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                     </>
           }
         >
+        {/* Zurück zum Herkunftsort und Pfad der letzten Stationen (nur im Browser-Tab gemerkt) */}
+        <Suspense>
+          <Herkunft
+            schluessel={`${kontext.benutzer.id}:${kontext.mandant.id}`}
+            texte={{ ...t.herkunft, arten: t.lesezeichen.arten }}
+          />
+        </Suspense>
         <div className="druckkopf mb-4 border-b border-slate-300 pb-2 text-xs text-slate-600">
           {fuelle(t.export.druckkopf, { datum: formatDatum(heuteIso, kontext.mandant.sprache), mandant: kontext.mandant.name })}{" "}
           {kontext.standZum && <span data-stand-druck>{fuelle(t.stand.banner, { datum: formatDatum(kontext.standZum, kontext.mandant.sprache) })} </span>}
