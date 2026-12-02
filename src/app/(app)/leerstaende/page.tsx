@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { NutzungsartMarke } from "@/components/nutzungsart";
-import { Kachel, Kacheln, Karte, Leer, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
+import { Kachel, Kacheln, Karte, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -13,7 +13,11 @@ import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer, type Formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { leerSeit } from "@/lib/hausverwaltung";
-import { aktuelleLeerstaende, ehemaligeLeerstaende, summeImZeitraum, type HausDurchschnitt, type Vormiete } from "@/lib/leerstand";
+import { aktuelleLeerstaende, ehemaligeLeerstaende, entgangeneMiete, leerstandStand, LEERSTAND_STATUS, summeImZeitraum, type HausDurchschnitt, type LeerstandStatus, type Vormiete } from "@/lib/leerstand";
+import { Formular } from "@/components/formular";
+import { Auswahl, Feld } from "@/components/ui";
+import { leerstandsmeldungErfassen } from "./aktionen";
+import { bearbeitenRechte } from "@/lib/daten/bearbeiten";
 import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus } from "@/lib/nutzungsart";
 import { darfEinheitNotiz, notizFilterAus, notizSortwert, NotizSpalteZelle, passtNotizFilter } from "@/components/notiz-spalte";
 import { ladeEinheitNotizen } from "@/lib/daten/notizen";
@@ -110,7 +114,9 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const tl = t.leerstaende;
   const stichtag = ansichtStichtag(kontext);
   const ansicht = sp.ansicht === "ehemalig" ? "ehemalig" : "aktuell";
-  const filter = { ansicht: ansicht === "ehemalig" ? "ehemalig" : undefined, g: einParam(sp.g), h: einParam(sp.h), art: nutzungsartAus(sp.art), notiz: notizFilterAus(sp.notiz) };
+  const statusWahl = einParam(sp.st);
+  const st = statusWahl === "ohne" || (LEERSTAND_STATUS as readonly string[]).includes(statusWahl ?? "") ? statusWahl : undefined;
+  const filter = { ansicht: ansicht === "ehemalig" ? "ehemalig" : undefined, g: einParam(sp.g), h: einParam(sp.h), art: nutzungsartAus(sp.art), notiz: notizFilterAus(sp.notiz), st };
   const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h, art: filter.art });
   const mieterSichtbar = darf(kontext.rechte, "mieter", "lesen");
   const gesellschaften = [...new Map(daten.haeuser.map((h) => [h.gesellschaftId, { id: h.gesellschaftId, name: h.gesellschaft }])).values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -122,7 +128,27 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const notizen = await ladeEinheitNotizen(kontext, daten.einheiten.map((e) => e.id));
   const notizSchreiben = darfEinheitNotiz(kontext);
   const passt = (id: string) => passtNotizFilter(filter.notiz, notizen, id);
-  const aktuell = aktuelleLeerstaende(daten.einheiten, stichtag).filter((x) => passt(x.einheit.id));
+  // Leer seit, Status und Freigabe je aktuellem Leerstand (aus Mietverträgen, Mieterlisten und Meldungen)
+  const meldungenVon = new Map(daten.einheiten.map((e) => [e.id, e.meldungen]));
+  const lage = (e: (typeof daten.einheiten)[number] | ReturnType<typeof aktuelleLeerstaende>[number]["einheit"]) => {
+    const seit = leerSeit(
+      e.mietverhaeltnisse.map((m) => m.ende),
+      e.staende.map((z) => ({ stichtag: z.stichtag, leer: z.leer })),
+      stichtag,
+    );
+    const stand = leerstandStand(meldungenVon.get(e.id) ?? [], seit?.datum ?? null, stichtag);
+    return {
+      seit,
+      stand,
+      entgangenLeer: entgangeneMiete(e.erwarteteMiete, stand.tageLeer),
+      entgangenFrei: stand.freigegebenSeit ? entgangeneMiete(e.erwarteteMiete, stand.tageFreigegeben) : null,
+    };
+  };
+  const passtStatus = (status: LeerstandStatus | null) => !filter.st || (filter.st === "ohne" ? status === null : status === filter.st);
+  const aktuell = aktuelleLeerstaende(daten.einheiten, stichtag)
+    .map((x) => ({ ...x, lage: lage(x.einheit) }))
+    .filter((x) => passt(x.einheit.id) && passtStatus(x.lage.stand.meldung?.status ?? null));
+  const darfMelden = bearbeitenRechte(kontext).haeuser;
   const ehemalig = daten.einheiten.flatMap((e) => ehemaligeLeerstaende(e, stichtag)).filter((x) => passt(x.einheit.id)).sort((a, b) => (a.bis < b.bis ? 1 : -1));
   const notizZelle = (id: string) => (
     <td data-sortwert={notizSortwert(notizen, id) ?? ""}>
@@ -165,6 +191,9 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const mitVor = aktuell.filter((x) => x.vormiete?.sollMiete);
   const vorSumme = mitVor.reduce((s, x) => s.plus(x.vormiete!.sollMiete!), dezimal(0));
   const dauerSumme = ehemalig.reduce((s, x) => s + x.monate, 0);
+  const mitEntgangen = aktuell.filter((x) => x.lage.entgangenLeer);
+  const entgangenSumme = mitEntgangen.reduce((s, x) => s.plus(x.lage.entgangenLeer!), dezimal(0));
+  const freigegeben = aktuell.filter((x) => x.lage.stand.freigegebenSeit).length;
 
   return (
     <div className="space-y-6">
@@ -178,6 +207,14 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
           name="art"
           label={t.nutzung.nutzungsart}
           optionen={auswahlOptionen(PFAD, filter, "art", t.nutzung.alle, NUTZUNGSARTEN.map((a) => ({ id: a, name: t.nutzungsarten[a] })))}
+        />
+        <AuswahlFilter
+          name="st"
+          label={tl.statusFilter}
+          optionen={auswahlOptionen(PFAD, filter, "st", tl.statusAlle, [
+            ...LEERSTAND_STATUS.map((x) => ({ id: x, name: tl.statusArten[x] })),
+            { id: "ohne", name: tl.statusOhne },
+          ])}
         />
         <AuswahlFilter
           name="notiz"
@@ -212,6 +249,13 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
               unter={mitVor.length < aktuell.length ? fuelle(tl.vormieteUnvollstaendig, { anzahl: aktuell.length - mitVor.length }) : undefined}
               ton={mitVor.length < aktuell.length ? "warnung" : undefined}
             />
+            <Kachel
+              titel={<Begriff k="EntgangeneMiete" t={t}>{tl.kacheln2.entgangen}</Begriff>}
+              wert={<MitHerleitung wert={f.betragGanz(entgangenSumme)} herleitung={{ berechnung: tl.formelEntgangen, stichtag: f.datum(stichtag) }} t={t} />}
+              unter={mitEntgangen.length < aktuell.length ? fuelle(tl.entgangenUnvollstaendig, { anzahl: aktuell.length - mitEntgangen.length }) : undefined}
+              ton={mitEntgangen.length < aktuell.length ? "warnung" : undefined}
+            />
+            <Kachel titel={<Begriff k="Freigabe" t={t}>{tl.kacheln2.freigegeben}</Begriff>} wert={freigegeben} />
           </Kacheln>
           <Karte>
             {aktuell.length === 0 ? (
@@ -223,6 +267,13 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                     <th>{tl.einheit}</th>
                     <th>{tl.nutzung}</th>
                     <th>{tl.leerSeit}</th>
+                    <th>{tl.status}</th>
+                    <th>
+                      <Begriff k="Freigabe" t={t}>{tl.freigegebenSeit}</Begriff>
+                    </th>
+                    <th className={rechts}>
+                      <Begriff k="EntgangeneMiete" t={t}>{tl.entgangen}</Begriff>
+                    </th>
                     <th className={rechts}>
                       <Begriff k="Vormiete" t={t}>{tl.vormiete}</Begriff>
                     </th>
@@ -237,11 +288,8 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                 <tbody>
                   {aktuell.map((x) => {
                     const e = x.einheit;
-                    const seit = leerSeit(
-                      e.mietverhaeltnisse.map((m) => m.ende),
-                      e.staende.map((z) => ({ stichtag: z.stichtag, leer: z.leer })),
-                      stichtag,
-                    );
+                    const { seit, stand, entgangenLeer, entgangenFrei } = x.lage;
+                    const m = stand.meldung;
                     return (
                       <tr key={e.id}>
                         {einheitZelle(e.id)}
@@ -254,10 +302,79 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                             <>
                               {seit.art === "spaetestens" && <span className="text-xs text-slate-500">{tl.spaetestens} </span>}
                               {f.datum(seit.datum)}
-                              <div className="text-xs text-slate-500">{fuelle(tl.monate, { anzahl: seit.monate })}</div>
+                              <div className="text-xs text-slate-500">
+                                {fuelle(seit.art === "spaetestens" ? tl.tageLeerMindestens : tl.tageLeer, { anzahl: f.zahl(stand.tageLeer ?? 0, 0) })}
+                              </div>
                             </>
                           ) : (
                             <Unbekannt t={t} />
+                          )}
+                        </td>
+                        <td data-sortwert={m ? String(LEERSTAND_STATUS.indexOf(m.status)) : ""}>
+                          {m ? (
+                            <MitHerleitung
+                              wert={<Marke ton={m.status === "MIETVERTRAG_UNTERSCHRIEBEN" ? "gut" : m.status === "IN_RENOVIERUNG" ? "warnung" : "neutral"}>{tl.statusArten[m.status]}</Marke>}
+                              herleitung={{ quelle: m.quelle, stichtag: f.datum(m.gemeldetAm) }}
+                              t={t}
+                            />
+                          ) : (
+                            <span className="text-xs text-slate-400 italic">{tl.ohneStatus}</span>
+                          )}
+                          {m?.einzugAb && <div className="text-xs text-slate-500">{fuelle(tl.einzugAb, { datum: f.datum(m.einzugAb) })}</div>}
+                          {darfMelden && <StatusMelden einheitId={e.id} stichtag={stichtag} aktuell={m?.status ?? null} t={t} />}
+                        </td>
+                        <td data-sortwert={stand.freigegebenSeit?.datum ?? ""}>
+                          {stand.freigegebenSeit ? (
+                            <>
+                              <MitHerleitung wert={f.datum(stand.freigegebenSeit.datum)} herleitung={{ quelle: stand.freigegebenSeit.quelle }} t={t} />
+                              <div className="text-xs text-slate-500">{fuelle(tl.tageFreigegeben, { anzahl: f.zahl(stand.tageFreigegeben ?? 0, 0) })}</div>
+                            </>
+                          ) : stand.freigabeGeplant ? (
+                            <span className="text-xs text-slate-500">{fuelle(tl.freigabeGeplant, { datum: f.datum(stand.freigabeGeplant.datum) })}</span>
+                          ) : m ? (
+                            <span className="text-xs text-slate-500">{tl.nichtFreigegeben}</span>
+                          ) : (
+                            <Unbekannt t={t} />
+                          )}
+                        </td>
+                        <td className={rechts} data-sortwert={entgangenLeer?.toFixed(2) ?? ""}>
+                          {entgangenLeer ? (
+                            <>
+                              <MitHerleitung
+                                wert={f.betragGanz(entgangenLeer)}
+                                herleitung={{
+                                  berechnung: tl.formelEntgangen,
+                                  werte: [
+                                    [tl.soll, f.betrag(e.erwarteteMiete)],
+                                    [tl.leerSeit, `${f.datum(seit?.datum)} (${fuelle(tl.tageLeer, { anzahl: stand.tageLeer ?? 0 })})`],
+                                  ],
+                                  stichtag: f.datum(stichtag),
+                                  hinweis: seit?.art === "spaetestens" ? tl.spaetestensHinweis : undefined,
+                                }}
+                                t={t}
+                                ausrichtung="rechts"
+                              />
+                              <div className="text-xs text-slate-500">{tl.entgangenSeitLeer}</div>
+                              {entgangenFrei && (
+                                <div className="text-xs text-slate-600">
+                                  <MitHerleitung
+                                    wert={`${f.betragGanz(entgangenFrei)} ${tl.entgangenSeitFreigabe}`}
+                                    herleitung={{
+                                      berechnung: tl.formelEntgangen,
+                                      werte: [
+                                        [tl.soll, f.betrag(e.erwarteteMiete)],
+                                        [tl.freigegebenSeit, `${f.datum(stand.freigegebenSeit?.datum)} (${fuelle(tl.tageFreigegeben, { anzahl: stand.tageFreigegeben ?? 0 })})`],
+                                      ],
+                                      quelle: stand.freigegebenSeit?.quelle,
+                                    }}
+                                    t={t}
+                                    ausrichtung="rechts"
+                                  />
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <Unbekannt t={t} grund={tl.entgangenUnbekannt} />
                           )}
                         </td>
                         <td className={rechts} data-sortwert={x.vormiete?.sollMiete?.toString() ?? ""}>
@@ -372,7 +489,26 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
           </Karte>
         </>
       )}
-      <Glossar begriffe={["Leerstand", "Vormiete", "Hausdurchschnitt"]} t={t} />
+      <Glossar begriffe={["Leerstand", "Vormiete", "Hausdurchschnitt", "Freigabe", "EntgangeneMiete"]} t={t} />
     </div>
+  );
+}
+
+/** Kleines Formular „Status melden“ (neue Meldung mit Datum und Quelle; frühere bleiben erhalten). */
+function StatusMelden({ einheitId, stichtag, aktuell, t }: { einheitId: string; stichtag: IsoDatum; aktuell: LeerstandStatus | null; t: Texte }) {
+  const tl = t.leerstaende;
+  return (
+    <details className="mt-1 text-xs" data-sortierung-ignorieren>
+      <summary className="cursor-pointer text-sky-700 hover:underline">{tl.statusMelden}</summary>
+      <div className="mt-2 w-64 rounded-md border border-slate-200 bg-white p-2 shadow-sm">
+        <Formular aktion={leerstandsmeldungErfassen.bind(null, einheitId)} absenden={t.allgemein.speichern} className="space-y-2">
+          <Auswahl name="status" label={tl.status} wert={aktuell} pflicht optionen={LEERSTAND_STATUS.map((x) => ({ wert: x, text: tl.statusArten[x] }))} />
+          <Feld name="gemeldetAm" label={tl.gemeldetAm} typ="date" wert={stichtag} pflicht />
+          <Feld name="freigegebenAb" label={tl.freigegebenAb} typ="date" />
+          <Feld name="einzugAb" label={tl.einzug} typ="date" />
+          <Feld name="quelle" label={t.hvKonten.quelle} hinweis={tl.quelleHinweis} />
+        </Formular>
+      </div>
+    </details>
   );
 }

@@ -17,6 +17,7 @@ import { ANWEISUNG_BERICHTSTEXT, BERICHTSTEXT_SCHEMA, berichtstextNachricht, pru
 import type { BerichtInhalt } from "./bericht";
 import { ANALYSE_SCHEMA, ANWEISUNG_VORLAGE, analyseNachricht, pruefeAnalyse, type Datenpunkt, type VorlagenFormat } from "./vorlagen";
 import { ANWEISUNG_AUSWERTUNG, ANWEISUNG_RECHERCHE, GESPERRTE_DOMAINS, RECHERCHE_SCHEMA, auswertungNachricht, pruefeRecherche, rechercheNachricht, type GepruefteRecherche } from "./marktrecherche";
+import { ANWEISUNG_HV_BERICHT, HV_BERICHT_SCHEMA, pruefeHvBericht, type GeprufterHvBericht } from "./hv-bericht";
 import { VORSCHLAG_SCHEMA, pruefeVorschlag, vorschlagPaketAlsText, type GepruefterVorschlag, type VorschlagPaket } from "./ki-vorschlag";
 
 /** Modell für die Analyse; über KI_MODELL änderbar. */
@@ -507,4 +508,18 @@ export async function fuehreMarktrechercheDurch(ort: string, stadtteile: string[
   const erlaubt = [...links];
   const { json, modell } = await frageClaude(ANWEISUNG_AUSWERTUNG, auswertungNachricht(ort, bericht, erlaubt), RECHERCHE_SCHEMA, t, "low");
   return { ergebnis: geprueft(() => pruefeRecherche(json, erlaubt, heute), t), modell, suchen };
+}
+
+export interface HvBerichtAntwort {
+  ergebnis: GeprufterHvBericht;
+  modell: string;
+  tokensEingabe: number;
+  tokensAusgabe: number;
+}
+
+/** Liest einen HV-Bericht aus (Stichtag, Kontostand, Rückstände, Kautionen, Überweisungen, Leerstände). */
+export async function fuehreHvBerichtAusleseDurch(seiten: string[], t: Texte): Promise<HvBerichtAntwort> {
+  const { text, gekuerzt } = dokumentAlsText(seiten);
+  const { json, ...rest } = await frageClaude(ANWEISUNG_HV_BERICHT, text, HV_BERICHT_SCHEMA, t, "low");
+  return { ergebnis: geprueft(() => pruefeHvBericht(json, seiten, gekuerzt), t), ...rest };
 }

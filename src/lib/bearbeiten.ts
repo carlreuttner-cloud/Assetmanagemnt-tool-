@@ -49,6 +49,14 @@ export const BEARBEITBAR = {
       kaution: { typ: "betrag", label: (t) => t.mieter.kaution },
     },
   },
+  HvKonto: {
+    bereich: "haeuser",
+    felder: {
+      bezeichnung: { typ: "text", label: (t) => t.hvKonten.bezeichnung },
+      bank: { typ: "text", label: (t) => t.hvKonten.bank },
+      iban: { typ: "text", label: (t) => t.hvKonten.iban },
+    },
+  },
   Mieter: {
     bereich: "mieter",
     felder: {
@@ -82,6 +90,7 @@ export const BEARBEITBAR = {
       registernummer: { typ: "text", label: (t) => t.gesellschaften.registernummer },
       steuernummer: { typ: "text", label: (t) => t.gesellschaften.steuernummer },
       mindestliquiditaet: { typ: "betrag", label: (t) => t.liquiditaet.mindestliquiditaet },
+      zuflussJeQuartal: { typ: "betrag", label: (t) => t.reichweite.zufluss },
     },
   },
 } as const satisfies Record<string, { bereich: Bereich; felder: Record<string, FeldDefinition> }>;

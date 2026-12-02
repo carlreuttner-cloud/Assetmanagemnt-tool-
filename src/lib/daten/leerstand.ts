@@ -3,12 +3,12 @@ import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
 import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal } from "@/lib/geld";
-import type { LeerEinheit } from "@/lib/leerstand";
+import type { LeerEinheit, Leerstandsmeldung } from "@/lib/leerstand";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 import { erlaubt } from "./portfolio";
 
 export interface LeerstandDaten {
-  einheiten: Array<LeerEinheit & { haus: string; gesellschaftId: string; gesellschaft: string; lage: string | null }>;
+  einheiten: Array<LeerEinheit & { haus: string; gesellschaftId: string; gesellschaft: string; lage: string | null; meldungen: Leerstandsmeldung[] }>;
   /** Kostenpositionen je Einheit (Investitionen mit Einheit oder in einer Maßnahme der Einheit) */
   investitionen: Map<string, Array<{ id: string; datum: IsoDatum; betrag: Decimal; beschreibung: string; kategorie: string | null; massnahme: { id: string; bezeichnung: string } | null }>>;
   haeuser: Array<{ id: string; bezeichnung: string; gesellschaftId: string; gesellschaft: string }>;
@@ -36,6 +36,10 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
           select: { id: true, beginn: true, ende: true, sollMiete: true, mieter: { select: { name: true } }, vertragsangaben: { where: { feld: "anfangsmiete" }, select: { wert: true } } },
         },
         standZeilen: { select: { leer: true, art: true, flaeche: true, sollMiete: true, beginn: true, stand: { select: { stichtag: true, quelle: true } } } },
+        leerstandsmeldungen: {
+          orderBy: [{ gemeldetAm: "asc" }, { erstelltAm: "asc" }],
+          select: { id: true, gemeldetAm: true, status: true, freigegebenAb: true, einzugAb: true, quelle: true },
+        },
       },
     }),
   ]);
@@ -79,6 +83,7 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
         }
         return { id: m.id, mieter: m.mieter.name, beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), sollMiete: dezimal(m.sollMiete), anfangsmiete };
       }),
+      meldungen: e.leerstandsmeldungen.map((m) => ({ id: m.id, gemeldetAm: isoDatum(m.gemeldetAm), status: m.status, freigegebenAb: isoDatum(m.freigegebenAb), einzugAb: isoDatum(m.einzugAb), quelle: m.quelle })),
       staende: e.standZeilen.map((z) => ({ stichtag: isoDatum(z.stand.stichtag), quelle: z.stand.quelle, leer: z.leer, art: z.art, flaeche: zahl(z.flaeche), sollMiete: zahl(z.sollMiete), beginn: isoDatum(z.beginn) })),
     })),
   };

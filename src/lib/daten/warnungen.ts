@@ -5,14 +5,17 @@ import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { formatMonat, type IsoDatum } from "@/lib/datum";
+import { ladeGesellschaftKonten, rechneReichweite } from "@/lib/daten/kapitaldienst";
 import { ladeLiquiditaet } from "@/lib/daten/liquiditaet";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { ladeVormonatJeHaus } from "@/lib/daten/rueckstaende";
 import type { Formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
+import { REICHWEITE_HINWEIS_QUARTALE } from "@/lib/reichweite";
+import { quartalImJahr, quartalJahr } from "@/lib/quartalszahlungen";
 import { AMPEL_GRUEN, ampelJeGesellschaft, ermittleWarnungen, statusWerte, type AmpelStand, type Warnung } from "@/lib/warnungen";
 
-export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet", "kreditspiegel", "zinsanpassung"] as const;
+export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet", "kreditspiegel", "zinsanpassung", "reichweite"] as const;
 
 type Grundlage = Awaited<ReturnType<typeof ladeRechengrundlage>>;
 
@@ -47,6 +50,16 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
     liquiditaet.map((l) => ({ gesellschaftId: l.id, plan: l.plan })),
   ).filter((w) => details || w.art !== "rueckstand");
 
+  // Reichweite des Gesellschaftskontos: Hinweis, wenn das Guthaben weniger als 4 Quartale reicht (ohne Ampel-Wirkung)
+  if (darfGesellschaften && kredite.length > 0) {
+    const konten = await ladeGesellschaftKonten(kontext, stichtag, { haeuser, kredite, referenzwerte, sicht } as Grundlage);
+    for (const g of konten.liste) {
+      const r = rechneReichweite(g, stichtag, konten.referenzwerte);
+      if (r.status.art !== "endet" || r.status.quartaleBisLuecke >= REICHWEITE_HINWEIS_QUARTALE) continue;
+      warnungen.push({ art: "reichweite", stufe: r.status.quartaleBisLuecke < 2 ? "hoch" : "mittel", gesellschaftId: g.id, bis: r.status.bis, ersteLuecke: r.status.ersteLuecke, fehlbetrag: r.status.fehlbetragJeQuartal });
+    }
+  }
+
   // Entwicklung zum Vormonat je Haus (Summe laut Mieterliste des Vormonats); ändert keine Warnung, nur den Text.
   const rueckstandWarnungen = warnungen.filter((w) => w.art === "rueckstand");
   if (rueckstandWarnungen.length) {
@@ -64,6 +77,7 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
 
   const link = (w: Warnung): { href: string | null; name: string } => {
     if (w.art === "liquiditaet") return { href: `/liquiditaet?g=${w.gesellschaftId}`, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
+    if (w.art === "reichweite") return { href: `/reichweite?g=${w.gesellschaftId}`, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
     if (w.art === "kreditspiegel") return { href: darfGesellschaften ? `/kreditspiegel?m=${w.monat.slice(0, 7)}#kredit-${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
     if (w.art === "zinsanpassung") return { href: darfGesellschaften ? `/zinsanpassungen#kredit-${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
     if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") {
@@ -74,7 +88,7 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
   };
   /** Zuordnung für Aufgaben (Sichtbarkeit): Gesellschaft und ggf. Haus */
   const zuordnung = (w: Warnung): { gesellschaftId: string | null; hausId: string | null } => {
-    if (w.art === "liquiditaet") return { gesellschaftId: w.gesellschaftId, hausId: null };
+    if (w.art === "liquiditaet" || w.art === "reichweite") return { gesellschaftId: w.gesellschaftId, hausId: null };
     if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre" || w.art === "kreditspiegel" || w.art === "zinsanpassung") return { gesellschaftId: kreditGesellschaft.get(w.kreditId) ?? null, hausId: null };
     return { gesellschaftId: hausGesellschaft.get(w.hausId) ?? null, hausId: w.hausId };
   };
@@ -111,6 +125,8 @@ export function warnungSchluessel(w: Warnung): string {
       return `warnung|kreditspiegel|${w.kreditId}|${w.monat}`;
     case "zinsanpassung":
       return `warnung|zinsanpassung|${w.kreditId}|${w.datum}`;
+    case "reichweite":
+      return `warnung|reichweite|${w.gesellschaftId}|${w.ersteLuecke}`;
   }
 }
 
@@ -165,6 +181,13 @@ export function warnungText(w: Warnung, t: Texte, f: Formatierer, stichtag: IsoD
             : t.kreditspiegel.markierungen[m],
       );
       return fuelle(tu.kreditspiegelText, { monat: formatMonat(w.monat), teile: teile.join(", ") });
+    }
+    case "reichweite": {
+      const q = (n: number) => fuelle(t.kapitaldienstQuartal.quartalName, { q: quartalImJahr(n), jahr: quartalJahr(n) });
+      if (!w.fehlbetrag) return fuelle(tu.reichweiteMindest, { bis: q(w.bis ?? w.ersteLuecke - 1) });
+      return w.bis === null
+        ? fuelle(tu.reichweiteSofort, { quartal: q(w.ersteLuecke), fehlbetrag: f.betragGanz(w.fehlbetrag) })
+        : fuelle(tu.reichweiteText, { bis: q(w.bis), fehlbetrag: f.betragGanz(w.fehlbetrag) });
     }
     case "zinsanpassung":
       return fuelle(tu.zinsanpassungText, {

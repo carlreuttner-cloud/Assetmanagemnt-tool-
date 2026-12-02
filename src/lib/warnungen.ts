@@ -47,10 +47,12 @@ export type Warnung =
       abweichung: Decimal | null;
       fehlt: Array<"ZINS" | "TILGUNG">;
     }
-  | { art: "zinsanpassung"; stufe: WarnStufe; kreditId: string; datum: IsoDatum; satzAktuell: Decimal | null; satzNeu: Decimal | null; veraenderungZinsJahr: Decimal | null };
+  | { art: "zinsanpassung"; stufe: WarnStufe; kreditId: string; datum: IsoDatum; satzAktuell: Decimal | null; satzNeu: Decimal | null; veraenderungZinsJahr: Decimal | null }
+  /** Guthaben des Gesellschaftskontos reicht weniger als 4 Quartale (Reichweite; Quartalsnummern) */
+  | { art: "reichweite"; stufe: WarnStufe; gesellschaftId: string; bis: number | null; ersteLuecke: number; fehlbetrag: Decimal | null };
 
 /** Hinweise ohne Einfluss auf die Ampel je Gesellschaft (Datenpflege bzw. Termine, kein Risiko an sich). */
-export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung"];
+export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung", "reichweite"];
 
 export interface CovenantWarnung {
   stufe: WarnStufe;
