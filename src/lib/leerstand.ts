@@ -19,7 +19,7 @@
  *
  * Nichts wird geschätzt: Fehlende Werte sind null und werden in der Ansicht als „unbekannt“ gezeigt.
  */
-import { monateZwischen, plusTage, type IsoDatum } from "./datum";
+import { monateZwischen, plusTage, tageZwischen, type IsoDatum } from "./datum";
 import { dezimal, type Decimal } from "./geld";
 import type { Nutzungsart } from "./nutzungsart";
 
@@ -260,4 +260,63 @@ export function ehemaligeLeerstaende(e: LeerEinheit, stichtag: IsoDatum): Ehemal
 export function summeImZeitraum(investitionen: Array<{ datum: IsoDatum; betrag: Decimal }>, von: IsoDatum, bis: IsoDatum): { summe: Decimal; anzahl: number } {
   const imZeitraum = investitionen.filter((i) => i.datum >= von && i.datum <= bis);
   return { summe: imZeitraum.reduce((s, i) => s.plus(i.betrag), dezimal(0)), anzahl: imZeitraum.length };
+}
+
+// ---------------------------------------------------------------------------
+// Status je Leerstand, Freigabe zur Vermietung und entgangene Soll-Miete
+
+export const LEERSTAND_STATUS = ["IN_RENOVIERUNG", "FREIGEGEBEN", "IN_VERMARKTUNG", "MIETVERTRAG_UNTERSCHRIEBEN"] as const;
+export type LeerstandStatus = (typeof LEERSTAND_STATUS)[number];
+
+export interface Leerstandsmeldung {
+  id: string;
+  gemeldetAm: IsoDatum;
+  status: LeerstandStatus;
+  freigegebenAb: IsoDatum | null;
+  einzugAb: IsoDatum | null;
+  quelle: string;
+}
+
+export interface LeerstandStand {
+  /** jüngste Meldung seit Beginn des Leerstands (bis zum Stichtag); null = kein Status gemeldet */
+  meldung: Leerstandsmeldung | null;
+  /** Freigabe zur Vermietung bis zum Stichtag (jüngste Meldung mit Freigabedatum); null = unbekannt bzw. noch nicht freigegeben */
+  freigegebenSeit: { datum: IsoDatum; quelle: string } | null;
+  /** gemeldete Freigabe nach dem Stichtag (z. B. Renovierung bis …) */
+  freigabeGeplant: { datum: IsoDatum; quelle: string } | null;
+  tageLeer: number | null;
+  tageFreigegeben: number | null;
+}
+
+/**
+ * Stand eines Leerstands zum Stichtag aus den Meldungen. Es zählen nur Meldungen ab dem Beginn des
+ * laufenden Leerstands (`leerSeit`; unbekannt = alle bis zum Stichtag), damit ein früherer Leerstand
+ * der Einheit nicht nachwirkt. Bei mehreren Meldungen am selben Tag gilt die zuletzt angelegte
+ * (Reihenfolge der Liste). Nichts wird geschätzt.
+ */
+export function leerstandStand(meldungen: Leerstandsmeldung[], leerSeit: IsoDatum | null, stichtag: IsoDatum): LeerstandStand {
+  const gueltig = meldungen.filter((m) => m.gemeldetAm <= stichtag && (!leerSeit || m.gemeldetAm >= leerSeit));
+  const sortiert = gueltig.map((m, i) => ({ m, i })).sort((a, b) => (a.m.gemeldetAm === b.m.gemeldetAm ? a.i - b.i : a.m.gemeldetAm < b.m.gemeldetAm ? -1 : 1));
+  const meldung = sortiert.at(-1)?.m ?? null;
+  const mitFreigabe = sortiert.filter((x) => x.m.freigegebenAb !== null).at(-1)?.m ?? null;
+  // „freigegeben“ ohne Datum: ab dem Meldetag
+  const freigabeDatum = mitFreigabe?.freigegebenAb ?? sortiert.filter((x) => x.m.status !== "IN_RENOVIERUNG").at(0)?.m.gemeldetAm ?? null;
+  const freigabeQuelle = mitFreigabe?.quelle ?? sortiert.filter((x) => x.m.status !== "IN_RENOVIERUNG").at(0)?.m.quelle ?? "";
+  const freigegebenSeit = freigabeDatum && freigabeDatum <= stichtag ? { datum: freigabeDatum, quelle: freigabeQuelle } : null;
+  return {
+    meldung,
+    freigegebenSeit,
+    freigabeGeplant: freigabeDatum && freigabeDatum > stichtag ? { datum: freigabeDatum, quelle: freigabeQuelle } : null,
+    tageLeer: leerSeit ? Math.max(0, tageZwischen(leerSeit, stichtag)) : null,
+    tageFreigegeben: freigegebenSeit ? Math.max(0, tageZwischen(freigegebenSeit.datum, stichtag)) : null,
+  };
+}
+
+/**
+ * Entgangene Soll-Miete über eine Anzahl Tage: erwartete Monats-Nettokaltmiete × 12 ÷ 365 × Tage.
+ * null, wenn die erwartete Miete oder der Beginn unbekannt ist (nie 0).
+ */
+export function entgangeneMiete(erwarteteMiete: Decimal | null, tage: number | null): Decimal | null {
+  if (!erwarteteMiete || tage === null) return null;
+  return erwarteteMiete.times(12).dividedBy(365).times(tage).toDecimalPlaces(2);
 }

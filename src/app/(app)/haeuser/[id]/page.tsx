@@ -44,6 +44,9 @@ import { MietverlaufDiagramm } from "@/components/mietverlauf-diagramm";
 import { ladeMietverlauf } from "@/lib/daten/mieterstand";
 import { mietverlauf, zeitraumAb } from "@/lib/mietverlauf";
 import { MitHerleitung } from "@/components/herleitung";
+import { HvKontenKarte } from "./hv-konten-karte";
+import { ladeHvKonten, ladeOffeneAuslesen } from "@/lib/daten/hv-konten";
+import { HV_BERICHT_KATEGORIE } from "@/lib/hv-bericht";
 
 export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) {
   const { id } = await params;
@@ -129,6 +132,13 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
     ladeUeberschreibungen(kontext, "Haus", [id]),
   ]);
   const hb = { tabelle: "Haus" as const, id, darf: rb.haeuser, quellen: qHaus, t, f };
+  // HV-Konten: Stände, Überweisungen, offene Vorschläge aus HV-Berichten
+  const [hvKonten, hvAuslesen, hvDokumente] = await Promise.all([
+    ladeHvKonten(kontext, [id]),
+    ladeOffeneAuslesen(kontext, { hausId: id }),
+    kontext.db.dokument.findMany({ where: { hausId: id, kategorie: HV_BERICHT_KATEGORIE }, orderBy: { erstelltAm: "desc" }, take: 30, select: { id: true, titel: true } }),
+  ]);
+  const qHv = await ladeWertquellen(kontext, "HvKonto", hvKonten.map((k) => k.id));
   const eb = (eid: string) => ({ tabelle: "Einheit" as const, id: eid, darf: rb.haeuser, quellen: qEinheit, t, f });
   const mb = (mid: string) => ({ tabelle: "Mietverhaeltnis" as const, id: mid, darf: rb.mieter, quellen: qMv, t, f });
   const ub = { bezug: "Haus" as const, bezugId: id, ueberschreibungen: ueber, darf: rb.haeuser, t, f };
@@ -603,6 +613,21 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         <GutachtenKarte hausId={id} liste={haus.gutachten} schreiben={schreiben} t={t} f={f} />
 
         {dokumente && <DokumenteKarte checkliste={dokumente} bezug="HAUS" id={id} t={t} />}
+
+        <HvKontenKarte
+          hausId={id}
+          konten={hvKonten}
+          auslesen={hvAuslesen}
+          dokumente={hvDokumente}
+          einheiten={haus.einheiten.map((e) => ({ id: e.id, bezeichnung: e.bezeichnung }))}
+          stichtag={stichtag}
+          darf={rb.haeuser}
+          darfDokumente={darf(kontext.rechte, "dokumente", "schreiben")}
+          details={kontext.rechte.hausverwaltungsdetails}
+          quellen={qHv}
+          t={t}
+          f={f}
+        />
 
         <Karte titel={th.kredite}>
           {haus.kredite.length === 0 ? (

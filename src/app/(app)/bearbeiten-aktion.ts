@@ -22,6 +22,7 @@ import { formatierer } from "@/lib/format";
 import { EingabeFehler, formularLeser } from "@/lib/formular";
 import { zuText, type Decimal } from "@/lib/geld";
 import type { Bereich } from "@/lib/auth/rechte";
+import { ibanGueltig, ibanKompakt } from "@/lib/hv-konto";
 
 export type SpeicherErgebnis = { ok?: string; fehler?: string; fehlerJe?: Record<string, string> };
 
@@ -95,6 +96,7 @@ async function sichtbarerDatensatz(kontext: Kontext, sicht: Sichtbarkeit, tabell
     Mieter: { mietverhaeltnisse: { select: { einheit: { select: { hausId: true } } } } },
     Kredit: { gesellschaftId: true },
     Gesellschaft: { id: true },
+    HvKonto: { hausId: true },
   };
   const d = await delegate(kontext.db, tabelle).findFirst({ where: { id: datensatzId }, select: { id: true, [feld]: true, ...zusatz[tabelle] } });
   if (!d) return null;
@@ -102,7 +104,7 @@ async function sichtbarerDatensatz(kontext: Kontext, sicht: Sichtbarkeit, tabell
   const sichtbar =
     tabelle === "Haus"
       ? darfSehen(sicht.hausIds, d.id as string)
-      : tabelle === "Einheit"
+      : tabelle === "Einheit" || tabelle === "HvKonto"
         ? darfSehen(sicht.hausIds, d.hausId as string)
         : tabelle === "Mietverhaeltnis"
           ? darfSehen(sicht.hausIds, hausId(d.einheit))
@@ -166,6 +168,10 @@ export async function speichereAenderungen(eingabe: unknown): Promise<SpeicherEr
         const d = await sichtbarerDatensatz(kontext, sicht, a.tabelle, a.id, a.feld);
         if (!d) throw new EingabeFehler(t.bearbeiten.nichtGefunden);
         const w = leseWert(def, a.wert, t, sprache);
+        if (a.tabelle === "HvKonto" && a.feld === "iban" && w.roh) {
+          if (!ibanGueltig(w.roh)) throw new EingabeFehler(t.hvKonten.ibanUngueltig);
+          w.roh = w.dbWert = ibanKompakt(w.roh);
+        }
         const alt = roh(d[a.feld]);
         if (alt !== w.roh) geplant.push({ art: "feld", tabelle: a.tabelle, id: a.id, feld: a.feld, alt, neu: w.roh, dbWert: w.dbWert });
         if (a.tabelle === "Mietverhaeltnis" && (a.feld === "beginn" || a.feld === "ende")) {

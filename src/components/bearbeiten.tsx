@@ -406,3 +406,9 @@ export function UeberschreibbarWert({
     </span>
   );
 }
+
+/** Inhalt nur im Bearbeiten-Modus zeigen (z. B. Löschen-Knöpfe an Listen von Ausgangswerten). */
+export function NurBeimBearbeiten({ children }: { children: ReactNode }) {
+  const k = useBearbeiten();
+  return k?.an ? <>{children}</> : null;
+}

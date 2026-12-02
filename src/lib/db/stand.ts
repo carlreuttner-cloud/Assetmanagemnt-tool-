@@ -29,6 +29,9 @@ export const STAND_MODELLE: Record<string, { feld: string; leer: boolean }> = {
   Kapitalabruf: { feld: "abrufAm", leer: false },
   Energieausweis: { feld: "ausgestelltAm", leer: true },
   Mietaenderung: { feld: "datum", leer: false },
+  HvKontostand: { feld: "stichtag", leer: false },
+  HvUeberweisung: { feld: "datum", leer: false },
+  Leerstandsmeldung: { feld: "gemeldetAm", leer: false },
 };
 
 /** Ende des Stichtags (UTC), damit auch Zeitstempel am Stichtag selbst zählen. */

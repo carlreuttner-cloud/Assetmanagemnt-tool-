@@ -4,8 +4,13 @@ import { Formular } from "@/components/formular";
 import { Angaben, Karte, Marke, Seitenkopf } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
-import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import { idFilter, sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import { HvBerichtVorschlag } from "@/components/hv-bericht-vorschlag";
+import { darf } from "@/lib/auth/rechte";
 import { ladeEingangKandidaten } from "@/lib/daten/eingang";
+import { ladeOffeneAuslesen } from "@/lib/daten/hv-konten";
+import { istVermutlichHvBericht } from "@/lib/hv-bericht";
+import { eingangAlsHvBericht } from "../../haeuser/[id]/hv-aktionen";
 import type { EingangVorschlag } from "@/lib/eingang";
 import { formatierer } from "@/lib/format";
 import { mailHinweise } from "@/lib/mail-eingang";
@@ -16,7 +21,7 @@ import { Gruende, SicherheitMarke } from "../eingang-bausteine";
 export default async function EingangSeite({ params }: PageProps<"/posteingang/[id]">) {
   const { id } = await params;
   const kontext = await pruefeZugriff("dokumente", "schreiben");
-  await sichtbarkeit(kontext);
+  const sicht = await sichtbarkeit(kontext);
   const t = texte(kontext.mandant.sprache);
   const te = t.eingang;
   const td = te.detail;
@@ -29,6 +34,15 @@ export default async function EingangSeite({ params }: PageProps<"/posteingang/[
   const offen = e.status === "ZU_PRUEFEN" || e.status === "UNSICHER";
   const dateiUrl = `/api/eingang/${e.id}`;
   const istPdf = e.mimeType === "application/pdf";
+
+  // HV-Bericht: Vorbereitung für den Mail-Abruf. Auslesen nur auf Knopfdruck, übernommen wird erst nach Bestätigung.
+  const darfHv = e.status !== "QUARANTAENE" && darf(kontext.rechte, "kiAssistent", "schreiben") && darf(kontext.rechte, "haeuser", "schreiben");
+  const hvAuslesen = darfHv ? await ladeOffeneAuslesen(kontext, { eingangId: e.id }) : [];
+  const hvHaeuser = hvAuslesen.length ? await kontext.db.haus.findMany({ where: { id: idFilter(sicht.hausIds) }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true } }) : [];
+  const hvEinheiten = hvAuslesen.some((a) => a.hausId)
+    ? await kontext.db.einheit.findMany({ where: { hausId: { in: hvAuslesen.flatMap((a) => (a.hausId ? [a.hausId] : [])) } }, select: { id: true, bezeichnung: true } })
+    : [];
+  const vermutlichHv = istVermutlichHvBericht(seiten.join("\n"), e.dateiname);
 
   let formular = null;
   if (offen && v) {
@@ -118,6 +132,23 @@ export default async function EingangSeite({ params }: PageProps<"/posteingang/[
             </Karte>
           )}
           {formular}
+          {darfHv && (
+            <Karte titel={t.hvKonten.alsHvBericht}>
+              <p className="mb-3 text-sm text-slate-600">
+                {t.hvKonten.alsHvBerichtHinweis}
+                {vermutlichHv && (
+                  <>
+                    {" "}
+                    <Marke ton="neutral">{t.hvKonten.vermutlichHvBericht}</Marke>
+                  </>
+                )}
+              </p>
+              <Formular aktion={eingangAlsHvBericht.bind(null, e.id)} absenden={t.hvKonten.alsHvBericht} art={vermutlichHv ? "primaer" : "sekundaer"} laeuftText={t.hvKonten.liestAus} />
+            </Karte>
+          )}
+          {hvAuslesen.map((a) => (
+            <HvBerichtVorschlag key={a.id} a={a} haeuser={hvHaeuser} einheiten={hvEinheiten} darf={darfHv} t={t} f={f} />
+          ))}
           <Karte>
             <Angaben
               eintraege={[

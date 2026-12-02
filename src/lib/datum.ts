@@ -89,3 +89,8 @@ export function formatMonat(datum: IsoDatum, sprache = "de-DE"): string {
 function zwei(n: number) {
   return String(n).padStart(2, "0");
 }
+
+/** Tage von `von` bis `bis` (bis − von); negativ, wenn `bis` vor `von` liegt. */
+export function tageZwischen(von: IsoDatum, bis: IsoDatum): number {
+  return Math.round((Date.parse(`${bis}T00:00:00Z`) - Date.parse(`${von}T00:00:00Z`)) / 86_400_000);
+}

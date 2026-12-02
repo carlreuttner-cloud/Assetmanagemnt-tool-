@@ -51,21 +51,21 @@ enum GruppenVorlage {
 }
 
 model Mandant {
-  id          String   @id @default(cuid())
+  id          String         @id @default(cuid())
   name        String
-  slug        String   @unique
+  slug        String         @unique
   /// ISO-4217-Code. Vorerst immer EUR, für spätere Mehrwährungsfähigkeit vorbereitet.
-  waehrung    String   @default("EUR")
+  waehrung    String         @default("EUR")
   /// BCP-47-Sprachcode für Oberfläche und Formatierung, vorerst "de-DE".
-  sprache     String   @default("de-DE")
+  sprache     String         @default("de-DE")
   /// Demo-Mandant zum Vorführen: nur solche Mandanten lassen sich mit „Demo zurücksetzen“ neu aufbauen.
-  istDemo     Boolean  @default(false)
+  istDemo     Boolean        @default(false)
   /// Voreinstellung der Navigation für alle Benutzer des Mandanten (neu = nach Ebenen, klassisch = bisherige Gruppen).
   navigation  Navigationsart @default(NEU)
   /// Voreinstellung des Designs für alle Benutzer des Mandanten.
   design      Design         @default(KLASSISCH)
-  erstelltAm  DateTime @default(now())
-  geaendertAm DateTime @updatedAt
+  erstelltAm  DateTime       @default(now())
+  geaendertAm DateTime       @updatedAt
 
   mitgliedschaften          Mitgliedschaft[]
   hausZuweisungen           HausZuweisung[]
@@ -167,6 +167,12 @@ model Mandant {
   mailversand               Mailversand[]
   notizen                   Notiz[]
   notizGruppen              NotizGruppe[]
+
+  hvKonten            HvKonto[]
+  hvKontostaende      HvKontostand[]
+  hvUeberweisungen    HvUeberweisung[]
+  hvBerichtAuslesen   HvBerichtAuslese[]
+  leerstandsmeldungen Leerstandsmeldung[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -198,7 +204,7 @@ model Benutzer {
 }
 
 model Mitgliedschaft {
-  id         String   @id @default(cuid())
+  id         String          @id @default(cuid())
   mandantId  String
   benutzerId String
   rolle      Rolle
@@ -206,7 +212,7 @@ model Mitgliedschaft {
   navigation Navigationsart?
   /// Eigene Wahl des Designs; null = Voreinstellung des Mandanten.
   design     Design?
-  erstelltAm DateTime @default(now())
+  erstelltAm DateTime        @default(now())
 
   mandant                 Mandant                 @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   benutzer                Benutzer                @relation(fields: [benutzerId], references: [id], onDelete: Cascade)
@@ -309,6 +315,8 @@ model Gesellschaft {
   portfolioId        String?
   /// Mindestbestand an liquiden Mitteln für die Liquiditätsplanung; null = nicht festgelegt
   mindestliquiditaet Decimal? @db.Decimal(14, 2)
+  /// Annahme für die Reichweite: Zufluss der Hausverwaltungen je Quartal; null = Durchschnitt der letzten 4 Quartale (berechnet)
+  zuflussJeQuartal   Decimal? @db.Decimal(14, 2)
   erstelltAm         DateTime @default(now())
   geaendertAm        DateTime @updatedAt
 
@@ -340,6 +348,8 @@ model Gesellschaft {
   berichtsvorlagen   Berichtsvorlage[]
 
   notizen Notiz[]
+
+  hvUeberweisungen HvUeberweisung[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -397,6 +407,9 @@ model Haus {
   zahlauslesen       Zahlauslese[]
 
   notizen Notiz[]
+
+  hvKonten          HvKonto[]
+  hvBerichtAuslesen HvBerichtAuslese[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -555,6 +568,8 @@ model Einheit {
   zahlauslesen      Zahlauslese[]
   notizen           Notiz[]
 
+  leerstandsmeldungen Leerstandsmeldung[]
+
   @@index([mandantId])
   @@index([hausId])
 }
@@ -658,21 +673,21 @@ enum MinderungGrund {
 /// gespeicherten Mieterlisten berechnet (src/lib/mietaenderung.ts); gespeichert wird nur die bestätigte oder
 /// korrigierte Art mit Datum und Benutzer. Schlüssel ist der Stichtag der ersten Mieterliste mit dem neuen Wert.
 model Mietaenderung {
-  id                String            @id @default(cuid())
+  id                String           @id @default(cuid())
   mandantId         String
   mietverhaeltnisId String
   /// Stichtag der ersten Mieterliste mit der geänderten Miete
-  datum             DateTime          @db.Date
+  datum             DateTime         @db.Date
   art               MietaenderungArt
   /// nur bei befristeter Minderung
   minderungGrund    MinderungGrund?
   /// Zeitraum der Minderung; null = laut Mieterlisten bzw. Ende unbekannt
-  minderungVon      DateTime?         @db.Date
-  minderungBis      DateTime?         @db.Date
+  minderungVon      DateTime?        @db.Date
+  minderungBis      DateTime?        @db.Date
   notiz             String?
   entschiedenVonId  String?
   entschiedenVon    String
-  entschiedenAm     DateTime          @default(now())
+  entschiedenAm     DateTime         @default(now())
 
   mandant         Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   mietverhaeltnis Mietverhaeltnis @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
@@ -1159,6 +1174,11 @@ model Dokument {
   zahlauslesen Zahlauslese[]
 
   notizen Notiz[]
+
+  hvKontostaende      HvKontostand[]
+  hvUeberweisungen    HvUeberweisung[]
+  hvBerichtAuslesen   HvBerichtAuslese[]
+  leerstandsmeldungen Leerstandsmeldung[]
 
   @@index([mandantId])
   @@index([mandantId, bestaetigt])
@@ -1870,6 +1890,8 @@ model Eingang {
   uploadLink  UploadLink?  @relation(fields: [uploadLinkId], references: [id], onDelete: SetNull)
   eingangMail EingangMail? @relation(fields: [eingangMailId], references: [id], onDelete: SetNull)
 
+  hvBerichtAuslesen HvBerichtAuslese[]
+
   @@index([mandantId, status])
   @@index([mandantId, pruefsumme])
 }
@@ -2559,6 +2581,8 @@ model Hausverwaltung {
   zuordnungen    HausverwaltungZuordnung[]
   mails          Mailversand[]
   datenfreigaben Datenfreigabe[]
+
+  hvKonten HvKonto[]
 
   @@index([mandantId])
 }
@@ -3452,4 +3476,155 @@ model NotizGruppe {
 
   @@unique([notizId, gruppeId])
   @@index([mandantId])
+}
+
+// ---------------------------------------------------------------------------
+// Leerstandsstatus und Konten der Hausverwaltung (HV-Konten)
+// ---------------------------------------------------------------------------
+
+enum LeerstandStatus {
+  IN_RENOVIERUNG
+  FREIGEGEBEN
+  IN_VERMARKTUNG
+  MIETVERTRAG_UNTERSCHRIEBEN
+}
+
+/// Meldung zum Status einer leeren Einheit (von Hand oder aus dem HV-Bericht). Wird nie überschrieben:
+/// Es gilt die jüngste Meldung seit Beginn des laufenden Leerstands (src/lib/leerstand.ts).
+model Leerstandsmeldung {
+  id             String          @id @default(cuid())
+  mandantId      String
+  einheitId      String
+  /// Tag, ab dem die Meldung gilt (Stichtag des HV-Berichts bzw. Eingabe)
+  gemeldetAm     DateTime        @db.Date
+  status         LeerstandStatus
+  /// Ab wann die Einheit zur Vermietung freigegeben ist (z. B. nach Renovierung); null = unbekannt
+  freigegebenAb  DateTime?       @db.Date
+  /// Einzug bzw. Mietbeginn laut unterschriebenem Mietvertrag; null = unbekannt
+  einzugAb       DateTime?       @db.Date
+  /// z. B. „HV-Bericht 30.09.2026, Seite 2“ oder „Eingabe am … durch …“
+  quelle         String
+  dokumentId     String?
+  hvAusleseId    String?
+  erfasstVonName String?
+  erstelltAm     DateTime        @default(now())
+
+  mandant  Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  einheit  Einheit           @relation(fields: [einheitId], references: [id], onDelete: Cascade)
+  dokument Dokument?         @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  auslese  HvBerichtAuslese? @relation(fields: [hvAusleseId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, einheitId])
+}
+
+/// Konto der Hausverwaltung für ein Haus (Mietenkonto). Die Gesellschaftskonten stehen in Bankkontostand.
+model HvKonto {
+  id               String    @id @default(cuid())
+  mandantId        String
+  hausId           String
+  bezeichnung      String?
+  bank             String?
+  iban             String?
+  hausverwaltungId String?
+  /// Konto aufgelöst (z. B. Verwalterwechsel); null = aktiv
+  aufgeloestAm     DateTime? @db.Date
+  notiz            String?
+  erstelltAm       DateTime  @default(now())
+  geaendertAm      DateTime  @updatedAt
+
+  mandant        Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus           Haus             @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  hausverwaltung Hausverwaltung?  @relation(fields: [hausverwaltungId], references: [id], onDelete: SetNull)
+  staende        HvKontostand[]
+  ueberweisungen HvUeberweisung[]
+
+  @@index([mandantId, hausId])
+}
+
+/// Kontostand eines HV-Kontos mit Stichtag und Quelle, dazu die Summen aus dem HV-Bericht.
+/// Fehlende Angaben bleiben null (= unbekannt).
+model HvKontostand {
+  id               String   @id @default(cuid())
+  mandantId        String
+  hvKontoId        String
+  stichtag         DateTime @db.Date
+  /// Kontostand; negativ = Überziehung
+  betrag           Decimal  @db.Decimal(14, 2)
+  /// Summe der Mietrückstände laut HV-Bericht zum Stichtag
+  mietrueckstaende Decimal? @db.Decimal(14, 2)
+  /// Summe der Kautionen laut HV-Bericht zum Stichtag
+  kautionen        Decimal? @db.Decimal(14, 2)
+  quelle           String
+  dokumentId       String?
+  seite            Int?
+  hvAusleseId      String?
+  erfasstVonName   String?
+  erstelltAm       DateTime @default(now())
+
+  mandant  Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  konto    HvKonto           @relation(fields: [hvKontoId], references: [id], onDelete: Cascade)
+  dokument Dokument?         @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  auslese  HvBerichtAuslese? @relation(fields: [hvAusleseId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, hvKontoId, stichtag])
+}
+
+/// Überweisung vom HV-Konto an die Gesellschaft (laut HV-Bericht oder von Hand). Betrag immer positiv.
+model HvUeberweisung {
+  id               String   @id @default(cuid())
+  mandantId        String
+  hvKontoId        String
+  gesellschaftId   String
+  datum            DateTime @db.Date
+  betrag           Decimal  @db.Decimal(14, 2)
+  verwendungszweck String?
+  quelle           String
+  dokumentId       String?
+  seite            Int?
+  hvAusleseId      String?
+  erfasstVonName   String?
+  erstelltAm       DateTime @default(now())
+
+  mandant      Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  konto        HvKonto           @relation(fields: [hvKontoId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft      @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+  dokument     Dokument?         @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  auslese      HvBerichtAuslese? @relation(fields: [hvAusleseId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, gesellschaftId, datum])
+  @@index([hvKontoId])
+}
+
+/// Ausgelesener Vorschlag aus einem HV-Bericht (KI oder Muster). Übernommen wird erst nach Bestätigung.
+/// Quelle ist ein Dokument oder ein Eintrag im Posteingang (z. B. Anhang einer Mail).
+model HvBerichtAuslese {
+  id             String          @id @default(cuid())
+  mandantId      String
+  dokumentId     String?
+  eingangId      String?
+  /// zugeordnetes Haus (aus IBAN, Anschrift oder Auswahl); null = noch offen
+  hausId         String?
+  benutzerId     String?
+  modell         String
+  status         KiAnalyseStatus
+  ergebnis       Json?
+  fehler         String?
+  tokensEingabe  Int?
+  tokensAusgabe  Int?
+  uebernommenAm  DateTime?
+  uebernommenVon String?
+  verworfenAm    DateTime?
+  erstelltAm     DateTime        @default(now())
+
+  mandant             Mandant             @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  dokument            Dokument?           @relation(fields: [dokumentId], references: [id], onDelete: Cascade)
+  eingang             Eingang?            @relation(fields: [eingangId], references: [id], onDelete: SetNull)
+  haus                Haus?               @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  kontostaende        HvKontostand[]
+  ueberweisungen      HvUeberweisung[]
+  leerstandsmeldungen Leerstandsmeldung[]
+
+  @@index([mandantId, hausId])
+  @@index([dokumentId])
+  @@index([eingangId])
 }
