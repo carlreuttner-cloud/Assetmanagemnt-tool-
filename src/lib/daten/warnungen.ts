@@ -141,7 +141,7 @@ export function warnungText(w: Warnung, t: Texte, f: Formatierer, stichtag: IsoD
     case "rueckstand":
       return (
         fuelle(tu.rueckstandText, { anzahl: w.anzahl, summe: f.betrag(w.summe) }) +
-        (w.anzahlHoch > 0 ? fuelle(tu.rueckstandHoch, { anzahl: w.anzahlHoch }) : "") +
+        (w.anzahlHoch > 0 ? fuelle(tu.rueckstandHoch, { anzahl: w.anzahlHoch }) + (w.anzahlHochSoll ? fuelle(tu.rueckstandHochSoll, { anzahl: w.anzahlHochSoll }) : "") : "") +
         (!w.vormonat
           ? ""
           : w.vormonat.summe === null

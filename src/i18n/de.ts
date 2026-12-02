@@ -1938,7 +1938,7 @@ export const de = {
       mindest: "Mindestliquidität: {betrag}",
       rueckstandGesperrt: "nur mit Hausverwaltungsdetails",
       gesamt: { rot: "{anzahl} rot", gelb: "{anzahl} gelb", gruen: "alles grün" },
-      schwellen: "Standardschwellen: LTV gelb ab {ltvGelb} %, rot ab {ltvRot} %. DSCR gelb unter {dscrGelb}, rot unter {dscrRot}. Leerstand gelb ab {leerGelb} %, rot ab {leerRot} %. Rückstand gelb ab einer Viertel-Monatsmiete, rot ab einer Monatsmiete. Zinsbindung gelb unter {zbGelb} Monaten, rot unter {zbRot} Monaten. Liquidität rot bei Bestand unter 0, gelb unter der Mindestliquidität.",
+      schwellen: "Standardschwellen: LTV gelb ab {ltvGelb} %, rot ab {ltvRot} %. DSCR gelb unter {dscrGelb}, rot unter {dscrRot}. Leerstand gelb ab {leerGelb} %, rot ab {leerRot} %. Rückstand gelb ab einer Viertel-Monatsmiete, rot ab einer Monatsmiete (Ist-Miete der Gesellschaft; ohne Ist-Miete die Soll-Miete). Zinsbindung gelb unter {zbGelb} Monaten, rot unter {zbRot} Monaten. Liquidität rot bei Bestand unter 0, gelb unter der Mindestliquidität.",
       quelle: "Mieterliste, Verkehrswerte, belegte Kreditsalden, Kreditbuchungen, Covenants, Kontostände und Liquiditätsplan",
     },
     bruecken: {
@@ -2138,7 +2138,8 @@ export const de = {
     sperreAktiv: "Ausschüttungssperre aktiv: {kennzahl} {wert} ({vergleich} {schwelle} erforderlich)",
     sperreKnapp: "{kennzahl} {wert} liegt knapp an der Ausschüttungssperre ({vergleich} {schwelle})",
     rueckstandText: "{anzahl} Mieter mit Rückstand, zusammen {summe}",
-    rueckstandHoch: ", davon {anzahl} mit mindestens zwei Monatsmieten",
+    rueckstandHoch: ", davon {anzahl} mit mindestens zwei Monatsmieten (Ist-Miete)",
+    rueckstandHochSoll: " ({anzahl} ohne Zahlung, gemessen an der Soll-Miete)",
     rueckstandVormonat: "; Vormonat ({datum}) laut Mieterliste {summe}, Veränderung {veraenderung}",
     rueckstandVormonatUnbekannt: "; Vormonat unbekannt (keine Mieterliste mit Rückstand)",
     liquiditaetEngpass: "Engpass ab {monat}, tiefster geplanter Bestand {bestand}",
