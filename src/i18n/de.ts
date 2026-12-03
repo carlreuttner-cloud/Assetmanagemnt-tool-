@@ -255,6 +255,18 @@ export const de = {
     ssoMit: "Mit {anbieter} anmelden",
     ssoAbgelehnt: "Für dieses Firmenkonto gibt es keinen aktiven Benutzer (gleiche E-Mail) oder die Domain ist nicht freigegeben. Bitte wenden Sie sich an Ihren Administrator.",
     ssoFehler: "Die Anmeldung über das Firmenkonto ist fehlgeschlagen. Bitte erneut versuchen oder mit E-Mail und Passwort anmelden.",
+    willkommen: "Willkommen zurück",
+    untertitel: "Mit Ihrer E-Mail-Adresse und Ihrem Passwort anmelden.",
+    markeSatz: "Alle Gesellschaften, Häuser, Mieter und Kredite an einer Stelle, jede Zahl mit Quelle.",
+    vorteile: [
+      { titel: "Daten einfach importieren", text: "Mieterlisten, Kontoauszüge und Kreditbuchungen hochladen, prüfen und erst nach Bestätigung übernehmen." },
+      { titel: "Alles wird berechnet", text: "LTV, DSCR, Restschuld, Leerstand und Renditen rechnet die App aus den Ausgangsdaten." },
+      { titel: "Jede Zahl mit Quelle", text: "Hinter jeder Zahl stehen Formel, Werte, Quelle und Stichtag. Fehlt etwas, steht dort „unbekannt“." },
+    ],
+    passwortZeigen: "Passwort anzeigen",
+    passwortVerbergen: "Passwort verbergen",
+    feststelltaste: "Die Feststelltaste ist eingeschaltet.",
+    laeuft: "Anmeldung läuft …",
   },
   konto: {
     abmelden: "Abmelden",
