@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Begriff, MitHerleitung } from "@/components/herleitung";
+import { Aufzaehlung, Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { Auswahl, Feld, Felder, Karte, Leer, Marke, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
@@ -58,11 +60,18 @@ export default async function InvestorDetail({ params }: PageProps<"/investoren/
     (x, { s }) => ({ einlagen: x.einlagen.plus(s.einlagen), rueckzahlungen: x.rueckzahlungen.plus(s.rueckzahlungen), ausschuettungen: x.ausschuettungen.plus(s.ausschuettungen), netto: x.netto.plus(s.nettoEinlagen) }),
     { einlagen: dezimal(0), rueckzahlungen: dezimal(0), ausschuettungen: dezimal(0), netto: dezimal(0) },
   );
-  const anschrift = [i.strasse, [i.plz, i.ort].filter(Boolean).join(" "), i.land].filter(Boolean).join(", ");
+  const bi = await bearbeitenFuer(kontext, "Investor", [i.id]);
+  const feld = (name: "name" | "strasse" | "plz" | "ort" | "email" | "telefon", wert: string | null) =>
+    wert ? <Bearbeitbar tabelle="Investor" id={i.id} feld={name} wert={wert} darf={bi.darf} quellen={bi.quellen} t={t} f={f} /> : null;
+  const plzOrt = i.plz || i.ort ? <Aufzaehlung teile={[feld("plz", i.plz), feld("ort", i.ort)]} trenner=" " /> : null;
+  const anschrift = i.strasse || plzOrt || i.land ? <Aufzaehlung teile={[feld("strasse", i.strasse), plzOrt, i.land]} trenner=", " /> : null;
 
   return (
     <div className="max-w-6xl space-y-6">
-      <Seitenkopf titel={i.name} beschreibung={[ti.arten[i.art], anschrift, i.email, i.telefon].filter(Boolean).join(" · ")} zurueck={{ href: "/investoren", text: ti.zurueck }} />
+      <Seitenkopf
+        titel={feld("name", i.name)}
+        beschreibung={<Aufzaehlung teile={[ti.arten[i.art], anschrift, feld("email", i.email), feld("telefon", i.telefon)]} trenner=" · " />}
+        zurueck={{ href: "/investoren", text: ti.zurueck }} />
 
       <Karte titel={ti.beteiligungen}>
         <p className="mb-3 text-xs text-slate-500">{ti.beteiligungenHinweis}</p>

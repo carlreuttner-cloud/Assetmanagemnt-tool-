@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Formular } from "@/components/formular";
 import { Begriff } from "@/components/herleitung";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
@@ -60,6 +62,7 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
     (z) => (z.letzter ? isoDatum(z.letzter.datum) : null),
     (z) => (z.wv ? isoDatum(z.wv.wiedervorlageAm!) : null),
   ]);
+  const bi = await bearbeitenFuer(kontext, "Investor", seite.zeilen.map((z) => z.i.id));
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -99,9 +102,7 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
                 return (
                   <tr key={i.id} data-investor={i.name}>
                     <td>
-                      <Link href={`/investoren/${i.id}`} className="font-medium hover:underline">
-                        {i.name}
-                      </Link>
+                      <Bearbeitbar tabelle="Investor" id={i.id} feld="name" wert={i.name} darf={bi.darf} quellen={bi.quellen} t={t} f={f} href={`/investoren/${i.id}`} linkKlasse="font-medium hover:underline" />
                       <div className="text-xs text-slate-500">{ti.arten[i.art]}</div>
                     </td>
                     <td className="text-sm">{i.beteiligungen.map((b) => b.gesellschaft.name).join(", ") || "–"}</td>

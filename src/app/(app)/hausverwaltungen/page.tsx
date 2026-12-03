@@ -1,7 +1,8 @@
-import Link from "next/link";
 import { Liniendiagramm } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
 import { MitHerleitung } from "@/components/herleitung";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { Feld, Felder, Karte, Leer, MieteZelle, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
@@ -53,6 +54,8 @@ export default async function HausverwaltungenSeite() {
     ),
   );
 
+  const bh = await bearbeitenFuer(kontext, "Hausverwaltung", verwaltungen.map((v) => v.id));
+
   return (
     <div className="max-w-6xl space-y-6">
       <Seitenkopf titel={t.navigation.hausverwaltungen} beschreibung={t.seiten.hausverwaltungen} />
@@ -74,10 +77,12 @@ export default async function HausverwaltungenSeite() {
               {zeilen.map((z) => (
                 <tr key={z.v.id} data-hausverwaltung={z.v.name}>
                   <td>
-                    <Link href={`/hausverwaltungen/${z.v.id}`} className="font-medium hover:underline">
-                      {z.v.name}
-                    </Link>
-                    {z.v.ansprechpartner && <div className="text-xs text-slate-500">{z.v.ansprechpartner}</div>}
+                    <Bearbeitbar tabelle="Hausverwaltung" id={z.v.id} feld="name" wert={z.v.name} darf={bh.darf} quellen={bh.quellen} t={t} f={f} href={`/hausverwaltungen/${z.v.id}`} linkKlasse="font-medium hover:underline" />
+                    {z.v.ansprechpartner && (
+                      <div className="text-xs text-slate-500">
+                        <Bearbeitbar tabelle="Hausverwaltung" id={z.v.id} feld="ansprechpartner" wert={z.v.ansprechpartner} darf={bh.darf} quellen={bh.quellen} t={t} f={f} />
+                      </div>
+                    )}
                   </td>
                   <td className="text-sm">{z.ids.map((id) => hausName.get(id)).join(", ") || "–"}</td>
                   <td className={rechts}>{z.einheiten}</td>

@@ -65,6 +65,8 @@ export type Frist = {
   grundlage: string;
   /** Mieterhöhung während einer befristeten Minderung: Hinweis „Minderung läuft bis …“; zählt nicht als normaler Kandidat */
   minderung?: string;
+  /** Das Datum ist selbst ein Ausgangswert (z. B. Zinsbindung bis): Feld für den Bearbeiten-Modus */
+  quelle?: { tabelle: "Kredit" | "Mietverhaeltnis"; id: string; feld: "zinsbindungBis" | "laufzeitBis" | "ende" };
 };
 
 export type FristLuecke = { art: FristArt; titel: string; unter: string; href: string; grund: string };
@@ -178,7 +180,7 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
   for (const k of e.kredite) {
     const href = `/gesellschaften/kredite/${k.id}`;
     if (k.zinsArt === "FEST" && k.zinsbindungBis && imRahmen(k.zinsbindungBis)) {
-      fristen.push({ art: "zinsbindung", datum: k.zinsbindungBis, titel: k.bezeichnung, unter: k.gesellschaft, href, gesellschaftId: k.gesellschaftId, grundlage: t.grundZinsbindung });
+      fristen.push({ art: "zinsbindung", datum: k.zinsbindungBis, titel: k.bezeichnung, unter: k.gesellschaft, href, gesellschaftId: k.gesellschaftId, grundlage: t.grundZinsbindung, quelle: { tabelle: "Kredit", id: k.id, feld: "zinsbindungBis" } });
     }
     const za = k.zinsanpassung;
     if (za && "fehlt" in za) {
@@ -195,7 +197,7 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
       });
     }
     if (k.laufzeitBis && imRahmen(k.laufzeitBis)) {
-      fristen.push({ art: "kreditende", datum: k.laufzeitBis, titel: k.bezeichnung, unter: k.gesellschaft, href, gesellschaftId: k.gesellschaftId, grundlage: t.grundKreditende });
+      fristen.push({ art: "kreditende", datum: k.laufzeitBis, titel: k.bezeichnung, unter: k.gesellschaft, href, gesellschaftId: k.gesellschaftId, grundlage: t.grundKreditende, quelle: { tabelle: "Kredit", id: k.id, feld: "laufzeitBis" } });
     }
     const e = refinanzierungsEreignis(k);
     if (e && e.datum >= stichtag && t.grundRefinanzierung && imRahmen(vorbereitungAb(e))) {
@@ -308,7 +310,7 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
     const href = `/mieter/vertraege/${m.id}`;
     const titel = `${m.einheit} · ${m.haus}`;
     if (m.ende && imRahmen(m.ende)) {
-      fristen.push({ art: "mietende", datum: m.ende, titel, unter: m.mieter, href, gesellschaftId: m.gesellschaftId, grundlage: t.grundMietende });
+      fristen.push({ art: "mietende", datum: m.ende, titel, unter: m.mieter, href, gesellschaftId: m.gesellschaftId, grundlage: t.grundMietende, quelle: { tabelle: "Mietverhaeltnis", id: m.id, feld: "ende" } });
     }
     if (m.index) {
       // Indexmiete: keine Erhöhung nach § 558 BGB, sondern Anpassung nach dem Index.

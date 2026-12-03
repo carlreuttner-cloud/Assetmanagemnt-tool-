@@ -29,6 +29,7 @@ export const BEARBEITBAR = {
       kaufpreis: { typ: "betrag", label: (t) => t.haeuser.kaufpreis },
       kaufdatum: { typ: "datum", label: (t) => t.haeuser.kaufdatum },
       wiederaufbauwert: { typ: "betrag", label: (t) => t.versicherungen.wiederaufbauwert },
+      notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
     },
   },
   Versicherung: {
@@ -53,6 +54,7 @@ export const BEARBEITBAR = {
       lage: { typ: "text", label: (t) => t.einheiten.lage },
       flaeche: { typ: "flaeche", pflicht: true, label: (t) => t.einheiten.flaeche },
       erwarteteMiete: { typ: "betrag", label: (t) => t.einheiten.erwarteteMiete },
+      notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
     },
   },
   Mietverhaeltnis: {
@@ -79,6 +81,7 @@ export const BEARBEITBAR = {
       name: { typ: "text", pflicht: true, label: (t) => t.mieter.name },
       email: { typ: "text", label: (t) => t.mieter.email },
       telefon: { typ: "text", label: (t) => t.mieter.telefon },
+      notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
     },
   },
   Kredit: {
@@ -96,6 +99,8 @@ export const BEARBEITBAR = {
       ratenbetrag: { typ: "betrag", label: (t) => t.kredite.ratenbetrag },
       zinsbindungBis: { typ: "datum", label: (t) => t.kredite.zinsbindungBis },
       laufzeitBis: { typ: "datum", label: (t) => t.kredite.laufzeitBis },
+      auszahlungsdatum: { typ: "datum", label: (t) => t.kredite.auszahlungsdatum },
+      iban: { typ: "text", label: (t) => t.kredite.iban },
     },
   },
   Gesellschaft: {
@@ -107,11 +112,85 @@ export const BEARBEITBAR = {
       steuernummer: { typ: "text", label: (t) => t.gesellschaften.steuernummer },
       mindestliquiditaet: { typ: "betrag", label: (t) => t.liquiditaet.mindestliquiditaet },
       zuflussJeQuartal: { typ: "betrag", label: (t) => t.reichweite.zufluss },
+      notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
+    },
+  },
+  Portfolio: {
+    bereich: "gesellschaften",
+    felder: {
+      name: { typ: "text", pflicht: true, label: (t) => t.portfolios.name },
+      beschreibung: { typ: "text", label: (t) => t.portfolios.beschreibung },
+    },
+  },
+  Gesellschafter: {
+    bereich: "gesellschaften",
+    felder: {
+      name: { typ: "text", pflicht: true, label: (t) => t.waterfall.name },
+      beteiligungProzent: { typ: "prozent", label: (t) => t.waterfall.beteiligung },
+      gewinnanteilProzent: { typ: "prozent", label: (t) => t.waterfall.gewinnanteil },
+      notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
+    },
+  },
+  Investor: {
+    bereich: "investoren",
+    felder: {
+      name: { typ: "text", pflicht: true, label: (t) => t.investoren.name },
+      strasse: { typ: "text", label: (t) => t.investoren.strasse },
+      plz: { typ: "text", label: (t) => t.investoren.plz },
+      ort: { typ: "text", label: (t) => t.investoren.ort },
+      email: { typ: "text", label: (t) => t.investoren.email },
+      telefon: { typ: "text", label: (t) => t.investoren.telefon },
+      notiz: { typ: "text", label: (t) => t.investoren.notiz },
+    },
+  },
+  Hausverwaltung: {
+    bereich: "haeuser",
+    felder: {
+      name: { typ: "text", pflicht: true, label: (t) => t.hausverwaltungen.name },
+      ansprechpartner: { typ: "text", label: (t) => t.hausverwaltungen.ansprechpartner },
+      email: { typ: "text", label: (t) => t.hausverwaltungen.email },
+      telefon: { typ: "text", label: (t) => t.hausverwaltungen.telefon },
+      notiz: { typ: "text", label: (t) => t.hausverwaltungen.notiz },
+    },
+  },
+  Gutachten: {
+    bereich: "bewertung",
+    felder: {
+      stichtag: { typ: "datum", pflicht: true, label: (t) => t.gutachten.stichtag },
+      erstelltAm: { typ: "datum", label: (t) => t.gutachten.erstelltAm },
+      gutachter: { typ: "text", label: (t) => t.gutachten.gutachter },
+      anlass: { typ: "text", label: (t) => t.gutachten.anlass },
+      notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
+    },
+  },
+  Kreditsaldo: {
+    bereich: "gesellschaften",
+    felder: {
+      stichtag: { typ: "datum", label: (t) => t.bearbeiten.felder.stichtag },
+      betrag: { typ: "betrag", pflicht: true, label: (t) => t.bearbeiten.felder.saldo },
+      notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
+    },
+  },
+  Bankkontostand: {
+    bereich: "gesellschaften",
+    felder: {
+      konto: { typ: "text", pflicht: true, label: (t) => t.bearbeiten.felder.konto },
+      stichtag: { typ: "datum", pflicht: true, label: (t) => t.bearbeiten.felder.stichtag },
+      betrag: { typ: "betrag", pflicht: true, label: (t) => t.bearbeiten.felder.kontostand },
     },
   },
 } as const satisfies Record<string, { bereich: Bereich; felder: Record<string, FeldDefinition> }>;
 
 export type BearbeitbareTabelle = keyof typeof BEARBEITBAR;
+
+/** Bereiche, in denen der Bearbeiten-Modus Werte ändern kann (für die Sichtbarkeit des Schalters). */
+export const BEARBEITEN_BEREICHE: Bereich[] = [...new Set<Bereich>(Object.values(BEARBEITBAR).map((x) => x.bereich))];
+
+/** Cookie für den globalen Bearbeiten-Schalter (wie „Stichtage und Quellen“). */
+export const BEARBEITEN_COOKIE = "bearbeiten_modus";
+
+/** Feldtypen, deren negativer Wert unzulässig ist. Prozent-Felder dürfen negativ sein (z. B. Marge), Beträge/Flächen nicht – außer Kontostände. */
+export const NEGATIV_ERLAUBT: ReadonlySet<string> = new Set(["Bankkontostand.betrag"]);
 
 export function istBearbeitbar(tabelle: string, feld: string): tabelle is BearbeitbareTabelle {
   return tabelle in BEARBEITBAR && feld in (BEARBEITBAR as Record<string, { felder: Record<string, unknown> }>)[tabelle].felder;
@@ -149,6 +228,8 @@ export function istUeberschreibbar(bezug: string, kennzahl: string): bezug is Ue
 export type Aenderung =
   | { art: "feld"; tabelle: BearbeitbareTabelle; id: string; feld: string; wert: string }
   | { art: "verkehrswert"; hausId: string; wert: string }
+  /** Rückgängig eines eben angelegten Verkehrswerts (nur kurz nach dem Anlegen, nur eigene Eingabe) */
+  | { art: "verkehrswertZurueck"; hausId: string; verkehrswertId: string }
   | { art: "ueberschreiben"; bezug: UeberschreibBezug; bezugId: string; kennzahl: string; wert: string }
   | { art: "berechnung"; bezug: UeberschreibBezug; bezugId: string; kennzahl: string };
 
@@ -158,6 +239,7 @@ export function aenderungsSchluessel(a: Aenderung): string {
     case "feld":
       return `feld:${a.tabelle}:${a.id}:${a.feld}`;
     case "verkehrswert":
+    case "verkehrswertZurueck":
       return `verkehrswert:${a.hausId}`;
     case "ueberschreiben":
     case "berechnung":

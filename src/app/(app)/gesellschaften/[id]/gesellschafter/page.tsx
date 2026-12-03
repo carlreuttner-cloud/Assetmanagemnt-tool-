@@ -1,3 +1,5 @@
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { Begriff } from "@/components/herleitung";
@@ -62,6 +64,7 @@ export default async function GesellschafterSeite({ params }: PageProps<"/gesell
     name: k.name,
     punkte: verlaeufe[i].jahre.map((j) => ({ x: j.jahr === Number(stichtag.slice(0, 4)) ? stichtag : `${j.jahr}-12-31`, y: j.saldoEnde })),
   }));
+  const bk = await bearbeitenFuer(kontext, "Gesellschafter", konten.map((k) => k.id));
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -111,7 +114,7 @@ export default async function GesellschafterSeite({ params }: PageProps<"/gesell
 
       {konten.length > 0 && (
         <Karte titel={tk.titel}>
-          <KapitalkontoTabelle gesellschafter={konten} stichtag={stichtag} link={(gid) => `#gs-${gid}`} t={t} f={f} />
+          <KapitalkontoTabelle gesellschafter={konten} stichtag={stichtag} link={(gid) => `#gs-${gid}`} t={t} f={f} bearbeiten={bk} />
           {reihen.some((r) => r.punkte.length > 1) && (
             <div className="mt-4 max-w-3xl">
               <h3 className="mb-1 text-sm font-medium">{tk.diagramm}</h3>
@@ -130,10 +133,22 @@ export default async function GesellschafterSeite({ params }: PageProps<"/gesell
       {g.gesellschafter.map((gs, nr) => (
         <div key={gs.id} id={`gs-${gs.id}`} className="scroll-mt-4">
         <Karte
-          titel={gs.name}
+          titel={<Bearbeitbar tabelle="Gesellschafter" id={gs.id} feld="name" wert={gs.name} darf={bk.darf} quellen={bk.quellen} t={t} f={f} />}
           aktionen={
             <span className="text-sm text-slate-600">
-              {tw.beteiligung}: {f.prozent(gs.beteiligungProzent, 2)} · {tw.gewinnanteil}: {gs.gewinnanteilProzent === null ? t.allgemein.unbekannt : f.prozent(gs.gewinnanteilProzent, 2)}
+              {tw.beteiligung}:{" "}
+              <Bearbeitbar tabelle="Gesellschafter" id={gs.id} feld="beteiligungProzent" wert={gs.beteiligungProzent} anzeige={f.prozent(gs.beteiligungProzent, 2)} darf={bk.darf} quellen={bk.quellen} t={t} f={f} /> · {tw.gewinnanteil}:{" "}
+              <Bearbeitbar
+                tabelle="Gesellschafter"
+                id={gs.id}
+                feld="gewinnanteilProzent"
+                wert={gs.gewinnanteilProzent}
+                anzeige={gs.gewinnanteilProzent === null ? t.allgemein.unbekannt : f.prozent(gs.gewinnanteilProzent, 2)}
+                darf={bk.darf}
+                quellen={bk.quellen}
+                t={t}
+                f={f}
+              />
             </span>
           }
         >
