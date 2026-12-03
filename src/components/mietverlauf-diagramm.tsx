@@ -152,7 +152,7 @@ export function MietverlaufDiagramm({ punkte, ab, sprache, texte: tx }: { punkte
                   cx={px(q.x)}
                   cy={py(Number(w))}
                   r={aktiv === i ? 4.5 : sichtbar.length > 60 ? 1.8 : 3}
-                  fill={unvollst ? "white" : r.farbe}
+                  fill={unvollst ? "var(--color-white)" : r.farbe}
                   stroke={r.farbe}
                   strokeWidth={unvollst ? 1.5 : 0}
                 />
@@ -208,7 +208,7 @@ export function MietverlaufDiagramm({ punkte, ab, sprache, texte: tx }: { punkte
         ))}
         <span className="inline-flex items-center gap-1.5">
           <svg width="10" height="10" aria-hidden>
-            <circle cx="5" cy="5" r="3.5" fill="white" stroke={FARBE_SOLL} strokeWidth="1.5" />
+            <circle cx="5" cy="5" r="3.5" fill="var(--color-white)" stroke={FARBE_SOLL} strokeWidth="1.5" />
           </svg>
           {tx.unvollstaendig}
         </span>

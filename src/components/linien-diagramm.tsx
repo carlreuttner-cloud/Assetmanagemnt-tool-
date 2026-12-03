@@ -538,7 +538,7 @@ export function LinienDiagramm({
               aria-pressed={einzelnAn}
               title={tx.einzelnHinweis}
               onClick={() => setEinzeln((x) => !x)}
-              className={`rounded-md border px-2 py-1 ${einzelnAn ? "border-knopf bg-knopf text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
+              className={`rounded-md border px-2 py-1 ${einzelnAn ? "border-knopf bg-knopf text-knopf-text" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
               data-einzeln
             >
               {tx.einzeln}

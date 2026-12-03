@@ -250,6 +250,8 @@ export interface FarbSatz {
   leisteText: string;
   /** Graustufen innerhalb der Seitenleiste (im Dunkeln die hellen Stufen, weil die Leiste in beiden Schemata dunkel ist) */
   leisteNeutral?: Skala;
+  /** Abdunkelung hinter Dialogen (hell: slate-900 des Designs; im Dunkeln die Farbe der Seitenleiste, damit der Schleier abdunkelt statt aufzuhellen) */
+  schleier?: string;
   /** Schatten von Karten und Kacheln im Dunkeln (Tiefe entsteht dort durch Helligkeit, nicht durch Schatten) */
   schatten?: string;
   /** Schatten aufgeklappter Elemente im Dunkeln (feiner heller Rand statt Schatten) */
@@ -456,7 +458,7 @@ const SCHATTEN_DUNKEL = "none";
 const SCHATTEN_ERHOBEN_DUNKEL = "0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.6)";
 
 export const DESIGN_PALETTE: Record<Design, DesignPalette> = Object.fromEntries(
-  DESIGNS.map((d) => [d, { ...HELL[d], dunkel: { ...DUNKEL[d], leisteNeutral: HELL[d].neutral, schatten: SCHATTEN_DUNKEL, schattenErhoben: SCHATTEN_ERHOBEN_DUNKEL } }]),
+  DESIGNS.map((d) => [d, { ...HELL[d], dunkel: { ...DUNKEL[d], leisteNeutral: HELL[d].neutral, schleier: DUNKEL[d].leiste, schatten: SCHATTEN_DUNKEL, schattenErhoben: SCHATTEN_ERHOBEN_DUNKEL } }]),
 ) as Record<Design, DesignPalette>;
 
 /** Gültiges Design oder null. */
@@ -515,6 +517,7 @@ export function paletteVariablen(p: FarbSatz): string[] {
     `--color-linie:${p.linie}`,
     `--color-fokus:${p.fokus}`,
     `--color-leiste-neben:${(p.leisteNeutral ?? p.neutral)[400]}`,
+    `--color-schleier:${p.schleier ?? p.neutral[900]}`,
   );
   p.diagramm.forEach((w, i) => v.push(`--diagramm-${i + 1}:${w}`));
   v.push(`--achse-raster:${p.achse.raster}`, `--achse-null:${p.achse.null}`, `--achse-text:${p.achse.text}`);
@@ -551,6 +554,10 @@ function dunkelRegeln(schema: "dunkel" | "automatisch"): string {
     // Seitenleiste (und Markenfläche der Anmeldeseite): bleibt dunkel mit hellen Graustufen
     regeln.push(`[data-design="${a}"]${fs} [data-leiste]{${leisteVariablen(p).join(";")}}`);
   }
+  // Seitenleiste hebt sich mit einer feinen Trennlinie vom Inhalt ab
+  regeln.push(`${fs} aside[data-leiste]{box-shadow:inset -1px 0 0 var(--color-linie)}`);
+  // Markenfläche der Anmeldeseite: Lichtschein in einer gedämpften Akzentstufe statt im hellen Knopf-Ton
+  regeln.push(`${fs} [data-anmeldeseite] [data-leiste]{--color-knopf:var(--color-teal-200)}`);
   // Menüs, Tooltips, Dialoge (alles mit Schatten): etwas heller als die Karte, feiner heller Rand statt Schatten
   regeln.push(
     `${fs} :where(.shadow,.shadow-md,.shadow-lg,.shadow-xl,.shadow-2xl,[role="dialog"],[role="tooltip"],[role="menu"],[role="listbox"]){--color-white:var(--color-erhoben)}`,

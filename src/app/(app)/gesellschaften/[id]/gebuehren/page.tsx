@@ -63,7 +63,7 @@ export default async function GebuehrenSeite({ params, searchParams }: PageProps
             <span className="font-medium text-slate-700">{tg.jahr}</span>
             <input name="jahr" defaultValue={String(jahr)} inputMode="numeric" className={`${eingabeKlasse} w-28`} />
           </label>
-          <button type="submit" className="rounded-md bg-knopf px-3 py-1.5 text-sm font-medium text-white hover:bg-knopf-hover">
+          <button type="submit" className="rounded-md bg-knopf px-3 py-1.5 text-sm font-medium text-knopf-text hover:bg-knopf-hover">
             {tg.anzeigen}
           </button>
         </form>

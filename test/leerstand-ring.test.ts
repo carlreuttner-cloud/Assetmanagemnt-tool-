@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { leerstandRing } from "@/components/nutzungsart";
 import { texte } from "@/i18n";
-import { NUTZUNGSART_FARBE, VERMIETET_FARBE } from "@/lib/farben";
+import { DESIGNS, FESTE_FARBEN, NUTZUNGSART_FARBE, VERMIETET_FARBE, farbSatz } from "@/lib/farben";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import type { ArtSummen } from "@/lib/kennzahlen";
@@ -62,9 +62,22 @@ function kontrast(a: string, b: string) {
 
 describe("Farbpalette", () => {
   it("Nutzungsarten haben auf Weiß und gegen „vermietet“ mindestens 3:1 Kontrast", () => {
-    for (const farbe of Object.values(NUTZUNGSART_FARBE)) {
+    for (const farbe of Object.values(FESTE_FARBEN.hell.nutzung)) {
       expect(kontrast(farbe, "#ffffff")).toBeGreaterThanOrEqual(3);
-      expect(kontrast(farbe, VERMIETET_FARBE)).toBeGreaterThanOrEqual(2.2);
+      expect(kontrast(farbe, FESTE_FARBEN.hell.vermietet)).toBeGreaterThanOrEqual(2.2);
     }
+  });
+
+  it("im Dunkeln: Nutzungsarten auf der dunklen Karte jedes Designs mindestens 3:1, gegen „vermietet“ unterscheidbar", () => {
+    for (const d of DESIGNS)
+      for (const farbe of Object.values(FESTE_FARBEN.dunkel.nutzung)) {
+        expect(kontrast(farbe, farbSatz(d, "dunkel").karte)).toBeGreaterThanOrEqual(3);
+        expect(kontrast(farbe, FESTE_FARBEN.dunkel.vermietet)).toBeGreaterThanOrEqual(2.2);
+      }
+  });
+
+  it("die Oberfläche liest die Farben als Variablen (hell/dunkel per CSS)", () => {
+    expect(NUTZUNGSART_FARBE.GEWERBE).toBe("var(--fest-nutzung-gewerbe)");
+    expect(VERMIETET_FARBE).toBe("var(--fest-vermietet)");
   });
 });

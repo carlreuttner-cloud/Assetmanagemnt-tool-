@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESIGNS, DESIGN_PALETTE, kontrast } from "@/lib/farben";
+import { DESIGNS, farbSatz, kontrast } from "@/lib/farben";
 import { deuteranopie, oklabAbstand } from "@/lib/farbraum";
 
 /**
@@ -23,27 +23,29 @@ describe("Farbraum", () => {
 });
 
 describe("Diagrammpaletten", () => {
-  for (const d of DESIGNS) {
-    const p = DESIGN_PALETTE[d];
-    it(`${d}: 8 verschiedene Farben, jede mindestens 3:1 zur Karte`, () => {
-      expect(p.diagramm).toHaveLength(8);
-      expect(new Set(p.diagramm).size).toBe(8);
-      for (const f of p.diagramm) expect(kontrast(f, p.karte), f).toBeGreaterThanOrEqual(3);
-      for (const f of p.diagramm) expect(kontrast(f, p.kachel), f).toBeGreaterThanOrEqual(3);
-    });
-    it(`${d}: alle Paare deutlich verschieden, auch bei Deuteranopie`, () => {
-      const zuNah: string[] = [];
-      for (let i = 0; i < 8; i++)
-        for (let j = i + 1; j < 8; j++) {
-          const [a, b] = [p.diagramm[i], p.diagramm[j]];
-          if (oklabAbstand(a, b) < MIN_ABSTAND) zuNah.push(`${a}/${b} normal`);
-          if (oklabAbstand(deuteranopie(a), deuteranopie(b)) < MIN_ABSTAND_DEUTAN) zuNah.push(`${a}/${b} Deuteranopie`);
-        }
-      expect(zuNah).toEqual([]);
-    });
-    it(`${d}: Achsenbeschriftung in der Nebentextfarbe, Raster heller als die Linien`, () => {
-      expect(p.achse.text).toBe(p.neutral[500]);
-      expect(kontrast(p.achse.raster, p.karte)).toBeLessThan(kontrast(p.linie, p.karte) + 0.05);
-    });
-  }
+  for (const d of DESIGNS)
+    for (const schema of ["hell", "dunkel"] as const) {
+      const p = farbSatz(d, schema);
+      const name = `${d} ${schema}`;
+      it(`${name}: 8 verschiedene Farben, jede mindestens 3:1 zur Karte`, () => {
+        expect(p.diagramm).toHaveLength(8);
+        expect(new Set(p.diagramm).size).toBe(8);
+        for (const f of p.diagramm) expect(kontrast(f, p.karte), f).toBeGreaterThanOrEqual(3);
+        for (const f of p.diagramm) expect(kontrast(f, p.kachel), f).toBeGreaterThanOrEqual(3);
+      });
+      it(`${name}: alle Paare deutlich verschieden, auch bei Deuteranopie`, () => {
+        const zuNah: string[] = [];
+        for (let i = 0; i < 8; i++)
+          for (let j = i + 1; j < 8; j++) {
+            const [a, b] = [p.diagramm[i], p.diagramm[j]];
+            if (oklabAbstand(a, b) < MIN_ABSTAND) zuNah.push(`${a}/${b} normal`);
+            if (oklabAbstand(deuteranopie(a), deuteranopie(b)) < MIN_ABSTAND_DEUTAN) zuNah.push(`${a}/${b} Deuteranopie`);
+          }
+        expect(zuNah).toEqual([]);
+      });
+      it(`${name}: Achsenbeschriftung in der Nebentextfarbe, Raster heller als die Linien`, () => {
+        expect(p.achse.text).toBe(p.neutral[500]);
+        expect(kontrast(p.achse.raster, p.karte)).toBeLessThan(kontrast(p.linie, p.karte) + 0.05);
+      });
+    }
 });

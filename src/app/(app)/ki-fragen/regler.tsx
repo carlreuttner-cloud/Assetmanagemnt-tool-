@@ -87,7 +87,7 @@ export function Regler({ objekt, objektName, regler, texte, sprache, waehrung }:
           );
         })}
       </div>
-      <button type="button" onClick={() => rechne(werte)} disabled={laeuft} className="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60" data-regler-rechnen>
+      <button type="button" onClick={() => rechne(werte)} disabled={laeuft} className="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-knopf-text hover:bg-teal-800 disabled:opacity-60" data-regler-rechnen>
         {laeuft ? texte.rechnet : texte.rechnen}
       </button>
 

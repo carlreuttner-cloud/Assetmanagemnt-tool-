@@ -229,7 +229,7 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
                 href={link({ seite: s.nummer })}
                 scroll={false}
                 aria-current={s.nummer === seite ? "page" : undefined}
-                className={`rounded px-2 py-0.5 ring-1 ring-inset ${s.nummer === seite ? "bg-knopf text-white ring-knopf" : seitenMitTreffer.has(s.nummer) ? "bg-yellow-100 ring-yellow-300" : "ring-slate-200 hover:bg-slate-50"}`}
+                className={`rounded px-2 py-0.5 ring-1 ring-inset ${s.nummer === seite ? "bg-knopf text-knopf-text ring-knopf" : seitenMitTreffer.has(s.nummer) ? "bg-yellow-100 ring-yellow-300" : "ring-slate-200 hover:bg-slate-50"}`}
               >
                 {s.nummer}
               </Link>

@@ -398,7 +398,7 @@ export function ExportLeiste({ texte, ki }: { texte: Texte; ki: { erlaubt: boole
       </Ausklappmenue>
 
       {modell && auswahl && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-10" role="presentation" onClick={schliessen}>
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-schleier/40 p-4 sm:p-10" role="presentation" onClick={schliessen}>
           <div
             role="dialog"
             aria-modal="true"
@@ -517,7 +517,7 @@ export function ExportLeiste({ texte, ki }: { texte: Texte; ki: { erlaubt: boole
               <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50" onClick={schliessen}>
                 {ta.abbrechen}
               </button>
-              <button type="button" className="rounded-md bg-knopf px-3 py-1.5 font-medium text-white hover:bg-knopf-hover disabled:opacity-50" onClick={excel} disabled={laeuft || nichtsGewaehlt} data-export-start>
+              <button type="button" className="rounded-md bg-knopf px-3 py-1.5 font-medium text-knopf-text hover:bg-knopf-hover disabled:opacity-50" onClick={excel} disabled={laeuft || nichtsGewaehlt} data-export-start>
                 {laeuft ? texte.laeuft : ta.exportieren}
               </button>
             </div>

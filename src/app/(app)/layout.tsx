@@ -1,12 +1,13 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { abmelden, designWaehlen, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
+import { abmelden, designWaehlen, farbschemaWaehlen, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
 import { DesignSchalter } from "@/components/design-schalter";
+import { FarbschemaSchalter } from "@/components/farbschema-schalter";
 import { designVorschauTexte } from "@/components/design-vorschau-texte";
 import { HerleitungSteuerung } from "@/components/herleitung-steuerung";
 import { markenAkzente, markenCss } from "@/lib/design-marke";
 import { ladeMarke } from "@/lib/daten/branding";
-import { DESIGN_STANDARD, designAttribut } from "@/lib/farben";
+import { DESIGN_STANDARD, FARBSCHEMA_STANDARD, designAttribut, farbschemaAttribut } from "@/lib/farben";
 import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
 import { Layers } from "lucide-react";
@@ -76,9 +77,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ohneMieterliste = { anzahl: haeuser.filter((h) => !mit.has(h.id)).length, gesamt: haeuser.length };
   }
   const design = kontext.design?.art ?? DESIGN_STANDARD;
+  const farbschema = kontext.farbschema?.art ?? FARBSCHEMA_STANDARD;
   // Branding des Mandanten: eigene Farbe ersetzt in allen Designs den Akzent (dunkler gerechnet, falls nötig), Logo oben in der Seitenleiste
   const marke = await ladeMarke(kontext);
-  const markenStil = markenCss(markenAkzente(marke.farbe), `#${PRAESENTATION_RAHMEN}`);
+  const markenStil = markenCss(markenAkzente(marke.farbe), `#${PRAESENTATION_RAHMEN}`, markenAkzente(marke.farbe, "dunkel"));
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
   const leisteSchmal = (await cookies()).get(LEISTE_SCHMAL_COOKIE)?.value === "an";
   const tn = t.navigationsart;
@@ -191,7 +193,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen, fehler: t.zustand }}>
-    <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} data-navigationsart={navigationsart} className="flex min-h-screen flex-col lg:flex-row">
+    <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} data-farbschema={farbschemaAttribut(farbschema)} data-navigationsart={navigationsart} className="flex min-h-screen flex-col lg:flex-row">
       {markenStil && <style data-marke>{markenStil}</style>}
       <HerleitungSteuerung />
       <a href="#inhalt" className="sr-only z-[60] rounded-md bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow focus:not-sr-only focus:fixed focus:left-4 focus:top-4" data-nicht-drucken>
@@ -265,11 +267,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               {bearbeitenErlaubt && <BearbeitenSchalter />}
             </div>
             <PraesentationSchalter an={praesentationAn} texte={{ schalter: t.praesentation.schalter, starten: t.praesentation.starten, beenden: t.praesentation.beenden }} />
-            <DesignSchalter
-              design={design}
-              aktion={designWaehlen}
-              texte={{ schalter: t.design.schalter, hinweis: t.design.hinweis, KLASSISCH: t.design.KLASSISCH, WARM: t.design.WARM, MODERN: t.design.MODERN, vorschau: designVorschauTexte(t) }}
-            />
+            {/* Design und Farbschema bleiben zusammen (brechen gemeinsam um) */}
+            <div className="flex items-center gap-2" data-aussehen>
+              <DesignSchalter
+                design={design}
+                farbschema={farbschemaAttribut(farbschema)}
+                aktion={designWaehlen}
+                texte={{ schalter: t.design.schalter, hinweis: t.design.hinweis, KLASSISCH: t.design.KLASSISCH, WARM: t.design.WARM, MODERN: t.design.MODERN, vorschau: designVorschauTexte(t) }}
+              />
+              <FarbschemaSchalter farbschema={farbschema} aktion={farbschemaWaehlen} texte={{ schalter: t.farbschema.schalter, hinweis: t.farbschema.hinweis, tipp: t.farbschema.tipp }} />
+            </div>
           </div>
         </div>
         {kontext.standZum && (
