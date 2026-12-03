@@ -213,7 +213,7 @@
 }
 
 /*
- * Designs (Klassisch, Warm, Modern): nur Aussehen. Farben je Design als CSS-Variablen aus
+ * Designs (Klassisch, Modern, Warm): nur Aussehen. Farben je Design als CSS-Variablen aus
  * src/lib/farben.ts; hier Form, Schrift, Dichte und Bewegung als Tokens (Liste FORM_TOKENS in
  * src/lib/design-form.ts, Test test/design-tokens.test.ts). Die Regeln darunter lesen nur Tokens.
  * `data-design` sitzt am App-Rahmen (und an Vorschaukarten).

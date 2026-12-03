@@ -14,6 +14,11 @@ import { covenantGrenzen, verlaufStichtage, vorjahrDatum } from "@/components/ke
 import { dezimal } from "@/lib/geld";
 
 describe("Designs", () => {
+  it("Reihenfolge Klassisch, Modern, Warm (Schalter, Einstellungen, Vorschau), Klassisch ist Standard", () => {
+    expect(DESIGNS).toEqual(["KLASSISCH", "MODERN", "WARM"]);
+    expect(DESIGN_STANDARD).toBe("KLASSISCH");
+  });
+
   it("eigene Wahl vor Voreinstellung des Mandanten, sonst Standard", () => {
     expect(wirksamesDesign("WARM", "MODERN")).toBe("WARM");
     expect(wirksamesDesign(null, "MODERN")).toBe("MODERN");

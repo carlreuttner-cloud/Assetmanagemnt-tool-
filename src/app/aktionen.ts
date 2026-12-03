@@ -123,7 +123,7 @@ export async function navigationWaehlen(art: string): Promise<void> {
 }
 
 /**
- * Schalter „Design: Klassisch / Warm / Modern“ oben rechts: merkt die Wahl je Benutzer und zeigt die Seite
+ * Schalter „Design: Klassisch / Modern / Warm“ oben rechts: merkt die Wahl je Benutzer und zeigt die Seite
  * sofort neu an. Ändert nur das Aussehen, keine Daten, Zahlen oder Adressen; jeder angemeldete Benutzer darf für sich umschalten.
  */
 export async function designWaehlen(art: string): Promise<void> {
