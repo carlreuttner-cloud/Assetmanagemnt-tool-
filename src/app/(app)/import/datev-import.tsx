@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { Auswahl, Feld, Felder, Marke, Tabelle, knopfKlasse, rechts } from "@/components/ui";
-import { fuelle, type Texte } from "@/i18n";
+import { fuelle, texte, type Texte } from "@/i18n";
 import { formatierer } from "@/lib/format";
 import { POSTEN } from "@/lib/import/datev";
 import { datevUebernehmen, datevVorschau, type DatevErgebnis, type DatevVorschau } from "./datev-aktionen";
@@ -154,7 +154,8 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
   );
 }
 
-export function DatevImport({ t, mandant, gesellschaften, jahrVorwahl }: { t: Texte; mandant: Mandant; gesellschaften: Array<{ id: string; name: string }>; jahrVorwahl: number }) {
+export function DatevImport({ mandant, gesellschaften, jahrVorwahl }: { mandant: Mandant; gesellschaften: Array<{ id: string; name: string }>; jahrVorwahl: number }) {
+  const t = texte(mandant.sprache);
   const td = t.datev;
   const [ergebnis, pruefen, laeuft] = useActionState<DatevErgebnis, FormData>(datevVorschau, {});
   const [aktiv, setAktiv] = useState(false);

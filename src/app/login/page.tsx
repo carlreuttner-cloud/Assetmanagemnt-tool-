@@ -32,7 +32,7 @@ export default async function LoginSeite({ searchParams }: PageProps<"/login">) 
             {fehler === "AccessDenied" ? t.login.ssoAbgelehnt : t.login.ssoFehler}
           </p>
         )}
-        <LoginFormular />
+        <LoginFormular texte={{ email: t.login.email, passwort: t.login.passwort, absenden: t.login.absenden }} />
         {anbieter.length > 0 && (
           <div className="mt-6 space-y-2 border-t border-slate-100 pt-4">
             <p className="text-xs text-slate-500">{t.login.ssoHinweis}</p>

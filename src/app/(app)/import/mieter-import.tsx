@@ -1,8 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import type { Texte } from "@/i18n";
-import { fuelle } from "@/i18n";
+import { fuelle, texte, type Texte } from "@/i18n";
 import { Auswahl, Feld, Felder, Marke, Tabelle, knopfKlasse, type Ton } from "@/components/ui";
 import { formatierer } from "@/lib/format";
 import type { Aenderung, PlanAktion, PlanZeile } from "@/lib/import/mieterliste";
@@ -215,6 +214,6 @@ function Hochladen({
   );
 }
 
-export function MieterImport(props: Parameters<typeof Hochladen>[0]) {
-  return <Hochladen {...props} />;
+export function MieterImport(props: Omit<Parameters<typeof Hochladen>[0], "t">) {
+  return <Hochladen {...props} t={texte(props.mandant.sprache)} />;
 }

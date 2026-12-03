@@ -65,21 +65,20 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
           {haeuser.length === 0 ? (
             <Leer>{ti.keineHaeuser}</Leer>
           ) : (
-            <MieterImport t={t} haeuser={haeuser} heute={heute()} mandant={mandant} hausVorwahl={hausVorwahl} />
+            <MieterImport haeuser={haeuser} heute={heute()} mandant={mandant} hausVorwahl={hausVorwahl} />
           )}
         </Karte>
       ) : reiter === "leerstand" ? (
         <Karte titel={t.leerstandImport.titel}>
-          {haeuser.length === 0 ? <Leer>{ti.keineHaeuser}</Leer> : <LeerstandImport t={t} mandant={mandant} />}
+          {haeuser.length === 0 ? <Leer>{ti.keineHaeuser}</Leer> : <LeerstandImport mandant={mandant} />}
         </Karte>
       ) : reiter === "datev" ? (
         <Karte titel={t.datev.titel}>
-          <DatevImport t={t} mandant={mandant} gesellschaften={gesellschaften} jahrVorwahl={Number(heute().slice(0, 4)) - 1} />
+          <DatevImport mandant={mandant} gesellschaften={gesellschaften} jahrVorwahl={Number(heute().slice(0, 4)) - 1} />
         </Karte>
       ) : reiter === "kontoauszuege" ? (
         <Karte titel={t.kontoauszuege.titel}>
           <KontoauszugImport
-            t={t}
             mandant={mandant}
             kredite={kredite.map((k) => ({ id: k.id, text: [k.bezeichnung, k.kreditnummer, k.bank].filter(Boolean).join(" · ") }))}
           />
@@ -87,7 +86,6 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
       ) : (
         <Karte titel={ti.kreditbuchungen}>
           <KreditImport
-            t={t}
             mandant={mandant}
             kredite={kredite.map((k) => ({ id: k.id, text: [k.bezeichnung, k.kreditnummer, k.bank].filter(Boolean).join(" · ") }))}
           />

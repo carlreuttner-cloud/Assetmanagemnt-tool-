@@ -2,17 +2,14 @@
 
 import { useActionState } from "react";
 import { anmelden, type AnmeldeStatus } from "@/app/aktionen";
-import { texte } from "@/i18n";
-
-const t = texte();
-
-export function LoginFormular() {
+/** Die drei Texte kommen von der Seite (Server), damit das Wörterbuch nicht im Browser-Paket der Anmeldung landet. */
+export function LoginFormular({ texte: t }: { texte: { email: string; passwort: string; absenden: string } }) {
   const [status, aktion, laeuft] = useActionState<AnmeldeStatus, FormData>(anmelden, {});
 
   return (
     <form action={aktion} className="mt-6 space-y-4">
       <label className="block">
-        <span className="text-sm font-medium">{t.login.email}</span>
+        <span className="text-sm font-medium">{t.email}</span>
         <input
           name="email"
           type="email"
@@ -22,7 +19,7 @@ export function LoginFormular() {
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium">{t.login.passwort}</span>
+        <span className="text-sm font-medium">{t.passwort}</span>
         <input
           name="passwort"
           type="password"
@@ -41,7 +38,7 @@ export function LoginFormular() {
         disabled={laeuft}
         className="w-full rounded-md bg-knopf px-3 py-2 text-sm font-medium text-white hover:bg-knopf-hover disabled:opacity-50"
       >
-        {t.login.absenden}
+        {t.absenden}
       </button>
     </form>
   );

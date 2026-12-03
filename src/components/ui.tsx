@@ -8,6 +8,9 @@ import type { SortZustand } from "@/lib/sortierung";
 import type { Parameter } from "@/lib/seiten";
 import { KarteEinklappbar, TabelleEinklappbar } from "./einklappen";
 import { TabellenRahmen } from "./tabellen-sortierung";
+import { knopfKlasse, type KnopfArt } from "./klassen";
+
+export { knopfKlasse, rechts, zahl, type KnopfArt } from "./klassen";
 
 export function Seitenkopf({
   titel,
@@ -195,8 +198,6 @@ export function Tabelle({
 }
 
 /** Klasse für Zahlenzellen und ihre Überschrift: rechtsbündig, gleich breite Ziffern. */
-export const rechts = "text-right tabular-nums";
-export const zahl = rechts;
 
 /** Text, der bei Platzmangel mit „…“ gekürzt wird; der volle Text steht im Tooltip. */
 export function Gekuerzt({ text, className = "" }: { text: string; className?: string }) {
@@ -206,15 +207,6 @@ export function Gekuerzt({ text, className = "" }: { text: string; className?: s
     </span>
   );
 }
-
-const KNOPF = {
-  primaer: "bg-knopf text-white hover:bg-knopf-hover",
-  sekundaer: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50",
-  gefahr: "bg-white text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-50",
-};
-export type KnopfArt = keyof typeof KNOPF;
-export const knopfKlasse = (art: KnopfArt = "primaer") =>
-  `inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${KNOPF[art]}`;
 
 export function KnopfLink({ href, art = "sekundaer", children }: { href: string; art?: KnopfArt; children: ReactNode }) {
   return (
