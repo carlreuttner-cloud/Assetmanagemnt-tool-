@@ -18,7 +18,7 @@
 import { aufCent, Decimal, dezimal } from "./geld";
 import { monatsanfang, monatsende, monatsNummer, type IsoDatum } from "./datum";
 import type { HausDaten } from "./kennzahlen";
-import { gesicherterSatz, gueltigerTilgungsplan, PERIODEN_PRO_JAHR, referenzzinsAm, restschuldNachweis, zinssatz, type KreditDaten, type ReferenzWert } from "./kredit";
+import { gesicherterSatz, gueltigerTilgungsplan, PERIODEN_PRO_JAHR, referenzzinsAm, restschuldNachweis, zinssatz, type KreditDaten, type PlanZeileDaten, type ReferenzWert, type TilgungsplanDaten } from "./kredit";
 
 export type PlanpositionArt = "AUSSCHUETTUNG" | "EINNAHME" | "AUSGABE";
 
@@ -197,6 +197,27 @@ export function verteileRestbudget(
 }
 
 /** Kapitaldienst eines Kredits je Monatsnummer im Planzeitraum. */
+/**
+ * Je Tilgungsplan einmal: Monat der letzten Zeile und die erste Zeile je Monat. Ersetzt die Suche über
+ * alle Zeilen in jedem Planmonat (gleiches Ergebnis, aber nicht mehr Monate × Zeilen Vergleiche).
+ */
+const PLAN_VERZEICHNIS = new WeakMap<TilgungsplanDaten, { letzteNr: number | null; jeMonat: Map<number, PlanZeileDaten> }>();
+function planVerzeichnis(plan: TilgungsplanDaten) {
+  let v = PLAN_VERZEICHNIS.get(plan);
+  if (!v) {
+    const jeMonat = new Map<number, PlanZeileDaten>();
+    let letzte: IsoDatum | null = null;
+    for (const z of plan.zeilen) {
+      if (letzte === null || z.faelligAm > letzte) letzte = z.faelligAm;
+      const nr = monatsNummer(z.faelligAm);
+      if (!jeMonat.has(nr)) jeMonat.set(nr, z);
+    }
+    v = { letzteNr: letzte ? monatsNummer(letzte) : null, jeMonat };
+    PLAN_VERZEICHNIS.set(plan, v);
+  }
+  return v;
+}
+
 export function kapitaldienstPlan(
   k: KreditDaten,
   referenzwerte: ReferenzWert[],
@@ -221,9 +242,9 @@ export function kapitaldienstPlan(
     // Bei Auszahlung im Planzeitraum fehlt ein Saldo von heute: ab dann ist der Ursprungsbetrag offen.
     if (auszahlungNr !== null && m === auszahlungNr && saldo !== null && saldo.isZero() && nachweis?.herkunft === "nichtAusgezahlt") saldo = k.ursprungsbetrag;
     const plan = gueltigerTilgungsplan(k, monatsende(m));
-    const letzte = plan?.zeilen.reduce<IsoDatum | null>((x, z) => (x === null || z.faelligAm > x ? z.faelligAm : x), null) ?? null;
-    if (plan && letzte && monatsNummer(letzte) >= m) {
-      const zeile = plan.zeilen.find((z) => monatsNummer(z.faelligAm) === m);
+    const verzeichnis = plan ? planVerzeichnis(plan) : null;
+    if (plan && verzeichnis && verzeichnis.letzteNr !== null && verzeichnis.letzteNr >= m) {
+      const zeile = verzeichnis.jeMonat.get(m);
       if (zeile) {
         saldo = zeile.restschuld;
         let schluss = NULL;

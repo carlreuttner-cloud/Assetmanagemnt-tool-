@@ -33,7 +33,9 @@ export function dezimal(wert: DezimalEingabe): Decimal {
   }
   if (typeof wert === "bigint") return new Decimal(wert.toString());
   if (typeof wert === "string") return new Decimal(wert);
-  // Prisma.Decimal ist eine eigene decimal.js-Kopie; toFixed() liefert die exakte Darstellung.
+  // Prisma.Decimal ist eine eigene decimal.js-Kopie: Ziffern direkt übernehmen (exakt, ohne Umweg über Text).
+  // Das passiert je Seite zehntausendfach (Buchungen, Tilgungspläne, Mieterlisten).
+  if (Decimal.isDecimal(wert)) return new Decimal(wert as unknown as Decimal);
   return new Decimal(wert.toFixed());
 }
 

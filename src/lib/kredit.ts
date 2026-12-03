@@ -170,8 +170,13 @@ export function restschuldNachweis(k: KreditDaten, stichtag: IsoDatum): Restschu
       best = { betrag: s.betrag, stichtag: s.stichtag, herkunft: "saldo", quelle: s.quelle, quelleText: s.quelleText ?? null };
     }
   }
-  const mitSaldo = sortiereBuchungen(k.buchungen.filter((b) => b.saldoNach !== null && b.datum <= stichtag));
-  const letzte = mitSaldo[mitSaldo.length - 1];
+  // Jüngste Buchung mit Kontostand bis zum Stichtag: dieselbe Buchung wie die letzte nach `sortiereBuchungen`
+  // (bei Gleichstand gewinnt die spätere in der Liste), aber ohne die Liste bei jedem Aufruf zu sortieren.
+  let letzte: BuchungDaten | undefined;
+  for (const b of k.buchungen) {
+    if (b.saldoNach === null || b.datum > stichtag) continue;
+    if (!letzte || b.datum > letzte.datum || (b.datum === letzte.datum && REIHENFOLGE[b.art] >= REIHENFOLGE[letzte.art])) letzte = b;
+  }
   if (letzte && (!best || letzte.datum > best.stichtag)) {
     best = { betrag: dezimal(letzte.saldoNach!), stichtag: letzte.datum, herkunft: "buchung", quelle: "KONTOAUSZUG", quelleText: null };
   }

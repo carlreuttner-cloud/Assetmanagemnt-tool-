@@ -3,7 +3,7 @@ import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
 import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal } from "@/lib/geld";
-import type { LeerEinheit, Leerstandsmeldung } from "@/lib/leerstand";
+import type { LeerEinheit, LeerStandZeile, Leerstandsmeldung } from "@/lib/leerstand";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 import { erlaubt } from "./portfolio";
 
@@ -15,6 +15,8 @@ export interface LeerstandDaten {
 }
 
 /** Einheiten der sichtbaren Häuser mit Mietverhältnissen, Mieterlisten-Zeilen und Investitionen. */
+const zahl = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.toString()));
+
 export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string; h?: string; art?: Nutzungsart }): Promise<LeerstandDaten> {
   const sicht = await bereichsSicht(kontext);
   const hausWhere = { id: erlaubt(sicht.hausIds, filter.h), ...(filter.g ? { gesellschaftId: filter.g } : {}) };
@@ -35,7 +37,6 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
         mietverhaeltnisse: {
           select: { id: true, beginn: true, ende: true, sollMiete: true, mieter: { select: { name: true } }, vertragsangaben: { where: { feld: "anfangsmiete" }, select: { wert: true } } },
         },
-        standZeilen: { select: { leer: true, art: true, flaeche: true, sollMiete: true, beginn: true, stand: { select: { stichtag: true, quelle: true } } } },
         leerstandsmeldungen: {
           orderBy: [{ gemeldetAm: "asc" }, { erstelltAm: "asc" }],
           select: { id: true, gemeldetAm: true, status: true, freigegebenAb: true, einzugAb: true, quelle: true },
@@ -44,6 +45,24 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
     }),
   ]);
   const ids = einheiten.map((e) => e.id);
+  // Mieterlisten-Zeilen flach laden und den Stand (Stichtag, Quelle) je Liste nur einmal umwandeln: bei vielen
+  // Mieterlisten sind das zehntausende Zeilen, aber nur wenige tausend Listen. Die Listen kommen wie bisher
+  // ohne Stichtags-Filter (die Zeilen hängen fest an ihrer Liste).
+  const zeilen = ids.length
+    ? await kontext.db.mieterstandZeile.findMany({ where: { einheitId: { in: ids } }, select: { einheitId: true, standId: true, leer: true, art: true, flaeche: true, sollMiete: true, beginn: true } })
+    : [];
+  const standIds = [...new Set(zeilen.map((z) => z.standId))];
+  const listen = standIds.length ? await (kontext.dbZum?.(null) ?? kontext.db).mieterstand.findMany({ where: { id: { in: standIds } }, select: { id: true, stichtag: true, quelle: true } }) : [];
+  const liste = new Map(listen.map((l) => [l.id, { stichtag: isoDatum(l.stichtag), quelle: l.quelle }]));
+  const staende = new Map<string, LeerStandZeile[]>();
+  for (const z of zeilen) {
+    const l = liste.get(z.standId);
+    if (!l || !z.einheitId) continue;
+    const eintrag: LeerStandZeile = { stichtag: l.stichtag, quelle: l.quelle, leer: z.leer, art: z.art, flaeche: zahl(z.flaeche), sollMiete: zahl(z.sollMiete), beginn: isoDatum(z.beginn) };
+    const bisher = staende.get(z.einheitId);
+    if (bisher) bisher.push(eintrag);
+    else staende.set(z.einheitId, [eintrag]);
+  }
   const kosten = ids.length
     ? await kontext.db.investition.findMany({
         where: { OR: [{ einheitId: { in: ids } }, { einheitId: null, massnahme: { einheitId: { in: ids } } }] },
@@ -59,7 +78,6 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
     liste.push({ id: k.id, datum: isoDatum(k.datum), betrag: dezimal(k.betrag), beschreibung: k.beschreibung, kategorie: k.kategorie, massnahme: k.massnahme ? { id: k.massnahme.id, bezeichnung: k.massnahme.bezeichnung } : null });
     investitionen.set(einheitId, liste);
   }
-  const zahl = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.toString()));
   return {
     haeuser: haeuser.map((h) => ({ id: h.id, bezeichnung: h.bezeichnung, gesellschaftId: h.gesellschaft.id, gesellschaft: h.gesellschaft.name })),
     investitionen,
@@ -84,7 +102,7 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
         return { id: m.id, mieter: m.mieter.name, beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), sollMiete: dezimal(m.sollMiete), anfangsmiete };
       }),
       meldungen: e.leerstandsmeldungen.map((m) => ({ id: m.id, gemeldetAm: isoDatum(m.gemeldetAm), status: m.status, freigegebenAb: isoDatum(m.freigegebenAb), einzugAb: isoDatum(m.einzugAb), quelle: m.quelle })),
-      staende: e.standZeilen.map((z) => ({ stichtag: isoDatum(z.stand.stichtag), quelle: z.stand.quelle, leer: z.leer, art: z.art, flaeche: zahl(z.flaeche), sollMiete: zahl(z.sollMiete), beginn: isoDatum(z.beginn) })),
+      staende: staende.get(e.id) ?? [],
     })),
   };
 }
