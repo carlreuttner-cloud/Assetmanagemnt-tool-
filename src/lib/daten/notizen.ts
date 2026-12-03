@@ -74,7 +74,7 @@ export async function ladeNotizen(kontext: Kontext, filter: NotizFilter = {}): P
       ...(filter.id ? { id: filter.id } : {}),
     },
     // id als zweites Merkmal: bei gleichem Zeitstempel (z. B. Demo-Daten) bleibt die Reihenfolge fest
-    orderBy: [{ erstelltAm: "desc" }, { id: "desc" }],
+    orderBy: [{ erstelltAm: "desc" }, { id: "asc" }],
     take: 500,
     select: {
       id: true, text: true, zahl: true, gesellschaftId: true, hausId: true, kreditId: true, mieterId: true, einheitId: true, dokumentId: true,
@@ -127,7 +127,7 @@ export async function ladeEinheitNotizen(kontext: Kontext, einheitIds: string[])
   const zeilen = await kontext.db.notiz.findMany({
     where: { AND: [{ einheitId: { in: einheitIds } }, notizUmfang(sichtbarkeitFuer(kontext, NOTIZ_BEREICH.einheit)) ?? {}] },
     // id als zweites Merkmal: bei gleichem Zeitstempel (z. B. Demo-Daten) bleibt die Reihenfolge fest
-    orderBy: [{ erstelltAm: "desc" }, { id: "desc" }],
+    orderBy: [{ erstelltAm: "desc" }, { id: "asc" }],
     select: { einheitId: true, text: true, erstelltVonName: true, erstelltAm: true },
   });
   for (const n of zeilen) {
