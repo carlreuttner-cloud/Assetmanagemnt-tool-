@@ -67,7 +67,7 @@ export default async function TransaktionsraumExtern({ params }: PageProps<"/tra
                   <div className="text-sm font-medium">{d.titel}</div>
                   <div className="text-xs text-slate-500">{[d.kategorie, d.dokumentDatum ? f.datum(isoDatum(d.dokumentDatum)) : d.jahr].filter(Boolean).join(" · ")}</div>
                 </div>
-                <a href={pfad(d.id)} target="_blank" rel="noreferrer" className="text-sm font-medium text-sky-700 hover:underline">
+                <a href={pfad(d.id)} target="_blank" rel="noreferrer" className="text-sm font-medium text-teal-700 hover:underline">
                   {te.oeffnen}
                 </a>
               </li>

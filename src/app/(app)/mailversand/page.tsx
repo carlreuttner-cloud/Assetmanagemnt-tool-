@@ -26,10 +26,10 @@ export default async function MailversandSeite() {
         {tm.regel} {mailVersandEingerichtet() ? tm.testpostfach : tm.nichtEingerichtet}
       </p>
       <div className="flex flex-wrap gap-3 text-sm">
-        <Link href="/mailversand/neu?anlass=MIETERHOEHUNG" className="font-medium text-sky-700 hover:underline">
+        <Link href="/mailversand/neu?anlass=MIETERHOEHUNG" className="font-medium text-teal-700 hover:underline">
           ✉ {tm.anlaesse.MIETERHOEHUNG}
         </Link>
-        <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-sky-700 hover:underline">
+        <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-teal-700 hover:underline">
           ✉ {tm.anlaesse.RUECKSTAND}
         </Link>
       </div>

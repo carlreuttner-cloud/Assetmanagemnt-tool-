@@ -112,7 +112,7 @@ export default async function DatenhilfePage({ params }: PageProps<"/datenhilfe/
                 return (
                   <tr key={a.id}>
                     <td>
-                      <Link href={`/import/dokumente/${a.dokument.id}`} className="text-sky-700 hover:underline">
+                      <Link href={`/import/dokumente/${a.dokument.id}`} className="text-teal-700 hover:underline">
                         {a.dokument.titel}
                       </Link>
                       <div className="text-xs text-slate-500">

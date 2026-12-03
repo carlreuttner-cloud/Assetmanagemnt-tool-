@@ -51,7 +51,7 @@ export default async function SerienbriefeSeite({ searchParams }: PageProps<"/se
           <ul className="space-y-1 text-sm" data-serie-neu>
             {neu.dokumente.map((d) => (
               <li key={d.id}>
-                <Link href={`/import/dokumente/${d.id}`} className="text-sky-700 hover:underline">
+                <Link href={`/import/dokumente/${d.id}`} className="text-teal-700 hover:underline">
                   {d.titel}
                 </Link>
               </li>

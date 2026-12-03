@@ -68,7 +68,7 @@ export default async function RefinanzierungFall({ params }: PageProps<"/refinan
                   <span>
                     {tr.objektArten[z.objekt.bezug]}: {z.objekt.name}
                   </span>
-                  <Link href={`/dokumente/${BEZUG_PFAD[z.objekt.bezug]}/${z.objekt.id}`} className="text-xs font-normal text-sky-700 hover:underline">
+                  <Link href={`/dokumente/${BEZUG_PFAD[z.objekt.bezug]}/${z.objekt.id}`} className="text-xs font-normal text-teal-700 hover:underline">
                     {tr.bearbeiten} →
                   </Link>
                 </h3>
@@ -100,7 +100,7 @@ export default async function RefinanzierungFall({ params }: PageProps<"/refinan
           )}
           <p className="text-sm">
             <Begriff k="Refinanzierung" t={t} /> ·{" "}
-            <Link href="/refinanzierung" className="text-sky-700 hover:underline">
+            <Link href="/refinanzierung" className="text-teal-700 hover:underline">
               {tr.zurUebersicht}
             </Link>
           </p>

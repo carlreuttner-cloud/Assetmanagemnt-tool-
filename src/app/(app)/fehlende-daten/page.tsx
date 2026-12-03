@@ -90,7 +90,7 @@ export default async function FehlendeDatenPage({ searchParams }: PageProps<"/fe
                 return (
                   <tr key={id}>
                     <td>
-                      <Link href={href(id)} className="text-sky-700 hover:underline">
+                      <Link href={href(id)} className="text-teal-700 hover:underline">
                         {alle.gesellschaften.get(id) ?? id}
                       </Link>
                     </td>
@@ -136,7 +136,7 @@ export default async function FehlendeDatenPage({ searchParams }: PageProps<"/fe
                     <td className="text-xs">{tw.quellen[w.art]}</td>
                     <td className="text-xs">{tw.folgen[w.art]}</td>
                     <td className="whitespace-nowrap text-xs">
-                      <Link href={w.href} className="text-sky-700 hover:underline">
+                      <Link href={w.href} className="text-teal-700 hover:underline">
                         {tw.oeffnen}
                       </Link>
                     </td>
@@ -183,16 +183,16 @@ export default async function FehlendeDatenPage({ searchParams }: PageProps<"/fe
                     <td className="whitespace-nowrap text-xs">
                       {schreiben(w.feld) ? (
                         <>
-                          <Link href={hilfePfad({ feld: w.feld, id: w.objektId }, "hochladen")} className="text-sky-700 hover:underline">
+                          <Link href={hilfePfad({ feld: w.feld, id: w.objektId }, "hochladen")} className="text-teal-700 hover:underline">
                             {th.hochladen}
                           </Link>
                           <br />
-                          <Link href={hilfePfad({ feld: w.feld, id: w.objektId }, "eingeben")} className="text-sky-700 hover:underline">
+                          <Link href={hilfePfad({ feld: w.feld, id: w.objektId }, "eingeben")} className="text-teal-700 hover:underline">
                             {e.ziel.art === "erfassung" ? th.zurErfassung : th.selbst}
                           </Link>
                         </>
                       ) : (
-                        <Link href={hilfePfad({ feld: w.feld, id: w.objektId })} className="text-sky-700 hover:underline">
+                        <Link href={hilfePfad({ feld: w.feld, id: w.objektId })} className="text-teal-700 hover:underline">
                           {th.titel}
                         </Link>
                       )}

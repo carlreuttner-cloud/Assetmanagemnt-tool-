@@ -499,7 +499,7 @@ function StatusMelden({ einheitId, stichtag, aktuell, t }: { einheitId: string; 
   const tl = t.leerstaende;
   return (
     <details className="mt-1 text-xs" data-sortierung-ignorieren>
-      <summary className="cursor-pointer text-sky-700 hover:underline">{tl.statusMelden}</summary>
+      <summary className="cursor-pointer text-teal-700 hover:underline">{tl.statusMelden}</summary>
       <div className="mt-2 w-64 rounded-md border border-slate-200 bg-white p-2 shadow-sm">
         <Formular aktion={leerstandsmeldungErfassen.bind(null, einheitId)} absenden={t.allgemein.speichern} className="space-y-2">
           <Auswahl name="status" label={tl.status} wert={aktuell} pflicht optionen={LEERSTAND_STATUS.map((x) => ({ wert: x, text: tl.statusArten[x] }))} />

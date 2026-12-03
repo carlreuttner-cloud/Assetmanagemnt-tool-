@@ -15,7 +15,7 @@ import { ladeWarnungen, warnungSchluessel, warnungText } from "@/lib/daten/warnu
 import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
 import { AufgabeKnopf } from "./aufgaben/aufgabe-knopf";
 import { LeerstandKreis, LeerstandZelle } from "@/components/nutzungsart";
-import { SeitLogin } from "@/components/seit-login";
+import { SeitLogin, SeitLoginZeile, ladeSeitLogin } from "@/components/seit-login";
 import { CovenantZeile, Verlaufslinie, Vorjahr, covenantGrenzen, designZusatz } from "@/components/kennzahl-verlauf";
 
 import { BEDEUTUNG_FARBE } from "@/lib/farben";
@@ -35,7 +35,14 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
     return (
       <div>
         <Seitenkopf titel={tu.titel} beschreibung={t.seiten.uebersicht} />
-        <Leer>{tu.leer}</Leer>
+        <Leer
+          aktionen={[
+            ...(darf(kontext.rechte, "gesellschaften", "schreiben") ? [{ href: "/gesellschaften/neu", text: t.leerZustand.gesellschaftAnlegen }] : []),
+            ...(darf(kontext.rechte, "import", "schreiben") ? [{ href: "/import", text: t.leerZustand.importieren }] : []),
+          ]}
+        >
+          {t.leerZustand.uebersicht}
+        </Leer>
       </div>
     );
   }
@@ -83,16 +90,19 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   // Vorjahreswert und Covenant-Grenzen unter den Kennzahlen; Verlaufslinie (letzte 12 Monate der Entwicklung) nur im Design „Modern“
   const z = designZusatz(haeuser, kredite, stichtag, { mitVerlauf: kontext.design?.art === "MODERN", verlauf: reiheVorher.slice(-12) });
   const zp = { z, t, f };
+  const seitLogin = await ladeSeitLogin({ kontext, t, f, stichtag, grundlage: { haeuser, kredite, referenzwerte }, covenants, warnungen });
   const gesamtMiete = jeGesellschaft.reduce((s, x) => s.plus(x.k.sollJahr), dezimal(0));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <Seitenkopf titel={tu.titel} beschreibung={`${t.seiten.uebersicht} ${fuelle(tu.stand, { datum: f.datum(stichtag) })}`} />
 
-      <SeitLogin kontext={kontext} t={t} f={f} stichtag={stichtag} grundlage={{ haeuser, kredite, referenzwerte }} covenants={covenants} warnungen={warnungen} link={link} />
+      <SeitLoginZeile d={seitLogin} t={t} f={f} />
 
+      {/* Kernkennzahlen: Verkehrswert, Restschuld mit LTV, JNKM, DSCR */}
       <Kacheln>
         <Kachel
+          gross
           titel={tk.verkehrswert}
           wert={<Kennzahl art="verkehrswert" {...p} ganz />}
           vergleich={<Vorjahr {...zp} art="verkehrswert" format={f.betragGanz} />}
@@ -104,6 +114,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
           }
         />
         <Kachel
+          gross
           titel={<Begriff k="Restschuld" t={t}>{tk.restschuld}</Begriff>}
           wert={<Kennzahl art="restschuld" {...p} ganz />}
           vergleich={
@@ -120,8 +131,8 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
           }
           ton={gesamt.ltv && gesamt.ltv.greaterThan(70) ? "warnung" : undefined}
         />
-        <Kachel titel={tu.eigenkapital} wert={<Kennzahl art="eigenkapital" {...p} ganz />} unter={`${gesamt.haeuser} ${tk.haeuser} · ${kredite.length} ${tk.kredite}`} />
         <Kachel
+          gross
           titel={
             <>
               {tk.sollMieteJahr} (<Begriff k="JNKM" t={t} />)
@@ -132,52 +143,69 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
           verlauf={<Verlaufslinie z={z} art="sollJahr" name={tk.sollMieteJahr} einheit="€" t={t} />}
           unter={
             <>
-              {tk.sollMieteMonat}: <Kennzahl art="sollMonat" {...p} /> · {tk.istMieteJahr}: <Kennzahl art="istJahr" {...p} />
+              {tk.sollMieteMonat}: <Kennzahl art="sollMonat" {...p} />
             </>
+          }
+          mehr={
+            <div>
+              {tk.istMieteJahr}: <Kennzahl art="istJahr" {...p} />
+            </div>
           }
         />
         <Kachel
-          titel={<Begriff k="Leerstand" t={t}>{tk.leerstandFlaeche}</Begriff>}
-          wert={<Kennzahl art="leerstand" {...p} />}
+          gross
+          titel={<Begriff k="DSCR" t={t} />}
+          wert={<Kennzahl art="dscr" {...p} />}
+          vergleich={<CovenantZeile g={covenantGrenzen(covenants, "DSCR")} kennzahl={<Begriff k="DSCR" t={t} />} format={(w) => f.zahl(w, 2)} t={t} />}
           unter={
             <>
-              {`${gesamt.leereEinheiten} / ${gesamt.einheiten} ${tk.einheiten} · ${tk.erwartetLeer}: `}
-              <Kennzahl art="erwartetLeerMonat" {...p} /> ({t.allgemein.jahr} {f.jahresmiete(gesamt.erwartetLeerMonat)})
-              <div className="mt-2">
-                <LeerstandKreis nachArt={gesamt.nachArt} t={t} f={f} groesse={64} legende />
+              <Begriff k="ICR" t={t} />: <Kennzahl art="icr" {...p} />
+            </>
+          }
+          mehr={
+            <div>
+              <Begriff k="Kapitaldienst" t={t}>{tk.kapitaldienstJahr}</Begriff>: <Kennzahl art="kapitaldienst" {...p} ganz />
+            </div>
+          }
+          ton={gesamt.dscr && gesamt.dscr.lessThan("1.2") ? "warnung" : undefined}
+        />
+      </Kacheln>
+
+      <Kacheln>
+        <Kachel titel={tu.eigenkapital} wert={<Kennzahl art="eigenkapital" {...p} ganz />} unter={`${gesamt.haeuser} ${tk.haeuser} · ${kredite.length} ${tk.kredite}`} />
+        <Kachel
+          titel={<Begriff k="Leerstand" t={t}>{tk.leerstandFlaeche}</Begriff>}
+          wert={<Kennzahl art="leerstand" {...p} />}
+          unter={`${gesamt.leereEinheiten} / ${gesamt.einheiten} ${tk.einheiten}`}
+          mehr={
+            <>
+              <div>
+                {`${tk.erwartetLeer}: `}
+                <Kennzahl art="erwartetLeerMonat" {...p} /> ({t.allgemein.jahr} {f.jahresmiete(gesamt.erwartetLeerMonat)})
               </div>
+              <LeerstandKreis nachArt={gesamt.nachArt} t={t} f={f} groesse={64} legende />
             </>
           }
           ton={gesamt.leerstandQuote && gesamt.leerstandQuote.greaterThanOrEqualTo(10) ? "warnung" : undefined}
         />
         {details && <Kachel titel={tk.rueckstand} wert={kontext.standZum ? <Unbekannt t={t} grund={t.stand.rueckstandHinweis} /> : f.betrag(gesamt.rueckstand)} ton={gesamt.rueckstand.greaterThan(0) ? "schlecht" : undefined} />}
         <Kachel
-          titel={
-            <>
-              <Begriff k="DSCR" t={t} /> / <Begriff k="ICR" t={t} />
-            </>
-          }
-          wert={<Kennzahl art="dscr" {...p} />}
-          vergleich={<CovenantZeile g={covenantGrenzen(covenants, "DSCR")} kennzahl={<Begriff k="DSCR" t={t} />} format={(w) => f.zahl(w, 2)} t={t} />}
-          unter={
-            <>
-              <Begriff k="Kapitaldienst" t={t}>{tk.kapitaldienstJahr}</Begriff>: <Kennzahl art="kapitaldienst" {...p} ganz /> · <Begriff k="ICR" t={t} />:{" "}
-              <Kennzahl art="icr" {...p} />
-            </>
-          }
-          ton={gesamt.dscr && gesamt.dscr.lessThan("1.2") ? "warnung" : undefined}
-        />
-        <Kachel
           titel={<Begriff k="BAR" t={t}>{tk.bruttoanfangsrendite}</Begriff>}
           wert={<Kennzahl art="bruttoanfangsrendite" {...p} />}
           unter={
             <>
-              <Begriff k="Kaufpreisfaktor" t={t}>{tk.kaufpreisfaktor}</Begriff>: <Kennzahl art="kaufpreisfaktor" {...p} /> · {tk.mietrendite}:{" "}
-              <Kennzahl art="mietrendite" {...p} />
+              <Begriff k="Kaufpreisfaktor" t={t}>{tk.kaufpreisfaktor}</Begriff>: <Kennzahl art="kaufpreisfaktor" {...p} />
             </>
+          }
+          mehr={
+            <div>
+              {tk.mietrendite}: <Kennzahl art="mietrendite" {...p} />
+            </div>
           }
         />
       </Kacheln>
+
+      <SeitLogin d={seitLogin} t={t} f={f} stichtag={stichtag} link={link} />
 
       <div id="warnungen">
         <Karte titel={`${tu.warnungen} (${warnungen.length})`}>
@@ -238,7 +266,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
         </Karte>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-5">
         <Karte titel={tu.entwicklung} className="xl:col-span-3">
           <Liniendiagramm
             reihen={[

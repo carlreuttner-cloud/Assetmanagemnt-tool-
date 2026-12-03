@@ -420,7 +420,7 @@ function Detail({
             </dl>
           )}
           {fehlend.length > 0 && <p className="mt-1 text-xs text-amber-700">{fuelle(tm.fehlendeBuchungen, { liste: [...new Set(fehlend.map((b) => b.bezeichnung))].join(", ") })}</p>}
-          <Link href={`/gesellschaftskonten?g=${x.g.id}`} className="mt-1 inline-block text-xs text-sky-700 hover:underline">
+          <Link href={`/gesellschaftskonten?g=${x.g.id}`} className="mt-1 inline-block text-xs text-teal-700 hover:underline">
             {tm.zumKonto}
           </Link>
         </section>

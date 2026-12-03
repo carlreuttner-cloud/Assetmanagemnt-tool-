@@ -157,7 +157,7 @@ export default async function MaerkteSeite() {
       <Seitenkopf titel={tm.titel} beschreibung={tm.beschreibung} />
       <p className="text-xs text-slate-500">
         {fuelle(tm.stichtag, { datum: f.datum(stichtag) })} ·{" "}
-        <Link href="/marktvergleich" className="text-sky-700 hover:underline">
+        <Link href="/marktvergleich" className="text-teal-700 hover:underline">
           {tm.zumMarktvergleich}
         </Link>
       </p>
@@ -229,7 +229,7 @@ export default async function MaerkteSeite() {
                         <td className="font-medium">{s.name}</td>
                         <td data-sortwert={r ? r.erstelltAm.toISOString() : ""}>
                           {r ? (
-                            <Link href={`/maerkte/recherche/${r.id}`} className="text-sky-700 hover:underline">
+                            <Link href={`/maerkte/recherche/${r.id}`} className="text-teal-700 hover:underline">
                               {fuelle(tr.zuletztText, { datum: f.datum(isoDatum(r.erstelltAm)), name: r.gestartetVon })}
                             </Link>
                           ) : (
@@ -252,7 +252,7 @@ export default async function MaerkteSeite() {
               </tbody>
             </Tabelle>
             <p className="mt-3 text-xs">
-              <Link href="/maerkte/quellen" className="text-sky-700 hover:underline">
+              <Link href="/maerkte/quellen" className="text-teal-700 hover:underline">
                 {tr.zuQuellen}
               </Link>
             </p>

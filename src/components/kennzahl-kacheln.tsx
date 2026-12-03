@@ -95,11 +95,9 @@ export function KennzahlKacheln({
         unter={
           <>
             {tk.erwartetLeer}: <Kennzahl art="erwartetLeerMonat" {...p} /> / {f.betrag(k.erwartetLeerJahr)}
-            <div className="mt-2">
-              <LeerstandKreis nachArt={k.nachArt} t={t} f={f} groesse={64} legende />
-            </div>
           </>
         }
+        mehr={<LeerstandKreis nachArt={k.nachArt} t={t} f={f} groesse={64} legende />}
       />
       <Kachel
         titel={<Begriff k="Kapitaldienst" t={t}>{tk.kapitaldienstJahr}</Begriff>}

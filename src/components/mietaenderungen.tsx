@@ -100,7 +100,7 @@ function Entscheiden({ id, c, t }: { id: string; c: Mietaenderung; t: Texte }) {
         </Formular>
       )}
       <details data-korrigieren>
-        <summary className="cursor-pointer text-sky-700 hover:underline">{c.art === null ? tm.festlegen : tm.korrigieren}</summary>
+        <summary className="cursor-pointer text-teal-700 hover:underline">{c.art === null ? tm.festlegen : tm.korrigieren}</summary>
         <div className="mt-2 w-80 max-w-[85vw]">
           <Formular aktion={aktion} absenden={t.allgemein.speichern}>
             <input type="hidden" name="datum" value={c.datum} />

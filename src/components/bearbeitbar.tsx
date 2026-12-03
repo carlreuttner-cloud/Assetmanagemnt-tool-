@@ -123,7 +123,7 @@ export function Bearbeitbar({
     mitQuelle
   );
   const oeffnen = href ? (
-    <Link href={href} className="ml-1 text-xs text-sky-700 hover:underline" title={t.bearbeiten.oeffnen} data-bearbeiten-oeffnen>
+    <Link href={href} className="ml-1 text-xs text-teal-700 hover:underline" title={t.bearbeiten.oeffnen} data-bearbeiten-oeffnen>
       ↗
     </Link>
   ) : undefined;

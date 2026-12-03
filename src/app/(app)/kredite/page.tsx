@@ -82,8 +82,19 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
 
       <div className="rounded-xl border border-slate-200 bg-white">
         {kredite.length === 0 ? (
-          <div className="px-5">
-            <Leer>{t.allgemein.keineDaten}</Leer>
+          <div className="p-5">
+            {filter.g || filter.zins ? (
+              <Leer aktionen={[{ href: "/kredite", text: t.leerZustand.filterZuruecksetzen }]}>{t.leerZustand.filter}</Leer>
+            ) : (
+              <Leer
+                aktionen={[
+                  ...(schreiben ? [{ href: "/gesellschaften/kredite/neu", text: t.leerZustand.kreditAnlegen }] : []),
+                  ...(darf(kontext.rechte, "import", "schreiben") ? [{ href: "/import", text: t.leerZustand.importieren }] : []),
+                ]}
+              >
+                {t.leerZustand.kredite}
+              </Leer>
+            )}
           </div>
         ) : (
           <Tabelle>

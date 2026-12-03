@@ -154,7 +154,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
     <ul className="mt-1 list-disc pl-4">
       {haus.kredite.map((kh) => (
         <li key={kh.kredit.id}>
-          <Link href={`/gesellschaften/kredite/${kh.kredit.id}`} className="text-sky-700 hover:underline">
+          <Link href={`/gesellschaften/kredite/${kh.kredit.id}`} className="text-teal-700 hover:underline">
             {kh.kredit.bezeichnung}
           </Link>
           : {text}
@@ -175,7 +175,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       <p className="mb-1 text-slate-500">{t.bearbeiten.angabenHinweis}</p>
       {zusatz}
       <div className="mt-1">
-        <a href="#einheiten" className="text-sky-700 hover:underline">
+        <a href="#einheiten" className="text-teal-700 hover:underline">
           {t.bearbeiten.mieteLink}
         </a>
       </div>

@@ -121,7 +121,10 @@ export interface DesignPalette {
   seite: string;
   karte: string;
   leiste: string;
-  /** Hauptknopf und Akzent für Text auf hellem Grund */
+  /**
+   * Die eine Akzentfarbe des Designs: Hauptknöpfe, Links, aktive Reiter und Fokus (`--color-akzent`).
+   * `akzent[700]` (Tailwind „teal-700“, von vielen Links benutzt) muss denselben Wert haben (Test).
+   */
   knopf: string;
   knopfHover: string;
   /** feine Linien (Kartenrand, Tabellenlinien) */
@@ -140,7 +143,7 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
   KLASSISCH: {
     akzent: { 50: "#eef2f8", 100: "#dbe3ef", 200: "#b9c7dd", 600: "#24467d", 700: "#1d3a6a", 800: "#172f56" },
     verweis: { 50: "#f1f5fb", 100: "#e1e9f5", 200: "#c6d4ea", 700: "#1f4b8a", 800: "#1a3f74", 900: "#14315a" },
-    seite: "#f7f8fa",
+    seite: "#f9fafb",
     karte: "#ffffff",
     leiste: "#14213a",
     knopf: "#1d3a6a",
@@ -159,7 +162,7 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
       200: "#e2d9cb",
       300: "#cdc1ae",
       400: "#a39784",
-      500: "#776c5d",
+      500: "#736859",
       600: "#5c5347",
       700: "#463f36",
       800: "#322c25",
@@ -175,7 +178,7 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
     knopfHover: "#8a6635",
     linie: "#e4dacb",
     diagramm: ["#8a6635", "#4e5b6b", "#a88a5e", "#5f6f52", "#7b5e7b", "#c2a77c", "#3e3a34", "#6f8796"],
-    achse: { raster: "#e8dfd1", null: "#a39784", text: "#776c5d" },
+    achse: { raster: "#e8dfd1", null: "#a39784", text: "#736859" },
     kachelToene: [],
     export: { akzent: "#74552b", linie: "#e0d5c4", kopfHintergrund: "#f3ece0", kopfText: "#5e4423", titelSerif: true },
   },
@@ -222,7 +225,7 @@ export function designCss(): string {
     if (p.neutral) for (const [k, w] of Object.entries(p.neutral)) v.push(`--color-slate-${k}:${w}`);
     for (const [k, w] of Object.entries(p.akzent)) v.push(`--color-teal-${k}:${w}`);
     for (const [k, w] of Object.entries(p.verweis)) v.push(`--color-sky-${k}:${w}`);
-    v.push(`--color-white:${p.karte}`, `--color-seite:${p.seite}`, `--color-leiste:${p.leiste}`, `--color-knopf:${p.knopf}`, `--color-knopf-hover:${p.knopfHover}`, `--color-linie:${p.linie}`);
+    v.push(`--color-white:${p.karte}`, `--color-seite:${p.seite}`, `--color-leiste:${p.leiste}`, `--color-knopf:${p.knopf}`, `--color-knopf-hover:${p.knopfHover}`, `--color-akzent:${p.knopf}`, `--color-linie:${p.linie}`);
     p.diagramm.forEach((w, i) => v.push(`--diagramm-${i + 1}:${w}`));
     v.push(`--achse-raster:${p.achse.raster}`, `--achse-null:${p.achse.null}`, `--achse-text:${p.achse.text}`);
     p.kachelToene.forEach((w, i) => v.push(`--kachel-ton-${i + 1}:${w}`));
@@ -235,3 +238,53 @@ export function designCss(): string {
 export const diagrammFarbenFuer = (d: Design) => DESIGN_PALETTE[d].diagramm;
 /** Achsenfarben als feste Werte (PDF), passend zum Design. */
 export const achseFarbeFuer = (d: Design) => DESIGN_PALETTE[d].achse;
+
+/**
+ * Tailwind-Standard der Graustufen „slate“ (als Hex), für Designs ohne eigene `neutral`-Reihe.
+ * Nur für Prüfungen (Kontrast) und feste Ausgaben; die Oberfläche nutzt die Tailwind-Variablen.
+ */
+export const SLATE_STANDARD = { 300: "#cad5e2", 400: "#90a1b9", 500: "#62748e", 600: "#45556c", 700: "#314158", 900: "#0f172b" } as const;
+
+/** Relative Leuchtdichte nach WCAG 2.x. */
+function leuchtdichte(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Kontrastverhältnis zweier Farben (#rrggbb) nach WCAG 2.x, 1 bis 21. */
+export function kontrast(a: string, b: string): number {
+  const [x, y] = [leuchtdichte(a), leuchtdichte(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/**
+ * Text-/Hintergrund-Paare eines Designs, die mindestens 4,5:1 erreichen müssen (WCAG AA für Text):
+ * Fließ- und Nebentext, Links und Akzent auf Seite und Karte, Knopftext, Achsenbeschriftung, Seitenleiste.
+ */
+export function kontrastPaare(d: Design): Array<{ name: string; text: string; hintergrund: string }> {
+  const p = DESIGN_PALETTE[d];
+  const n = p.neutral ?? SLATE_STANDARD;
+  const paare: Array<[string, string, string]> = [];
+  for (const [flaeche, hg] of [
+    ["Karte", p.karte],
+    ["Seite", p.seite],
+  ] as const) {
+    paare.push([`Nebentext (slate-500) auf ${flaeche}`, n[500], hg]);
+    paare.push([`Text (slate-600) auf ${flaeche}`, n[600], hg]);
+    paare.push([`Text (slate-700) auf ${flaeche}`, n[700], hg]);
+    paare.push([`Akzent/Links auf ${flaeche}`, p.knopf, hg]);
+    paare.push([`Akzent 700 (teal-700) auf ${flaeche}`, p.akzent[700]!, hg]);
+    paare.push([`Verweis (sky-700) auf ${flaeche}`, p.verweis[700]!, hg]);
+    paare.push([`Achsenbeschriftung auf ${flaeche}`, p.achse.text, hg]);
+  }
+  paare.push(["Akzent 700 auf Akzent 50 (aktive Zeile)", p.akzent[700]!, p.akzent[50]!]);
+  paare.push(["Verweis 900 auf Verweis 50 (Hinweis)", p.verweis[900]!, p.verweis[50]!]);
+  paare.push(["Knopftext auf Knopf", "#ffffff", p.knopf]);
+  paare.push(["Knopftext auf Knopf (Hover)", "#ffffff", p.knopfHover]);
+  paare.push(["Text auf Seitenleiste", "#ffffff", p.leiste]);
+  paare.push(["Export-Kopfzeile", p.export.kopfText, p.export.kopfHintergrund]);
+  return paare.map(([name, text, hintergrund]) => ({ name, text, hintergrund }));
+}

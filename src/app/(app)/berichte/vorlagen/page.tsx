@@ -31,7 +31,7 @@ export default async function VorlagenSeite() {
 
   return (
     <div className="max-w-6xl space-y-6">
-      <Seitenkopf titel={tv.titel} beschreibung={tv.beschreibung} aktionen={<Link href="/berichte" className="text-sm text-sky-700 hover:underline">{t.berichtswesen.zumArchiv}</Link>} />
+      <Seitenkopf titel={tv.titel} beschreibung={tv.beschreibung} aktionen={<Link href="/berichte" className="text-sm text-teal-700 hover:underline">{t.berichtswesen.zumArchiv}</Link>} />
 
       <Karte titel={tv.hochladen}>
         <p className="mb-3 text-sm text-slate-600">{tv.beispiele}</p>

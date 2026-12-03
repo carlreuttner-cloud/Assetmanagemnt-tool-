@@ -21,7 +21,7 @@ export function AuswahlFilter({ label, optionen, name }: { label: string; option
     </option>
   );
   return (
-    <label className="flex flex-col gap-1 text-xs font-medium text-slate-600" data-auswahl-filter={name}>
+    <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-slate-600" data-auswahl-filter={name}>
       {label}
       <select
         name={name}
@@ -31,7 +31,7 @@ export function AuswahlFilter({ label, optionen, name }: { label: string; option
           const ziel = e.target.value;
           starte(() => router.push(ziel));
         }}
-        className="min-w-64 max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-normal text-slate-900 disabled:opacity-60"
+        className="w-full max-w-full rounded-md sm:w-auto sm:min-w-64 border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-normal text-slate-900 disabled:opacity-60"
       >
         {gruppen.length > 1
           ? gruppen.map((g) =>

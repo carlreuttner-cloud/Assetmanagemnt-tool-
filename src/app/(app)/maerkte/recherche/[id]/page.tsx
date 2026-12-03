@@ -163,7 +163,7 @@ export default async function MarktrechercheSeite({ params }: PageProps<"/maerkt
             const zahl = (e: string | null) => vs.filter((v) => v.entscheidung === e).length;
             return (
               <li key={w.id}>
-                <Link href={`/maerkte/recherche/${w.id}`} className={w.id === r.id ? "font-medium" : "text-sky-700 hover:underline"}>
+                <Link href={`/maerkte/recherche/${w.id}`} className={w.id === r.id ? "font-medium" : "text-teal-700 hover:underline"}>
                   {fuelle(tr.verlaufText, { datum: f.datumZeit(w.erstelltAm), name: w.gestartetVon, uebernommen: zahl("uebernommen"), verworfen: zahl("verworfen"), offen: zahl(null) })}
                 </Link>
               </li>

@@ -121,7 +121,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
           titel={`${tf.rueckstand.titel} (${rueckstaende.length})`}
           aktionen={
             ag?.anfrage ? (
-              <Link href={`/mailversand/neu?anlass=RUECKSTAND${filter.g ? `&g=${filter.g}` : ""}`} className="text-sm font-medium text-sky-700 hover:underline" title={tf.anfrageHvHinweis} data-anfrage-alle="RUECKSTAND">
+              <Link href={`/mailversand/neu?anlass=RUECKSTAND${filter.g ? `&g=${filter.g}` : ""}`} className="text-sm font-medium text-teal-700 hover:underline" title={tf.anfrageHvHinweis} data-anfrage-alle="RUECKSTAND">
                 {tf.anfrageHvAlle}
               </Link>
             ) : undefined
@@ -174,7 +174,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
                       <td className="max-w-xs text-xs text-slate-600" data-entwicklung-text>
                         {r.entwicklung}
                         <div>
-                          <Link href={`/rueckstaende?q=${encodeURIComponent(r.mieter)}`} className="text-sky-700 hover:underline">
+                          <Link href={`/rueckstaende?q=${encodeURIComponent(r.mieter)}`} className="text-teal-700 hover:underline">
                             {t.mieter.zurRueckstandsliste}
                           </Link>
                         </div>
@@ -316,7 +316,7 @@ function FristKnoepfe({ frist, t, ag, mvId }: { frist: Frist; t: Texte; ag: NonN
     <div className="flex flex-col items-start gap-1">
       <AufgabeKnopf art="frist" schluessel={fristSchluessel(frist)} offen={ag.offen} t={t} personen={ag.personen} ich={ag.ich} />
       {anlass && mvId && ag.anfrage && (
-        <Link href={`/mailversand/neu?anlass=${anlass}&mv=${mvId}`} className="text-xs font-medium text-sky-700 hover:underline" title={t.fristen.anfrageHvHinweis} data-anfrage-hv={anlass}>
+        <Link href={`/mailversand/neu?anlass=${anlass}&mv=${mvId}`} className="text-xs font-medium text-teal-700 hover:underline" title={t.fristen.anfrageHvHinweis} data-anfrage-hv={anlass}>
           ✉ {t.fristen.anfrageHv}
         </Link>
       )}
@@ -343,7 +343,7 @@ function FaelligListe({ fristen, t, datum, zelle, ag }: { fristen: Frist[]; t: T
               <FristBegriff art="mieterhoehung" t={t} />
             </Marke>
             {ag?.anfrage && (
-              <Link href="/mailversand/neu?anlass=MIETERHOEHUNG" className="text-xs font-medium text-sky-700 hover:underline" title={t.fristen.anfrageHvHinweis} data-anfrage-alle="MIETERHOEHUNG">
+              <Link href="/mailversand/neu?anlass=MIETERHOEHUNG" className="text-xs font-medium text-teal-700 hover:underline" title={t.fristen.anfrageHvHinweis} data-anfrage-alle="MIETERHOEHUNG">
                 ✉ {t.fristen.anfrageHvAlle}
               </Link>
             )}

@@ -92,7 +92,7 @@ export default async function BerichteSeite() {
             </Felder>
           </Formular>
           <p className="mt-3 text-sm">
-            <Link href="/berichte/vorlagen" className="text-sky-700 hover:underline" data-vorlagen-link>
+            <Link href="/berichte/vorlagen" className="text-teal-700 hover:underline" data-vorlagen-link>
               {t.vorlagen.titel}
             </Link>
           </p>

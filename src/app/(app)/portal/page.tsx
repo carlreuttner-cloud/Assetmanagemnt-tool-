@@ -202,7 +202,7 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
                       <td>{f.datum(b.stichtag)}</td>
                       <td>{b.freigegebenAm ? f.datum(b.freigegebenAm.toISOString().slice(0, 10)) : "–"}</td>
                       <td className={rechts}>
-                        <a href={`/api/quartalsbericht/${b.id}`} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline">
+                        <a href={`/api/quartalsbericht/${b.id}`} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
                           {tp.oeffnen}
                         </a>
                       </td>
@@ -238,7 +238,7 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
                       <td>{d.dokumentDatum ? f.datum(d.dokumentDatum) : d.jahr ?? "–"}</td>
                       <td>{f.datum(d.freigegebenAm.toISOString().slice(0, 10))}</td>
                       <td className={rechts}>
-                        <a href={`/api/portal/dokumente/${d.id}${vorschauParam}`} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline">
+                        <a href={`/api/portal/dokumente/${d.id}${vorschauParam}`} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
                           {tp.oeffnen}
                         </a>
                       </td>

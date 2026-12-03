@@ -49,7 +49,7 @@ export function BestaetigenFormular({
         <span className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500">
           {vonHand ? td.nameManuell : td.nameAutomatisch}
           {vonHand && (
-            <button type="button" className="font-medium text-sky-700 hover:underline" onClick={() => setManuell(vorschlag)}>
+            <button type="button" className="font-medium text-teal-700 hover:underline" onClick={() => setManuell(vorschlag)}>
               {td.nameNeu}: „{vorschlag}“
             </button>
           )}

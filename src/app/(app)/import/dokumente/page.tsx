@@ -151,7 +151,7 @@ export default async function DokumenteSeite({ searchParams }: PageProps<"/impor
                   <ul className="mt-2 space-y-1">
                     {d.seiten.slice(0, 5).map((s) => (
                       <li key={s.nummer} className="text-sm">
-                        <Link href={`/import/dokumente/${d.id}${q(s.nummer)}`} className="text-xs font-medium text-sky-700 hover:underline">
+                        <Link href={`/import/dokumente/${d.id}${q(s.nummer)}`} className="text-xs font-medium text-teal-700 hover:underline">
                           {fuelle(td.fundstellen, { anzahl: s.anzahl, nummer: s.nummer })}
                         </Link>
                         {s.ausschnitt && (
@@ -175,7 +175,7 @@ export default async function DokumenteSeite({ searchParams }: PageProps<"/impor
         <Karte titel={td.hochladen}>
           <p className="text-sm text-slate-600">
             {t.eingang.zumImport}{" "}
-            <Link href="/posteingang" className="font-medium text-sky-700 hover:underline">
+            <Link href="/posteingang" className="font-medium text-teal-700 hover:underline">
               {t.eingang.zumPosteingang} →
             </Link>
           </p>

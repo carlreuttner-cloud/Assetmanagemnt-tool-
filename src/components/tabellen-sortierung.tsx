@@ -173,7 +173,7 @@ export function TabellenRahmen({ children, hinweis, server }: { children: ReactN
   }, [pfad, hinweis, serverModus, serverZustand, router, paramSeite, paramSortierung]);
 
   return (
-    <div ref={rahmen} className="overflow-x-auto" data-tabelle-rahmen>
+    <div ref={rahmen} className="relative overflow-x-auto" data-tabelle-rahmen>
       {children}
     </div>
   );
