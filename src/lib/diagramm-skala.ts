@@ -31,10 +31,11 @@ export function skala(werte: Decimal[], o: { ab0?: boolean; grenzen?: Decimal[] 
 }
 
 /** Beschriftete x-Werte: jede n-te plus die letzte; eine zu nah an der letzten entfällt. */
-export function xBeschriftungen(xs: IsoDatum[]): IsoDatum[] {
+export function xBeschriftungen(xs: IsoDatum[], hoechstens = 6): IsoDatum[] {
+  const m = Math.max(2, hoechstens);
   return [...new Set(xs)].sort().filter((_, i, l) => {
-    const n = Math.ceil(l.length / 6);
-    return l.length <= 6 || i === l.length - 1 || (i % n === 0 && l.length - 1 - i >= n / 2);
+    const n = Math.ceil(l.length / m);
+    return l.length <= m || i === l.length - 1 || (i % n === 0 && l.length - 1 - i >= n / 2);
   });
 }
 

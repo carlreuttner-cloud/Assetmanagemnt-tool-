@@ -6,11 +6,12 @@
 import type { Decimal } from "@/lib/geld";
 import type { IsoDatum } from "@/lib/datum";
 import { STANDARD_SPRACHE, texte } from "@/i18n";
+import { DiagrammTipp } from "./diagramm-tipp";
 import { LinienDiagramm, type DiagrammReihe, type LegendenEintrag } from "./linien-diagramm";
 import { skala, type AchsenFormat } from "@/lib/diagramm-skala";
 
 /** Allgemeine Diagrammfarben, zentral in src/lib/farben.ts. */
-import { ACHSE_FARBE, BEDEUTUNG_FARBE, DIAGRAMM_FARBEN, ENTWURF_FARBE } from "@/lib/farben";
+import { ACHSE_FARBE, BEDEUTUNG_FARBE, DIAGRAMM_FARBEN, ENTWURF_FARBE, linienStil, type LinienSymbol } from "@/lib/farben";
 export const FARBEN = DIAGRAMM_FARBEN;
 
 /**
@@ -20,7 +21,8 @@ export const FARBEN = DIAGRAMM_FARBEN;
 export type Reihe = {
   name: string;
   farbe?: string;
-  strich?: string;
+  /** Symbol der Linie (Standard: nach Reihenfolge, siehe `linienStil`) */
+  symbol?: LinienSymbol;
   punkte: { x: IsoDatum; y: Decimal | null; zusatz?: string[]; unvollstaendig?: boolean }[];
   gestrichelt?: boolean;
   gruppe?: string;
@@ -64,22 +66,34 @@ export function Liniendiagramm({
     { ab0, grenzen: grenzen.map((g) => g.wert) },
   )!;
   const zahl = (w: Decimal) => w.toFixed();
-  const stile = reihen.map((r, i) => ({ farbe: r.farbe ?? FARBEN[i % FARBEN.length], strich: r.strich }));
+  // Farbe und Symbol je Legenden-Gruppe (Teilabschnitte einer Gruppe teilen sie)
+  const gruppenListe = [...new Set(reihen.map((r) => r.gruppe ?? r.name))];
+  const stile = reihen.map((r) => {
+    const i = gruppenListe.indexOf(r.gruppe ?? r.name);
+    const erste = reihen.find((x) => (x.gruppe ?? x.name) === (r.gruppe ?? r.name))!;
+    return { farbe: r.farbe ?? erste.farbe ?? FARBEN[i % FARBEN.length], symbol: r.symbol ?? erste.symbol ?? linienStil(i).symbol };
+  });
   const kReihen: DiagrammReihe[] = reihen.map((r, i) => ({
     schluessel: String(i),
     gruppe: r.gruppe ?? r.name,
     name: r.name,
     farbe: stile[i].farbe,
-    strich: stile[i].strich,
+    symbol: stile[i].symbol,
     gestrichelt: r.gestrichelt,
-    punkte: r.punkte.map((p) => ({ x: p.x, y: p.y === null ? null : zahl(p.y), titel: p.y === null ? [] : [r.name, `${formatX(p.x)}: ${formatY(p.y)}`, ...(p.zusatz ?? [])], unvollstaendig: p.unvollstaendig })),
+    punkte: r.punkte.map((p) => ({
+      x: p.x,
+      y: p.y === null ? null : zahl(p.y),
+      text: p.y === null ? undefined : formatY(p.y),
+      titel: p.y === null ? [] : [r.name, `${formatX(p.x)}: ${formatY(p.y)}`, ...(p.zusatz ?? [])],
+      unvollstaendig: p.unvollstaendig,
+    })),
   }));
   const legende: LegendenEintrag[] = [];
   for (const [i, r] of reihen.entries()) {
     const gruppe = r.gruppe ?? r.name;
     if (legende.some((e) => e.gruppe === gruppe)) continue;
     const teile = reihen.filter((x) => (x.gruppe ?? x.name) === gruppe);
-    legende.push({ gruppe, name: r.legende ?? r.name, farbe: stile[i].farbe, strich: stile[i].strich, gestrichelt: teile.every((x) => x.gestrichelt) });
+    legende.push({ gruppe, name: r.legende ?? r.name, farbe: stile[i].farbe, symbol: stile[i].symbol, gestrichelt: teile.every((x) => x.gestrichelt) });
   }
   return (
     <LinienDiagramm
@@ -112,13 +126,7 @@ export function Legende({ eintraege }: { eintraege: { name: string; farbe: strin
 }
 
 /** Waagerechte Balken, z. B. für Anteile je Gesellschaft. */
-export function Balkendiagramm({
-  balken,
-  format,
-}: {
-  balken: { name: string; wert: Decimal; farbe?: string; zusatz?: string }[];
-  format: (w: Decimal) => string;
-}) {
+export function Balkendiagramm({ balken, format }: { balken: { name: string; wert: Decimal; farbe?: string; zusatz?: string }[]; format: (w: Decimal) => string }) {
   const max = balken.reduce((m, b) => (b.wert.greaterThan(m) ? b.wert : m), balken[0]?.wert.times(0) ?? null);
   if (!max) return null;
   return (
@@ -176,64 +184,73 @@ export function Jahressaeulen({
   const mitEntwurf = jahre.some((j) => j.entwurf);
   return (
     <div>
-      <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
-        <defs>
-          <pattern id="schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" fill={ENTWURF_FARBE.schraffur} />
-            <line x1="0" y1="0" x2="0" y2="6" stroke={farbe} strokeWidth="2" />
-          </pattern>
-        </defs>
-        {linien.map((w, i) => (
-          <g key={i}>
-            <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
-            <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
-              {formatKurz(w)}
-            </text>
-          </g>
-        ))}
-        {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke={ACHSE_FARBE.null} />}
-        {jahre.map((j, i) => {
-          const x0 = RAND.l + i * breite + breite * 0.2;
-          const b = breite * 0.6;
-          return (
-            <g key={j.jahr}>
-              {j.wert !== null ? (
-                <rect
-                  x={x0}
-                  y={Math.min(y(j.wert), y(null0))}
-                  width={b}
-                  height={Math.abs(y(null0) - y(j.wert))}
-                  fill={j.entwurf ? "url(#schraffur)" : j.wert.isNegative() ? BEDEUTUNG_FARBE.negativ : farbe}
-                  stroke={j.wert.isNegative() ? BEDEUTUNG_FARBE.negativ : farbe}
-                >
-                  <title>{`${j.jahr}: ${format(j.wert)}${j.titel ? ` · ${j.titel}` : ""}`}</title>
-                </rect>
-              ) : (
-                <text x={x0 + b / 2} y={y(null0) - 4} textAnchor="middle" fontSize="12" fill={ACHSE_FARBE.null}>
-                  –
-                </text>
-              )}
-              {j.plan && <line x1={x0 - 4} x2={x0 + b + 4} y1={y(j.plan)} y2={y(j.plan)} stroke={FARBEN[2]} strokeWidth="2" strokeDasharray="4 3" />}
-              <text x={x0 + b / 2} y={H - 8} textAnchor="middle" fontSize="11" fill={ACHSE_FARBE.text}>
-                {j.jahr}
+      <DiagrammTipp>
+        <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
+          <defs>
+            <pattern id="schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill={ENTWURF_FARBE.schraffur} />
+              <line x1="0" y1="0" x2="0" y2="6" stroke={farbe} strokeWidth="2" />
+            </pattern>
+          </defs>
+          {linien.map((w, i) => (
+            <g key={i}>
+              <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
+              <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
+                {formatKurz(w)}
               </text>
             </g>
-          );
-        })}
-      </svg>
+          ))}
+          {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke={ACHSE_FARBE.null} />}
+          {jahre.map((j, i) => {
+            const x0 = RAND.l + i * breite + breite * 0.2;
+            const b = breite * 0.6;
+            return (
+              <g key={j.jahr}>
+                {j.wert !== null ? (
+                  <rect
+                    x={x0}
+                    y={Math.min(y(j.wert), y(null0))}
+                    width={b}
+                    height={Math.abs(y(null0) - y(j.wert))}
+                    fill={j.entwurf ? "url(#schraffur)" : j.wert.isNegative() ? BEDEUTUNG_FARBE.negativ : farbe}
+                    stroke={j.wert.isNegative() ? BEDEUTUNG_FARBE.negativ : farbe}
+                    tabIndex={0}
+                    aria-label={`${j.jahr}: ${format(j.wert)}${j.titel ? ` · ${j.titel}` : ""}`}
+                    data-tip={[String(j.jahr), format(j.wert), ...(j.titel ? [j.titel] : []), ...(j.plan ? [`${legende.plan}: ${format(j.plan)}`] : [])].join("\n")}
+                  />
+                ) : (
+                  <text x={x0 + b / 2} y={y(null0) - 4} textAnchor="middle" fontSize="12" fill={ACHSE_FARBE.null}>
+                    –
+                  </text>
+                )}
+                {j.plan && <line x1={x0 - 4} x2={x0 + b + 4} y1={y(j.plan)} y2={y(j.plan)} stroke={FARBEN[2]} strokeWidth="2" strokeDasharray="4 3" />}
+                <text x={x0 + b / 2} y={H - 8} textAnchor="middle" fontSize="11" fill={ACHSE_FARBE.text}>
+                  {j.jahr}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </DiagrammTipp>
       <Legende
-        eintraege={[
-          { name: legende.beleg, farbe },
-          ...(mitEntwurf ? [{ name: legende.entwurf, farbe: ENTWURF_FARBE.legende }] : []),
-          ...(mitPlan ? [{ name: legende.plan, farbe: FARBEN[2] }] : []),
-        ]}
+        eintraege={[{ name: legende.beleg, farbe }, ...(mitEntwurf ? [{ name: legende.entwurf, farbe: ENTWURF_FARBE.legende }] : []), ...(mitPlan ? [{ name: legende.plan, farbe: FARBEN[2] }] : [])]}
       />
     </div>
   );
 }
 
 /** Einfache Säulen mit Beschriftung je Säule (z. B. Fälligkeiten je Jahr). Unbekannte Werte erscheinen als „?“. */
-export function Saeulen({ saeulen, format, formatKurz, unbekannt }: { saeulen: { name: string; wert: Decimal | null; farbe?: string; titel?: string }[]; format: (w: Decimal) => string; formatKurz: (w: Decimal) => string; unbekannt: string }) {
+export function Saeulen({
+  saeulen,
+  format,
+  formatKurz,
+  unbekannt,
+}: {
+  saeulen: { name: string; wert: Decimal | null; farbe?: string; titel?: string }[];
+  format: (w: Decimal) => string;
+  formatKurz: (w: Decimal) => string;
+  unbekannt: string;
+}) {
   const bekannt = saeulen.flatMap((s) => (s.wert === null ? [] : [s.wert]));
   if (saeulen.length === 0 || bekannt.length === 0) return null;
   const null0 = bekannt[0].times(0);
@@ -245,43 +262,61 @@ export function Saeulen({ saeulen, format, formatKurz, unbekannt }: { saeulen: {
   const breite = (B - RAND.l - RAND.r) / saeulen.length;
   const linien = [0, 1, 2, 3, 4].map((i) => min.plus(spanne.times(i).dividedBy(4)));
   return (
-    <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
-      {linien.map((w, i) => (
-        <g key={i}>
-          <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
-          <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
-            {formatKurz(w)}
-          </text>
-        </g>
-      ))}
-      {saeulen.map((s, i) => {
-        const bb = Math.min(72, breite * 0.7);
-        const x0 = RAND.l + i * breite + (breite - bb) / 2;
-        return (
-          <g key={s.name}>
-            {s.wert === null ? (
-              <text x={x0 + bb / 2} y={y(null0) - 6} textAnchor="middle" fontSize="14" fill={BEDEUTUNG_FARBE.warnung}>
-                ?<title>{`${s.titel ?? s.name}: ${unbekannt}`}</title>
-              </text>
-            ) : (
-              <>
-                <rect x={x0} y={Math.min(y(s.wert), y(null0))} width={bb} height={Math.max(1, Math.abs(y(s.wert) - y(null0)))} fill={s.farbe ?? FARBEN[0]}>
-                  <title>{`${s.titel ?? s.name}: ${format(s.wert)}`}</title>
-                </rect>
-                {saeulen.length <= 12 && (
-                  <text x={x0 + bb / 2} y={Math.min(y(s.wert), y(null0)) - 4} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
-                    {formatKurz(s.wert)}
-                  </text>
-                )}
-              </>
-            )}
-            <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
-              {s.name}
+    <DiagrammTipp>
+      <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
+        {linien.map((w, i) => (
+          <g key={i}>
+            <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
+            <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
+              {formatKurz(w)}
             </text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {saeulen.map((s, i) => {
+          const bb = Math.min(72, breite * 0.7);
+          const x0 = RAND.l + i * breite + (breite - bb) / 2;
+          return (
+            <g key={s.name}>
+              {s.wert === null ? (
+                <text
+                  x={x0 + bb / 2}
+                  y={y(null0) - 6}
+                  textAnchor="middle"
+                  fontSize="14"
+                  fill={BEDEUTUNG_FARBE.warnung}
+                  tabIndex={0}
+                  aria-label={`${s.titel ?? s.name}: ${unbekannt}`}
+                  data-tip={`${s.titel ?? s.name}\n${unbekannt}`}
+                >
+                  ?
+                </text>
+              ) : (
+                <>
+                  <rect
+                    x={x0}
+                    y={Math.min(y(s.wert), y(null0))}
+                    width={bb}
+                    height={Math.max(1, Math.abs(y(s.wert) - y(null0)))}
+                    fill={s.farbe ?? FARBEN[0]}
+                    tabIndex={0}
+                    aria-label={`${s.titel ?? s.name}: ${format(s.wert)}`}
+                    data-tip={`${s.titel ?? s.name}\n${format(s.wert)}`}
+                  />
+                  {saeulen.length <= 12 && (
+                    <text x={x0 + bb / 2} y={Math.min(y(s.wert), y(null0)) - 4} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
+                      {formatKurz(s.wert)}
+                    </text>
+                  )}
+                </>
+              )}
+              <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
+                {s.name}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </DiagrammTipp>
   );
 }
 
@@ -331,36 +366,54 @@ export function Wasserfall({ schritte, format, formatKurz, unbekannt }: { schrit
   const linien = [0, 1, 2, 3, 4].map((i) => min.plus(spanne.times(i).dividedBy(4)));
   const farbe = (art: WasserfallSchritt["art"]) => (art === "abzug" ? BEDEUTUNG_FARBE.negativ : art === "summe" ? BEDEUTUNG_FARBE.summe : art === "verteilung" ? FARBEN[1] : FARBEN[0]);
   return (
-    <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
-      {linien.map((w, i) => (
-        <g key={i}>
-          <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
-          <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
-            {formatKurz(w)}
-          </text>
-        </g>
-      ))}
-      {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke={ACHSE_FARBE.null} />}
-      {balken.map((b, i) => {
-        const x0 = RAND.l + i * breite + breite * 0.15;
-        const bb = breite * 0.7;
-        return (
-          <g key={b.s.name}>
-            {b.von === null ? (
-              <text x={x0 + bb / 2} y={y(null0) - 6} textAnchor="middle" fontSize="14" fill={BEDEUTUNG_FARBE.warnung}>
-                ?<title>{`${b.s.titel}: ${unbekannt}`}</title>
-              </text>
-            ) : (
-              <rect x={x0} y={Math.min(y(b.von), y(b.bis))} width={bb} height={Math.max(1, Math.abs(y(b.bis) - y(b.von)))} fill={farbe(b.s.art)}>
-                <title>{`${b.s.titel}: ${format(b.s.wert!)}`}</title>
-              </rect>
-            )}
-            <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
-              {b.s.name}
+    <DiagrammTipp>
+      <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
+        {linien.map((w, i) => (
+          <g key={i}>
+            <line x1={RAND.l} x2={B - RAND.r} y1={y(w)} y2={y(w)} stroke={ACHSE_FARBE.raster} />
+            <text x={RAND.l - 6} y={y(w) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
+              {formatKurz(w)}
             </text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {min.lessThan(0) && <line x1={RAND.l} x2={B - RAND.r} y1={y(null0)} y2={y(null0)} stroke={ACHSE_FARBE.null} />}
+        {balken.map((b, i) => {
+          const x0 = RAND.l + i * breite + breite * 0.15;
+          const bb = breite * 0.7;
+          return (
+            <g key={b.s.name}>
+              {b.von === null ? (
+                <text
+                  x={x0 + bb / 2}
+                  y={y(null0) - 6}
+                  textAnchor="middle"
+                  fontSize="14"
+                  fill={BEDEUTUNG_FARBE.warnung}
+                  tabIndex={0}
+                  aria-label={`${b.s.titel}: ${unbekannt}`}
+                  data-tip={`${b.s.titel}\n${unbekannt}`}
+                >
+                  ?
+                </text>
+              ) : (
+                <rect
+                  x={x0}
+                  y={Math.min(y(b.von), y(b.bis))}
+                  width={bb}
+                  height={Math.max(1, Math.abs(y(b.bis) - y(b.von)))}
+                  fill={farbe(b.s.art)}
+                  tabIndex={0}
+                  aria-label={`${b.s.titel}: ${format(b.s.wert!)}`}
+                  data-tip={`${b.s.titel}\n${format(b.s.wert!)}`}
+                />
+              )}
+              <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
+                {b.s.name}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </DiagrammTipp>
   );
 }

@@ -114,10 +114,12 @@ describe("Liniendiagramm-Bausteine", () => {
     expect(t.at(-1)).toBe([...xs].sort().at(-1));
   });
 
-  it("vergibt Stricharten erst, wenn die Farben nicht reichen", () => {
-    expect(linienStil(3, 5).strich).toBeUndefined();
+  it("unterscheidet Linien durch Farbe und Symbol, ohne Strichart", () => {
     const n = DIAGRAMM_FARBEN.length;
-    expect(linienStil(n, n + 2).strich).toBeDefined();
-    expect(linienStil(n, n + 2).farbe).toBe(DIAGRAMM_FARBEN[0]);
+    const stile = Array.from({ length: 2 * n }, (_, i) => linienStil(i));
+    expect(stile[n].farbe).toBe(DIAGRAMM_FARBEN[0]);
+    // gleiche Farbe bekommt ein anderes Symbol
+    expect(stile[n].symbol).not.toBe(stile[0].symbol);
+    expect(new Set(stile.map((s) => `${s.farbe}|${s.symbol}`)).size).toBe(2 * n);
   });
 });
