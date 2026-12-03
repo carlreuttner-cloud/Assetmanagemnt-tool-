@@ -1,11 +1,31 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { Calculator, FileUp, ShieldCheck } from "lucide-react";
 import { auth } from "@/auth";
-import { SITZUNG_BEENDEN } from "@/lib/auth/kontext";
+import { MANDANT_COOKIE, SITZUNG_BEENDEN } from "@/lib/auth/kontext";
 import { basisDb } from "@/lib/db/client";
 import { fuelle, texte } from "@/i18n";
 import { ssoAnmelden } from "@/app/aktionen";
 import { konfigurierteAnbieter } from "@/lib/auth/sso";
+import { designAttribut, wirksamesDesign } from "@/lib/farben";
 import { LoginFormular } from "./login-formular";
+import { MarkenBild } from "./marken-bild";
+
+const SYMBOLE = [FileUp, Calculator, ShieldCheck];
+
+/**
+ * Design der Anmeldeseite: Voreinstellung des zuletzt gewählten Mandanten (Cookie, falls noch vorhanden),
+ * sonst des einzigen Mandanten der Installation, sonst Klassisch. Es wird nur die Design-Art gelesen.
+ */
+async function anmeldeDesign() {
+  const gewuenscht = (await cookies()).get(MANDANT_COOKIE)?.value;
+  if (gewuenscht) {
+    const m = await basisDb.mandant.findUnique({ where: { id: gewuenscht }, select: { design: true } });
+    if (m) return wirksamesDesign(null, m.design);
+  }
+  const einzige = await basisDb.mandant.findMany({ select: { design: true }, take: 2 });
+  return wirksamesDesign(null, einzige.length === 1 ? einzige[0].design : null);
+}
 
 export default async function LoginSeite({ searchParams }: PageProps<"/login">) {
   const session = await auth();
@@ -16,36 +36,72 @@ export default async function LoginSeite({ searchParams }: PageProps<"/login">) 
     redirect(benutzer?.aktiv ? "/" : SITZUNG_BEENDEN);
   }
   const t = texte();
+  const tl = t.login;
   const sp = await searchParams;
   const abgelaufen = sp.sitzung === "abgelaufen";
   const fehler = typeof sp.error === "string" ? sp.error : null;
   const anbieter = konfigurierteAnbieter();
+  const design = await anmeldeDesign();
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-xl font-semibold">{t.app.titel}</h1>
-        <p className="mt-1 text-sm text-slate-500">{t.login.titel}</p>
-        {abgelaufen && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t.login.sitzungAbgelaufen}</p>}
-        {fehler && (
-          <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800" data-sso-fehler>
-            {fehler === "AccessDenied" ? t.login.ssoAbgelehnt : t.login.ssoFehler}
-          </p>
-        )}
-        <LoginFormular texte={{ email: t.login.email, passwort: t.login.passwort, absenden: t.login.absenden }} />
-        {anbieter.length > 0 && (
-          <div className="mt-6 space-y-2 border-t border-slate-100 pt-4">
-            <p className="text-xs text-slate-500">{t.login.ssoHinweis}</p>
-            {anbieter.map((a) => (
-              <form key={a.id} action={ssoAnmelden.bind(null, a.id)}>
-                <button type="submit" className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50" data-sso={a.id}>
-                  {fuelle(t.login.ssoMit, { anbieter: a.name })}
-                </button>
-              </form>
-            ))}
-          </div>
-        )}
-      </div>
+    <main data-design={designAttribut(design)} className="flex min-h-screen flex-col bg-seite lg:flex-row" data-anmeldeseite>
+      {/* Markenfläche: unter 1024 px ein schmales Band über dem Formular, darüber links ca. 55 % */}
+      <section className="relative overflow-hidden bg-leiste text-white lg:flex lg:w-[55%] lg:flex-col" aria-label={t.app.titel} data-marke>
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: "radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--color-knopf) 45%, transparent), transparent 60%)" }} />
+        <MarkenBild />
+        {/* feines Raster über die ganze Fläche */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block" style={{ backgroundImage: "linear-gradient(color-mix(in srgb, var(--color-white) 6%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-white) 6%, transparent) 1px, transparent 1px)", backgroundSize: "48px 48px" }} />
+        <div className="relative px-6 py-5 sm:px-10 lg:px-14 lg:pt-14">
+          <p className="text-lg font-semibold tracking-tight lg:text-2xl">{t.app.titel}</p>
+          <p className="mt-1 max-w-xl text-sm text-white/80 lg:mt-6 lg:text-3xl lg:font-semibold lg:leading-tight lg:text-white">{tl.markeSatz}</p>
+        </div>
+        <ul className="relative hidden space-y-6 px-14 pt-12 pb-16 lg:block">
+          {tl.vorteile.map((v, i) => {
+            const Symbol = SYMBOLE[i];
+            return (
+              <li key={v.titel} className="flex max-w-lg gap-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/20">
+                  <Symbol aria-hidden className="size-5" />
+                </span>
+                <span>
+                  <span className="block font-medium">{v.titel}</span>
+                  <span className="mt-0.5 block text-sm text-white/75">{v.text}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center lg:px-10">
+        <div className="w-full max-w-md">
+          <h1 className="text-2xl font-semibold text-slate-900">{tl.willkommen}</h1>
+          <p className="mt-1 text-base text-slate-600">{tl.untertitel}</p>
+          {abgelaufen && <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-sitzung-abgelaufen>{tl.sitzungAbgelaufen}</p>}
+          {fehler && (
+            <p role="alert" className="mt-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" data-sso-fehler>
+              {fehler === "AccessDenied" ? tl.ssoAbgelehnt : tl.ssoFehler}
+            </p>
+          )}
+          <LoginFormular
+            texte={{ email: tl.email, passwort: tl.passwort, absenden: tl.absenden, laeuft: tl.laeuft, zeigen: tl.passwortZeigen, verbergen: tl.passwortVerbergen, feststelltaste: tl.feststelltaste }}
+          />
+          {anbieter.length > 0 && (
+            <div className="mt-8">
+              <p className="border-t border-slate-200 pt-6 text-sm text-slate-600">{tl.ssoHinweis}</p>
+              <div className="mt-3 space-y-2">
+                {anbieter.map((a) => (
+                  <form key={a.id} action={ssoAnmelden.bind(null, a.id)}>
+                    <button type="submit" className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-knopf" data-sso={a.id}>
+                      {fuelle(tl.ssoMit, { anbieter: a.name })}
+                    </button>
+                  </form>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
     </main>
   );
 }
