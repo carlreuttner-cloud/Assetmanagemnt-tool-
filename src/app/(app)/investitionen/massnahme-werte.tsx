@@ -16,13 +16,13 @@ export function BudgetWert({ m, t, f }: P) {
 
 export function IstWert({ a, anzahlKosten, t, f }: P) {
   const tm = t.massnahmen;
-  if (!a.ist) return <span className="text-xs italic text-slate-400">{tm.keineKosten}</span>;
+  if (!a.ist) return <span className="text-xs italic text-slate-500">{tm.keineKosten}</span>;
   return <MitHerleitung wert={f.betragGanz(a.ist)} herleitung={{ berechnung: `${tm.istFormel} (${anzahlKosten})` }} t={t} ausrichtung="rechts" />;
 }
 
 export function AbweichungWert({ m, a, t, f }: P) {
   const tm = t.massnahmen;
-  if (!a.abweichung) return <span className="text-slate-400">–</span>;
+  if (!a.abweichung) return <span className="text-slate-500">–</span>;
   const ton = a.abweichung.isPositive() && !a.abweichung.isZero() ? "text-red-700" : "text-emerald-700";
   const vz = a.abweichung.isNegative() ? "" : "+";
   return (

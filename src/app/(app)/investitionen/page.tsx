@@ -210,7 +210,7 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
                     </Link>
                   </td>
                   <td>{i.einheit?.bezeichnung}</td>
-                  <td>{i.kategorie ?? <span className="text-slate-400">{tl.ohneKategorie}</span>}</td>
+                  <td>{i.kategorie ?? <span className="text-slate-500">{tl.ohneKategorie}</span>}</td>
                   <td>{i.beschreibung}</td>
                   <td className={rechts}>{f.betrag(i.betrag)}</td>
                 </tr>

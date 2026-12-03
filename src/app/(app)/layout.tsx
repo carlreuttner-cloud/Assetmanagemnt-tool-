@@ -2,6 +2,10 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { abmelden, designWaehlen, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
 import { DesignSchalter } from "@/components/design-schalter";
+import { designVorschauTexte } from "@/components/design-vorschau-texte";
+import { HerleitungSteuerung } from "@/components/herleitung-steuerung";
+import { markenAkzente, markenCss } from "@/lib/design-marke";
+import { ladeMarke } from "@/lib/daten/branding";
 import { DESIGN_STANDARD, designAttribut } from "@/lib/farben";
 import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
@@ -72,6 +76,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ohneMieterliste = { anzahl: haeuser.filter((h) => !mit.has(h.id)).length, gesamt: haeuser.length };
   }
   const design = kontext.design?.art ?? DESIGN_STANDARD;
+  // Branding des Mandanten: eigene Farbe ersetzt in allen Designs den Akzent (dunkler gerechnet, falls nötig), Logo oben in der Seitenleiste
+  const marke = await ladeMarke(kontext);
+  const markenStil = markenCss(markenAkzente(marke.farbe), `#${PRAESENTATION_RAHMEN}`);
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
   const leisteSchmal = (await cookies()).get(LEISTE_SCHMAL_COOKIE)?.value === "an";
   const tn = t.navigationsart;
@@ -99,8 +106,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   const kopf = (
     <div className="shrink-0 px-7 pb-4 pt-4">
+      {marke.logoVersion && (
+        <div className="mb-3 inline-block rounded bg-white px-2 py-1.5" data-leiste-logo>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/api/branding/logo?v=${marke.logoVersion}`} alt={marke.name} className="h-8 w-auto max-w-40 object-contain" />
+        </div>
+      )}
       <div className="text-sm font-semibold">{t.app.titel}</div>
-      <div className="mt-1 text-xs text-slate-400">{kontext.mandant.name}</div>
+      <div className="mt-1 text-xs text-leiste-neben">{kontext.mandant.name}</div>
     </div>
   );
   const voll = (
@@ -129,7 +142,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {darfSuchen && <Merkliste texte={{ favoriten: t.lesezeichen.favoriten, zuletzt: t.lesezeichen.zuletzt, keineFavoriten: t.lesezeichen.keineFavoriten }} />}
       </div>
 
-      <div data-seitenleiste-unten className="shrink-0 space-y-3 border-t border-slate-800 px-7 pb-4 pt-4 text-xs text-slate-400">
+      <div data-seitenleiste-unten className="shrink-0 space-y-3 border-t border-slate-800 px-7 pb-4 pt-4 text-xs text-leiste-neben">
         <SucheKnopf texte={suchTexte} />
         {kontext.mandanten.length > 1 && (
           <form action={mandantWechseln} className="space-y-1">
@@ -179,6 +192,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen, fehler: t.zustand }}>
     <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} data-navigationsart={navigationsart} className="flex min-h-screen flex-col lg:flex-row">
+      {markenStil && <style data-marke>{markenStil}</style>}
+      <HerleitungSteuerung />
       <a href="#inhalt" className="sr-only z-[60] rounded-md bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow focus:not-sr-only focus:fixed focus:left-4 focus:top-4" data-nicht-drucken>
         {tn.zumInhalt}
       </a>
@@ -253,7 +268,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <DesignSchalter
               design={design}
               aktion={designWaehlen}
-              texte={{ schalter: t.design.schalter, hinweis: t.design.hinweis, KLASSISCH: t.design.KLASSISCH, WARM: t.design.WARM, MODERN: t.design.MODERN }}
+              texte={{ schalter: t.design.schalter, hinweis: t.design.hinweis, KLASSISCH: t.design.KLASSISCH, WARM: t.design.WARM, MODERN: t.design.MODERN, vorschau: designVorschauTexte(t) }}
             />
           </div>
         </div>

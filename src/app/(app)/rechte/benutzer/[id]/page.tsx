@@ -113,7 +113,7 @@ export default async function BenutzerRechtePage({ params }: PageProps<"/rechte/
                     const wert = e?.reiter?.[r.pfad];
                     return (
                       <label key={r.pfad} className="flex items-center justify-between gap-2 py-0.5 text-sm">
-                        <span className={reiterSichtbar(b.wirksam, r.pfad) ? "text-slate-700" : "text-slate-400 line-through"}>{t.navigation[r.textSchluessel]}</span>
+                        <span className={reiterSichtbar(b.wirksam, r.pfad) ? "text-slate-700" : "text-slate-500 line-through"}>{t.navigation[r.textSchluessel]}</span>
                         <select name={`r_${r.pfad}`} defaultValue={wert === undefined ? "" : wert ? "an" : "aus"} className="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs">
                           <option value="">{tr.wieGruppe}</option>
                           <option value="an">{tr.an}</option>

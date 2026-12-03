@@ -48,10 +48,10 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
     ]);
   return (
     <>
-      <details className={`group relative ${ausrichtung === "rechts" ? "inline-flex flex-col items-end" : "inline-block"}`}>
+      <details className={`group relative ${ausrichtung === "rechts" ? "inline-flex flex-col items-end" : "inline-block"}`} data-herleitung>
         <summary className="inline-flex cursor-pointer list-none items-baseline gap-1 whitespace-nowrap [&::-webkit-details-marker]:hidden" title={th.oeffnen}>
           <span>{wert}</span>
-          <span aria-hidden className="info-symbol text-xs font-normal text-slate-400 group-open:text-teal-700">ⓘ</span>
+          <span aria-hidden className="info-symbol text-xs font-normal group-open:font-semibold">ⓘ</span>
           <span className="sr-only">{th.oeffnen}</span>
         </summary>
         {/* In Tabellen (rechts ausgerichtet) im Fluss, damit Tabellen mit Scrollbereich nichts abschneiden. */}
@@ -59,7 +59,14 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
           className={`z-20 mt-1 w-72 max-w-[85vw] rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case tracking-normal whitespace-normal text-slate-700 shadow-lg ${
             ausrichtung === "rechts" ? "relative ml-auto" : "absolute left-0"
           }`}
+          data-herleitung-inhalt
         >
+          {/* Kopf der Seitenleiste (nur Design „Modern“, sonst ausgeblendet): Wert und Schließen-Hinweis */}
+          <div data-herleitung-titel data-design-zusatz className="mb-4 border-b border-slate-200 pb-3">
+            <div className="text-xs font-medium text-slate-500">{th.titel}</div>
+            <div className="mt-1 text-lg font-semibold text-slate-900 tabular-nums">{wert}</div>
+            <div className="mt-1 text-xs text-slate-500">{th.schliessen}</div>
+          </div>
           <dl className="space-y-1.5">
             {zeilen.map(([k, v], i) => (
               <div key={i}>
@@ -111,7 +118,7 @@ function QuellenZeile({ herleitung, t, ausrichtung }: { herleitung: HerleitungDa
 export function Unbekannt({ t, grund, hilfe, ausrichtung }: { t: Texte; grund?: string; hilfe?: HilfeVerweis; ausrichtung?: "links" | "rechts" }) {
   if (hilfe) return <MitHerleitung wert={<Unbekannt t={t} grund={grund} />} herleitung={{ hilfe: [hilfe] }} t={t} ausrichtung={ausrichtung} />;
   return (
-    <span className="italic text-slate-400" title={grund ?? t.herleitung.unbekanntGrund} data-unbekannt>
+    <span className="italic text-slate-500" title={grund ?? t.herleitung.unbekanntGrund} data-unbekannt>
       {t.allgemein.unbekannt}
     </span>
   );
@@ -130,7 +137,7 @@ export function Begriff({ k, t, children }: { k: GlossarBegriff; t: Texte; child
   return (
     <abbr title={`${b.kurz}: ${b.lang}`} className="cursor-help no-underline">
       <span className="underline decoration-dotted underline-offset-2">{children ?? b.kurz}</span>
-      <sup aria-hidden data-sortierung-ignorieren className="ml-0.5 text-[10px] font-normal normal-case text-slate-400">ⓘ</sup>
+      <sup aria-hidden data-sortierung-ignorieren data-begriff-info className="ml-0.5 text-[10px] font-normal normal-case">ⓘ</sup>
     </abbr>
   );
 }

@@ -61,7 +61,7 @@ function Geaendert({ a, format, kinder, t, f, differenzFormat }: { a: FeldAender
 }
 
 function Unbekannt({ t }: { t: Texte }) {
-  return <span className="text-xs italic text-slate-400">{t.allgemein.unbekannt}</span>;
+  return <span className="text-xs italic text-slate-500">{t.allgemein.unbekannt}</span>;
 }
 
 export function zusammenfassungText(eintraege: ZusammenfassungEintrag[], t: Texte, f: Formatierer) {
@@ -138,7 +138,7 @@ export function StandVergleich({
         <Geaendert a={a[feld]} format={format} t={t} f={f} differenzFormat={diff} kinder={jahr ? <span className="tabular-nums">{f.betrag(wert)}<span className="block text-xs opacity-75">{f.jahresmiete(wert)}</span></span> : format(wert)} />
       );
     return (
-      <tr key={v.schluessel} data-stand-einheit={z.einheit} className={entfallen ? "text-slate-400 line-through" : undefined}>
+      <tr key={v.schluessel} data-stand-einheit={z.einheit} className={entfallen ? "text-slate-500 line-through" : undefined}>
         <td>
           <span className="font-medium">{z.einheit}</span>
           <div className="mt-0.5 flex items-center gap-1.5">

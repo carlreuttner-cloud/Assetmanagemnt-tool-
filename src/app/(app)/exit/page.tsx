@@ -382,7 +382,7 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
                     </td>
                     <td className={rechts}>{f.prozent(k.anteilProzent, 1)}</td>
                     <td className={rechts}>{zeige(k.abloese)}</td>
-                    <td className={rechts}>{!k.vfePflichtig ? <span className="text-xs text-slate-400" title={te.vfeNein}>–</span> : zeige(k.vfe, te.lueckeTexte.vfe)}</td>
+                    <td className={rechts}>{!k.vfePflichtig ? <span className="text-xs text-slate-500" title={te.vfeNein}>–</span> : zeige(k.vfe, te.lueckeTexte.vfe)}</td>
                   </tr>
                 ))}
               </tbody>

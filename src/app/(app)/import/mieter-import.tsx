@@ -45,7 +45,7 @@ function Details({ z, f, t }: { z: PlanZeile; f: Formatierer; t: Texte }) {
         ` (${t.allgemein.jahr} ${f.jahresmiete(z.anlegen.sollMiete)})`,
     );
   }
-  if (zeilen.length === 0) return <span className="text-slate-400">–</span>;
+  if (zeilen.length === 0) return <span className="text-slate-500">–</span>;
   return (
     <ul className="space-y-0.5">
       {zeilen.map((x, i) => (

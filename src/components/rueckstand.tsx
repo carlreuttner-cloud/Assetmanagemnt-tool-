@@ -51,7 +51,7 @@ export function EntwicklungMarke({ entwicklung, titel, t, kurz = false }: { entw
 
 /** Kleiner Verlauf der letzten 12 Monate; unbekannte Monate als Lücke, Linie in der Farbe der Entwicklung. */
 export function RueckstandVerlauf({ verlauf, entwicklung, t, f }: { verlauf: Array<{ monat: IsoDatum; betrag: Decimal | null }>; entwicklung: Entwicklung; t: Texte; f: Formatierer }) {
-  if (verlauf.length === 0) return <span className="text-xs text-slate-400">–</span>;
+  if (verlauf.length === 0) return <span className="text-xs text-slate-500">–</span>;
   const B = 84;
   const H = 22;
   const max = verlauf.reduce((m, v) => (v.betrag && v.betrag.greaterThan(m) ? v.betrag : m), dezimal(0));

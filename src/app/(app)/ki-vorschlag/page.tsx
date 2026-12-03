@@ -100,11 +100,11 @@ function WerteTabelle({ werte, paket, t, f }: { werte: GepruefterWert[]; paket: 
                 {hinweis && <div className="text-xs text-slate-500">{hinweis}</div>}
               </td>
               <td className="whitespace-nowrap tabular-nums">
-                {w.wert ? <span className="font-medium">{anzeige(w.parameter, w.wert, t, f)}</span> : <span className="text-slate-400">–</span>}
+                {w.wert ? <span className="font-medium">{anzeige(w.parameter, w.wert, t, f)}</span> : <span className="text-slate-500">–</span>}
                 {!w.wert && w.roh && <div className="text-xs text-slate-500">{fuelle(tv.vorschlagKi, { wert: w.roh })}</div>}
               </td>
               <td className="max-w-md text-sm">
-                {w.begruendung || <span className="text-slate-400">–</span>}
+                {w.begruendung || <span className="text-slate-500">–</span>}
                 <Belege ids={w.quellen} unbekannt={w.unbekannt} paket={paket} t={t} />
               </td>
               <td>

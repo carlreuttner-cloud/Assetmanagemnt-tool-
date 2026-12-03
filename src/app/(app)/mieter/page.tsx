@@ -456,7 +456,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                     <td className={`${rechts} ${v.ist.lessThan(v.soll) ? "text-red-700" : ""}`}>
                       <Bearbeitbar {...mb(v.id)} feld="istMiete" wert={v.ist} rechts anzeige={<MieteZelle monat={f.betrag(v.ist)} jahr={f.jahresmiete(v.ist)} />} />
                     </td>
-                    <td className={`${rechts} ${v.rueckstand.greaterThan(0) ? "font-medium text-red-700" : "text-slate-400"}`}>
+                    <td className={`${rechts} ${v.rueckstand.greaterThan(0) ? "font-medium text-red-700" : "text-slate-500"}`}>
                       {f.betrag(v.rueckstand)}
                       {(() => {
                         const e = entwicklungen.get(v.id);

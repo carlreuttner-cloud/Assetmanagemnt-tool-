@@ -42,7 +42,7 @@ export default async function VorgabenSeite() {
               </thead>
               <tbody>
                 {liste.map((v) => (
-                  <tr key={v.id} className={v.aktiv ? undefined : "text-slate-400"}>
+                  <tr key={v.id} className={v.aktiv ? undefined : "text-slate-500"}>
                     <td>
                       <div className="font-medium">{v.name}</div>
                       {v.beschreibung && <div className="text-xs text-slate-500">{v.beschreibung}</div>}

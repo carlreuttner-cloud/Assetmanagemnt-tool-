@@ -31,7 +31,7 @@ export default async function FinanzenSeite({ params }: PageProps<"/gesellschaft
   const kredite = grundlage.kredite.filter((k) => k.gesellschaftId === id);
 
   const quelle = (d: GeschaeftsjahrZeile) => d.quelleText ?? t.abschlussQuellen[d.quelle];
-  const fehlt = <span className="text-xs italic text-slate-400">{tf.nichtAngegeben}</span>;
+  const fehlt = <span className="text-xs italic text-slate-500">{tf.nichtAngegeben}</span>;
   const posten = (p: Posten): Zeile => ({ label: tf.posten[p], zelle: (d) => (d[p] === null ? fehlt : f.betragGanz(d[p])) });
   const begriff = (k: GlossarBegriff, text: string) => (
     <Begriff k={k} t={t}>
@@ -292,7 +292,7 @@ export default async function FinanzenSeite({ params }: PageProps<"/gesellschaft
 /** Bankverbindlichkeiten laut Bilanz mit Abgleich gegen die belegten Kreditsalden zum Bilanzstichtag. */
 function BankAbgleich({ d, kredite, t, f }: { d: GeschaeftsjahrZeile; kredite: KreditDaten[]; t: Texte; f: Formatierer }) {
   const tf = t.finanzen;
-  if (d.verbindlichkeitenBanken === null) return <span className="text-xs italic text-slate-400">{tf.nichtAngegeben}</span>;
+  if (d.verbindlichkeitenBanken === null) return <span className="text-xs italic text-slate-500">{tf.nichtAngegeben}</span>;
   const a = kreditAbgleich(d, kredite);
   const abweichung = a.differenz && !a.differenz.isZero();
   return (

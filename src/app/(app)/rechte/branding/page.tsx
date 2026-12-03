@@ -5,6 +5,9 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { MAX_LOGO_KB, MIN_KONTRAST, STANDARD_FARBE, kontrast } from "@/lib/branding";
 import { ladeMarke } from "@/lib/daten/branding";
 import { markeSpeichern } from "./aktionen";
+import { DesignVorschau } from "@/components/design-vorschau";
+import { designVorschauTexte } from "@/components/design-vorschau-texte";
+import { markenAkzente } from "@/lib/design-marke";
 
 export default async function BrandingSeite() {
   const kontext = await pruefeZugriff("benutzerverwaltung");
@@ -15,6 +18,8 @@ export default async function BrandingSeite() {
   const farbe = marke.farbe ?? STANDARD_FARBE;
   const k = kontrast(farbe, "#ffffff").toFixed(1).replace(".", ",");
   const min = String(MIN_KONTRAST).replace(".", ",");
+  const akzente = markenAkzente(marke.farbe);
+  const vorschauTexte = designVorschauTexte(t);
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -35,6 +40,30 @@ export default async function BrandingSeite() {
           {marke.fusszeile && <p className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-500">{marke.fusszeile}</p>}
         </div>
         <p className="mt-2 text-xs text-slate-500">{fuelle(tb.kontrast, { wert: k })}</p>
+      </Karte>
+
+      <Karte titel={tb.designs}>
+        <p className="-mt-2 mb-3 text-sm text-slate-600">{tb.designsText}</p>
+        {akzente.length === 0 ? (
+          <p className="text-sm text-slate-600">{tb.keineFarbe}</p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-3" data-marken-akzente>
+            {akzente.map((a) => (
+              <div key={a.design} className="space-y-2">
+                <DesignVorschau design={a.design} texte={vorschauTexte[a.design]} />
+                <p className="flex items-center gap-2 text-xs text-slate-600">
+                  <span aria-hidden className="inline-block size-3 rounded-sm" style={{ background: a.farbe }} />
+                  {fuelle(tb.verwendet, { farbe: a.farbe })}
+                </p>
+                {a.angepasst && (
+                  <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900" data-marke-angepasst>
+                    {fuelle(tb.angepasst, { wunsch: a.wunsch, farbe: a.farbe })}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </Karte>
 
       <Karte titel={tb.einstellungen}>

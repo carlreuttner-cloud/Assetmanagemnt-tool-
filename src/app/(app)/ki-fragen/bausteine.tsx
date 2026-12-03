@@ -237,7 +237,7 @@ function Baustein({ b, u, reglerTexte, waehrung }: { b: GeprueftBaustein; u: Umg
               {zeilen.map((z) => (
                 <tr key={z.code} className="hover:bg-slate-50">
                   <td>
-                    <span className="mr-1.5 text-xs text-slate-400">{z.code}</span>
+                    <span className="mr-1.5 text-xs text-slate-500">{z.code}</span>
                     <Link href={z.href} className="font-medium hover:underline">
                       {z.name}
                     </Link>

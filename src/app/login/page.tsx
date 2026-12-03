@@ -7,7 +7,9 @@ import { basisDb } from "@/lib/db/client";
 import { fuelle, texte } from "@/i18n";
 import { ssoAnmelden } from "@/app/aktionen";
 import { konfigurierteAnbieter } from "@/lib/auth/sso";
-import { designAttribut, wirksamesDesign } from "@/lib/farben";
+import { designAttribut, wirksamesDesign, type Design } from "@/lib/farben";
+import { markenAkzente, markenCss } from "@/lib/design-marke";
+import { lese } from "@/lib/dateispeicher";
 import { LoginFormular } from "./login-formular";
 import { MarkenBild } from "./marken-bild";
 
@@ -17,14 +19,29 @@ const SYMBOLE = [FileUp, Calculator, ShieldCheck];
  * Design der Anmeldeseite: Voreinstellung des zuletzt gewählten Mandanten (Cookie, falls noch vorhanden),
  * sonst des einzigen Mandanten der Installation, sonst Klassisch. Es wird nur die Design-Art gelesen.
  */
-async function anmeldeDesign() {
+async function anmeldeDesign(): Promise<{ design: Design; mandantId: string | null }> {
   const gewuenscht = (await cookies()).get(MANDANT_COOKIE)?.value;
   if (gewuenscht) {
-    const m = await basisDb.mandant.findUnique({ where: { id: gewuenscht }, select: { design: true } });
-    if (m) return wirksamesDesign(null, m.design);
+    const m = await basisDb.mandant.findUnique({ where: { id: gewuenscht }, select: { id: true, design: true } });
+    if (m) return { design: wirksamesDesign(null, m.design), mandantId: m.id };
   }
-  const einzige = await basisDb.mandant.findMany({ select: { design: true }, take: 2 });
-  return wirksamesDesign(null, einzige.length === 1 ? einzige[0].design : null);
+  const einzige = await basisDb.mandant.findMany({ select: { id: true, design: true }, take: 2 });
+  return einzige.length === 1 ? { design: wirksamesDesign(null, einzige[0].design), mandantId: einzige[0].id } : { design: wirksamesDesign(null, null), mandantId: null };
+}
+
+/**
+ * Branding desselben Mandanten für die Anmeldeseite: Logo (als data-URL eingebettet, damit dafür keine
+ * öffentliche Route nötig ist) und eigene Akzentfarbe. Ohne Mandant (mehrere, kein Cookie) neutral.
+ */
+async function anmeldeMarke(mandantId: string | null) {
+  if (!mandantId) return { logo: null, farbe: null, name: null };
+  const m = await basisDb.mandantmarke.findUnique({ where: { mandantId }, select: { farbe: true, logoPfad: true, logoMime: true, anzeigename: true } });
+  let logo: string | null = null;
+  if (m?.logoPfad && (m.logoMime === "image/png" || m.logoMime === "image/jpeg")) {
+    const daten = await lese(m.logoPfad).catch(() => null);
+    if (daten) logo = `data:${m.logoMime};base64,${Buffer.from(daten).toString("base64")}`;
+  }
+  return { logo, farbe: m?.farbe ?? null, name: m?.anzeigename ?? null };
 }
 
 export default async function LoginSeite({ searchParams }: PageProps<"/login">) {
@@ -41,10 +58,13 @@ export default async function LoginSeite({ searchParams }: PageProps<"/login">) 
   const abgelaufen = sp.sitzung === "abgelaufen";
   const fehler = typeof sp.error === "string" ? sp.error : null;
   const anbieter = konfigurierteAnbieter();
-  const design = await anmeldeDesign();
+  const { design, mandantId } = await anmeldeDesign();
+  const marke = await anmeldeMarke(mandantId);
+  const markenStil = markenCss(markenAkzente(marke.farbe), "[data-anmeldeseite]");
 
   return (
     <main data-design={designAttribut(design)} className="flex min-h-screen flex-col bg-seite lg:flex-row" data-anmeldeseite>
+      {markenStil && <style>{markenStil}</style>}
       {/* Markenfläche: unter 1024 px ein schmales Band über dem Formular, darüber links ca. 55 % */}
       <section className="relative overflow-hidden bg-leiste text-white lg:flex lg:w-[55%] lg:flex-col" aria-label={t.app.titel} data-marke>
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: "radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--color-knopf) 45%, transparent), transparent 60%)" }} />
@@ -52,6 +72,12 @@ export default async function LoginSeite({ searchParams }: PageProps<"/login">) 
         {/* feines Raster über die ganze Fläche */}
         <div aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block" style={{ backgroundImage: "linear-gradient(color-mix(in srgb, var(--color-white) 6%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-white) 6%, transparent) 1px, transparent 1px)", backgroundSize: "48px 48px" }} />
         <div className="relative px-6 py-5 sm:px-10 lg:px-14 lg:pt-14">
+          {marke.logo && (
+            <div className="mb-4 inline-block rounded-md bg-white px-3 py-2 lg:mb-8" data-anmelde-logo>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={marke.logo} alt={marke.name ?? ""} className="h-8 w-auto max-w-48 object-contain lg:h-10" />
+            </div>
+          )}
           <p className="text-lg font-semibold tracking-tight lg:text-2xl">{t.app.titel}</p>
           <p className="mt-1 max-w-xl text-sm text-white/80 lg:mt-6 lg:text-3xl lg:font-semibold lg:leading-tight lg:text-white">{tl.markeSatz}</p>
         </div>

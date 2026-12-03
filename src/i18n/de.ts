@@ -144,9 +144,16 @@ export const de = {
     karte: "Design",
     voreinstellung: "Voreinstellung für alle Benutzer",
     voreinstellungHinweis: "Gilt für alle Benutzer dieses Mandanten, die nicht selbst umgeschaltet haben. Jeder Benutzer kann oben rechts für sich wechseln.",
-    beschreibungKLASSISCH: "Klassisch: viel Weiß, Dunkelblau als Akzent, feine graue Linien, weiße Kennzahl-Karten mit dünnem Rahmen.",
-    beschreibungWARM: "Warm: Sand- und Steintöne, Bronze als Akzent, Seitentitel in Serifenschrift, Kennzahlen mit schmaler Akzentlinie links.",
-    beschreibungMODERN: "Modern: weiß und luftig, große Kennzahlen in sanft getönten Karten mit Verlaufslinie der letzten 12 Monate, runde Ecken.",
+    beschreibungKLASSISCH: "Klassisch: kompakt wie ein Bankauszug, Dunkelblau als einziger Akzent, weiße Kacheln mit feinem Rahmen, feine Tabellenlinien, ⓘ als dunkelblaues Fußnotenzeichen.",
+    beschreibungWARM: "Warm: wie ein gedruckter Geschäftsbericht, Sand- und Steintöne, Bronze als einziger Akzent, Titel und große Kennzahlen in Serifenschrift, Kacheln auf heller warmer Fläche mit Bronzelinie.",
+    beschreibungMODERN: "Modern: hell und luftig, Indigo als einziger Akzent, große Kennzahlen mit Verlaufslinie der letzten 12 Monate, Herleitung als Seitenleiste von rechts.",
+    untertitel: { KLASSISCH: "sachlich", WARM: "hochwertig", MODERN: "klar" },
+    zielgruppe: {
+      KLASSISCH: "Für Banken, Prüfer und institutionelle Investoren: ruhig, präzise und dicht, zuverlässig und prüfbar.",
+      WARM: "Für Family Offices, Privatinvestoren und Beiräte: wie eine Privatbank, zeigt Werte und Sorgfalt.",
+      MODERN: "Für technikaffine Asset Manager und jüngere Teams: hell, großzügig, schnell und auf dem neuesten Stand.",
+    },
+    vorschau: { kachel: "Verkehrswert", tabelle: "Musterstraße 1", diagramm: "Beispiel", aktiv: "aktiv" },
     gleich: "In allen Designs gleich: Zahlen, Rundungen, Inhalte, Navigation sowie die Bedeutungsfarben (Wohnen, Gewerbe, Stellplatz, gut/schlecht).",
     eigeneWahl: "{anzahl} von {gesamt} Benutzern haben selbst ein Design gewählt.",
     gespeichert: "Voreinstellung gespeichert.",
@@ -161,6 +168,7 @@ export const de = {
     nochNichtImBestand: "noch nicht im Bestand (gekauft am {datum})",
     verlauf: "{name} je Monat, letzte 12 Monate ({einheit}), {von} bis {bis}",
     verlaufLuecke: "Monate ohne bekannten Wert sind ausgelassen.",
+    verlaufVorjahr: "Gestrichelte Linie: Wert vor 12 Monaten; Punkt: aktueller Wert.",
     covenantHinweis: "Vertragliche Grenze laut Covenants der Kreditverträge (nur Auflagen, ohne Ausschüttungssperren). Ob sie eingehalten ist, steht je Kredit auf der Kreditseite.",
     quelle: {
       verkehrswert: "Verkehrswerte der Häuser (jüngster Wert je Haus bis zum Tag)",
@@ -283,6 +291,7 @@ export const de = {
   },
   kachel: {
     mehr: "Weitere Werte",
+    ton: { warnung: "auffällig", schlecht: "kritisch" },
   },
   leerZustand: {
     uebersicht: "Noch keine Häuser oder Kredite vorhanden. Lege zuerst eine Gesellschaft an oder importiere vorhandene Listen (Mieterliste, Kreditverträge, Kontoauszüge); danach erscheinen hier Verkehrswert, Restschuld, Mieten und Warnungen.",
@@ -430,6 +439,8 @@ export const de = {
   },
   herleitung: {
     oeffnen: "Herleitung anzeigen",
+    titel: "Herleitung",
+    schliessen: "Schließen: Esc, Klick daneben oder erneut auf den Wert",
     berechnung: "Berechnung",
     quelle: "Quelle",
     stichtag: "Stichtag",
@@ -6167,6 +6178,11 @@ export const de = {
     logoZuGross: "Das Logo ist größer als {kb} KB.",
     logoTyp: "Das Logo muss eine PNG- oder JPEG-Datei sein.",
     hinweisBriefe: "Serienbriefe an Mieter behalten ihr festes Briefformat und werden nicht gebrandet.",
+    designs: "Akzentfarbe in den Designs",
+    designsText: "Die eigene Farbe ersetzt in allen drei Designs (Klassisch, Warm, Modern) die Akzentfarbe: Links, Hauptknöpfe, aktive Reiter, ⓘ und Fokusrahmen. Hellere und dunklere Stufen werden aus ihr gerechnet. Das Logo erscheint oben in der Seitenleiste, auf der Anmeldeseite und in den PDF-Berichten.",
+    keineFarbe: "Keine eigene Farbe gesetzt: Jedes Design verwendet seine eigene Akzentfarbe.",
+    verwendet: "Verwendet: {farbe}",
+    angepasst: "Angepasst: {wunsch} erreicht in diesem Design nicht überall den nötigen Kontrast (Text 4,5 : 1, Fokusrahmen 3 : 1). Deshalb wird automatisch die dunklere Stufe {farbe} verwendet.",
   },
   stand: {
     label: "Stand zum",

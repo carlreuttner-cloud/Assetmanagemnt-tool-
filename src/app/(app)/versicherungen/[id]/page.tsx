@@ -60,7 +60,7 @@ export default async function VersicherungSeite({ params, searchParams }: PagePr
       : Promise.resolve([]),
   ]);
   const opt = bearbeiten ? await formularOptionen(kontext) : null;
-  const jaNein = (w: boolean | null) => (w === null ? <span className="text-slate-400">{t.allgemein.unbekannt}</span> : w ? t.allgemein.ja : t.allgemein.nein);
+  const jaNein = (w: boolean | null) => (w === null ? <span className="text-slate-500">{t.allgemein.unbekannt}</span> : w ? t.allgemein.ja : t.allgemein.nein);
   const titel = `${tv.arten[p.art]}${p.bezeichnung ? ` · ${p.bezeichnung}` : ""}`;
 
   return (
@@ -112,8 +112,8 @@ export default async function VersicherungSeite({ params, searchParams }: PagePr
                 [tv.felder.makler, <Bearbeitbar key="m" tabelle="Versicherung" id={id} feld="makler" wert={p.makler} darf={recht} quellen={quellen} t={t} f={f} />],
                 [tv.felder.policennummer, <Bearbeitbar key="n" tabelle="Versicherung" id={id} feld="policennummer" wert={p.policennummer} darf={recht} quellen={quellen} t={t} f={f} />],
                 [tv.felder.versicherungsnehmer, <Bearbeitbar key="vn" tabelle="Versicherung" id={id} feld="versicherungsnehmer" wert={p.versicherungsnehmer} darf={recht} quellen={quellen} t={t} f={f} />],
-                [tv.felder.quelle, p.quelle ?? <span className="text-slate-400">{tv.quelleUnbekannt}</span>],
-                [tv.felder.stand, p.stand ? f.datum(p.stand) : <span className="text-slate-400">{t.allgemein.unbekannt}</span>],
+                [tv.felder.quelle, p.quelle ?? <span className="text-slate-500">{tv.quelleUnbekannt}</span>],
+                [tv.felder.stand, p.stand ? f.datum(p.stand) : <span className="text-slate-500">{t.allgemein.unbekannt}</span>],
                 ...(p.notiz ? ([[tv.felder.notiz, p.notiz]] as Array<[string, string]>) : []),
               ]}
             />
@@ -124,7 +124,7 @@ export default async function VersicherungSeite({ params, searchParams }: PagePr
                 [tv.felder.beginn, <Bearbeitbar key="b" tabelle="Versicherung" id={id} feld="beginn" wert={p.beginn} darf={recht} quellen={quellen} t={t} f={f} />],
                 [tv.felder.ablauf, <Bearbeitbar key="a" tabelle="Versicherung" id={id} feld="ablauf" wert={p.ablauf} darf={recht} quellen={quellen} t={t} f={f} />],
                 [tv.spalten.periodeEnde, <AblaufZelle key="pe" p={p} t={t} f={f} />],
-                [tv.felder.kuendigungsfristMonate, p.kuendigungsfristMonate === null ? <span className="text-slate-400">{t.allgemein.unbekannt}</span> : fuelle(tv.monate, { anzahl: p.kuendigungsfristMonate })],
+                [tv.felder.kuendigungsfristMonate, p.kuendigungsfristMonate === null ? <span className="text-slate-500">{t.allgemein.unbekannt}</span> : fuelle(tv.monate, { anzahl: p.kuendigungsfristMonate })],
                 [tv.felder.automatischeVerlaengerung, jaNein(p.automatischeVerlaengerung)],
                 [<Begriff key="lk" k="LetzterKuendigungstermin" t={t}>{tv.spalten.kuendigung}</Begriff>, <KuendigungZelle key="k" p={p} t={t} f={f} />],
                 ...(p.kuendigenZum ? ([[tv.felder.kuendigenZum, f.datum(p.kuendigenZum)]] as Array<[string, string]>) : []),
@@ -138,10 +138,10 @@ export default async function VersicherungSeite({ params, searchParams }: PagePr
                 [tv.spalten.summe, <SummeZelle key="s" p={p} t={t} f={f} />],
                 [tv.felder.versicherungssumme, <Bearbeitbar key="vs" tabelle="Versicherung" id={id} feld="versicherungssumme" wert={p.versicherungssumme?.toFixed() ?? null} darf={recht} quellen={quellen} t={t} f={f} />],
                 [<Begriff key="w" k="Wert1914" t={t}>{tv.felder.wert1914}</Begriff>, <Bearbeitbar key="w14" tabelle="Versicherung" id={id} feld="wert1914" wert={p.wert1914?.toFixed() ?? null} darf={recht} quellen={quellen} t={t} f={f} />],
-                [tv.felder.anpassungsfaktor, p.anpassungsfaktor ? f.zahl(p.anpassungsfaktor, 4) : <span className="text-slate-400">{t.allgemein.unbekannt}</span>],
+                [tv.felder.anpassungsfaktor, p.anpassungsfaktor ? f.zahl(p.anpassungsfaktor, 4) : <span className="text-slate-500">{t.allgemein.unbekannt}</span>],
                 [tv.felder.selbstbehalt, <Bearbeitbar key="sb" tabelle="Versicherung" id={id} feld="selbstbehalt" wert={p.selbstbehalt?.toFixed() ?? null} darf={recht} quellen={quellen} t={t} f={f} />],
                 [tv.felder.jahrespraemie, recht ? <Bearbeitbar key="jp" tabelle="Versicherung" id={id} feld="jahrespraemie" wert={p.jahrespraemie?.toFixed() ?? null} darf={recht} quellen={quellen} t={t} f={f} /> : <PraemieZelle key="jp" p={p} t={t} f={f} />],
-                [tv.felder.zahlweise, p.zahlweise ? tv.zahlweisen[p.zahlweise as keyof typeof tv.zahlweisen] : <span className="text-slate-400">{t.allgemein.unbekannt}</span>],
+                [tv.felder.zahlweise, p.zahlweise ? tv.zahlweisen[p.zahlweise as keyof typeof tv.zahlweisen] : <span className="text-slate-500">{t.allgemein.unbekannt}</span>],
               ]}
             />
           </Karte>
@@ -149,7 +149,7 @@ export default async function VersicherungSeite({ params, searchParams }: PagePr
             <Angaben
               eintraege={[
                 ...RISIKEN.map((r) => [tv.risiken[r], jaNein(p.risiken[r])] as [string, ReactNode]),
-                [tv.felder.mietausfallMonate, p.mietausfallMonate === null ? <span className="text-slate-400">{t.allgemein.unbekannt}</span> : fuelle(tv.monate, { anzahl: p.mietausfallMonate })],
+                [tv.felder.mietausfallMonate, p.mietausfallMonate === null ? <span className="text-slate-500">{t.allgemein.unbekannt}</span> : fuelle(tv.monate, { anzahl: p.mietausfallMonate })],
               ]}
             />
           </Karte>
@@ -228,7 +228,7 @@ export default async function VersicherungSeite({ params, searchParams }: PagePr
                     <a href={`/api/dokumente/${d.id}`} target="_blank" rel="noreferrer" className="font-medium hover:underline">{d.titel}</a>
                   </td>
                   <td>{d.kategorie ?? "–"}</td>
-                  <td data-sortwert={d.dokumentDatum ? isoDatum(d.dokumentDatum) : ""}>{d.dokumentDatum ? f.datum(isoDatum(d.dokumentDatum)) : <span className="text-slate-400">{t.allgemein.unbekannt}</span>}</td>
+                  <td data-sortwert={d.dokumentDatum ? isoDatum(d.dokumentDatum) : ""}>{d.dokumentDatum ? f.datum(isoDatum(d.dokumentDatum)) : <span className="text-slate-500">{t.allgemein.unbekannt}</span>}</td>
                   {schreiben && (
                     <td className="text-right">
                       <Formular aktion={dokumentVerknuepfen.bind(null, id)} absenden={tv.dokumente.loesen} art="sekundaer" inline>

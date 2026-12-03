@@ -9,6 +9,8 @@ import { zaehleNavigationswahl } from "@/lib/daten/navigationswahl";
 import { NAVIGATIONSARTEN, NAVIGATION_STANDARD } from "@/lib/navigation";
 import { zaehleDesignwahl } from "@/lib/daten/designwahl";
 import { DESIGNS, DESIGN_STANDARD } from "@/lib/farben";
+import { DesignVorschau } from "@/components/design-vorschau";
+import { designVorschauTexte } from "@/components/design-vorschau-texte";
 import { designVoreinstellungSpeichern, navigationVoreinstellungSpeichern } from "./aktionen";
 
 export default async function EinstellungenSeite() {
@@ -19,7 +21,8 @@ export default async function EinstellungenSeite() {
   const [wahl, designWahl, vorlauf] = await Promise.all([zaehleNavigationswahl(kontext), zaehleDesignwahl(kontext), ladeVorlauf(kontext)]);
   const td = t.design;
   const designVoreinstellung = kontext.design?.voreinstellung ?? DESIGN_STANDARD;
-  const designOptionen = DESIGNS.map((d) => ({ wert: d, text: td[d] }));
+  const designOptionen = DESIGNS.map((d) => ({ wert: d, text: `${td[d]} (${td.untertitel[d]})` }));
+  const vorschauTexte = designVorschauTexte(t);
   const voreinstellung = kontext.navigation?.voreinstellung ?? NAVIGATION_STANDARD;
   const optionen = NAVIGATIONSARTEN.map((a) => ({ wert: a, text: tn[a] }));
 
@@ -48,11 +51,15 @@ export default async function EinstellungenSeite() {
       </Karte>
 
       <Karte titel={td.karte} einklappbar={false}>
-        <ul className="-mt-2 mb-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
-          <li>{td.beschreibungKLASSISCH}</li>
-          <li>{td.beschreibungWARM}</li>
-          <li>{td.beschreibungMODERN}</li>
-        </ul>
+        {/* Vorschau je Design in den echten Farben und Formen (data-design an der Karte) */}
+        <div className="-mt-2 mb-4 grid gap-4 sm:grid-cols-3" data-design-vorschauen>
+          {DESIGNS.map((d) => (
+            <div key={d} className="space-y-2">
+              <DesignVorschau design={d} texte={vorschauTexte[d]} aktiv={d === designVoreinstellung} />
+              <p className="text-xs text-slate-600">{td[`beschreibung${d}`]}</p>
+            </div>
+          ))}
+        </div>
         <p className="mb-4 text-sm text-slate-600">{td.gleich}</p>
         {schreiben ? (
           <Formular aktion={designVoreinstellungSpeichern} absenden={t.allgemein.speichern}>

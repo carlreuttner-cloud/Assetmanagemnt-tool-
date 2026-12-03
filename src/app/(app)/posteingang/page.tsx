@@ -109,9 +109,9 @@ export default async function PosteingangSeite({ searchParams }: PageProps<"/pos
                         {t.dateien.original}: {e.dateiname}
                       </div>
                     </td>
-                    <td>{v?.objekt ? `${te.objektArten[v.objekt.art]}: ${v.objekt.name}` : <span className="italic text-slate-400">{te.keineZuordnung}</span>}</td>
+                    <td>{v?.objekt ? `${te.objektArten[v.objekt.art]}: ${v.objekt.name}` : <span className="italic text-slate-500">{te.keineZuordnung}</span>}</td>
                     <td>
-                      {v?.absenderArt ? t.dateien.absenderArten[v.absenderArt] : <span className="italic text-slate-400">{t.dateien.keinAbsender}</span>}
+                      {v?.absenderArt ? t.dateien.absenderArten[v.absenderArt] : <span className="italic text-slate-500">{t.dateien.keinAbsender}</span>}
                       {v?.absenderName && <div className="text-xs text-slate-500">{v.absenderName}</div>}
                     </td>
                     <td>{e.status === "UEBERNOMMEN" || e.status === "ABGELEHNT" ? te.stati[e.status] : v ? <SicherheitMarke s={v.sicherheit} t={t} /> : "–"}</td>

@@ -46,11 +46,11 @@ export function SucheKnopf({ texte, schmal = false }: { texte: Pick<Texte, "plat
       aria-label={texte.oeffnen}
       aria-keyshortcuts="Control+K"
       data-suche-knopf
-      className={`flex w-full items-center gap-2 rounded bg-slate-800 py-1.5 pl-2.5 pr-2 text-left text-sm text-slate-400 hover:text-slate-200 ${fokus}`}
+      className={`flex w-full items-center gap-2 rounded bg-slate-800 py-1.5 pl-2.5 pr-2 text-left text-sm text-leiste-neben hover:text-slate-200 ${fokus}`}
     >
       <Search aria-hidden className="h-4 w-4 shrink-0" />
       <span className="flex-1 truncate">{texte.platzhalter}</span>
-      <kbd className="rounded border border-slate-600 px-1 font-sans text-[10px] text-slate-400">{texte.kuerzel}</kbd>
+      <kbd className="rounded border border-slate-600 px-1 font-sans text-[10px] text-leiste-neben">{texte.kuerzel}</kbd>
     </button>
   );
 }
@@ -195,7 +195,7 @@ export function Befehlspalette({ texte, ebenen, datensaetze }: { texte: Texte; e
       data-befehlspalette
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-4">
-        <Search aria-hidden className="h-4 w-4 shrink-0 text-slate-400" />
+        <Search aria-hidden className="h-4 w-4 shrink-0 text-slate-500" />
         <input
           ref={feld}
           type="search"
@@ -212,7 +212,7 @@ export function Befehlspalette({ texte, ebenen, datensaetze }: { texte: Texte; e
           aria-controls={liste}
           aria-activedescendant={gewaehlt >= 0 ? optionId(eintraege[gewaehlt].schluessel) : undefined}
           aria-autocomplete="list"
-          className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-slate-400"
+          className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-slate-500"
         />
         <button type="button" onClick={schliessen} className="rounded px-1.5 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-knopf">
           Esc<span className="sr-only"> {texte.schliessen}</span>
@@ -232,7 +232,7 @@ export function Befehlspalette({ texte, ebenen, datensaetze }: { texte: Texte; e
                       `s:${s.pfad}`,
                       s.pfad,
                       <span className="flex items-center gap-2">
-                        <FileText aria-hidden className="h-4 w-4 shrink-0 text-slate-400" />
+                        <FileText aria-hidden className="h-4 w-4 shrink-0 text-slate-500" />
                         <span className="font-medium">{s.text}</span>
                         <span className="truncate text-xs text-slate-500">{s.unter}</span>
                       </span>,

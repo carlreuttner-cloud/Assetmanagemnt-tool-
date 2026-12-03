@@ -208,12 +208,12 @@ export default async function AusschuettungenSeite() {
                     </Link>
                     <div className="text-xs text-slate-500">{monatText(g.plan.beginn)}</div>
                   </td>
-                  <td className={rechts}>{g.mindestliquiditaet ? f.betragGanz(g.mindestliquiditaet) : <span className="italic text-slate-400">{ta.keineMindest}</span>}</td>
+                  <td className={rechts}>{g.mindestliquiditaet ? f.betragGanz(g.mindestliquiditaet) : <span className="italic text-slate-500">{ta.keineMindest}</span>}</td>
                   <td className={rechts}>{s ? `${f.betragGanz(s.tiefster.bestand)} (${monatText(s.tiefster.monat)})` : <Unbekannt t={t} grund={ta.liquiditaet.unbekannt} />}</td>
                   <td className={rechts}>{s ? <SpielraumWert betrag={s.betrag} gesperrt={gesperrt} f={f} text={ta.sperreAktiv} /> : <Unbekannt t={t} />}</td>
                   <td>
                     {b.sperren.length + b.covenants.length === 0 ? (
-                      <span className="text-xs text-slate-400">{ta.bedingung.keine}</span>
+                      <span className="text-xs text-slate-500">{ta.bedingung.keine}</span>
                     ) : (
                       bedingungListe([...b.sperren, ...b.covenants], [...b.sperren, ...b.covenants].some((x) => x.status === "aktiv") ? "aktiv" : [...b.sperren, ...b.covenants].some((x) => x.status === "manuell") ? "manuell" : "frei")
                     )}

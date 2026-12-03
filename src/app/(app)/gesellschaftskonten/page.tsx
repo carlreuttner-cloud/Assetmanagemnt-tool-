@@ -142,7 +142,7 @@ export default async function GesellschaftskontenSeite({ searchParams }: PagePro
                     </td>
                     <td className={rechts} data-sortwert={m.abweichung?.toFixed(2) ?? ""}>
                       {m.abweichung === null ? (
-                        <span className="text-slate-400">–</span>
+                        <span className="text-slate-500">–</span>
                       ) : abgeglichen(m.abweichung) ? (
                         <span className="text-slate-500">{tm.abgeglichen}</span>
                       ) : (

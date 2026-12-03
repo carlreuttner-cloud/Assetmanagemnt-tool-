@@ -171,7 +171,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const investZelle = (id: string, inhalt?: ReactNode, anzahl?: number) => {
     const liste = daten.investitionen.get(id) ?? [];
     const n = anzahl ?? liste.length;
-    if (n === 0) return <td className={`${rechts} text-slate-400`}>–</td>;
+    if (n === 0) return <td className={`${rechts} text-slate-500`}>–</td>;
     return (
       <td className={rechts}>
         {inhalt ?? (
@@ -318,7 +318,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                               t={t}
                             />
                           ) : (
-                            <span className="text-xs text-slate-400 italic">{tl.ohneStatus}</span>
+                            <span className="text-xs text-slate-500 italic">{tl.ohneStatus}</span>
                           )}
                           {m?.einzugAb && <div className="text-xs text-slate-500">{fuelle(tl.einzugAb, { datum: f.datum(m.einzugAb) })}</div>}
                           {darfMelden && <StatusMelden einheitId={e.id} stichtag={stichtag} aktuell={m?.status ?? null} t={t} />}

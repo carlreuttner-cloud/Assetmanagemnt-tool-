@@ -309,7 +309,7 @@ export function BearbeitbarFeld({
     return (
       <>
         <Klickwert label={k.texte.anklicken.replace("{feld}", label)} rechts={rechts} oeffnen={() => setOffen(true)}>
-          {(anzeigeImModus ?? anzeige) === "" ? <span className="text-xs italic text-slate-400">{label}</span> : (anzeigeImModus ?? anzeige)}
+          {(anzeigeImModus ?? anzeige) === "" ? <span className="text-xs italic text-slate-500">{label}</span> : (anzeigeImModus ?? anzeige)}
         </Klickwert>
         {nebenan}
       </>
@@ -355,7 +355,7 @@ export function GesperrtFeld({ anzeige, grund }: { anzeige: ReactNode; grund: st
   return (
     <span className="inline-flex items-baseline gap-1" title={grund} data-bearbeiten-gesperrt>
       {anzeige}
-      <span aria-hidden className="text-[10px] text-slate-400">
+      <span aria-hidden className="text-[10px] text-slate-500">
         🔒
       </span>
       <span className="sr-only">

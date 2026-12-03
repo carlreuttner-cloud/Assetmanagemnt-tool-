@@ -699,7 +699,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                   <td>{f.datum(i.datum)}</td>
                   <td>{i.kategorie}</td>
                   <td>{i.beschreibung}</td>
-                  <td>{i.einheit?.bezeichnung ?? <span className="text-slate-400">{th.ganzesHaus}</span>}</td>
+                  <td>{i.einheit?.bezeichnung ?? <span className="text-slate-500">{th.ganzesHaus}</span>}</td>
                   <td>
                     {i.massnahme ? (
                       <Link href={`/investitionen/${i.massnahme.id}`} className="hover:underline">

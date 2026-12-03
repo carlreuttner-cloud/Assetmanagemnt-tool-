@@ -61,7 +61,7 @@ export function UploadLinks({ links, t, f }: { links: Link[]; t: Texte; f: Forma
                     {l.name}
                     <div className="font-mono text-xs text-slate-500">…/hochladen/…{l.schluesselEnde}</div>
                   </td>
-                  <td>{l.absenderArt ? t.dateien.absenderArten[l.absenderArt] : <span className="italic text-slate-400">{t.dateien.keinAbsender}</span>}</td>
+                  <td>{l.absenderArt ? t.dateien.absenderArten[l.absenderArt] : <span className="italic text-slate-500">{t.dateien.keinAbsender}</span>}</td>
                   <td>
                     <Marke ton={ton[s]}>{tu.stati[s]}</Marke>
                     {l.widerrufenAm && <div className="text-xs text-slate-500">{f.datum(l.widerrufenAm)}</div>}
