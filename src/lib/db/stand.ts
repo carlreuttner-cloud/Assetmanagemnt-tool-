@@ -31,6 +31,7 @@ export const STAND_MODELLE: Record<string, { feld: string; leer: boolean }> = {
   Mietaenderung: { feld: "datum", leer: false },
   HvKontostand: { feld: "stichtag", leer: false },
   HvUeberweisung: { feld: "datum", leer: false },
+  Kontobewegung: { feld: "datum", leer: false },
   Leerstandsmeldung: { feld: "gemeldetAm", leer: false },
   Versicherung: { feld: "beginn", leer: true },
 };

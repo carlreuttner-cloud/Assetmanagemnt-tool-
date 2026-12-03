@@ -40,6 +40,7 @@ const BEZUGSFELDER = {
   zinssicherung: ["kreditId"],
   bankkontostand: ["gesellschaftId"],
   planposition: ["gesellschaftId"],
+  kontobewegung: ["gesellschaftId"],
   gebuehrenregel: ["gesellschaftId"],
   bankangebot: ["gesellschaftId", "kreditId"],
   szenario: ["gesellschaftId"],

@@ -3,9 +3,7 @@ import { dezimal } from "@/lib/geld";
 import type { BuchungDaten, KreditDaten } from "@/lib/kredit";
 import { monatsende, monatsNummer } from "@/lib/datum";
 import { ibanGueltig, ibanKompakt, letzterStand, summiereStaende } from "@/lib/hv-konto";
-import { kapitaldienstQuartal, uebertragsVorschlag } from "@/lib/kapitaldienst-quartal";
-import { quartalAusSchluessel } from "@/lib/quartalszahlungen";
-import { reichweite, zuflussJeQuartal } from "@/lib/reichweite";
+import { abgeglichen, ausblickZeitraum, belegtImMonat, fehlendeKreditbuchungen, hvZufluss, kontoverlauf, monatsendeAusblick, uebertragsVorschlag, type Bewegung, type BewegungsArt } from "@/lib/gesellschaftskonto";
 import { entgangeneMiete, leerstandStand } from "@/lib/leerstand";
 import { demoHvBericht, istVermutlichHvBericht, ordneEinheitZu, pruefeHvBericht } from "@/lib/hv-bericht";
 
@@ -65,79 +63,134 @@ describe("HV-Konto", () => {
   });
 });
 
-describe("Kapitaldienst zum Quartalsende", () => {
-  const q4 = quartalAusSchluessel("2026-4")!;
+describe("Gesellschaftskonto: Kontoverlauf und Abgleich", () => {
+  const stand = (stichtag: string, betrag: string, konto = "Geschäftskonto") => ({ id: stichtag + konto, konto, stichtag, betrag: dezimal(betrag), quelle: `Kontoauszug ${stichtag}` });
+  const bew = (datum: string, art: BewegungsArt, betrag: string): Bewegung => ({ id: datum + art, datum, art, betrag: dezimal(betrag), text: "", quelle: "", herkunft: "konto" });
 
-  it("Fehlbetrag mit Übertrag vom größten HV-Guthaben zuerst", () => {
-    const r = kapitaldienstQuartal({
-      gesellschaftId: "G1", quartal: q4, heute: HEUTE, kredite: [kredit()], referenzwerte: [],
-      kontostand: { betrag: dezimal(200), stichtag: HEUTE }, hvKonten: [hv("A", "100"), hv("B", "250"), hv("C", null)], mindestpuffer: null,
-    });
-    expect(r.faellig.summe.toFixed(2)).toBe("500.00"); // nur Dezember
-    expect(r.ergebnis.art).toBe("fehlbetrag");
-    if (r.ergebnis.art !== "fehlbetrag") return;
-    expect(r.ergebnis.fehlbetrag.toFixed(2)).toBe("300.00");
-    expect(r.ergebnis.uebertraege.map((u) => [u.haus, u.betrag.toFixed(0)])).toEqual([["Haus B", "250"], ["Haus A", "50"]]);
-    expect(r.ergebnis.rest.toFixed(0)).toBe("0");
+  it("rechnet Monatsendstände aus Anfangsbestand und Bewegungen und zeigt die Abweichung zum Kontoauszug", () => {
+    const v = kontoverlauf(
+      [stand("2026-09-30", "10000"), stand("2026-10-31", "10700"), stand("2026-11-30", "9000")],
+      [bew("2026-10-15", "HV_AUSSCHUETTUNG", "3000"), bew("2026-10-30", "ZINS", "800"), bew("2026-10-30", "TILGUNG", "1500"), bew("2026-11-10", "STEUER", "1200"), bew("2026-12-10", "STEUER", "1")],
+      monatsNummer("2026-12-31"),
+    );
+    expect(v.map((m) => m.ende)).toEqual(["2026-09-30", "2026-10-31", "2026-11-30", "2026-12-31"]);
+    expect(v[0].berechnet).toBeNull(); // Anfangsbestand
+    expect(v[1].berechnet?.toFixed(2)).toBe("10700.00");
+    expect(abgeglichen(v[1].abweichung)).toBe(true);
+    expect(v[2].berechnet?.toFixed(2)).toBe("9500.00");
+    expect(v[2].abweichung?.toFixed(2)).toBe("-500.00");
+    expect(v[2].stand).toMatchObject({ art: "belegt" });
+    // Dezember ohne Kontoauszug: berechnet aus dem belegten Novemberstand
+    expect(v[3].stand?.art).toBe("berechnet");
+    expect(v[3].stand?.betrag.toFixed(2)).toBe("8999.00");
+    expect(v[2].jeArt.get("STEUER")?.toFixed(0)).toBe("1200");
   });
 
-  it("Puffer und unter Mindestpuffer; unbekannt ohne Kontostand", () => {
-    const basis = { gesellschaftId: "G1", quartal: q4, heute: HEUTE, kredite: [kredit()], referenzwerte: [], hvKonten: [] };
-    const r = kapitaldienstQuartal({ ...basis, kontostand: { betrag: dezimal(1000), stichtag: HEUTE }, mindestpuffer: dezimal(800) });
-    expect(r.ergebnis).toMatchObject({ art: "reicht", unterMindest: true });
-    if (r.ergebnis.art === "reicht") expect(r.ergebnis.puffer.toFixed(0)).toBe("500");
-    expect(kapitaldienstQuartal({ ...basis, kontostand: null, mindestpuffer: null }).ergebnis).toEqual({ art: "unbekannt", grund: "kontostand" });
+  it("belegt nur, wenn jedes bekannte Konto einen Stand im Monat hat", () => {
+    const s = [stand("2026-10-31", "100", "A"), stand("2026-10-31", "50", "B"), stand("2026-11-30", "120", "A")];
+    expect(belegtImMonat(s, monatsNummer("2026-10-31")).stand?.betrag.toFixed(0)).toBe("150");
+    const nov = belegtImMonat(s, monatsNummer("2026-11-30"));
+    expect(nov.stand).toBeNull();
+    expect(nov.fehlendeKonten).toEqual(["B"]);
+    expect(kontoverlauf([], [], monatsNummer(HEUTE))).toEqual([]);
   });
 
-  it("älterer Kontostand: Zahlungen ab dessen Stichtag zählen mit", () => {
-    const r = kapitaldienstQuartal({
-      gesellschaftId: "G1", quartal: q4, heute: HEUTE, kredite: [kredit()], referenzwerte: [],
-      kontostand: { betrag: dezimal(5000), stichtag: "2026-09-30" }, hvKonten: [], mindestpuffer: null,
+  it("findet fehlende Kreditbuchungen (Rate fällig, keine Bankbuchung)", () => {
+    const k = kredit({ buchungen: buchungen("2026-01-31", "2026-09-30") });
+    const f = fehlendeKreditbuchungen([k], [], "2026-12-03", monatsNummer("2026-08-31"), monatsNummer("2026-11-30"));
+    expect(f.map((x) => x.monat)).toEqual(["2026-10-31", "2026-11-30"]);
+  });
+});
+
+describe("HV-Ausschüttungen: Durchschnitt je Quartal", () => {
+  const a = (datum: string, betrag: string, konto = "K1") => ({ id: datum + konto, datum, betrag: dezimal(betrag), hvKontoId: konto, haus: konto, quelle: "HV-Bericht" });
+
+  it("Summe der letzten 12 Monate ÷ 4, Ausreißer je HV-Konto markiert", () => {
+    const z = hvZufluss([a("2025-10-15", "999"), a("2026-01-15", "3000"), a("2026-04-15", "3000"), a("2026-07-15", "5000"), a("2026-10-15", "3000")], monatsNummer(HEUTE));
+    expect(z.summe.toFixed(0)).toBe("14000");
+    expect(z.quartale).toBe(4);
+    expect(z.jeQuartal?.toFixed(0)).toBe("3500");
+    expect(z.ausschuettungen.filter((x) => x.ausreisser).map((x) => x.datum)).toEqual(["2026-07-15"]);
+  });
+
+  it("kürzere Historie: ÷ Anzahl Quartale seit der ersten Ausschüttung; ohne Ausschüttung unbekannt", () => {
+    const z = hvZufluss([a("2026-07-15", "3000"), a("2026-10-15", "3000")], monatsNummer(HEUTE));
+    expect(z.kurz).toBe(true);
+    expect(z.quartale).toBe(2);
+    expect(z.jeQuartal?.toFixed(0)).toBe("3000");
+    expect(hvZufluss([], monatsNummer(HEUTE)).jeQuartal).toBeNull();
+  });
+});
+
+describe("Ausblick und Reichweite", () => {
+  const nov = monatsNummer(HEUTE);
+  const start = (betrag: string) => ({ betrag: dezimal(betrag), art: "belegt" as const, stichtag: HEUTE });
+  const basis = { monat: nov, ausschuettungen: [], bewegungen: [], kontoAbMonat: nov - 11, referenzwerte: [], positionen: [], hvKonten: [] };
+
+  it("Zeitraum: nach dem Monatsende bis zum Ende des nächsten Quartals", () => {
+    expect(ausblickZeitraum(nov)).toMatchObject({ vonMonat: nov + 1, bisMonat: monatsNummer("2027-03-31") });
+    expect(ausblickZeitraum(monatsNummer("2026-12-31")).bisMonat).toBe(monatsNummer("2027-03-31"));
+    expect(ausblickZeitraum(monatsNummer("2026-10-31")).bisMonat).toBe(monatsNummer("2027-03-31"));
+  });
+
+  it("reicht mit Puffer = tiefster erwarteter Stand", () => {
+    // 4 Monate: HV 4 × 600 = 2.400; Kapitaldienst 4 × 500 = 2.000
+    const r = monatsendeAusblick({ ...basis, start: start("1000"), zuflussAnnahme: dezimal(1800), kredite: [kredit()] });
+    expect(r.ausblick?.hv?.toFixed(0)).toBe("2400");
+    expect(r.ausblick?.zins.plus(r.ausblick.tilgung).toFixed(0)).toBe("2000");
+    expect(r.ausblick?.ende?.toFixed(0)).toBe("1400");
+    expect(r.ausblick?.ergebnis).toMatchObject({ art: "reicht" });
+    if (r.ausblick?.ergebnis.art === "reicht") expect(r.ausblick.ergebnis.puffer.toFixed(0)).toBe("1100");
+    expect(r.reichweite.art).toBe("reicht");
+  });
+
+  it("Übertrag nötig mit Vorschlag vom größten HV-Guthaben; laufende Ausgaben als Durchschnitt oder Plan", () => {
+    const steuer: Bewegung[] = [3, 6, 9].map((m) => ({ id: String(m), datum: `2026-0${m}-10`, art: "STEUER", betrag: dezimal(1200), text: "", quelle: "", herkunft: "konto" }));
+    const r = monatsendeAusblick({
+      ...basis,
+      bewegungen: steuer,
+      start: start("200"),
+      zuflussAnnahme: dezimal(900),
+      kredite: [kredit()],
+      hvKonten: [hv("A", "100"), hv("B", "2500"), hv("C", null)],
     });
-    expect(r.faellig.summe.toFixed(2)).toBe("1500.00"); // Okt., Nov. (Ist), Dez. (Plan)
+    // Steuer Ø 3.600 ÷ 12 = 300 je Monat; je Monat 300 − 500 − 300 = −500 → tiefster Stand 200 − 2.000 = −1.800
+    expect(r.ausblick?.ausgaben.get("STEUER")).toMatchObject({ herkunft: "durchschnitt" });
+    expect(r.ausblick?.ende?.toFixed(0)).toBe("-1800");
+    expect(r.ausblick?.ergebnis.art).toBe("uebertrag");
+    if (r.ausblick?.ergebnis.art !== "uebertrag") return;
+    expect(r.ausblick.ergebnis.fehlbetrag.toFixed(0)).toBe("1800");
+    expect(r.ausblick.ergebnis.uebertraege.map((u) => [u.haus, u.betrag.toFixed(0)])).toEqual([["Haus B", "1800"]]);
+    // geplante Steuer im Q1/2027 ersetzt dort den Durchschnitt
+    const geplant = monatsendeAusblick({
+      ...basis,
+      bewegungen: steuer,
+      start: start("200"),
+      zuflussAnnahme: dezimal(900),
+      kredite: [kredit()],
+      positionen: [{ id: "P", art: "AUSGABE", kontoArt: "STEUER", monat: "2027-03-01", betrag: dezimal(2000), bezeichnung: "KSt-Vorauszahlung" }],
+    });
+    expect(geplant.ausblick?.ausgaben.get("STEUER")?.betrag.toFixed(0)).toBe("2300"); // Dez. Ø 300 + März Plan 2.000
+  });
+
+  it("Reichweite: reicht bis …, danach Fehlbetrag je Quartal; unbekannt ohne Kontostand oder Zufluss", () => {
+    const r = monatsendeAusblick({ ...basis, start: start("3000"), zuflussAnnahme: dezimal(900), kredite: [kredit()] });
+    // Q4/2026: Dezember +300 − 500 = 2.800; danach je Quartal 900 − 1.500 = −600
+    expect(r.quartale[0].bestand.toFixed(0)).toBe("2800");
+    expect(r.quartale[1].bestand.toFixed(0)).toBe("2200");
+    expect(r.reichweite.art).toBe("endet");
+    if (r.reichweite.art === "endet") {
+      expect(r.reichweite.fehlbetragJeQuartal?.toFixed(0)).toBe("600");
+      expect(r.reichweite.bis).toBe(r.reichweite.ersteLuecke - 1);
+    }
+    expect(monatsendeAusblick({ ...basis, start: null, zuflussAnnahme: dezimal(1), kredite: [] }).reichweite).toEqual({ art: "unbekannt", grund: "kontostand" });
+    expect(monatsendeAusblick({ ...basis, start: start("1"), zuflussAnnahme: null, kredite: [] }).reichweite).toEqual({ art: "unbekannt", grund: "zufluss" });
   });
 
   it("Übertragsvorschlag: rest, wenn alle HV-Konten nicht reichen", () => {
     const v = uebertragsVorschlag(dezimal(500), [hv("A", "100"), hv("B", "-50")]);
     expect(v.uebertraege).toHaveLength(1);
     expect(v.rest.toFixed(0)).toBe("400");
-  });
-});
-
-describe("Reichweite", () => {
-  const ueb = (von: string, bis: string, betrag: string) => {
-    const l = [];
-    for (let m = monatsNummer(von); m <= monatsNummer(bis); m++) l.push({ datum: monatsende(m).slice(0, 8) + "15", betrag: dezimal(betrag) });
-    return l;
-  };
-
-  it("Zufluss: Durchschnitt der letzten 4 Quartale, Ausreißer markiert", () => {
-    const u = [...ueb("2025-07-31", "2026-09-30", "300"), { datum: "2026-05-20", betrag: dezimal(900) }];
-    const z = zuflussJeQuartal(u, HEUTE);
-    expect(z.quartale.map((q) => q.summe.toFixed(0))).toEqual(["900", "900", "1800", "900"]);
-    expect(z.quartale.map((q) => q.ausreisser)).toEqual([false, false, true, false]);
-    expect(z.durchschnitt?.toFixed(0)).toBe("1125");
-    expect(zuflussJeQuartal([], HEUTE).durchschnitt).toBeNull();
-  });
-
-  it("reicht bis …, danach Fehlbetrag je Quartal", () => {
-    const r = reichweite({
-      heute: HEUTE, kontostand: { betrag: dezimal(3000), stichtag: HEUTE }, ueberweisungen: [], zuflussAnnahme: dezimal(900),
-      kredite: [kredit()], referenzwerte: [], positionen: [], mindestpuffer: null,
-    });
-    // Q4/2026: nur Dezember: +300 − 500 = 2800; danach je Quartal 900 − 1500 = −600
-    expect(r.quartale[0].bestand.toFixed(0)).toBe("2800");
-    expect(r.quartale[1].bestand.toFixed(0)).toBe("2200");
-    expect(r.status.art).toBe("endet");
-    if (r.status.art !== "endet") return;
-    expect(r.status.fehlbetragJeQuartal?.toFixed(0)).toBe("600");
-    expect(r.status.bis).toBe(r.status.ersteLuecke - 1);
-  });
-
-  it("unbekannt ohne Kontostand oder Zufluss (nie 0)", () => {
-    const basis = { heute: HEUTE, kredite: [kredit()], referenzwerte: [], positionen: [], mindestpuffer: null, ueberweisungen: [] };
-    expect(reichweite({ ...basis, kontostand: null, zuflussAnnahme: dezimal(1) }).status).toEqual({ art: "unbekannt", grund: "kontostand" });
-    expect(reichweite({ ...basis, kontostand: { betrag: dezimal(1), stichtag: HEUTE }, zuflussAnnahme: null }).status).toEqual({ art: "unbekannt", grund: "zufluss" });
   });
 });
 

@@ -67,7 +67,11 @@ export function Liniendiagramm({
   const linien = [0, 1, 2, 3, 4].map((i) => yMin.plus(yMax.minus(yMin).times(i).dividedBy(4)));
   const xTicks = [...new Set([alle[0].x, ...alle.map((p) => p.x)])]
     .sort()
-    .filter((_, i, l) => l.length <= 6 || i % Math.ceil(l.length / 6) === 0 || i === l.length - 1);
+    // jede n-te Beschriftung plus die letzte; eine zu nah an der letzten fällt weg (sonst überlappen sie)
+    .filter((_, i, l) => {
+      const n = Math.ceil(l.length / 6);
+      return l.length <= 6 || i === l.length - 1 || (i % n === 0 && l.length - 1 - i >= n / 2);
+    });
 
   return (
     <div>

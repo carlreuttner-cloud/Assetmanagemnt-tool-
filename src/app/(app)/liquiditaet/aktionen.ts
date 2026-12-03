@@ -10,6 +10,7 @@ import { zuText } from "@/lib/geld";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 
 const ARTEN = ["AUSSCHUETTUNG", "EINNAHME", "AUSGABE"] as const;
+const KONTO_ARTEN = ["STEUER", "STEUERBERATER", "AM_FEE", "BANKGEBUEHR", "SONSTIGE_AUSGABE", "INVESTITION"] as const;
 
 /** Schreibrechte für Gesellschaften und Prüfung, dass die Gesellschaft sichtbar ist. */
 async function schreibKontext(gesellschaftId: string) {
@@ -73,6 +74,7 @@ export async function planpositionHinzufuegen(gesellschaftId: string, _v: Aktion
         betrag: zuText(betrag),
         bezeichnung: f.pflicht("bezeichnung", tl.bezeichnung),
         quelle: f.text("quelle"),
+        kontoArt: f.text("kontoArt") ? f.auswahl("kontoArt", tl.kontoArt, KONTO_ARTEN) : null,
       } as never,
     });
     refresh();

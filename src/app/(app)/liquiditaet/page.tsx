@@ -477,6 +477,7 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
                         <span className="font-medium tabular-nums">{formatMonat(p.monat)}</span> {p.bezeichnung}
                         <div className="text-xs text-slate-500">
                           {tl.arten[p.art]}
+                          {p.art === "AUSGABE" && p.kontoArt && <> · {t.monatsende.arten[p.kontoArt]}</>}
                           {p.quelle && <> · {p.quelle}</>}
                           {!imPlan(p.monat) && <> · {tl.ausserhalb}</>}
                         </div>
@@ -500,6 +501,13 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
                   <Feld name="bezeichnung" label={tl.bezeichnung} pflicht />
                   <Feld name="betrag" label={tl.betrag} pflicht inputMode="decimal" />
                   <Feld name="quelle" label={tl.quelle} />
+                  <Auswahl
+                    name="kontoArt"
+                    label={tl.kontoArt}
+                    hinweis={tl.kontoArtHinweis}
+                    leerText="–"
+                    optionen={(["STEUER", "STEUERBERATER", "AM_FEE", "BANKGEBUEHR", "SONSTIGE_AUSGABE", "INVESTITION"] as const).map((a) => ({ wert: a, text: t.monatsende.arten[a] }))}
+                  />
                 </Felder>
               </Formular>
             </div>

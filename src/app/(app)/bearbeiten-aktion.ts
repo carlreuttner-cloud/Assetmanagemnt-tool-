@@ -118,6 +118,7 @@ const BEZUG: Record<BearbeitbareTabelle, Record<string, unknown>> = {
   Gutachten: { hausId: true },
   Kreditsaldo: { kredit: { select: { gesellschaftId: true } } },
   Bankkontostand: { gesellschaftId: true },
+  Kontobewegung: { gesellschaftId: true },
 };
 
 /** Lädt den Datensatz nur, wenn er für den Benutzer sichtbar ist (gleiche Regeln wie die Ansichten). */
@@ -149,6 +150,7 @@ async function sichtbarerDatensatz(kontext: Kontext, sicht: Sichtbarkeit, tabell
       sichtbar = sicht.hausIds === "alle" || (d.mietverhaeltnisse as Array<{ einheit: unknown }>).some((m) => darfSehen(sicht.hausIds, hausId(m.einheit)));
       break;
     case "Kredit":
+    case "Kontobewegung":
     case "Gesellschafter":
     case "Bankkontostand":
       sichtbar = darfSehen(sicht.gesellschaftIds, d.gesellschaftId as string);

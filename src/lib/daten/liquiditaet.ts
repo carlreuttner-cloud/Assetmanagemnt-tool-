@@ -11,7 +11,7 @@ export type LiquiditaetGesellschaft = {
   name: string;
   mindestliquiditaet: ReturnType<typeof dezimal> | null;
   kontostaende: KontostandDaten[];
-  positionen: Array<PlanpositionDaten & { quelle: string | null }>;
+  positionen: Array<PlanpositionDaten & { quelle: string | null; kontoArt: "STEUER" | "STEUERBERATER" | "AM_FEE" | "BANKGEBUEHR" | "SONSTIGE_AUSGABE" | "INVESTITION" | "SONSTIGE_EINNAHME" | null }>;
   massnahmen: Map<string, { bezeichnung: string; hausId: string }>;
   plan: Liquiditaetsplan;
 };
@@ -56,6 +56,7 @@ export async function ladeLiquiditaet(
       betrag: dezimal(p.betrag),
       bezeichnung: p.bezeichnung,
       quelle: p.quelle,
+      kontoArt: p.kontoArt,
     }));
     const mindestliquiditaet = g.mindestliquiditaet === null ? null : dezimal(g.mindestliquiditaet);
     const plan = rechneLiquiditaet({
