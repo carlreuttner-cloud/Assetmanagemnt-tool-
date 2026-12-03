@@ -2,12 +2,14 @@
  * Ergänzung des Demo-Mandanten „CR Demo Immobilien GmbH“ für HV-Konten, Kapitaldienst zum
  * Quartalsende, Reichweite und Leerstands-Status (Carl, 02.12.2026):
  *
- * - je Haus ein HV-Konto (Bank, IBAN, Hausverwaltung) mit monatlichen Kontoständen laut HV-Bericht
- *   (24 Monate, meist bis 31.10.2026; einzelne Häuser nur bis 31.08.2026 = älter als 45 Tage;
- *   zwei Konten ohne Stand als Datenlücke), dazu Mietrückstände und Kautionen;
- * - monatliche Überweisungen der Hausverwaltungen an die Gesellschaften der letzten 24 Monate;
- *   bei vier Gesellschaften decken die Zuflüsse den Kapitaldienst nicht, bei „CR Mondhaus“ ist zum
- *   31.12.2026 ein Übertrag vom HV-Konto nötig; ein Quartal mit Ausreißer (Nebenkostenguthaben);
+ * - je Haus ein HV-Konto (Bank, IBAN, Hausverwaltung) mit Kontoständen zum Monatsende laut HV-Bericht
+ *   (24 Monate bis 30.11.2026; einzelne Häuser nur bis 30.09.2026 = älter als 45 Tage; zwei Konten
+ *   ohne Stand als Datenlücke), dazu Mietrückstände und Kautionen. Der Stand wächst über das Quartal
+ *   (Miete − Bewirtschaftung) und sinkt nach der Ausschüttung wieder auf die Rücklage;
+ * - Ausschüttungen der Hausverwaltungen an die Gesellschaften quartalsweise (um den 15. im Monat nach
+ *   Quartalsende) über 24 Monate: Miete − Bewirtschaftung (rund 80 % der Soll-Miete) mit leichten
+ *   Schwankungen und zwei Ausreißern (Nebenkostenguthaben, Dachreparatur); siehe auch
+ *   cr-demo-konten.ts (Szenarien der Monatsende-Übersicht, Carl 03.12.2026);
  * - Leerstandsmeldungen mit Status und Freigabedatum für die meisten aktuellen Leerstände;
  * - zwei HV-Berichte als PDF: einer übernommen (Kontostand 31.10.2026 verweist darauf), einer
  *   hochgeladen, aber noch nicht ausgelesen (zum Ausprobieren der Auslese).
@@ -20,6 +22,7 @@ import type { Prisma, PrismaClient } from "../../src/generated/prisma/client";
 import { speichere } from "../../src/lib/dateispeicher";
 import { dezimal, type Decimal } from "../../src/lib/geld";
 import { CR_HEUTE } from "./cr-demo";
+import { hvAnteil } from "./cr-demo-konten";
 import { demoPdf } from "./demo-pdf";
 import { monatsende, monatsNummer, testIban, zufall } from "./hilfen";
 
@@ -35,8 +38,8 @@ const deBetrag = (w: Decimal) => {
 const plusTage = (d: string, tage: number) => iso(new Date(tag(d).getTime() + tage * 86_400_000));
 
 const HEUTE_NR = monatsNummer(CR_HEUTE);
-/** letzter HV-Bericht (Stichtag 31.10.2026; der November-Bericht kommt erst im Dezember) */
-const LETZTER_BERICHT = HEUTE_NR - 1;
+/** letzter HV-Bericht (Stichtag 30.11.2026) */
+const LETZTER_BERICHT = HEUTE_NR;
 const MONATE = 24;
 const BANKEN = [
   { name: "Sparkasse (Demo)", blz: "99990101" },
@@ -45,17 +48,11 @@ const BANKEN = [
   { name: "Deutsche Bank (Demo)", blz: "99990404" },
 ] as const;
 
-/** Gesellschaften, deren Zuflüsse den Kapitaldienst nicht decken (Anteil am Kapitaldienst je Quartal). */
-const KNAPP: Record<string, number> = {
-  "CR Mondhaus GmbH & Co. KG": 0.8,
-  "CR Waldhof GmbH & Co. KG": 0.55,
-  "CR Torhaus GmbH & Co. KG": 0.85,
-  "CR Marktplatz GmbH & Co. KG": 0.9,
+/** Gesellschaften mit Ausreißer-Ausschüttung: Faktor auf die Ausschüttung des ersten Hauses im Monat */
+const AUSREISSER: Record<string, { monat: string; faktor: string; zweck: string }> = {
+  "CR Lindenpark GmbH & Co. KG": { monat: "2026-07", faktor: "2.4", zweck: "Mietüberschuss Q2/2026 + Nebenkostenguthaben 2025" },
+  "CR Elbblick GmbH & Co. KG": { monat: "2026-04", faktor: "0.35", zweck: "Mietüberschuss Q1/2026 abzgl. Dachreparatur (Sturmschaden)" },
 };
-/** Gesellschaft, die zum 31.12.2026 einen Übertrag vom HV-Konto braucht (Kontostand 30.11.2026 laut Bank). */
-const UEBERTRAG = { gesellschaft: "CR Mondhaus GmbH & Co. KG", kontostand: dezimal("2380.00") };
-/** Gesellschaft mit einem Ausreißer-Quartal (Nebenkostenguthaben im 06/2026) */
-const AUSREISSER = "CR Lindenpark GmbH & Co. KG";
 
 export async function ergaenzeCrHvKonten(db: PrismaClient, mandantId: string, admin: { id: string; name: string }) {
   const z = zufall("cr-hv-konten");
@@ -66,8 +63,6 @@ export async function ergaenzeCrHvKonten(db: PrismaClient, mandantId: string, ad
     select: {
       id: true,
       name: true,
-      planpositionen: { select: { art: true, monat: true, betrag: true } },
-      kredite: { select: { buchungen: { where: { art: { in: ["ZINS", "TILGUNG"] }, datum: { gt: tag(monatsende(HEUTE_NR - 12)), lte: tag(CR_HEUTE) } }, select: { betrag: true } } } },
       haeuser: {
         orderBy: { bezeichnung: "asc" },
         select: {
@@ -100,19 +95,6 @@ export async function ergaenzeCrHvKonten(db: PrismaClient, mandantId: string, ad
 
   for (const g of gesellschaften) {
     if (g.haeuser.length === 0) continue;
-    const kdJahr = g.kredite.flatMap((k) => k.buchungen).reduce((s, b) => s.plus(dezimal(b.betrag)), dezimal(0));
-    const kdQuartal = kdJahr.dividedBy(4);
-    const abfluesse = g.planpositionen
-      .filter((p) => p.art !== "EINNAHME" && monatsNummer(iso(p.monat)) > HEUTE_NR && monatsNummer(iso(p.monat)) <= HEUTE_NR + 12)
-      .reduce((s, p) => s.plus(dezimal(p.betrag)), dezimal(0));
-    const mieteMonat = g.haeuser.reduce((s, h) => s.plus(mieteAm(h, CR_HEUTE)), dezimal(0));
-    // Zufluss je Quartal: Mieten abzüglich Bewirtschaftung (rund 82 %), mindestens so viel, dass Kapitaldienst
-    // und geplante Ausschüttungen gedeckt sind; bei den knappen Gesellschaften bewusst darunter.
-    const anteil = KNAPP[g.name];
-    const zuflussQuartal = anteil !== undefined ? kdQuartal.times(anteil) : maxBetrag(mieteMonat.times(3).times("0.82"), kdQuartal.times("1.3").plus(abfluesse.dividedBy(2)));
-    const gewichte = g.haeuser.map((h) => maxBetrag(mieteAm(h, CR_HEUTE), dezimal(1)));
-    const summeGewichte = gewichte.reduce((a, b) => a.plus(b), dezimal(0));
-
     g.haeuser.forEach((h, i) => {
       hausNr++;
       const bank = BANKEN[hausNr % BANKEN.length];
@@ -125,30 +107,41 @@ export async function ergaenzeCrHvKonten(db: PrismaClient, mandantId: string, ad
       });
       const kaufNr = h.kaufdatum ? monatsNummer(iso(h.kaufdatum)) + 1 : ab;
       const start = Math.max(ab, kaufNr);
-      const anteilHaus = gewichte[i].dividedBy(summeGewichte);
-      const monatlich = runde(zuflussQuartal.dividedBy(3).times(anteilHaus), 10);
+      // Ausschüttung je Monat Miete − Bewirtschaftung (Anteil laut Szenario, sonst rund 80 %)
+      const anteil = dezimal(hvAnteil(g.name)).plus(dezimal(z.ganz(-2, 2)).dividedBy(100));
+      const ueberschussMonat = (m: number) => mieteAm(h, monatsende(m)).times(anteil);
+      const ruecklage = runde(mieteAm(h, CR_HEUTE).times(z.ganz(90, 140)).dividedBy(100).plus(1500), 10);
+      const tagImMonat = String(12 + (hausNr % 6)).padStart(2, "0");
 
-      // Überweisungen an die Gesellschaft (jeweils um den 15.), ab Kauf bzw. 24 Monate zurück
+      // Ausschüttungen an die Gesellschaft quartalsweise im Monat nach Quartalsende (für das Vorquartal)
       for (let m = start; m <= HEUTE_NR; m++) {
-        const datum = `${monatsende(m).slice(0, 8)}${String(12 + (hausNr % 6)).padStart(2, "0")}`;
-        let betrag = runde(monatlich.times(z.ganz(94, 106)).dividedBy(100), 10);
-        if (g.name === AUSREISSER && i === 0 && monatsende(m).startsWith("2026-06")) betrag = betrag.plus(runde(monatlich.times(4), 10));
+        if (m % 3 !== 0) continue;
+        const monate = [m - 3, m - 2, m - 1].filter((x) => x >= kaufNr);
+        if (monate.length === 0) continue;
+        const datum = `${monatsende(m).slice(0, 8)}${tagImMonat}`;
+        let betrag = runde(monate.reduce((s, x) => s.plus(ueberschussMonat(x)), dezimal(0)).times(z.ganz(95, 105)).dividedBy(100), 10);
+        const aus = AUSREISSER[g.name];
+        const ausreisser = aus && i === 0 && monatsende(m).startsWith(aus.monat);
+        if (ausreisser) betrag = runde(betrag.times(aus.faktor), 10);
         if (betrag.lessThanOrEqualTo(0)) continue;
+        const q = Math.floor(((m - 1) % 12) / 3) + 1;
         ueberweisungen.push({
           mandantId, hvKontoId: kontoId, gesellschaftId: g.id, datum: tag(datum), betrag: geld(betrag),
-          verwendungszweck: g.name === AUSREISSER && i === 0 && monatsende(m).startsWith("2026-06") ? "Mietüberschuss + Nebenkostenguthaben 2025" : `Mietüberschuss ${monatsende(m).slice(5, 7)}/${monatsende(m).slice(0, 4)}`,
+          verwendungszweck: ausreisser ? aus.zweck : `Mietüberschuss Q${q}/${monatsende(m - 1).slice(0, 4)}`,
           quelle: `HV-Bericht ${deDatum(monatsende(m))} (Demo), Seite 2`, erfasstVonName: admin.name,
         });
       }
 
-      // Kontostände laut HV-Bericht (Monatsende); Lücken: zwei Konten ohne Stand, jedes 13. Haus mit älterem Stand
+      // Kontostände laut HV-Bericht (Monatsende): Rücklage + Überschuss seit der letzten Ausschüttung;
+      // Lücken: zwei Konten ohne Stand, jedes 13. Haus mit älterem Stand
       if (hausNr % 31 === 7) return;
       const bis = hausNr % 13 === 5 ? LETZTER_BERICHT - 2 : LETZTER_BERICHT;
       let letzter: { betrag: Decimal; rueck: Decimal; kaution: Decimal } | null = null;
       for (let m = start; m <= bis; m++) {
         const stichtag = monatsende(m);
-        const miete = mieteAm(h, stichtag);
-        const betrag = runde(miete.times(z.ganz(55, 125)).dividedBy(100).plus(1500), 10);
+        const seitAusschuettung = (m % 3) + 1;
+        const angespart = [...Array(seitAusschuettung).keys()].map((k) => m - k).filter((x) => x >= kaufNr).reduce((s, x) => s.plus(ueberschussMonat(x)), dezimal(0));
+        const betrag = runde(ruecklage.plus(angespart).times(z.ganz(92, 108)).dividedBy(100), 10);
         const kaution = h.einheiten.reduce((s, e) => e.mietverhaeltnisse.filter((v) => aktivAm(v, stichtag) && v.kaution).reduce((x, v) => x.plus(dezimal(v.kaution!)), s), dezimal(0));
         const rueckAktuell = h.einheiten.reduce((s, e) => e.mietverhaeltnisse.filter((v) => aktivAm(v, CR_HEUTE)).reduce((x, v) => x.plus(dezimal(v.rueckstand)), s), dezimal(0));
         const rueck = m === bis ? rueckAktuell : runde(rueckAktuell.times(z.ganz(60, 130)).dividedBy(100), 10);
@@ -162,9 +155,11 @@ export async function ergaenzeCrHvKonten(db: PrismaClient, mandantId: string, ad
       if (letzter && berichtHaeuser.length < 2 && hv && bis === LETZTER_BERICHT && (berichtHaeuser.length === 0 ? hausNr >= 3 : hausNr >= 20)) {
         const leer = h.einheiten.find((e) => e.art !== "STELLPLATZ" && !e.mietverhaeltnisse.some((v) => aktivAm(v, CR_HEUTE))) ?? null;
         if (berichtHaeuser.length === 1 && !leer) return;
+        // Der zweite Bericht ist noch nicht ausgelesen: sein Stand fehlt noch in den Daten.
+        if (berichtHaeuser.length === 1) for (let k = staende.length - 1; k >= 0; k--) if (staende[k].hvKontoId === kontoId && iso(staende[k].stichtag as Date) === monatsende(HEUTE_NR)) staende.splice(k, 1);
         const letzteUeb = ueberweisungen.filter((u) => u.hvKontoId === kontoId).at(-1);
         berichtHaeuser.push({
-          kontoId, haus: h, iban, hv: hv.hausverwaltung.name, einheitLeer: leer, standMonat: berichtHaeuser.length === 0 ? LETZTER_BERICHT : HEUTE_NR, werte: letzter,
+          kontoId, haus: h, iban, hv: hv.hausverwaltung.name, einheitLeer: leer, standMonat: LETZTER_BERICHT, werte: letzter,
           ueberweisung: letzteUeb ? { datum: iso(letzteUeb.datum as Date), betrag: dezimal(letzteUeb.betrag as string) } : null,
         });
       }
@@ -216,13 +211,6 @@ export async function ergaenzeCrHvKonten(db: PrismaClient, mandantId: string, ad
   for (let i = 0; i < ueberweisungen.length; i += 2000) await db.hvUeberweisung.createMany({ data: ueberweisungen.slice(i, i + 2000) });
   await db.leerstandsmeldung.createMany({ data: meldungen });
 
-  // Kontostand der Gesellschaft mit Übertragsbedarf: Bank meldet am 30.11.2026 nur noch wenig Guthaben
-  const knapp = gesellschaften.find((g) => g.name === UEBERTRAG.gesellschaft);
-  if (knapp) {
-    const letzter = await db.bankkontostand.findFirst({ where: { mandantId, gesellschaftId: knapp.id, stichtag: tag(CR_HEUTE) }, orderBy: { betrag: "desc" } });
-    if (letzter) await db.bankkontostand.update({ where: { id: letzter.id }, data: { betrag: geld(UEBERTRAG.kontostand), quelle: `${letzter.quelle ?? "Kontoauszug"} – nach Abbuchung Abschlag Dachsanierung (Demo)` } });
-  }
-
   // HV-Berichte als PDF
   for (const [i, b] of berichtHaeuser.entries()) {
     const stichtag = monatsende(b.standMonat);
@@ -263,6 +251,3 @@ export async function ergaenzeCrHvKonten(db: PrismaClient, mandantId: string, ad
   }
 }
 
-function maxBetrag(a: Decimal, b: Decimal): Decimal {
-  return a.greaterThan(b) ? a : b;
-}

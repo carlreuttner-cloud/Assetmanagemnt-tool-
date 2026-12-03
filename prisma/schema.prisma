@@ -177,6 +177,7 @@ model Mandant {
   hvKonten            HvKonto[]
   hvKontostaende      HvKontostand[]
   hvUeberweisungen    HvUeberweisung[]
+  kontobewegungen     Kontobewegung[]
   hvBerichtAuslesen   HvBerichtAuslese[]
   leerstandsmeldungen Leerstandsmeldung[]
 }
@@ -357,6 +358,7 @@ model Gesellschaft {
 
   hvUeberweisungen HvUeberweisung[]
   versicherungen   Versicherung[]
+  kontobewegungen  Kontobewegung[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -1192,6 +1194,7 @@ model Dokument {
 
   hvKontostaende      HvKontostand[]
   hvUeberweisungen    HvUeberweisung[]
+  kontobewegungen     Kontobewegung[]
   hvBerichtAuslesen   HvBerichtAuslese[]
   leerstandsmeldungen Leerstandsmeldung[]
 
@@ -1741,20 +1744,22 @@ enum PlanpositionArt {
 
 /// Geplante Zahlung einer Gesellschaft in einem Monat (Ausschüttung, sonstige Einnahme oder Ausgabe).
 model Planposition {
-  id             String          @id @default(cuid())
+  id             String            @id @default(cuid())
   mandantId      String
   gesellschaftId String
   art            PlanpositionArt
   /// Erster Tag des Monats, in dem die Zahlung geplant ist
-  monat          DateTime        @db.Date
+  monat          DateTime          @db.Date
   /// Betrag immer positiv; die Richtung ergibt sich aus der Art
-  betrag         Decimal         @db.Decimal(14, 2)
+  betrag         Decimal           @db.Decimal(14, 2)
   bezeichnung    String
   quelle         String?
   /// Bauteil des Instandhaltungsplans, aus dem die Position übernommen wurde
   bauteilId      String?
-  erstelltAm     DateTime        @default(now())
-  geaendertAm    DateTime        @updatedAt
+  /// Art der Ausgabe für den Ausblick der Monatsende-Übersicht (ersetzt dort den Durchschnitt dieser Art); null = sonstige Ausgabe
+  kontoArt       KontobewegungArt?
+  erstelltAm     DateTime          @default(now())
+  geaendertAm    DateTime          @updatedAt
 
   mandant      Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   gesellschaft Gesellschaft @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
@@ -1763,6 +1768,46 @@ model Planposition {
   @@index([mandantId])
   @@index([gesellschaftId])
   @@index([bauteilId])
+}
+
+/// Art einer Bewegung auf dem Gesellschaftskonto, die nicht schon anderswo erfasst ist.
+enum KontobewegungArt {
+  SONSTIGE_EINNAHME
+  STEUER
+  STEUERBERATER
+  AM_FEE
+  BANKGEBUEHR
+  SONSTIGE_AUSGABE
+  /// einmalig (Ankauf, Investition): nicht im Durchschnitt des Ausblicks, nur geplant über die Liquiditätsplanung
+  INVESTITION
+}
+
+/// Bewegung auf dem Gesellschaftskonto (Kontoauszug), die nirgends sonst erfasst ist: Steuern, Steuerberater,
+/// Asset-Management-Fee, Bankgebühren, sonstige Rechnungen und Einnahmen. Ausschüttungen der Hausverwaltung
+/// (HvUeberweisung), Zins, Tilgung und Gebühren der Kredite (Kreditbuchung) sowie Einlagen und Ausschüttungen
+/// der Gesellschafter (Kapitalbewegung) werden von dort übernommen und hier nicht doppelt erfasst.
+/// Betrag immer positiv; die Richtung ergibt sich aus der Art.
+model Kontobewegung {
+  id             String           @id @default(cuid())
+  mandantId      String
+  gesellschaftId String
+  /// Bezeichnung des Kontos wie im Kontostand (Bankkontostand.konto); null = Hauptkonto
+  konto          String?
+  datum          DateTime         @db.Date
+  art            KontobewegungArt
+  betrag         Decimal          @db.Decimal(14, 2)
+  bezeichnung    String?
+  /// z. B. „Kontoauszug 11/2026, Seite 2“ oder „Eingabe am … durch …“
+  quelle         String
+  dokumentId     String?
+  erfasstVonName String?
+  erstelltAm     DateTime         @default(now())
+
+  mandant      Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+  dokument     Dokument?    @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, gesellschaftId, datum])
 }
 
 /// Gespeicherte Exit-Kalkulation eines Hauses (Annahmen; gerechnet wird immer neu im Code).
