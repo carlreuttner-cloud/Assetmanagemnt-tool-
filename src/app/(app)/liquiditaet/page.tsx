@@ -1,3 +1,5 @@
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import Link from "next/link";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Liniendiagramm } from "@/components/diagramme";
@@ -83,6 +85,8 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
   const plus = (w: Decimal) => (w.isZero() ? <span className="text-slate-300" title={tl.keineZahlung}>–</span> : f.betragGanz(w));
   const zeitraum = fuelle(tl.zeitraum, { von: f.datum(plan.beginn), bis: f.datum(plan.ende) });
   const anfangsKonten = new Set(plan.anfangsbestand.konten.map((k) => k.id));
+  const bkk = await bearbeitenFuer(kontext, "Bankkontostand", g.kontostaende.map((k) => k.id));
+  const kb = (kid: string) => ({ tabelle: "Bankkontostand" as const, id: kid, darf: bkk.darf, quellen: bkk.quellen, t, f });
   const imPlan = (monat: string) => monatsNummer(monat) >= monatsNummer(plan.beginn) && monatsNummer(monat) <= monatsNummer(plan.ende);
 
   const anfang = plan.anfangsbestand;
@@ -403,14 +407,16 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
                 {g.kontostaende.map((k) => (
                   <tr key={k.id}>
                     <td>
-                      {k.konto}
+                      <Bearbeitbar {...kb(k.id)} feld="konto" wert={k.konto} />
                       {k.quelle && <div className="text-xs text-slate-500">{k.quelle}</div>}
                     </td>
                     <td className="whitespace-nowrap">
-                      {f.datum(k.stichtag)}
+                      <Bearbeitbar {...kb(k.id)} feld="stichtag" wert={k.stichtag} anzeige={f.datum(k.stichtag)} />
                       <div>{anfangsKonten.has(k.id) ? <Marke ton="gut">{tl.imAnfangsbestand}</Marke> : <Marke>{tl.aelter}</Marke>}</div>
                     </td>
-                    <td className={rechts}>{f.betrag(k.betrag)}</td>
+                    <td className={rechts}>
+                      <Bearbeitbar {...kb(k.id)} feld="betrag" wert={k.betrag} anzeige={f.betrag(k.betrag)} rechts />
+                    </td>
                     <td className="text-right">
                       {schreiben && <Formular aktion={kontostandLoeschen.bind(null, g.id, k.id)} absenden={t.allgemein.loeschen} bestaetigen={tl.loeschenFrage} inline />}
                     </td>

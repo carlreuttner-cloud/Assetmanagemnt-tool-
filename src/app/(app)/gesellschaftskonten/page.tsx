@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Bearbeitbar } from "@/components/bearbeitbar";
+import { NurBeimBearbeiten } from "@/components/bearbeiten";
 import { Liniendiagramm } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, Hinweismarke, MitHerleitung, Unbekannt } from "@/components/herleitung";
@@ -208,7 +209,7 @@ export default async function GesellschaftskontenSeite({ searchParams }: PagePro
                           tm.herkunft[b.herkunft]
                         )}
                       </td>
-                      {schreiben && <td className="text-right">{eigen && <Formular aktion={bewegungLoeschen.bind(null, g.id, b.id)} absenden={tg.loeschen} bestaetigen={tg.loeschenFrage} inline />}</td>}
+                      {schreiben && <td className="text-right">{eigen && <NurBeimBearbeiten><Formular aktion={bewegungLoeschen.bind(null, g.id, b.id)} absenden={tg.loeschen} art="sekundaer" bestaetigen={tg.loeschenFrage} inline /></NurBeimBearbeiten>}</td>}
                     </tr>
                   );
                 })}

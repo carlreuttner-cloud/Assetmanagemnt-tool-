@@ -4,6 +4,8 @@ import { Liniendiagramm, type Reihe } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
 import { MitHerleitung } from "@/components/herleitung";
 import { NutzungsartMarke } from "@/components/nutzungsart";
+import { Aufzaehlung, Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
@@ -60,13 +62,17 @@ export default async function HausverwaltungSeite({ params }: PageProps<"/hausve
   ];
   const monat = (d: string) => f.datum(d).slice(3);
 
+  const bh = await bearbeitenFuer(kontext, "Hausverwaltung", [hv.id]);
+  const hvFeld = (feld: "name" | "ansprechpartner" | "email" | "telefon", wert: string | null) =>
+    wert ? <Bearbeitbar tabelle="Hausverwaltung" id={hv.id} feld={feld} wert={wert} darf={bh.darf} quellen={bh.quellen} t={t} f={f} /> : null;
+
   const statusVon = (z: (typeof eigene)[number]) => (z.von > stichtag ? "kuenftig" : z.bis && z.bis < stichtag ? "frueher" : "aktuell");
 
   return (
     <div className="max-w-6xl space-y-6">
       <Seitenkopf
-        titel={hv.name}
-        beschreibung={[hv.ansprechpartner, hv.email, hv.telefon].filter(Boolean).join(" · ") || undefined}
+        titel={hvFeld("name", hv.name)}
+        beschreibung={hv.ansprechpartner || hv.email || hv.telefon ? <Aufzaehlung teile={[hvFeld("ansprechpartner", hv.ansprechpartner), hvFeld("email", hv.email), hvFeld("telefon", hv.telefon)]} trenner=" · " /> : undefined}
         zurueck={{ href: "/hausverwaltungen", text: th.zurUebersicht }}
       />
 

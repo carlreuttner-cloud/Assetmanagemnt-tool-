@@ -416,7 +416,9 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
                         <td>{leer ? <Marke ton="warnung">{th.leer}</Marke> : <Marke ton="gut">{th.vermietet}</Marke>}</td>
                         <td>
                           {leer ? (
-                            <span className="text-xs text-slate-500">{e.notiz}</span>
+                            <span className="text-xs text-slate-500">
+                              <Bearbeitbar {...eb(e.id)} feld="notiz" wert={e.notiz} anzeige={e.notiz ?? ""} />
+                            </span>
                           ) : (
                             aktiv.map((m, i) => (
                               <span key={m.id}>
@@ -743,11 +745,18 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       <Karte titel={th.stammdaten}>
         <Angaben
           eintraege={[
-            [th.strasse, haus.strasse],
-            [`${th.plz} / ${th.ort}`, [haus.plz, haus.ort].filter(Boolean).join(" ")],
-            [th.kaufpreis, f.betrag(haus.kaufpreis)],
-            [th.kaufdatum, f.datum(haus.kaufdatum)],
-            [t.allgemein.notiz, haus.notiz],
+            [th.strasse, <Bearbeitbar key="st" {...hb} feld="strasse" wert={haus.strasse} />],
+            [
+              `${th.plz} / ${th.ort}`,
+              <span key="po">
+                <Bearbeitbar {...hb} feld="plz" wert={haus.plz} anzeige={haus.plz ?? ""} />
+                {haus.plz && haus.ort ? " " : ""}
+                <Bearbeitbar {...hb} feld="ort" wert={haus.ort} anzeige={haus.ort ?? ""} />
+              </span>,
+            ],
+            [th.kaufpreis, <Bearbeitbar key="kp" {...hb} feld="kaufpreis" wert={haus.kaufpreis} anzeige={f.betrag(haus.kaufpreis)} />],
+            [th.kaufdatum, <Bearbeitbar key="kd" {...hb} feld="kaufdatum" wert={haus.kaufdatum} anzeige={f.datum(haus.kaufdatum)} />],
+            [t.allgemein.notiz, <Bearbeitbar key="nz" {...hb} feld="notiz" wert={haus.notiz} />],
           ]}
         />
         <div className="mt-4 text-sm" data-haus-hv>

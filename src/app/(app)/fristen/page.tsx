@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import Link from "next/link";
 import { Kachel, Kacheln, Karte, Leer, Marke, Reiter, Seitenkopf, Tabelle, type Ton } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
@@ -52,6 +55,17 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   // Innerhalb von „fällig“ und je Monat nach Wichtigkeit: erst Finanzierung, dann Mietverträge.
   const faellig = nachWichtigkeit(faelligRoh);
   const monate = monateRoh.map(([m, liste]) => [m, nachWichtigkeit(liste)] as const);
+  // Bearbeiten-Modus: Daten, die selbst Ausgangswerte sind (Zinsbindung, Kreditende, Mietende), direkt änderbar
+  const mitQuelle = fristen.filter((x) => x.quelle);
+  const [bKredit, bMv] = await Promise.all([
+    bearbeitenFuer(kontext, "Kredit", mitQuelle.filter((x) => x.quelle!.tabelle === "Kredit").map((x) => x.quelle!.id)),
+    bearbeitenFuer(kontext, "Mietverhaeltnis", mitQuelle.filter((x) => x.quelle!.tabelle === "Mietverhaeltnis").map((x) => x.quelle!.id)),
+  ]);
+  const zelle = (x: Frist): ReactNode => {
+    if (!x.quelle) return f.datum(x.datum);
+    const b = x.quelle.tabelle === "Kredit" ? bKredit : bMv;
+    return <Bearbeitbar tabelle={x.quelle.tabelle} id={x.quelle.id} feld={x.quelle.feld} wert={x.datum} anzeige={f.datum(x.datum)} darf={b.darf} quellen={b.quellen} t={t} f={f} />;
+  };
   const rueckstaende = (eingabe.rueckstaende ?? []).filter((r) => !filter.g || r.gesellschaftId === filter.g);
   const rueckstandSumme = rueckstaende.reduce((x, r) => x.plus(r.betragWert), dezimal(0));
   const monatsName = datumFormat(f.sprache, { timeZone: "UTC", month: "long", year: "numeric" });
@@ -178,7 +192,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
       {faellig.length > 0 && (
         <Karte titel={`${tf.faellig} (${faellig.length})`}>
           <p className="-mt-2 mb-3 text-xs text-slate-500">{tf.faelligHinweis}</p>
-          <FaelligListe fristen={faellig.filter((x) => x.art !== "mietrueckstand" || art === "mietrueckstand")} t={t} datum={(d) => f.datum(d)} ag={ag} />
+          <FaelligListe fristen={faellig.filter((x) => x.art !== "mietrueckstand" || art === "mietrueckstand")} t={t} datum={(d) => f.datum(d)} zelle={zelle} ag={ag} />
         </Karte>
       )}
 
@@ -189,7 +203,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
       ) : (
         monate.map(([monat, liste]) => (
           <Karte key={monat} titel={`${monatsName.format(alsDbDatum(`${monat}-01`))} · ${liste.length === 1 ? tf.eineFrist : fuelle(tf.anzahl, { anzahl: liste.length })}`}>
-            <FristTabelle fristen={liste} t={t} datum={(d) => f.datum(d)} ag={ag} />
+            <FristTabelle fristen={liste} t={t} datum={(d) => f.datum(d)} zelle={zelle} ag={ag} />
           </Karte>
         ))
       )}
@@ -230,7 +244,7 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   );
 }
 
-function FristTabelle({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; ag: AufgabenInfo }) {
+function FristTabelle({ fristen, t, datum, zelle, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; zelle?: (x: Frist) => ReactNode; ag: AufgabenInfo }) {
   const tf = t.fristen;
   return (
     <Tabelle>
@@ -246,7 +260,7 @@ function FristTabelle({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
       <tbody>
         {fristen.map((x) => (
           <tr key={`${x.art}-${x.href}`} className="align-top hover:bg-slate-50">
-            <td className="whitespace-nowrap">{datum(x.datum)}</td>
+            <td className="whitespace-nowrap">{zelle ? zelle(x) : datum(x.datum)}</td>
             <td data-sortwert={String(FRIST_ARTEN.indexOf(x.art)).padStart(2, "0")}>
               <Marke ton={TON[x.art]}>
                 <FristBegriff art={x.art} t={t} />
@@ -311,7 +325,7 @@ function FristKnoepfe({ frist, t, ag, mvId }: { frist: Frist; t: Texte; ag: NonN
 }
 
 /** Fällige Fristen; schon mögliche Mieterhöhungen je Haus zusammengefasst, weil es viele sein können. */
-function FaelligListe({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; ag: AufgabenInfo }) {
+function FaelligListe({ fristen, t, datum, zelle, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; zelle?: (x: Frist) => ReactNode; ag: AufgabenInfo }) {
   const andere = fristen.filter((x) => x.art !== "mieterhoehung");
   const erhoehungen = fristen.filter((x) => x.art === "mieterhoehung");
   const jeHaus = new Map<string, Frist[]>();
@@ -321,7 +335,7 @@ function FaelligListe({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
   }
   return (
     <div className="space-y-4">
-      {andere.length > 0 && <FristTabelle fristen={andere} t={t} datum={datum} ag={ag} />}
+      {andere.length > 0 && <FristTabelle fristen={andere} t={t} datum={datum} zelle={zelle} ag={ag} />}
       {jeHaus.size > 0 && (
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -344,7 +358,7 @@ function FaelligListe({ fristen, t, datum, ag }: { fristen: Frist[]; t: Texte; d
                     {liste.some((x) => x.minderung) && <span className="ml-2 text-xs text-amber-800">{fuelle(t.mietaenderungen.mitMinderung, { anzahl: liste.filter((x) => x.minderung).length })}</span>}
                   </summary>
                   <div className="mt-2">
-                    <FristTabelle fristen={liste} t={t} datum={datum} ag={ag} />
+                    <FristTabelle fristen={liste} t={t} datum={datum} zelle={zelle} ag={ag} />
                   </div>
                 </details>
               ))}

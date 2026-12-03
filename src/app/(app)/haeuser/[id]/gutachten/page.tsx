@@ -1,3 +1,5 @@
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -55,6 +57,8 @@ export default async function GutachtenSeite({ params }: PageProps<"/haeuser/[id
     } satisfies GutachtenDaten,
   }));
   const verlauf = gutachtenVerlauf(liste.map((g) => ({ ...g.daten, roh: g })));
+  const bgu = await bearbeitenFuer(kontext, "Gutachten", liste.map((g) => g.id));
+  const gf = (gid: string) => ({ tabelle: "Gutachten" as const, id: gid, darf: bgu.darf, quellen: bgu.quellen, t, f });
   type Spalte = (typeof verlauf)[number];
 
   const fehlt = <span className="text-xs italic text-slate-400">{tg.nichtAngegeben}</span>;
@@ -75,8 +79,8 @@ export default async function GutachtenSeite({ params }: PageProps<"/haeuser/[id
         zeile(begriff("Bodenwert", tg.bodenwert), ({ g }) => wert(g.bodenwert && f.betragGanz(g.bodenwert))),
         zeile(begriff("Gebaeudewert", tg.gebaeudewert), ({ g }) => <GebaeudewertZelle g={g.roh} t={t} f={f} />),
         zeile(tg.verfahren, ({ g }) => wert(g.roh.verfahren && tg.verfahrenArten[g.roh.verfahren])),
-        zeile(tg.anlass, ({ g }) => wert(g.roh.anlass)),
-        zeile(tg.erstelltAm, ({ g }) => wert(g.roh.erstelltAm && f.datum(g.roh.erstelltAm))),
+        zeile(tg.anlass, ({ g }) => <Bearbeitbar {...gf(g.id)} feld="anlass" wert={g.roh.anlass} anzeige={wert(g.roh.anlass)} />),
+        zeile(tg.erstelltAm, ({ g }) => <Bearbeitbar {...gf(g.id)} feld="erstelltAm" wert={g.roh.erstelltAm} anzeige={wert(g.roh.erstelltAm && f.datum(g.roh.erstelltAm))} />),
         zeile(begriff("Ertragswert", tg.ertragswert), ({ g }) => wert(g.ertragswert && f.betragGanz(g.ertragswert))),
         zeile(tg.sachwert, ({ g }) => wert(g.roh.sachwert && f.betragGanz(g.roh.sachwert))),
         zeile(tg.vergleichswert, ({ g }) => wert(g.roh.vergleichswert && f.betragGanz(g.roh.vergleichswert))),
@@ -188,8 +192,12 @@ export default async function GutachtenSeite({ params }: PageProps<"/haeuser/[id
                   <th className="w-64" />
                   {verlauf.map(({ g }) => (
                     <th key={g.id} id={`g-${g.id}`} className="align-top">
-                      <div className="text-sm font-semibold normal-case text-slate-900">{f.datum(g.roh.stichtag)}</div>
-                      <div className="text-xs font-normal normal-case text-slate-500">{g.roh.gutachter ?? tg.nichtAngegeben}</div>
+                      <div className="text-sm font-semibold normal-case text-slate-900">
+                        <Bearbeitbar {...gf(g.id)} feld="stichtag" wert={g.roh.stichtag} anzeige={f.datum(g.roh.stichtag)} />
+                      </div>
+                      <div className="text-xs font-normal normal-case text-slate-500">
+                        <Bearbeitbar {...gf(g.id)} feld="gutachter" wert={g.roh.gutachter} anzeige={g.roh.gutachter ?? tg.nichtAngegeben} />
+                      </div>
                       {schreiben && (
                         <Link href={`/haeuser/${id}/gutachten/${g.id}`} className="text-xs font-normal normal-case text-slate-600 hover:underline">
                           {t.allgemein.bearbeiten}

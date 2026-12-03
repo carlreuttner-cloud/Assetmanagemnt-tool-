@@ -1,18 +1,19 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { speichereAenderungen } from "@/app/(app)/bearbeiten-aktion";
-import { aenderungsSchluessel, type Aenderung, type FeldTyp } from "@/lib/bearbeiten";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { speichereFeld, type SpeicherErgebnis } from "@/app/(app)/bearbeiten-aktion";
+import { BEARBEITEN_COOKIE, aenderungsSchluessel, type Aenderung, type FeldTyp } from "@/lib/bearbeiten";
 
 /**
  * Bearbeiten-Modus (Grundregel 3), Teil im Browser:
- * - Der Schalter „Bearbeiten“ erscheint oben nur, wenn die Ansicht änderbare Felder enthält. Die Felder
- *   werden auf dem Server nur für Benutzer mit Recht „schreiben“ im Bereich als änderbar ausgegeben.
+ * - Ein globaler Schalter „Bearbeiten“ oben rechts neben „Stichtage und Quellen“, sichtbar für alle Benutzer
+ *   mit Schreibrecht in mindestens einem Bereich. Der Zustand steht in einem Cookie und gilt auf allen Seiten,
+ *   bis er ausgeschaltet wird. Solange er an ist, zeigt ein schmaler Balken „Bearbeiten-Modus aktiv“.
+ * - Im Modus ist jeder Ausgangswert dort änderbar, wo er steht: anklicken, ändern, Enter (Esc bricht ab).
+ *   Gespeichert wird sofort je Feld an der Quelle; danach rechnet der Server die Ansicht neu.
+ *   Kurz erscheint „gespeichert“ mit „Rückgängig“.
+ * - Felder ohne Recht (Bereich nur lesen, Ausschnitt, Stichtags-Ansicht) zeigen im Modus ein Schloss mit Grund.
  * - Im normalen Modus ist nichts direkt änderbar.
- * - Geänderte Felder bleiben bis zum Speichern hervorgehoben. Speichern, Verwerfen und Rückgängig
- *   (letzte Änderung) gelten für alle Änderungen gemeinsam. Nach dem Speichern rechnet der Server die
- *   Ansicht neu, damit alle abhängigen Kennzahlen den neuen Wert verwenden.
  */
 
 export type BearbeitenTexte = {
@@ -20,35 +21,32 @@ export type BearbeitenTexte = {
   an: string;
   aus: string;
   hinweis: string;
-  modus: string;
-  anzahl: string;
-  keine: string;
-  speichern: string;
+  balken: string;
+  balkenHinweis: string;
+  ausschalten: string;
+  anklicken: string;
+  feldGespeichert: string;
+  rueckgaengigGemacht: string;
   speichert: string;
-  verwerfen: string;
-  verwerfenFrage: string;
   rueckgaengig: string;
-  verlassenFrage: string;
+  gesperrt: string;
+  gesperrtStand: string;
   ueberschreiben: string;
   ueberschrieben: string;
   berechnet: string;
   zurueckZurBerechnung: string;
-  wirdZurueckgesetzt: string;
   angaben: string;
-  neuerWert: string;
-  geaendert: string;
 };
 
-type Eintrag = { aenderung: Aenderung; label: string; alt: string; neu: string };
+type Meldung = { text: string; rueckgaengig?: () => void; fehler?: boolean; id: number };
 type Kontext = {
   an: boolean;
-  felder: number;
+  /** Stichtags-Ansicht: Werte zeigen einen früheren Stand und sind gesperrt */
+  stand: boolean;
   umschalten: () => void;
-  aenderungen: Map<string, Eintrag>;
-  fehlerJe: Record<string, string>;
-  setze: (schluessel: string, eintrag: Eintrag | null) => void;
-  registriere: () => () => void;
   texte: BearbeitenTexte;
+  /** Speichert eine Änderung sofort; `zurueck` hebt sie wieder auf (für „Rückgängig“). */
+  speichere: (a: Aenderung, label: string, zurueck: Aenderung | null) => Promise<SpeicherErgebnis>;
 };
 
 const BearbeitenKontext = createContext<Kontext | null>(null);
@@ -57,140 +55,97 @@ function useBearbeiten(): Kontext | null {
   return useContext(BearbeitenKontext);
 }
 
-/** Umschließt den Inhaltsbereich: Schalter, Leiste mit Speichern/Verwerfen/Rückgängig und die Felder. */
-export function BearbeitenBereich({ texte, kopf, children }: { texte: BearbeitenTexte; kopf: ReactNode; children: ReactNode }) {
-  const [an, setAn] = useState(false);
-  const [felder, setFelder] = useState(0);
-  const [aenderungen, setAenderungen] = useState<Map<string, Eintrag>>(new Map());
-  const [verlauf, setVerlauf] = useState<Array<{ schluessel: string; vorher: Eintrag | undefined }>>([]);
-  const [fehlerJe, setFehlerJe] = useState<Record<string, string>>({});
-  const [meldung, setMeldung] = useState<{ ok?: string; fehler?: string } | null>(null);
-  const [laeuft, starte] = useTransition();
-  const pfad = usePathname();
-  const letzterPfad = useRef(pfad);
+const MELDUNG_MS = 8000;
+let meldungen = 0;
+const neueMeldungsId = () => ++meldungen;
 
-  // Neue Ansicht: Modus aus, nicht gespeicherte Änderungen verworfen (das Verlassen wird vorher abgefragt).
-  useEffect(() => {
-    if (letzterPfad.current === pfad) return;
-    letzterPfad.current = pfad;
-    setAn(false);
-    setAenderungen(new Map());
-    setVerlauf([]);
-    setFehlerJe({});
-    setMeldung(null);
-  }, [pfad]);
+/** Umschließt den Inhaltsbereich: Zustand des Modus, Balken oben und die kurze Bestätigung „gespeichert“. */
+export function BearbeitenModus({ an: anfangs, darf, stand, texte, children }: { an: boolean; darf: boolean; stand: boolean; texte: BearbeitenTexte; children: ReactNode }) {
+  const [an, setAn] = useState(anfangs && darf);
+  const [meldung, setMeldung] = useState<Meldung | null>(null);
 
   useEffect(() => {
-    if (aenderungen.size === 0) return;
-    const warnen = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    window.addEventListener("beforeunload", warnen);
-    return () => window.removeEventListener("beforeunload", warnen);
-  }, [aenderungen.size]);
+    document.getElementById("inhalt")?.setAttribute("data-bearbeiten", an ? "an" : "aus");
+  }, [an]);
+  useEffect(() => {
+    if (!meldung) return;
+    const id = window.setTimeout(() => setMeldung((m) => (m?.id === meldung.id ? null : m)), MELDUNG_MS);
+    return () => window.clearTimeout(id);
+  }, [meldung]);
 
-  const setze = (schluessel: string, eintrag: Eintrag | null) => {
-    const vorher = aenderungen.get(schluessel);
-    if (!eintrag && !vorher) return;
-    if (eintrag && vorher && vorher.neu === eintrag.neu && vorher.aenderung.art === eintrag.aenderung.art) return;
-    setVerlauf((v) => [...v, { schluessel, vorher }]);
-    const neu = new Map(aenderungen);
-    if (eintrag) neu.set(schluessel, eintrag);
-    else neu.delete(schluessel);
-    setAenderungen(neu);
-    if (schluessel in fehlerJe) {
-      const rest = { ...fehlerJe };
-      delete rest[schluessel];
-      setFehlerJe(rest);
-    }
-    setMeldung(null);
-  };
-
-  const registriere = useCallback(() => {
-    setFelder((n) => n + 1);
-    return () => setFelder((n) => n - 1);
-  }, []);
-
-  const rueckgaengig = () => {
-    const letzte = verlauf.at(-1);
-    if (!letzte) return;
-    setVerlauf((v) => v.slice(0, -1));
-    setAenderungen((alt) => {
-      const neu = new Map(alt);
-      if (letzte.vorher) neu.set(letzte.schluessel, letzte.vorher);
-      else neu.delete(letzte.schluessel);
+  const umschalten = useCallback(() => {
+    setAn((alt) => {
+      const neu = !alt;
+      document.cookie = `${BEARBEITEN_COOKIE}=${neu ? "an" : "aus"}; path=/; max-age=31536000; samesite=lax`;
       return neu;
     });
-  };
-  const verwerfen = () => {
-    setAenderungen(new Map());
-    setVerlauf([]);
-    setFehlerJe({});
     setMeldung(null);
-  };
-  const speichern = () => {
-    const liste = Array.from(aenderungen.values()).map((e) => e.aenderung);
-    starte(async () => {
-      const ergebnis = await speichereAenderungen(liste);
-      if (ergebnis.fehler) {
-        setFehlerJe(ergebnis.fehlerJe ?? {});
-        setMeldung({ fehler: ergebnis.fehler });
-        return;
-      }
-      setAenderungen(new Map());
-      setVerlauf([]);
-      setFehlerJe({});
-      setMeldung({ ok: ergebnis.ok });
-    });
-  };
-  const umschalten = () => {
-    if (an && aenderungen.size > 0 && !window.confirm(texte.verwerfenFrage)) return;
-    if (an) verwerfen();
-    setAn(!an);
-  };
+  }, []);
 
-  const wert: Kontext = { an, felder, umschalten, aenderungen, fehlerJe, setze, registriere, texte };
+  const speichere = useCallback(
+    async (a: Aenderung, label: string, zurueck: Aenderung | null): Promise<SpeicherErgebnis> => {
+      const ergebnis = await speichereFeld(a);
+      if (ergebnis.fehler) return ergebnis;
+      const gegen = ergebnis.rueckgaengig ?? zurueck;
+      const id = neueMeldungsId();
+      setMeldung({
+        id,
+        text: texte.feldGespeichert.replace("{feld}", label),
+        rueckgaengig: gegen
+          ? () => {
+              setMeldung(null);
+              void speichereFeld(gegen).then((r) =>
+                setMeldung({ id: neueMeldungsId(), text: r.fehler ? (r.fehlerJe ? Object.values(r.fehlerJe)[0] : r.fehler) : texte.rueckgaengigGemacht.replace("{feld}", label), fehler: !!r.fehler }),
+              );
+            }
+          : undefined,
+      });
+      return ergebnis;
+    },
+    [texte],
+  );
 
+  const wert: Kontext = { an: an && darf, stand, umschalten, texte, speichere };
   return (
     <BearbeitenKontext.Provider value={wert}>
-      <div className="flex flex-wrap items-start gap-x-4">{kopf}</div>
-      {an && (
+      {wert.an && (
         <div
-          className="sticky top-0 z-30 mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow-sm"
-          data-bearbeiten-leiste
+          className="sticky top-0 z-30 -mx-8 -mt-8 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-100 px-8 py-1.5 text-xs text-amber-900"
+          role="status"
+          data-bearbeiten-balken
           data-nicht-drucken
         >
-          <span className="font-medium">{texte.modus}</span>
-          <span data-anzahl-aenderungen={aenderungen.size}>{aenderungen.size === 0 ? texte.keine : texte.anzahl.replace("{anzahl}", String(aenderungen.size))}</span>
-          {meldung?.ok && <span className="text-emerald-700">{meldung.ok}</span>}
-          {meldung?.fehler && <span className="text-red-700">{meldung.fehler}</span>}
-          <span className="ml-auto flex flex-wrap gap-2">
-            <button type="button" onClick={rueckgaengig} disabled={verlauf.length === 0 || laeuft} className="rounded-md bg-white px-3 py-1 ring-1 ring-amber-300 ring-inset hover:bg-amber-100 disabled:opacity-50">
-              ↶ {texte.rueckgaengig}
-            </button>
-            <button
-              type="button"
-              onClick={() => (aenderungen.size === 0 || window.confirm(texte.verwerfenFrage)) && verwerfen()}
-              disabled={aenderungen.size === 0 || laeuft}
-              className="rounded-md bg-white px-3 py-1 ring-1 ring-amber-300 ring-inset hover:bg-amber-100 disabled:opacity-50"
-            >
-              {texte.verwerfen}
-            </button>
-            <button type="button" onClick={speichern} disabled={aenderungen.size === 0 || laeuft} className="rounded-md bg-knopf px-3 py-1 font-medium text-white hover:bg-knopf-hover disabled:opacity-50" data-bearbeiten-speichern>
-              {laeuft ? texte.speichert : texte.speichern}
-            </button>
-          </span>
+          <span className="font-semibold">✎ {texte.balken}</span>
+          <span className="text-amber-800">{texte.balkenHinweis}</span>
+          <button type="button" onClick={umschalten} className="ml-auto rounded bg-white px-2 py-0.5 font-medium ring-1 ring-amber-300 ring-inset hover:bg-amber-50">
+            {texte.ausschalten}
+          </button>
         </div>
       )}
       {children}
+      {meldung && (
+        <div
+          className={`fixed right-6 bottom-6 z-50 flex items-center gap-3 rounded-lg px-4 py-2 text-sm shadow-lg ring-1 ${meldung.fehler ? "bg-red-50 text-red-800 ring-red-200" : "bg-white text-slate-800 ring-slate-200"}`}
+          role="status"
+          data-bearbeiten-meldung
+          data-nicht-drucken
+        >
+          <span>{meldung.fehler ? "⚠" : "✓"} {meldung.text}</span>
+          {meldung.rueckgaengig && (
+            <button type="button" onClick={meldung.rueckgaengig} className="font-medium text-sky-700 hover:underline" data-bearbeiten-rueckgaengig>
+              ↶ {texte.rueckgaengig}
+            </button>
+          )}
+        </div>
+      )}
     </BearbeitenKontext.Provider>
   );
 }
 
-/** Schalter „Bearbeiten“ oben in der Ansicht; nur sichtbar, wenn die Ansicht für den Benutzer änderbare Felder enthält. */
+/** Globaler Schalter „Bearbeiten“; sieht aus wie „Stichtage und Quellen“. Nur für Benutzer mit Schreibrecht. */
 export function BearbeitenSchalter() {
   const k = useBearbeiten();
-  if (!k || k.felder <= 0) return null;
+  if (!k) return null;
   const { an, umschalten, texte } = k;
   return (
     <button
@@ -200,7 +155,7 @@ export function BearbeitenSchalter() {
       title={texte.hinweis}
       onClick={umschalten}
       data-bearbeiten-schalter
-      className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-xs ${an ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+      className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
     >
       <span className={`relative inline-block h-4 w-7 rounded-full transition ${an ? "bg-amber-500" : "bg-slate-300"}`}>
         <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition ${an ? "left-3.5" : "left-0.5"}`} />
@@ -212,54 +167,106 @@ export function BearbeitenSchalter() {
 
 const EINGABE = "w-full min-w-24 rounded border px-1.5 py-0.5 text-sm font-normal tabular-nums shadow-sm focus:outline-none";
 
-/** Eingabefeld im Bearbeiten-Modus; übernimmt die Änderung beim Verlassen des Felds oder mit Enter. */
+/** Eingabefeld: Enter speichert, Esc bricht ab, Verlassen mit geändertem Wert speichert ebenfalls. */
 function Eingabe({
   wert,
   typ,
   label,
-  geaendert,
   fehler,
+  laeuft,
   rechts,
-  beiAenderung,
+  speichern,
+  abbrechen,
 }: {
   wert: string;
   typ: FeldTyp | "prozent" | "faktor";
   label: string;
-  geaendert: boolean;
   fehler?: string;
+  laeuft: boolean;
   rechts?: boolean;
-  beiAenderung: (wert: string) => void;
+  speichern: (wert: string) => void;
+  abbrechen: () => void;
 }) {
   const [entwurf, setEntwurf] = useState(wert);
-  const [vorherigerWert, setVorherigerWert] = useState(wert);
-  if (vorherigerWert !== wert) {
-    // Wert von außen geändert (Rückgängig, Verwerfen, Speichern): Entwurf angleichen
-    setVorherigerWert(wert);
-    setEntwurf(wert);
-  }
+  const fertig = useRef(false);
   return (
-    <span className="inline-flex flex-col gap-0.5">
+    <span className="inline-flex flex-col gap-0.5 text-left" data-bearbeiten-offen>
       <input
         type={typ === "datum" ? "date" : "text"}
         inputMode={typ === "text" || typ === "datum" ? undefined : "decimal"}
         aria-label={label}
+        aria-invalid={!!fehler}
         title={label}
         value={entwurf}
-        onChange={(e) => setEntwurf(e.target.value)}
-        onBlur={() => entwurf !== wert && beiAenderung(entwurf)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          if (e.key === "Escape") setEntwurf(wert);
+        autoFocus
+        readOnly={laeuft}
+        onChange={(e) => {
+          fertig.current = false;
+          setEntwurf(e.target.value);
+        }}
+        onBlur={() => {
+          if (fertig.current) return;
+          if (entwurf !== wert) speichern(entwurf);
+          else abbrechen();
+        }}
+        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            fertig.current = true;
+            speichern(entwurf);
+          }
+          if (e.key === "Escape") {
+            fertig.current = true;
+            abbrechen();
+          }
         }}
         data-bearbeiten-feld
-        data-geaendert={geaendert ? "" : undefined}
-        className={`${EINGABE} ${rechts ? "text-right" : ""} ${
-          fehler ? "border-red-400 bg-red-50" : geaendert ? "border-amber-400 bg-amber-50 ring-2 ring-amber-200" : "border-slate-300 bg-white focus:border-slate-500"
-        }`}
+        className={`${EINGABE} ${rechts ? "text-right" : ""} ${fehler ? "border-red-400 bg-red-50" : "border-amber-400 bg-white ring-2 ring-amber-200"} ${laeuft ? "opacity-60" : ""}`}
       />
-      {fehler && <span className="text-xs font-normal whitespace-normal text-red-700">{fehler}</span>}
+      {fehler && (
+        <span className="max-w-64 text-xs font-normal whitespace-normal text-red-700" role="alert" data-bearbeiten-fehler>
+          {fehler}
+        </span>
+      )}
     </span>
   );
+}
+
+/**
+ * Klickfläche um einen Wert im Bearbeiten-Modus. Ein Klick auf den Wert öffnet das Feld; das ⓘ, die
+ * aufgeklappte Herleitung und Links behalten ihre Wirkung.
+ */
+function Klickwert({ label, rechts, oeffnen, children }: { label: string; rechts?: boolean; oeffnen: () => void; children: ReactNode }) {
+  const klick = (e: MouseEvent<HTMLSpanElement>) => {
+    const ziel = e.target as Element;
+    if (ziel.closest(".info-symbol, a")) return;
+    const details = ziel.closest("details");
+    if (details && !ziel.closest("summary")) return;
+    e.preventDefault();
+    oeffnen();
+  };
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      title={label}
+      onClick={klick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          oeffnen();
+        }
+      }}
+      data-bearbeitbar
+      className={`-mx-0.5 inline-block cursor-text rounded px-0.5 underline decoration-amber-500 decoration-dashed underline-offset-4 hover:bg-amber-50 focus:outline-2 focus:outline-amber-400 ${rechts ? "text-right" : ""}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+function fehlerAus(ergebnis: SpeicherErgebnis, schluessel: string): string | undefined {
+  return ergebnis.fehlerJe?.[schluessel] ?? ergebnis.fehler;
 }
 
 /**
@@ -272,6 +279,8 @@ export function BearbeitbarFeld({
   rohwert,
   label,
   anzeige,
+  anzeigeImModus,
+  nebenan,
   rechts,
 }: {
   ziel: { art: "feld"; tabelle: Extract<Aenderung, { art: "feld" }>["tabelle"]; id: string; feld: string } | { art: "verkehrswert"; hausId: string };
@@ -279,31 +288,83 @@ export function BearbeitbarFeld({
   rohwert: string;
   label: string;
   anzeige: ReactNode;
+  /** Anzeige im Bearbeiten-Modus, falls anders (z. B. ohne Link) */
+  anzeigeImModus?: ReactNode;
+  /** Zusatz neben dem Wert im Bearbeiten-Modus (z. B. ↗ zum Öffnen) */
+  nebenan?: ReactNode;
   rechts?: boolean;
 }) {
   const k = useBearbeiten();
-  const registriere = k?.registriere;
-  useEffect(() => registriere?.(), [registriere]);
+  const [offen, setOffen] = useState(false);
+  const [fehler, setFehler] = useState<string>();
+  const [laeuft, setLaeuft] = useState(false);
   if (!k?.an) return <>{anzeige}</>;
+  if (k.stand) return <GesperrtFeld anzeige={anzeige} grund={k.texte.gesperrtStand} />;
   const schluessel = aenderungsSchluessel({ ...ziel, wert: "" } as Aenderung);
-  const eintrag = k.aenderungen.get(schluessel);
+  if (!offen)
+    return (
+      <>
+        <Klickwert label={k.texte.anklicken.replace("{feld}", label)} rechts={rechts} oeffnen={() => setOffen(true)}>
+          {(anzeigeImModus ?? anzeige) === "" ? <span className="text-xs italic text-slate-400">{label}</span> : (anzeigeImModus ?? anzeige)}
+        </Klickwert>
+        {nebenan}
+      </>
+    );
+  const speichern = async (neu: string) => {
+    if (laeuft) return;
+    if (neu === rohwert) {
+      setOffen(false);
+      setFehler(undefined);
+      return;
+    }
+    setLaeuft(true);
+    const zurueck = ziel.art === "feld" ? ({ ...ziel, wert: rohwert } as Aenderung) : null;
+    const ergebnis = await k.speichere({ ...ziel, wert: neu } as Aenderung, label, zurueck);
+    setLaeuft(false);
+    if (ergebnis.fehler) setFehler(fehlerAus(ergebnis, schluessel));
+    else {
+      setFehler(undefined);
+      setOffen(false);
+    }
+  };
   return (
     <Eingabe
-      wert={eintrag?.neu ?? rohwert}
+      wert={rohwert}
       typ={typ}
       label={label}
       rechts={rechts}
-      geaendert={!!eintrag}
-      fehler={k.fehlerJe[schluessel]}
-      beiAenderung={(neu) => k.setze(schluessel, neu === rohwert ? null : { aenderung: { ...ziel, wert: neu } as Aenderung, label, alt: rohwert, neu })}
+      fehler={fehler}
+      laeuft={laeuft}
+      speichern={(w) => void speichern(w)}
+      abbrechen={() => {
+        setOffen(false);
+        setFehler(undefined);
+      }}
     />
+  );
+}
+
+/** Ein Wert, den der Benutzer nicht ändern darf: im Bearbeiten-Modus mit Schloss und Grund, sonst nur die Anzeige. */
+export function GesperrtFeld({ anzeige, grund }: { anzeige: ReactNode; grund: string }) {
+  const k = useBearbeiten();
+  if (!k?.an) return <>{anzeige}</>;
+  return (
+    <span className="inline-flex items-baseline gap-1" title={grund} data-bearbeiten-gesperrt>
+      {anzeige}
+      <span aria-hidden className="text-[10px] text-slate-400">
+        🔒
+      </span>
+      <span className="sr-only">
+        {k.texte.gesperrt}: {grund}
+      </span>
+    </span>
   );
 }
 
 /**
  * Berechneter Wert, der bewusst manuell überschrieben werden kann. Überschrieben: Wert mit Marke
  * „manuell überschrieben“, der berechnete Wert bleibt daneben sichtbar. Im Bearbeiten-Modus: Angaben,
- * aus denen der Wert entsteht (änderbar), Eingabe zum Überschreiben und „zurück zur Berechnung“.
+ * aus denen der Wert entsteht (änderbar), Eingabe zum Überschreiben und „zurück zur Berechnung“, je sofort gespeichert.
  */
 export function UeberschreibbarWert({
   bezug,
@@ -325,84 +386,87 @@ export function UeberschreibbarWert({
   angaben?: ReactNode;
 }) {
   const k = useBearbeiten();
-  const registriere = k?.registriere;
-  useEffect(() => registriere?.(), [registriere]);
   const [offen, setOffen] = useState<"angaben" | "ueberschreiben" | null>(null);
+  const [fehler, setFehler] = useState<string>();
+  const [laeuft, setLaeuft] = useState(false);
   const tx = k?.texte;
   const marke = tx && (
     <span className="ml-1 rounded bg-violet-50 px-1 py-0.5 align-middle text-[10px] font-medium tracking-wide text-violet-800 uppercase ring-1 ring-violet-200 ring-inset" data-sortierung-ignorieren title={ueberschrieben?.quelle}>
       {tx.ueberschrieben}
     </span>
   );
-  if (!k?.an || !tx) {
-    if (!ueberschrieben) return <>{berechnet}</>;
-    return (
-      <span className="inline-flex flex-col" data-ueberschrieben>
-        <span className="inline-flex items-baseline" title={ueberschrieben.quelle}>
-          {ueberschrieben.anzeige}
-          {marke}
-        </span>
-        <span className="text-xs font-normal text-slate-500">
-          {tx?.berechnet}: {berechnet}
-        </span>
+  const anzeigeNormal = !ueberschrieben ? (
+    <>{berechnet}</>
+  ) : (
+    <span className="inline-flex flex-col" data-ueberschrieben>
+      <span className="inline-flex items-baseline" title={ueberschrieben.quelle}>
+        {ueberschrieben.anzeige}
+        {marke}
       </span>
-    );
-  }
+      <span className="text-xs font-normal text-slate-500">
+        {tx?.berechnet}: {berechnet}
+      </span>
+    </span>
+  );
+  if (!k?.an || !tx) return anzeigeNormal;
+  if (k.stand) return <GesperrtFeld anzeige={anzeigeNormal} grund={tx.gesperrtStand} />;
   const schluessel = aenderungsSchluessel({ art: "berechnung", bezug, bezugId, kennzahl });
-  const eintrag = k.aenderungen.get(schluessel);
-  const zuruecksetzen = eintrag?.aenderung.art === "berechnung";
-  const aktuell = zuruecksetzen ? "" : (eintrag?.neu ?? ueberschrieben?.rohwert ?? "");
-  const eingabeOffen = offen === "ueberschreiben" || !!eintrag || !!ueberschrieben;
+  const vorher: Aenderung = ueberschrieben ? { art: "ueberschreiben", bezug, bezugId, kennzahl, wert: ueberschrieben.rohwert } : { art: "berechnung", bezug, bezugId, kennzahl };
+  const ausfuehren = async (a: Aenderung) => {
+    setLaeuft(true);
+    const ergebnis = await k.speichere(a, label, vorher);
+    setLaeuft(false);
+    if (ergebnis.fehler) setFehler(fehlerAus(ergebnis, schluessel));
+    else {
+      setFehler(undefined);
+      setOffen(null);
+    }
+  };
   return (
     <span className="inline-flex flex-col items-start gap-0.5 text-left text-sm font-normal normal-case tracking-normal" data-ueberschreibbar>
-      <span className="inline-flex items-baseline gap-1">
-        {berechnet}
-      </span>
+      {anzeigeNormal}
       <span className="inline-flex gap-2 text-xs">
         {angaben && (
           <button type="button" onClick={() => setOffen(offen === "angaben" ? null : "angaben")} className="text-sky-700 hover:underline" aria-expanded={offen === "angaben"}>
             {tx.angaben}
           </button>
         )}
-        {!eingabeOffen && (
+        {offen !== "ueberschreiben" && (
           <button type="button" onClick={() => setOffen("ueberschreiben")} className="text-violet-700 hover:underline" data-ueberschreiben-oeffnen>
             {tx.ueberschreiben}
           </button>
         )}
+        {ueberschrieben && (
+          <button type="button" disabled={laeuft} onClick={() => void ausfuehren({ art: "berechnung", bezug, bezugId, kennzahl })} className="text-violet-800 hover:underline" data-zurueck-zur-berechnung>
+            {tx.zurueckZurBerechnung}
+          </button>
+        )}
       </span>
       {offen === "angaben" && angaben && <span className="block w-72 max-w-[85vw] rounded-md border border-slate-200 bg-white p-2 text-xs whitespace-normal shadow-sm">{angaben}</span>}
-      {eingabeOffen && (
+      {offen === "ueberschreiben" && (
         <span className="inline-flex flex-wrap items-center gap-1">
           <span className="text-xs text-slate-500">{tx.ueberschreiben}:</span>
           <span className="w-24">
             <Eingabe
-              wert={aktuell}
+              wert={ueberschrieben?.rohwert ?? ""}
               typ={einheit}
               label={`${label}: ${tx.ueberschreiben}`}
               rechts
-              geaendert={!!eintrag && !zuruecksetzen}
-              fehler={k.fehlerJe[schluessel]}
-              beiAenderung={(neu) => {
-                const basis = ueberschrieben?.rohwert ?? "";
-                if (neu === basis) k.setze(schluessel, null);
-                else if (!neu.trim()) k.setze(schluessel, ueberschrieben ? { aenderung: { art: "berechnung", bezug, bezugId, kennzahl }, label, alt: basis, neu: "" } : null);
-                else k.setze(schluessel, { aenderung: { art: "ueberschreiben", bezug, bezugId, kennzahl, wert: neu }, label, alt: basis, neu });
+              fehler={fehler}
+              laeuft={laeuft}
+              speichern={(neu) => {
+                if (neu === (ueberschrieben?.rohwert ?? "")) return setOffen(null);
+                if (!neu.trim()) return void (ueberschrieben ? ausfuehren({ art: "berechnung", bezug, bezugId, kennzahl }) : setOffen(null));
+                void ausfuehren({ art: "ueberschreiben", bezug, bezugId, kennzahl, wert: neu });
+              }}
+              abbrechen={() => {
+                setOffen(null);
+                setFehler(undefined);
               }}
             />
           </span>
         </span>
       )}
-      {ueberschrieben && !zuruecksetzen && (
-        <button
-          type="button"
-          onClick={() => k.setze(schluessel, { aenderung: { art: "berechnung", bezug, bezugId, kennzahl }, label, alt: ueberschrieben.rohwert, neu: "" })}
-          className="rounded bg-white px-2 py-0.5 text-xs text-violet-800 ring-1 ring-violet-200 ring-inset hover:bg-violet-50"
-          data-zurueck-zur-berechnung
-        >
-          {tx.zurueckZurBerechnung}
-        </button>
-      )}
-      {zuruecksetzen && <span className="rounded bg-amber-50 px-1 text-xs text-amber-800 ring-2 ring-amber-200">{tx.wirdZurueckgesetzt}</span>}
     </span>
   );
 }

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Glossar, MitHerleitung } from "@/components/herleitung";
 import { KapitalkontoTabelle } from "@/components/kapitalkonto-tabelle";
 import { Kachel, Kacheln, Karte, Leer, Seitenkopf } from "@/components/ui";
@@ -10,6 +9,8 @@ import { isoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { kontosummen } from "@/lib/kapitalkonto";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 
 export default async function KapitalkontenSeite() {
   const kontext = await pruefeZugriff("gesellschaften");
@@ -58,6 +59,9 @@ export default async function KapitalkontenSeite() {
     />
   );
 
+  const bk = await bearbeitenFuer(kontext, "Gesellschafter", mitKonten.flatMap((g) => g.gesellschafter.map((x) => x.id)));
+  const bg = await bearbeitenFuer(kontext, "Gesellschaft", mitKonten.map((g) => g.id));
+
   return (
     <div className="space-y-6">
       <Seitenkopf titel={tk.titel} beschreibung={tk.beschreibung} />
@@ -76,13 +80,9 @@ export default async function KapitalkontenSeite() {
           {mitKonten.map((g) => (
             <Karte
               key={g.id}
-              titel={
-                <Link href={`/gesellschaften/${g.id}/gesellschafter`} className="hover:underline">
-                  {g.name}
-                </Link>
-              }
+              titel={<Bearbeitbar tabelle="Gesellschaft" id={g.id} feld="name" wert={g.name} darf={bg.darf} quellen={bg.quellen} t={t} f={f} href={`/gesellschaften/${g.id}/gesellschafter`} linkKlasse="hover:underline" />}
             >
-              <KapitalkontoTabelle gesellschafter={g.gesellschafter} stichtag={stichtag} link={(id) => `/gesellschaften/${g.id}/gesellschafter#gs-${id}`} t={t} f={f} />
+              <KapitalkontoTabelle gesellschafter={g.gesellschafter} stichtag={stichtag} link={(id) => `/gesellschaften/${g.id}/gesellschafter#gs-${id}`} t={t} f={f} bearbeiten={bk} />
             </Karte>
           ))}
         </>

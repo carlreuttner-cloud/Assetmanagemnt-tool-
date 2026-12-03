@@ -8,6 +8,8 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { idFilter, sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { ladePortfolioGruppen } from "@/lib/daten/gesellschaften";
 import { ladeAmpel } from "@/lib/daten/warnungen";
 import { formatierer } from "@/lib/format";
@@ -26,6 +28,8 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
   if (!gruppe?.portfolio || (!schreiben && gruppe.zeilen.length === 0)) notFound();
   const portfolio = gruppe.portfolio;
   const ampel = await ladeAmpel(kontext, stichtag, grundlage);
+  const bp = await bearbeitenFuer(kontext, "Portfolio", [id]);
+  const bg = await bearbeitenFuer(kontext, "Gesellschaft", gruppe.zeilen.map((z) => z.id));
 
   const alle = schreiben
     ? await kontext.db.gesellschaft.findMany({
@@ -38,8 +42,8 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
   return (
     <div className="space-y-6">
       <Seitenkopf
-        titel={portfolio.name}
-        beschreibung={portfolio.beschreibung}
+        titel={<Bearbeitbar tabelle="Portfolio" id={id} feld="name" wert={portfolio.name} darf={bp.darf} quellen={bp.quellen} t={t} f={f} />}
+        beschreibung={portfolio.beschreibung || bp.darf ? <Bearbeitbar tabelle="Portfolio" id={id} feld="beschreibung" wert={portfolio.beschreibung} anzeige={portfolio.beschreibung ?? ""} darf={bp.darf} quellen={bp.quellen} t={t} f={f} /> : null}
         zurueck={{ href: "/portfolios", text: tp.titel }}
         aktionen={<Merken kontext={kontext} t={t} art="portfolio" pfad={`/portfolios/${id}`} titel={portfolio.name} />}
       />
@@ -50,7 +54,7 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
         {gruppe.zeilen.length === 0 ? (
           <Leer>{tp.leer}</Leer>
         ) : (
-          <GesellschaftenTabelle zeilen={gruppe.zeilen} summe={gruppe.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name: portfolio.name })} t={t} f={f} stichtag={stichtag} ampel={ampel} />
+          <GesellschaftenTabelle zeilen={gruppe.zeilen} summe={gruppe.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name: portfolio.name })} t={t} f={f} stichtag={stichtag} ampel={ampel} bearbeiten={bg} />
         )}
       </Karte>
 

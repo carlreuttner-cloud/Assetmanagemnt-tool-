@@ -3,7 +3,7 @@ import { ladeNotizen } from "@/lib/daten/notizen";
 import { istIntern } from "@/lib/notizen";
 import Link from "next/link";
 import { Bearbeitbar } from "@/components/bearbeitbar";
-import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
+import { bearbeitenFuer, bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { Merken } from "@/components/merken";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
@@ -101,6 +101,8 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const darlehen = saldenJahresvergleich(daten, "DARLEHEN");
   const guthaben = saldenJahresvergleich(daten, "GUTHABEN");
   const erfassteSalden = [...(daten.salden ?? [])].sort((a, b) => ((a.stichtag ?? "") < (b.stichtag ?? "") ? 1 : -1));
+  const bs = await bearbeitenFuer(kontext, "Kreditsaldo", erfassteSalden.flatMap((x) => (x.id ? [x.id] : [])));
+  const sb = (sid: string) => ({ tabelle: "Kreditsaldo" as const, id: sid, darf: bs.darf, quellen: bs.quellen, t, f });
   const kd = kapitaldienstJahr(daten, referenzwerte, stichtag);
   const werte = covenantKennzahlen(daten, haeuser, kredite, referenzwerte, stichtag);
   const tz = t.zinssicherungen;
@@ -427,9 +429,13 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                 <tbody>
                   {erfassteSalden.map((x) => (
                     <tr key={x.id}>
-                      <td className="tabular-nums">{x.stichtag ? f.datum(x.stichtag) : `${tk.stichtagUnklar}${x.stichtagHinweis ? `: ${x.stichtagHinweis}` : ""}`}</td>
+                      <td className="tabular-nums">
+                        <Bearbeitbar {...sb(x.id!)} feld="stichtag" wert={x.stichtag} anzeige={x.stichtag ? f.datum(x.stichtag) : `${tk.stichtagUnklar}${x.stichtagHinweis ? `: ${x.stichtagHinweis}` : ""}`} />
+                      </td>
                       <td>{t.saldoArten[x.art]}</td>
-                      <td className={rechts}>{f.betrag(x.betrag)}</td>
+                      <td className={rechts}>
+                        <Bearbeitbar {...sb(x.id!)} feld="betrag" wert={x.betrag} anzeige={f.betrag(x.betrag)} rechts />
+                      </td>
                       <td>{t.saldoStatus[x.status]}</td>
                       <td className="text-xs text-slate-600">{t.saldoQuellen[x.quelle]}</td>
                       <td className="text-right">
@@ -452,8 +458,8 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
               [tk.kreditart, kredit.kreditart === "BANK" ? t.kreditarten.BANK : <Marke key="a" ton="warnung">{t.kreditarten[kredit.kreditart]}</Marke>],
               ...(kredit.kreditart !== "BANK" ? ([[tk.rang, kredit.rang === null ? t.waterfall.ohneRang : fuelle(t.waterfall.rangWert, { rang: String(kredit.rang) })]] as Array<[string, string]>) : []),
               ...(kredit.gesellschafter ? ([[tk.darlehensgeber, kredit.gesellschafter.name]] as Array<[string, string]>) : []),
-              [tk.iban, kredit.iban],
-              [tk.auszahlungsdatum, f.datum(kredit.auszahlungsdatum)],
+              [tk.iban, <Bearbeitbar key="ib" {...kb} feld="iban" wert={kredit.iban} />],
+              [tk.auszahlungsdatum, <Bearbeitbar key="ad" {...kb} feld="auszahlungsdatum" wert={kredit.auszahlungsdatum} anzeige={f.datum(kredit.auszahlungsdatum)} />],
               [tk.laufzeitBis, <Bearbeitbar key="lz" {...kb} feld="laufzeitBis" wert={kredit.laufzeitBis} />],
               [tk.zinsArt, t.zinsArten[kredit.zinsArt]],
               [
