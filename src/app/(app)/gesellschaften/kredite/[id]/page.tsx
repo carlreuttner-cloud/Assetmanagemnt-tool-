@@ -566,7 +566,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
           ) : (
             <ul className="space-y-1 text-sm" data-kredit-sicherheiten>
               {kredit.sicherheiten.map(({ sicherheit: s }) => (
-                <li key={s.id} className={s.geloeschtAm ? "text-slate-400 line-through" : ""}>
+                <li key={s.id} className={s.geloeschtAm ? "text-slate-500 line-through" : ""}>
                   {t.sicherheiten.arten[s.art]}
                   {s.rang ? ` · ${t.sicherheiten.spalten.rang} ${s.rang}` : ""} · {s.glaeubiger}
                   {s.betrag !== null ? ` · ${f.betragGanz(s.betrag)}` : ""}
@@ -659,7 +659,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                             {tk.intervalle[String(x.monate)] ?? x.monate} · {tk.naechsterTest}: {naechster ? f.datum(naechster) : "–"}
                           </div>
                         ) : (
-                          <div className="text-xs italic text-slate-400">
+                          <div className="text-xs italic text-slate-500">
                             {tk.testtermine}: {tk.keinIntervall}
                           </div>
                         );
@@ -856,7 +856,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                   </thead>
                   <tbody>
                     {plan.zeilen.map((z) => (
-                      <tr key={z.id} className={isoDatum(z.faelligAm) <= stichtag ? "text-slate-400" : ""}>
+                      <tr key={z.id} className={isoDatum(z.faelligAm) <= stichtag ? "text-slate-500" : ""}>
                         <td className="tabular-nums">{f.datum(z.faelligAm)}</td>
                         <td className={rechts}>{f.betrag(z.zins)}</td>
                         <td className={rechts}>{f.betrag(z.tilgung)}</td>

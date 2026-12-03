@@ -24,7 +24,7 @@ export function GutachtenKarte({
 }) {
   const tg = t.gutachten;
   const g = liste[0];
-  const fehlt = <span className="text-xs italic text-slate-400">{tg.nichtAngegeben}</span>;
+  const fehlt = <span className="text-xs italic text-slate-500">{tg.nichtAngegeben}</span>;
   return (
     <Karte
       titel={tg.titel}

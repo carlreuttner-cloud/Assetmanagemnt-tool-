@@ -248,7 +248,7 @@ export function NavigationsBaum({ ebenen, speicher, label }: { ebenen: NavEbeneM
         ev.stopPropagation();
         umschalten(k);
       }}
-      className={`ml-auto h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 motion-reduce:transition-none ${an ? "rotate-90" : ""}`}
+      className={`ml-auto h-4 w-4 shrink-0 text-leiste-neben transition-transform duration-150 motion-reduce:transition-none ${an ? "rotate-90" : ""}`}
     />
   );
 

@@ -29,7 +29,7 @@ export function Seitennavigation({ seite, pfad, sp, t, f }: { seite: Seite<unkno
         )}
         {seitenNummern(seite.seite, seite.seiten).map((n, i) =>
           n === null ? (
-            <span key={`luecke-${i}`} className="px-1 text-slate-400">…</span>
+            <span key={`luecke-${i}`} className="px-1 text-slate-500">…</span>
           ) : n === seite.seite ? (
             <span key={n} aria-current="page" className={`${klasse} bg-knopf font-medium text-white ring-knopf`}>{n}</span>
           ) : (

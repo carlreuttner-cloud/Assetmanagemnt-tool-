@@ -41,7 +41,7 @@ export function ReiterAuswahl({ gruppen, texte: tr }: { gruppen: ReiterGruppe[];
               <input type="checkbox" name="reiter" value={r.pfad} defaultChecked={r.an} data-gruppe={g.schluessel} className="h-4 w-4 rounded border-slate-300" />
               <span className="text-slate-700">{r.text}</span>
               {r.detail && (
-                <span className="text-xs text-slate-400" title={tr.detailsHinweis}>
+                <span className="text-xs text-slate-500" title={tr.detailsHinweis}>
                   ({tr.detailsKurz})
                 </span>
               )}

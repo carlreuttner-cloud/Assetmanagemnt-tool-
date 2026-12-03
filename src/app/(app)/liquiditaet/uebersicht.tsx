@@ -124,7 +124,7 @@ export function LiquiditaetUebersicht({ alle, t, f }: { alle: LiquiditaetGesells
                         <div className="text-xs text-slate-500">{formatMonat(p.tiefsterBestand.monat)}</div>
                       </>
                     ) : (
-                      <span className="text-slate-400">–</span>
+                      <span className="text-slate-500">–</span>
                     )}
                   </td>
                   <td>

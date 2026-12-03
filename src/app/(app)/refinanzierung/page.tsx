@@ -136,7 +136,7 @@ export default async function RefinanzierungSeite() {
                     {checkliste && (
                       <td className="text-sm">
                         {!u || u.zaehlung.gesamt === 0 ? (
-                          <span className="text-slate-400">{tr.keineVorgaben}</span>
+                          <span className="text-slate-500">{tr.keineVorgaben}</span>
                         ) : (
                           <Link href={`/refinanzierung/${x.kreditId}`} className={u.zaehlung.offen > 0 ? "text-amber-700 hover:underline" : "text-emerald-700 hover:underline"}>
                             {fuelle(tr.unterlagenWert, { offen: u.zaehlung.offen, gesamt: u.zaehlung.gesamt })}

@@ -75,8 +75,8 @@ export async function VersicherungsauflagenKarte({ kontext, kreditId, t, f }: { 
                       "–"
                     )}
                   </td>
-                  <td data-sortwert={p?.naechsterTermin ?? ""}>{p?.naechsterTermin ? f.datum(p.naechsterTermin) : <span className="text-xs text-slate-400">{tv.keineTermine}</span>}</td>
-                  <td className="text-xs">{i === 0 ? (a.quelle ?? <span className="text-slate-400">{tv.quelleUnbekannt}</span>) : ""}</td>
+                  <td data-sortwert={p?.naechsterTermin ?? ""}>{p?.naechsterTermin ? f.datum(p.naechsterTermin) : <span className="text-xs text-slate-500">{tv.keineTermine}</span>}</td>
+                  <td className="text-xs">{i === 0 ? (a.quelle ?? <span className="text-slate-500">{tv.quelleUnbekannt}</span>) : ""}</td>
                   {schreiben && <td className="text-right">{i === 0 && <Formular aktion={auflageLoeschen.bind(null, a.id)} absenden={ta.loeschen} art="sekundaer" bestaetigen={t.allgemein.loeschenBestaetigen} inline />}</td>}
                 </tr>
               ));

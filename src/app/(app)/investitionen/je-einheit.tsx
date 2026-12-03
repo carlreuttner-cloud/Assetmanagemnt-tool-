@@ -59,7 +59,7 @@ export async function InvestitionenJeEinheit({ kontext, filter }: { kontext: Kon
                         "–"
                       )}
                     </td>
-                    <td>{i.kategorie ?? <span className="text-slate-400">{t.listen.ohneKategorie}</span>}</td>
+                    <td>{i.kategorie ?? <span className="text-slate-500">{t.listen.ohneKategorie}</span>}</td>
                     <td className={rechts}>{f.betrag(i.betrag)}</td>
                   </tr>
                 ))}

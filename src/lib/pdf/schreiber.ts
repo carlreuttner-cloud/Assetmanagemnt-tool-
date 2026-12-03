@@ -6,6 +6,7 @@ import "server-only";
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { einpassen, farbeAlsRgb } from "@/lib/branding";
 import { DESIGN_PALETTE, DESIGN_STANDARD, type Design } from "@/lib/farben";
+import { markenAkzent } from "@/lib/design-marke";
 import type { Marke } from "@/lib/daten/branding";
 
 export const A4 = { breite: 595.28, hoehe: 841.89 };
@@ -39,6 +40,8 @@ export class Schreiber {
   kopfText = GRAU;
   /** Schrift für Titel und Überschriften (Design „Warm“: Serifenschrift) */
   titelFett: PDFFont;
+  /** Design „Warm“: feine Akzentlinie unter Abschnittstiteln (wie ein gedruckter Geschäftsbericht) */
+  abschnittLinie = false;
   constructor(
     private doc: PDFDocument,
     private normal: PDFFont,
@@ -84,6 +87,10 @@ export class Schreiber {
     this.platz(40);
     this.y -= 6;
     this.text(text, { groesse: 12, titel: true, abstand: 4, farbe: this.akzent });
+    if (this.abschnittLinie) {
+      this.seite.drawLine({ start: { x: RAND, y: this.y + 2 }, end: { x: RAND + 36, y: this.y + 2 }, thickness: 0.8, color: this.akzent });
+      this.y -= 4;
+    }
   }
   tabelle(spalten: Spalte[], zeilen: Array<Array<{ text: string; farbe?: ReturnType<typeof rgb>; fett?: boolean }>>, o: { groesse?: number } = {}) {
     const groesse = o.groesse ?? 8.5;
@@ -143,6 +150,7 @@ export async function designAnwenden(doc: PDFDocument, s: Schreiber, design: Des
   s.kopfHintergrund = hexRgb(e.kopfHintergrund);
   s.kopfText = hexRgb(e.kopfText);
   if (e.titelSerif) s.titelFett = await doc.embedFont(StandardFonts.TimesRomanBold);
+  s.abschnittLinie = e.abschnittLinie;
 }
 
 /**
@@ -153,8 +161,14 @@ export async function markenKopf(doc: PDFDocument, s: Schreiber, marke: Marke | 
   if (!marke) return;
   if (marke.design) await designAnwenden(doc, s, marke.design);
   if (marke.farbe) {
-    const { r, g, b } = farbeAlsRgb(marke.farbe);
+    // gleiche Regel wie in der Oberfläche: Farbe des Mandanten als Akzent, dunkler gerechnet, falls ein Kontrast nicht reicht
+    const a = markenAkzent(marke.design ?? DESIGN_STANDARD, marke.farbe);
+    const { r, g, b } = farbeAlsRgb(a?.farbe ?? marke.farbe);
     s.akzent = rgb(r, g, b);
+    if (a) {
+      s.kopfText = hexRgb(a.palette.akzent[800]);
+      s.kopfHintergrund = hexRgb(a.palette.akzent[50]);
+    }
   }
   if (marke.logo) {
     const bild = marke.logo.mime === "image/png" ? await doc.embedPng(marke.logo.daten) : await doc.embedJpg(marke.logo.daten);

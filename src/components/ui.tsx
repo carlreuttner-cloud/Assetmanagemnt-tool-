@@ -83,7 +83,7 @@ export function Karte({
     <section className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`} data-karte>
       {(titel || aktionen) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          {titel && <h2 className="text-base font-semibold">{titel}</h2>}
+          {titel && <h2 className="text-base font-semibold" data-kartentitel>{titel}</h2>}
           {aktionen && <div className="flex flex-wrap gap-2">{aktionen}</div>}
         </div>
       )}
@@ -132,9 +132,14 @@ export function Kachel({
     </details>
   );
   return (
-    <div className={`min-w-0 rounded-xl border border-slate-200 bg-white break-words ${gross ? "p-5" : "p-4"}`} data-kachel>
+    <div className={`min-w-0 rounded-xl border border-slate-200 bg-white break-words ${gross ? "p-5" : "p-4"}`} data-kachel data-gross={gross ? "" : undefined} data-ton={ton}>
       <div className="text-sm text-slate-500 hyphens-auto" data-kachel-titel>
         {titel}
+        {(ton === "warnung" || ton === "schlecht") && (
+          <span className={`ml-2 inline-block rounded px-1.5 align-middle text-[11px] font-medium ${TON_TEXT[ton]} ring-1 ring-inset ring-current/30`} data-kachel-ton>
+            {texte().kachel.ton[ton]}
+          </span>
+        )}
       </div>
       <div className={`mt-1 flex flex-wrap items-baseline ${gross ? "text-3xl" : "text-2xl"} font-semibold leading-tight tabular-nums ${ton ? TON_TEXT[ton] : "text-slate-900"}`} data-kachel-wert>
         {wert}

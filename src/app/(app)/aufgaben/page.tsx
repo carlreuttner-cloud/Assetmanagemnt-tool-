@@ -88,13 +88,13 @@ export default async function AufgabenSeite({ searchParams }: PageProps<"/aufgab
                           <p className="mt-1">{a.grundlage}</p>
                         </details>
                       )}
-                      <div className="mt-1 text-xs text-slate-400">
+                      <div className="mt-1 text-xs text-slate-500">
                         {fuelle(ta.angelegtVon, { name: a.erstelltVon, datum: f.datumZeit(a.erstelltAm) })}
                         {a.erledigtAm && ` · ${fuelle(ta.erledigtVon, { name: a.erledigtVon ?? "", datum: f.datumZeit(a.erledigtAm) })}`}
                       </div>
                     </td>
                     <td className="whitespace-nowrap">
-                      {a.faelligAm ? f.datum(a.faelligAm) : <span className="text-slate-400">{ta.faelligkeit.ohne}</span>}
+                      {a.faelligAm ? f.datum(a.faelligAm) : <span className="text-slate-500">{ta.faelligkeit.ohne}</span>}
                       {fl && fl !== "ohne" && fl !== "spaeter" && (
                         <div>
                           <Marke ton={FAELLIG_TON[fl]}>{ta.faelligkeit[fl]}</Marke>

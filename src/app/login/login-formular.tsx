@@ -7,7 +7,7 @@ import { anmelden, type AnmeldeStatus } from "@/app/aktionen";
 type Texte = { email: string; passwort: string; absenden: string; laeuft: string; zeigen: string; verbergen: string; feststelltaste: string };
 
 const FELD =
-  "mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-knopf focus:outline-none focus:ring-2 focus:ring-knopf/25 aria-[invalid=true]:border-red-500";
+  "mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-knopf focus:outline-none focus:ring-2 focus:ring-knopf/25 aria-[invalid=true]:border-red-500";
 
 /**
  * Anmeldeformular. Die Texte kommen von der Seite (Server), damit das Wörterbuch nicht im Browser-Paket

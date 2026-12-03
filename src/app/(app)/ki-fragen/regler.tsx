@@ -110,7 +110,7 @@ export function Regler({ objekt, objektName, regler, texte, sprache, waehrung }:
                 <tr key={z.schluessel} className="border-t border-slate-100 align-top">
                   <td className="py-1.5 pr-3 text-slate-700" title={z.schluessel === "dscr" ? texte.glossarDscr : undefined}>
                     {texte[z.schluessel]}
-                    <div className="text-[10px] text-slate-400">
+                    <div className="text-[10px] text-slate-500">
                       {texte.neu} / {texte.basis}
                     </div>
                   </td>
@@ -120,7 +120,7 @@ export function Regler({ objekt, objektName, regler, texte, sprache, waehrung }:
                     return (
                       <td key={j.jahr} className="py-1.5 pr-3 text-right tabular-nums">
                         <div className={neu !== basis ? "font-medium text-slate-900" : "text-slate-700"}>{z.format(neu)}</div>
-                        <div className="text-[10px] text-slate-400">{z.format(basis)}</div>
+                        <div className="text-[10px] text-slate-500">{z.format(basis)}</div>
                       </td>
                     );
                   })}

@@ -71,7 +71,7 @@ export function SeitenBrotkrumen({ titel, zurueck, sonst }: { titel?: ReactNode;
           return (
             <li key={i} className="flex min-w-0 items-center gap-1.5">
               {i > 0 && (
-                <span aria-hidden className="text-slate-400">
+                <span aria-hidden className="text-slate-500">
                   ›
                 </span>
               )}

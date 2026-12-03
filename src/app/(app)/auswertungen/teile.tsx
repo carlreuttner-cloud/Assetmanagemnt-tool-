@@ -299,7 +299,7 @@ export function AmpelTeil({ a, t, f }: Basis) {
     return (
       <td key={sp} className={rechts} data-sortwert={sortwert} data-ampel={z.ampel} title={zusatz(sp, z)}>
         {z.ampel === "ohne" ? (
-          <span className="text-slate-400">{sp === "leerstand" || sp === "rueckstand" ? ta.ohneHaeuser : sp === "zinsbindung" && mitKrediten ? ta.ohneBindung : ta.ohne}</span>
+          <span className="text-slate-500">{sp === "leerstand" || sp === "rueckstand" ? ta.ohneHaeuser : sp === "zinsbindung" && mitKrediten ? ta.ohneBindung : ta.ohne}</span>
         ) : z.ampel === "unbekannt" ? (
           <Unbekannt t={t} ausrichtung="rechts" grund={sp === "rueckstand" && !a.details ? ta.rueckstandGesperrt : undefined} />
         ) : (

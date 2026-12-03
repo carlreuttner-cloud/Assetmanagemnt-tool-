@@ -136,7 +136,7 @@ export default async function TilgungsplaeneSeite({ searchParams }: PageProps<"/
                   {zeilen.map((z) => {
                     const vergangen = isoDatum(z.faelligAm)! < heuteIso;
                     return (
-                      <tr key={z.id} className={vergangen ? "text-slate-400" : undefined}>
+                      <tr key={z.id} className={vergangen ? "text-slate-500" : undefined}>
                         <td className="whitespace-nowrap tabular-nums">{f.datum(z.faelligAm)}</td>
                         <td className={rechts}>{f.betrag(z.rate)}</td>
                         <td className={rechts}>{f.betrag(z.zins)}</td>

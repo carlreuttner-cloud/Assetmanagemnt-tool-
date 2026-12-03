@@ -32,7 +32,7 @@ export function AusschnittMarke({ href, ziele, v, t, ausGruppe = false }: { href
       href={href}
       title={eigen ? `${ta.kurzTitel}: ${zieleText(ziele, v, t)}` : an ? ta.kurzGruppeTitel : ta.kurzAlleTitel}
       data-ausschnitt={an ? "ja" : "nein"}
-      className={`mt-0.5 block text-[10px] leading-tight hover:underline ${an ? "font-semibold text-amber-700" : "text-slate-400"}`}
+      className={`mt-0.5 block text-[10px] leading-tight hover:underline ${an ? "font-semibold text-amber-700" : "text-slate-500"}`}
     >
       {an ? ta.kurz : ta.kurzAlle}
     </Link>

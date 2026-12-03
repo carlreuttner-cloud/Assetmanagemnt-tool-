@@ -128,7 +128,7 @@ export function KuendigungZelle({ p, t, f }: { p: PoliceZeile; t: Texte; f: Form
         t={t}
       />
     );
-  if (!lz.verlaengertSich) return <span className="text-xs text-slate-400">{p.gekuendigtZum ? tv.gekuendigt : tv.keineVerlaengerung}</span>;
+  if (!lz.verlaengertSich) return <span className="text-xs text-slate-500">{p.gekuendigtZum ? tv.gekuendigt : tv.keineVerlaengerung}</span>;
   if (lz.fristFehlt)
     return <MitHerleitung wert={<Unbekannt t={t} grund={tv.fristFehlt} />} herleitung={{ fehlt: [tv.fristFehlt], nachtragen: [{ href: `/versicherungen/${p.id}`, text: tv.nachtragen }] }} t={t} />;
   if (!lz.kuendigungstermin) return <Unbekannt t={t} grund={tv.ablaufFehlt} />;
@@ -152,7 +152,7 @@ export function KuendigungZelle({ p, t, f }: { p: PoliceZeile; t: Texte; f: Form
 export function SicherungsscheinZelle({ p, t }: { p: PoliceZeile; t: Texte }) {
   const tv = t.versicherungen;
   const mit = p.kredite.filter((k) => k.sicherungsschein);
-  if (p.kredite.length === 0 && p.ohneSchein.length === 0) return <span className="text-xs text-slate-400">–</span>;
+  if (p.kredite.length === 0 && p.ohneSchein.length === 0) return <span className="text-xs text-slate-500">–</span>;
   return (
     <span className="flex flex-col gap-0.5 text-xs">
       {mit.map((k) => (
@@ -192,7 +192,7 @@ export function grundText(d: Deckung, t: Texte, kreditName: (id: string) => stri
 /** Summe mit Kennzeichnung „unvollständig“, nie mit 0 für fehlende Teile. */
 export function TeilsummeWert({ s, t, f, formel, nachtragen }: { s: Teilsumme; t: Texte; f: Formatierer; formel: string; nachtragen?: string }) {
   const tv = t.versicherungen;
-  if (s.gesamt === 0) return <span className="text-xs text-slate-400">–</span>;
+  if (s.gesamt === 0) return <span className="text-xs text-slate-500">–</span>;
   if (s.bekannt === 0) return <Unbekannt t={t} grund={tv.praemieFehlt} />;
   return (
     <MitHerleitung

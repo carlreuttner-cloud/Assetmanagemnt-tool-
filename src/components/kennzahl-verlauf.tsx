@@ -116,19 +116,26 @@ export function CovenantZeile({ g, kennzahl, format, t }: { g: CovenantGrenzen |
   );
 }
 
-/** Mini-Verlaufslinie (Sparkline) der letzten 12 Monate; Titel mit Kennzahl, Einheit und Zeitraum. */
+/**
+ * Mini-Verlaufslinie (Sparkline) der letzten 12 Monate mit Endpunkt (aktueller Wert) und dünner
+ * gestrichelter Linie für den Wert vor 12 Monaten (Vorjahr, gleiche Rechnung wie „Weitere Werte“).
+ * Titel mit Kennzahl, Einheit und Zeitraum. Lücken bleiben Lücken (nie 0).
+ */
 export function Verlaufslinie({ z, art, name, einheit, t }: { z: DesignZusatz; art: VerlaufArt; name: string; einheit: string; t: Texte }) {
   if (!z.verlauf || z.verlauf.length < 2) return null;
   const werte = z.verlauf.map((p) => verlaufWert(p, art));
   const bekannt = werte.filter((w): w is Decimal => w !== null);
   if (bekannt.length < 2) return null;
-  const min = bekannt.reduce((a, b) => (b.lessThan(a) ? b : a));
-  const max = bekannt.reduce((a, b) => (b.greaterThan(a) ? b : a));
+  const vorjahr = verlaufWert(z.vorjahr, art);
+  const skala = vorjahr ? [...bekannt, vorjahr] : bekannt;
+  const min = skala.reduce((a, b) => (b.lessThan(a) ? b : a));
+  const max = skala.reduce((a, b) => (b.greaterThan(a) ? b : a));
   const B = 120;
   const H = 28;
+  const R = 3; // Platz rechts für den Endpunkt
   const spanne = max.minus(min);
-  const y = (w: Decimal) => (spanne.isZero() ? H / 2 : 2 + (H - 4) * (1 - w.minus(min).dividedBy(spanne).toNumber()));
-  const x = (i: number) => (i / (werte.length - 1)) * B;
+  const y = (w: Decimal) => (spanne.isZero() ? H / 2 : 3 + (H - 6) * (1 - w.minus(min).dividedBy(spanne).toNumber()));
+  const x = (i: number) => (i / (werte.length - 1)) * (B - R);
   // Lücken (unbekannte Monate) unterbrechen die Linie statt sie mit 0 zu füllen
   const stuecke: string[] = [];
   let aktuell: string[] = [];
@@ -139,19 +146,24 @@ export function Verlaufslinie({ z, art, name, einheit, t }: { z: DesignZusatz; a
     } else aktuell.push(`${x(i).toFixed(1)},${y(w).toFixed(1)}`);
   });
   if (aktuell.length) stuecke.push(aktuell.join(" "));
+  const letzter = werte[werte.length - 1];
   const titel =
     fuelle(t.design.verlauf, { name, einheit, von: formatMonat(z.verlauf[0].datum), bis: formatMonat(z.verlauf[z.verlauf.length - 1].datum) }) +
-    (bekannt.length < werte.length ? ` ${t.design.verlaufLuecke}` : "");
+    (bekannt.length < werte.length ? ` ${t.design.verlaufLuecke}` : "") +
+    ` ${t.design.verlaufVorjahr}`;
   return (
-    <svg viewBox={`0 0 ${B} ${H}`} preserveAspectRatio="none" className="mt-2 block h-7 w-full" role="img" aria-label={titel}>
+    <svg viewBox={`0 0 ${B} ${H}`} preserveAspectRatio="none" className="mt-2 block h-7 w-full overflow-visible" role="img" aria-label={titel}>
       <title>{titel}</title>
+      {vorjahr && <line x1={0} x2={B - R} y1={y(vorjahr)} y2={y(vorjahr)} stroke="var(--color-slate-400)" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" data-verlauf-vorjahr />}
       {stuecke.map((s, i) =>
         s.includes(" ") ? (
-          <polyline key={i} points={s} fill="none" stroke="var(--color-teal-600)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <polyline key={i} points={s} fill="none" stroke="var(--color-akzent)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         ) : (
-          <circle key={i} cx={s.split(",")[0]} cy={s.split(",")[1]} r={1.5} fill="var(--color-teal-600)" />
+          <path key={i} d={`M${s}h0`} stroke="var(--color-akzent)" strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         ),
       )}
+      {/* Endpunkt als Linie der Länge 0 mit runder Kappe: bleibt rund, obwohl die Grafik in die Breite gezogen wird */}
+      {letzter && <path d={`M${x(werte.length - 1).toFixed(1)},${y(letzter).toFixed(1)}h0`} stroke="var(--color-akzent)" strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" data-verlauf-ende />}
     </svg>
   );
 }

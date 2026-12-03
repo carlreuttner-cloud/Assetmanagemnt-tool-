@@ -127,7 +127,7 @@ export default async function QuartalszahlungenSeite({ searchParams }: PageProps
                 <Kachel
                   key={q}
                   titel={fuelle(titel, { quartal: name(q) })}
-                  wert={s ? <SummenWert s={s} t={t} f={f} stichtag={stichtag} /> : <span className="text-slate-400">–</span>}
+                  wert={s ? <SummenWert s={s} t={t} f={f} stichtag={stichtag} /> : <span className="text-slate-500">–</span>}
                   unter={s ? `${tq.arten[s.art]} · ${tq.quartalsende} ${f.datum(quartalsende(q))}` : undefined}
                   ton={s && s.unvollstaendig > 0 ? "warnung" : undefined}
                 />
@@ -296,7 +296,7 @@ function BetragZelle({ wert, t, f }: { wert: Decimal | null; t: Texte; f: Format
 function NebenZelle({ wert, f }: { wert: Decimal; f: Formatierer }) {
   return (
     <td className={rechts} data-sortwert={wert.toFixed(2)}>
-      {wert.isZero() ? <span className="text-slate-400">–</span> : f.betrag(wert)}
+      {wert.isZero() ? <span className="text-slate-500">–</span> : f.betrag(wert)}
     </td>
   );
 }

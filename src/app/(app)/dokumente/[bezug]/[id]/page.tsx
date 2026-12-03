@@ -70,15 +70,15 @@ export default async function ObjektChecklisteSeite({ params }: PageProps<"/doku
                 </div>
                 <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-slate-600 sm:grid-cols-4">
                   <div>
-                    <dt className="text-slate-400">{td.stand}</dt>
+                    <dt className="text-slate-500">{td.stand}</dt>
                     <dd>{bewertung.datum ? f.datum(bewertung.datum) : "–"}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">{td.gueltigBis}</dt>
+                    <dt className="text-slate-500">{td.gueltigBis}</dt>
                     <dd>{vorgabe.gueltigMonate === null ? td.unbegrenzt : bewertung.gueltigBis ? f.datum(bewertung.gueltigBis) : "–"}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">{td.herkunft}</dt>
+                    <dt className="text-slate-500">{td.herkunft}</dt>
                     <dd>
                       {bewertung.herkunft === "automatik" && bewertung.automatik
                         ? fuelle(td.herkunftAutomatik, { quelle: bewertung.automatik.beschreibung })
@@ -88,12 +88,12 @@ export default async function ObjektChecklisteSeite({ params }: PageProps<"/doku
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">{td.ablageort}</dt>
+                    <dt className="text-slate-500">{td.ablageort}</dt>
                     <dd>{nachweis?.ablageort ?? "–"}</dd>
                   </div>
                   {nachweis?.notiz && (
                     <div className="col-span-2 sm:col-span-4">
-                      <dt className="text-slate-400">{td.notiz}</dt>
+                      <dt className="text-slate-500">{td.notiz}</dt>
                       <dd>{nachweis.notiz}</dd>
                     </div>
                   )}

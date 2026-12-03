@@ -27,9 +27,12 @@ describe("Designs", () => {
       expect(t.design[d]).toBeTruthy();
       const p = DESIGN_PALETTE[d];
       expect(p.diagramm).toHaveLength(8);
-      for (const w of [p.seite, p.karte, p.leiste, p.knopf, p.linie, p.export.akzent, ...p.diagramm]) expect(w).toMatch(/^#[0-9a-f]{6}$/);
+      for (const w of [p.seite, p.karte, p.kachel, p.leiste, p.knopf, p.knopfHover, p.knopfText, p.linie, p.fokus, p.export.akzent, ...p.diagramm, ...Object.values(p.neutral), ...Object.values(p.akzent), ...Object.values(p.verweis)])
+        expect(w).toMatch(/^#[0-9a-f]{6}$/);
+      expect(Object.keys(p.neutral)).toHaveLength(11);
+      expect(t.design.untertitel[d]).toBeTruthy();
+      expect(t.design.zielgruppe[d]).toBeTruthy();
     }
-    expect(DESIGN_PALETTE.MODERN.kachelToene).toHaveLength(6);
   });
 
   it("CSS-Variablen je Design, Standard auch ohne Attribut", () => {

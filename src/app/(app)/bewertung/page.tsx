@@ -208,7 +208,7 @@ export default async function BewertungSeite() {
                             ausrichtung="rechts"
                           />
                         ) : (
-                          <span className="text-xs italic text-slate-400">{tb.keinGutachten}</span>
+                          <span className="text-xs italic text-slate-500">{tb.keinGutachten}</span>
                         )}
                       </td>
                       <td className={rechts}>{b.letztes ? b.letztes.bodenwert ? f.betragGanz(b.letztes.bodenwert) : <Unbekannt t={t} /> : "–"}</td>
@@ -222,7 +222,7 @@ export default async function BewertungSeite() {
                             ausrichtung="rechts"
                           />
                         ) : (
-                          <span className="text-xs italic text-slate-400">{tb.keinVorgutachten}</span>
+                          <span className="text-xs italic text-slate-500">{tb.keinVorgutachten}</span>
                         )}
                       </td>
                       <td className={rechts}>
@@ -332,7 +332,7 @@ function GebaeudeWert({ b, t, f }: { b: HausBewertung; t: Texte; f: Formatierer 
 /** Veränderung zum Vorjahr (gleicher Bestand) mit Herleitung. */
 function VorjahrZelle({ j, v, t, f }: { j: PortfolioJahr; v: Vorjahresvergleich | null; t: Texte; f: Formatierer }) {
   const tb = t.bewertung;
-  if (!v) return <span className="text-slate-400">–</span>;
+  if (!v) return <span className="text-slate-500">–</span>;
   const vorjahr = String(j.jahr - 1);
   return (
     <MitHerleitung
@@ -353,7 +353,7 @@ function VorjahrZelle({ j, v, t, f }: { j: PortfolioJahr; v: Vorjahresvergleich 
 }
 
 function Veraenderung({ wert, prozent, f }: { wert: Decimal | null; prozent: Decimal | null; f: Formatierer }) {
-  if (!wert) return <span className="text-slate-400">–</span>;
+  if (!wert) return <span className="text-slate-500">–</span>;
   const ton = wert.isNegative() ? "text-red-700" : wert.isZero() ? "text-slate-600" : "text-emerald-700";
   const vz = wert.isNegative() ? "" : "+";
   return (

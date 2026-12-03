@@ -268,7 +268,7 @@ function FlaechenZellen({ k, f, t }: { k: Kennzahlen; f: Formatierer; t: Texte }
     <>
       {NUTZUNGSARTEN.map((a) => {
         const x = k.nachArt[a];
-        if (x.einheiten === 0) return <td key={a} className={`${rechts} text-slate-400`}>–</td>;
+        if (x.einheiten === 0) return <td key={a} className={`${rechts} text-slate-500`}>–</td>;
         const stellplatz = a === "STELLPLATZ";
         return (
           <td key={a} className={rechts}>

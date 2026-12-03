@@ -102,10 +102,10 @@ export function NotizZelle({
             className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs shadow-sm"
             data-notiz-eingabe
           />
-          <div className={fehler ? "text-red-700" : "text-slate-400"}>{laeuft ? tx.speichert : (fehler ?? tx.hinweis)}</div>
+          <div className={fehler ? "text-red-700" : "text-slate-500"}>{laeuft ? tx.speichert : (fehler ?? tx.hinweis)}</div>
         </div>
       ) : (
-        schreiben && !neueste && <span className="text-slate-400 print:hidden">{tx.hinzufuegen}</span>
+        schreiben && !neueste && <span className="text-slate-500 print:hidden">{tx.hinzufuegen}</span>
       )}
     </div>
   );

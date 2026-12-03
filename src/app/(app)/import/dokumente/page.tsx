@@ -93,7 +93,7 @@ export default async function DokumenteSeite({ searchParams }: PageProps<"/impor
             </td>
             <td>{d.kategorie ?? "–"}</td>
             <td>
-              {d.absenderArt ? td.absenderArten[d.absenderArt] : <span className="italic text-slate-400">{td.keinAbsender}</span>}
+              {d.absenderArt ? td.absenderArten[d.absenderArt] : <span className="italic text-slate-500">{td.keinAbsender}</span>}
               {d.absenderName && <div className="text-xs text-slate-500">{d.absenderName}</div>}
             </td>
             <td>{d.gesellschaft?.name ?? d.haus?.bezeichnung ?? d.kredit?.bezeichnung ?? "–"}</td>

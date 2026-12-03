@@ -61,7 +61,7 @@ export default async function GutachtenSeite({ params }: PageProps<"/haeuser/[id
   const gf = (gid: string) => ({ tabelle: "Gutachten" as const, id: gid, darf: bgu.darf, quellen: bgu.quellen, t, f });
   type Spalte = (typeof verlauf)[number];
 
-  const fehlt = <span className="text-xs italic text-slate-400">{tg.nichtAngegeben}</span>;
+  const fehlt = <span className="text-xs italic text-slate-500">{tg.nichtAngegeben}</span>;
   const wert = (w: ReactNode | null | undefined) => (w === null || w === undefined || w === "" || w === false ? fehlt : w);
   const zeile = (label: ReactNode, inhalt: (s: Spalte) => ReactNode) => ({ label, inhalt });
   const begriff = (k: GlossarBegriff, text: string) => (
@@ -285,7 +285,7 @@ function GebaeudewertZelle({ g, t, f }: { g: { verkehrswert: { toFixed(): string
 }
 
 function Veraenderung({ p, f }: { p: GutachtenPruefwerte; f: Formatierer }) {
-  if (!p.veraenderung) return <span className="text-slate-400">–</span>;
+  if (!p.veraenderung) return <span className="text-slate-500">–</span>;
   const ton = p.veraenderung.isNegative() ? "text-red-700" : p.veraenderung.isZero() ? "text-slate-600" : "text-emerald-700";
   const vorzeichen = p.veraenderung.isNegative() ? "" : "+";
   return (

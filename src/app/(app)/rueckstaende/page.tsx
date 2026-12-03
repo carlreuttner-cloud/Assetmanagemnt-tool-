@@ -242,7 +242,7 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
                             <EntwicklungMarke entwicklung={z.entwicklung} titel={titel} t={t} />
                           </div>
                           {z.veraenderung === null ? (
-                            <span className="text-slate-400" title={grund}>
+                            <span className="text-slate-500" title={grund}>
                               –
                             </span>
                           ) : (

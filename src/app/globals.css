@@ -4,14 +4,22 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   /* Serifenschrift für Seitentitel im Design „Warm“ (Systemschriften, keine fremden Schriftdateien) */
   --font-titel: Georgia, Cambria, "Times New Roman", Times, serif;
+  /* Serif für große Kennzahlen (Warm): Schriften mit Versalziffern, damit Stellen untereinanderstehen */
+  --font-kennzahl-serif: Cambria, Charter, "Bitstream Charter", "Sitka Text", Georgia, serif;
   /* Design-Flächen; die Werte je Design kommen aus src/lib/farben.ts (designCss) */
-  --color-seite: #f9fafb;
+  --color-seite: #f8f9fb;
   --color-leiste: #14213a;
   --color-knopf: #1d3a6a;
   --color-knopf-hover: #24467d;
   /* Die eine Akzentfarbe je Design (Links, aktive Reiter, Hauptknöpfe, Fokus) = DESIGN_PALETTE[d].knopf */
   --color-akzent: #1d3a6a;
-  --color-linie: #e3e7ee;
+  --color-linie: #e2e6ed;
+  /* weitere Design-Flächen (Werte je Design aus designCss) */
+  --color-kachel: #ffffff;
+  --color-knopf-text: #ffffff;
+  --color-fokus: #1d3a6a;
+  /* Nebentext auf der dunklen Seitenleiste (= slate-400 des Designs; slate-400 ist sonst nie Textfarbe) */
+  --color-leiste-neben: #94a1b4;
 }
 
 /*
@@ -30,7 +38,7 @@
     line-height: 1.2;
   }
   :where(a, button, summary, [role="button"], [role="tab"], [role="radio"], [role="treeitem"], input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid var(--color-akzent);
+    outline: 2px solid var(--color-fokus);
     outline-offset: 2px;
   }
   :where(a, button, summary) {
@@ -199,23 +207,162 @@
   /* Kennzahl-Kacheln: Spaltenzahl passt sich der Breite an (min. 15rem je Kachel, max. 4) */
   .kacheln {
     display: grid;
-    gap: 0.75rem;
-    grid-template-columns: repeat(auto-fill, minmax(max(15rem, calc((100% - 2.25rem) / 4)), 1fr));
+    gap: var(--abstand-kacheln, 0.75rem);
+    grid-template-columns: repeat(auto-fill, minmax(max(15rem, calc((100% - 3 * var(--abstand-kacheln, 0.75rem)) / 4)), 1fr));
   }
 }
 
 /*
  * Designs (Klassisch, Warm, Modern): nur Aussehen. Farben je Design als CSS-Variablen aus
- * src/lib/farben.ts; hier nur Form, Schrift und Abstände. `data-design` sitzt am App-Rahmen.
+ * src/lib/farben.ts; hier Form, Schrift, Dichte und Bewegung als Tokens (Liste FORM_TOKENS in
+ * src/lib/design-form.ts, Test test/design-tokens.test.ts). Die Regeln darunter lesen nur Tokens.
+ * `data-design` sitzt am App-Rahmen (und an Vorschaukarten).
  */
+/* Klassisch („sachlich“): kompakt, Systemschrift, 6 px Radius, 1 px Rahmen, kein Schatten */
+:root,
+[data-design="klassisch"] {
+  --schrift-titel: var(--font-sans);
+  --schrift-text: var(--font-sans);
+  --schrift-kennzahl: var(--font-sans);
+  --groesse-seitentitel: 1.5rem;
+  --groesse-abschnitt: 1rem;
+  --groesse-kartentitel: 0.875rem;
+  --groesse-text: 1rem;
+  --groesse-klein: 0.75rem;
+  --groesse-kennzahl: 1.5rem;
+  --groesse-kennzahl-gross: 1.75rem;
+  --gewicht-seitentitel: 600;
+  --gewicht-abschnitt: 600;
+  --gewicht-kennzahl: 600;
+  --laufweite-seitentitel: 0;
+  --ziffern-titel: lining-nums tabular-nums;
+  --tabelle-kopf-schreibweise: none;
+  --tabelle-kopf-laufweite: 0;
+  --tabelle-zeile: 0.375rem;
+  --abstand-karte: 1rem;
+  --abstand-kachel: 0.875rem 1rem;
+  --abstand-kacheln: 0.75rem;
+  --radius-klein: 0.25rem;
+  --radius-gross: 0.375rem;
+  --rahmen: 1px;
+  --schatten: none;
+  --dauer: 150ms;
+}
+/* Warm („hochwertig“): normal bis luftig, Serifen für Titel und große Kennzahlen, feine Linien */
+[data-design="warm"] {
+  --schrift-titel: var(--font-titel);
+  --schrift-text: var(--font-sans);
+  --schrift-kennzahl: var(--font-kennzahl-serif);
+  --groesse-seitentitel: 1.875rem;
+  --groesse-abschnitt: 1.0625rem;
+  --groesse-kartentitel: 0.875rem;
+  --groesse-text: 1rem;
+  --groesse-klein: 0.75rem;
+  --groesse-kennzahl: 1.625rem;
+  --groesse-kennzahl-gross: 1.875rem;
+  --gewicht-seitentitel: 500;
+  --gewicht-abschnitt: 600;
+  --gewicht-kennzahl: 500;
+  --laufweite-seitentitel: 0.005em;
+  /* Mediävalziffern nur in Titeln; Kennzahlen behalten Versalziffern mit fester Breite */
+  --ziffern-titel: oldstyle-nums proportional-nums;
+  --tabelle-kopf-schreibweise: none;
+  --tabelle-kopf-laufweite: 0.01em;
+  --tabelle-zeile: 0.625rem;
+  --abstand-karte: 1.5rem;
+  --abstand-kachel: 1.125rem 1.25rem;
+  --abstand-kacheln: 1rem;
+  --radius-klein: 0.25rem;
+  --radius-gross: 0.375rem;
+  --rahmen: 1px;
+  --schatten: none;
+  --dauer: 180ms;
+}
+/* Modern („klar“): luftig, große Kennzahlen, Radius 16 px, weiche Schatten */
+[data-design="modern"] {
+  --schrift-titel: var(--font-sans);
+  --schrift-text: var(--font-sans);
+  --schrift-kennzahl: var(--font-sans);
+  --groesse-seitentitel: 1.875rem;
+  --groesse-abschnitt: 1.0625rem;
+  --groesse-kartentitel: 0.875rem;
+  --groesse-text: 1rem;
+  --groesse-klein: 0.75rem;
+  --groesse-kennzahl: 1.75rem;
+  --groesse-kennzahl-gross: 2rem;
+  --gewicht-seitentitel: 650;
+  --gewicht-abschnitt: 600;
+  --gewicht-kennzahl: 600;
+  --laufweite-seitentitel: -0.02em;
+  --ziffern-titel: lining-nums tabular-nums;
+  --tabelle-kopf-schreibweise: none;
+  --tabelle-kopf-laufweite: 0;
+  --tabelle-zeile: 0.75rem;
+  --abstand-karte: 1.5rem;
+  --abstand-kachel: 1.25rem 1.375rem;
+  --abstand-kacheln: 1rem;
+  --radius-klein: 0.5rem;
+  --radius-gross: 1rem;
+  --rahmen: 1px;
+  --schatten: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.08);
+  --dauer: 180ms;
+}
+
+/* Regeln für alle Designs (lesen nur Tokens) */
 [data-design] {
   background: var(--color-seite);
+  font-family: var(--schrift-text);
 }
-[data-kachel] {
-  border-color: var(--color-linie);
+[data-design] :where(a, button, summary) {
+  transition-duration: var(--dauer);
 }
-[data-karte] {
+[data-design] [data-seitentitel] {
+  font-family: var(--schrift-titel);
+  font-size: var(--groesse-seitentitel);
+  line-height: 1.2;
+  font-weight: var(--gewicht-seitentitel);
+  letter-spacing: var(--laufweite-seitentitel);
+  font-variant-numeric: var(--ziffern-titel);
+}
+[data-design] [data-kartentitel] {
+  font-size: var(--groesse-abschnitt);
+  font-weight: var(--gewicht-abschnitt);
+}
+[data-design] [data-karte] {
+  border-width: var(--rahmen);
   border-color: var(--color-linie);
+  border-radius: var(--radius-gross);
+  box-shadow: var(--schatten);
+  padding: var(--abstand-karte);
+}
+[data-design] :where([data-kachel], [data-vorschau-kachel]) {
+  background: var(--color-kachel);
+  border-width: var(--rahmen);
+  border-color: var(--color-linie);
+  border-radius: var(--radius-gross);
+  box-shadow: var(--schatten);
+  padding: var(--abstand-kachel);
+}
+[data-design] [data-kachel-titel] {
+  font-size: var(--groesse-kartentitel);
+}
+[data-design] :where([data-kachel-wert], [data-vorschau-wert]) {
+  font-family: var(--schrift-kennzahl);
+  font-size: var(--groesse-kennzahl);
+  font-weight: var(--gewicht-kennzahl);
+  /* Stellen stehen untereinander, auch bei Serifenschrift */
+  font-variant-numeric: lining-nums tabular-nums;
+}
+[data-design] [data-kachel][data-gross] [data-kachel-wert] {
+  font-size: var(--groesse-kennzahl-gross);
+}
+[data-design] .tabelle :where(th, td) {
+  padding-top: var(--tabelle-zeile);
+  padding-bottom: var(--tabelle-zeile);
+}
+[data-design] .tabelle :where(th) {
+  text-transform: var(--tabelle-kopf-schreibweise);
+  letter-spacing: var(--tabelle-kopf-laufweite);
 }
 /* Kleiner Vergleichswert (Vorjahr, Covenant-Grenze) unter der Kennzahl */
 [data-kachel-vergleich] {
@@ -229,75 +376,92 @@
   display: none;
 }
 
-/* Klassisch: weiße Karten mit dünnem Rahmen, wenig Rundung, ruhige Tabellen */
-[data-design="klassisch"] [data-kachel],
-[data-design="klassisch"] [data-karte] {
-  border-radius: 0.5rem;
+/*
+ * Erkennungszeichen „Jede Zahl mit Quelle“: ⓘ in allen Designs in der Akzentfarbe, gleich aufgebaut;
+ * in Klassisch klein und hochgestellt wie ein Fußnotenzeichen.
+ */
+.info-symbol,
+[data-begriff-info] {
+  color: var(--color-akzent);
 }
-[data-design="klassisch"] .tabelle :where(th) {
-  background: var(--color-slate-50);
+[data-design="klassisch"] .info-symbol {
+  font-size: 0.6875rem;
+  vertical-align: super;
+  line-height: 0;
 }
 
-/* Warm: Serifen-Seitentitel, Kennzahlen mit schmaler Akzentlinie links statt Karten */
-[data-design="warm"] [data-seitentitel] {
-  font-family: var(--font-titel);
-  font-weight: 500;
-  letter-spacing: 0.005em;
-}
-[data-design="warm"] [data-kachel] {
-  background: transparent;
-  border: 0;
-  border-left: 2px solid var(--color-teal-600);
-  border-radius: 0;
-  padding: 0.25rem 0 0.25rem 0.9rem;
-}
-[data-design="warm"] [data-karte] {
-  border-radius: 0.375rem;
-}
-[data-design="warm"] .tabelle :where(th) {
-  letter-spacing: 0.06em;
+/* Klassisch: Tabellen ohne Flächen, nur feine Linien; Kacheln weiß mit Rahmen */
+[data-design="klassisch"] .tabelle :where(th) {
   border-bottom-color: var(--color-slate-300);
 }
 
-/* Modern: luftig, runde Ecken, große Kennzahlen in sanft getönten Karten (je Kennzahl eine Tönung) */
-[data-design="modern"] > main {
-  --spacing: 0.29rem;
+/* Warm: Kacheln mit heller warmer Fläche, feinem Rahmen und Bronzelinie links; Abschnittstitel mit feiner Bronzelinie */
+[data-design="warm"] :where([data-kachel], [data-vorschau-kachel]) {
+  border-left: 3px solid var(--color-akzent);
 }
-[data-design="modern"] [data-karte] {
-  border-radius: 1.25rem;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+[data-design="warm"] [data-kartentitel] {
+  font-family: var(--schrift-titel);
+  font-variant-numeric: var(--ziffern-titel);
+  padding-bottom: 0.375rem;
+  background: linear-gradient(var(--color-teal-200), var(--color-teal-200)) left bottom / 2.5rem 1px no-repeat;
 }
-[data-design="modern"] [data-kachel] {
+[data-design="warm"] .tabelle :where(th) {
+  border-bottom-color: var(--color-slate-300);
+}
+
+/* Modern: alle Kacheln gleiche helle Fläche ohne Rahmen; Tönung nur mit Bedeutung (z. B. verletzte Covenant-Grenze) */
+[data-design="modern"] :where([data-kachel], [data-vorschau-kachel]) {
   border-color: transparent;
-  border-radius: 1.25rem;
-  padding: 1.25rem 1.35rem;
-  background: var(--kachel-ton-1);
+  box-shadow: none;
 }
-[data-design="modern"] .kacheln > [data-kachel]:nth-child(6n + 2) { background: var(--kachel-ton-2); }
-[data-design="modern"] .kacheln > [data-kachel]:nth-child(6n + 3) { background: var(--kachel-ton-3); }
-[data-design="modern"] .kacheln > [data-kachel]:nth-child(6n + 4) { background: var(--kachel-ton-4); }
-[data-design="modern"] .kacheln > [data-kachel]:nth-child(6n + 5) { background: var(--kachel-ton-5); }
-[data-design="modern"] .kacheln > [data-kachel]:nth-child(6n + 6) { background: var(--kachel-ton-6); }
-[data-design="modern"] [data-kachel-wert] {
-  font-size: 1.65rem;
-  line-height: 2.1rem;
-  letter-spacing: -0.01em;
+[data-design] [data-vorschau-name] {
+  font-family: var(--schrift-titel);
+}
+[data-design="modern"] [data-kachel][data-ton="schlecht"] {
+  background: color-mix(in srgb, var(--color-red-50) 80%, var(--color-kachel));
+}
+[data-design="modern"] [data-kachel][data-ton="warnung"] {
+  background: color-mix(in srgb, var(--color-amber-50) 80%, var(--color-kachel));
 }
 [data-design="modern"] [data-kachel-verlauf] {
   display: block;
 }
-[data-design="modern"] .kacheln {
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(max(15rem, calc((100% - 3rem) / 4)), 1fr));
+[data-design="modern"] > main {
+  --spacing: 0.29rem;
 }
-[data-design="modern"] .tabelle :where(th) {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: var(--text-xs);
+/*
+ * Modern: Herleitung (ⓘ) öffnet sich als ruhige Seitenleiste von rechts statt als Aufklappbereich.
+ * Inhalt und Daten bleiben gleich; nur die Lage ändert sich (src/components/herleitung.tsx).
+ */
+@media screen and (min-width: 640px) {
+  [data-design="modern"] [data-herleitung][open] > [data-herleitung-inhalt] {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 70;
+    width: min(24rem, 92vw);
+    max-width: none;
+    margin: 0;
+    overflow-y: auto;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    padding: 1.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    box-shadow: -12px 0 32px -12px rgb(15 23 42 / 0.18);
+    animation: herleitung-ein var(--dauer) ease-out;
+  }
+  [data-design="modern"] [data-herleitung-titel] {
+    display: block;
+  }
 }
-[data-design="modern"] [data-seitentitel] {
-  font-size: var(--text-3xl);
-  letter-spacing: -0.015em;
+[data-herleitung-titel] {
+  display: none;
+}
+@keyframes herleitung-ein {
+  from {
+    transform: translateX(1.5rem);
+    opacity: 0;
+  }
 }
 
 /* Schalter „Stichtage und Quellen“ (QuellenSchalter): Angaben unter belegten Zahlen */

@@ -153,7 +153,7 @@ export default async function StichtagsvergleichSeite({ searchParams }: PageProp
                 {JE_GESELLSCHAFT.map((s) => (
                   <th key={s} className={rechts} colSpan={1}>
                     {tv.zeilen[s]}
-                    <div className="font-normal normal-case text-slate-400">
+                    <div className="font-normal normal-case text-slate-500">
                       {da} → {db}
                     </div>
                   </th>

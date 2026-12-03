@@ -3,7 +3,7 @@ import type { Stufe } from "@/lib/auth/rechte";
 import { benutzerBereichSchalten, gruppeBereichSchalten } from "./aktionen";
 
 const STUFE_FARBE: Record<Stufe, string> = {
-  aus: "bg-white text-slate-400 ring-slate-200",
+  aus: "bg-white text-slate-500 ring-slate-200",
   lesen: "bg-sky-50 text-sky-800 ring-sky-200",
   schreiben: "bg-emerald-50 text-emerald-800 ring-emerald-300",
 };

@@ -109,97 +109,159 @@ export type Design = (typeof DESIGNS)[number];
 export const DESIGN_STANDARD: Design = "KLASSISCH";
 
 type Skala = Record<50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950, string>;
-type Teilskala = Partial<Skala>;
+type Akzentskala = Record<50 | 100 | 200 | 600 | 700 | 800, string>;
+type Verweisskala = Record<50 | 100 | 200 | 700 | 800 | 900, string>;
 
+/** Dichte eines Designs (Zeilenhöhe in Tabellen, Innenabstand von Karten und Kacheln; Werte in globals.css). */
+export type Dichte = "kompakt" | "normal" | "luftig";
+
+/**
+ * Farb-Tokens eines Designs. Form, Schrift, Dichte und Bewegung stehen als CSS-Variablen in den Regeln
+ * `[data-design=…]` in src/app/globals.css (Liste `FORM_TOKENS`, Test test/design-tokens.test.ts);
+ * Komponenten lesen nur diese Tokens, es gibt keine Einzelausnahmen je Design in den Komponenten.
+ */
 export interface DesignPalette {
-  /** Graustufen der Oberfläche (ersetzen die Tailwind-Reihe „slate“); fehlt = Tailwind-Standard */
-  neutral?: Skala;
-  /** Akzent (ersetzt „teal“): aktive Elemente, Sortierpfeil, Fokus */
-  akzent: Teilskala;
-  /** Verweise und Info-Hinweise (ersetzt „sky“) */
-  verweis: Teilskala;
-  /** Flächen: Seite, Karten (ersetzt „white“ als Hintergrund), Seitenleiste */
+  /** Dichte (zur Beschreibung und Prüfung; die Abstände selbst stehen in globals.css) */
+  dichte: Dichte;
+  /** Graustufen der Oberfläche (ersetzen die Tailwind-Reihe „slate“). 400 nur für Linien und Gesperrtes, nie für Text (Test). */
+  neutral: Skala;
+  /** Die eine Akzentfarbe als Skala (ersetzt „teal“): Links, aktive Elemente, Sortierpfeil, ⓘ */
+  akzent: Akzentskala;
+  /** Hinweisflächen und Verweise (ersetzt „sky“) */
+  verweis: Verweisskala;
+  /** Flächen: Seite, Karten (ersetzt „white“ als Hintergrund), Kennzahl-Kacheln, Seitenleiste */
   seite: string;
   karte: string;
+  kachel: string;
   leiste: string;
   /**
-   * Die eine Akzentfarbe des Designs: Hauptknöpfe, Links, aktive Reiter und Fokus (`--color-akzent`).
-   * `akzent[700]` (Tailwind „teal-700“, von vielen Links benutzt) muss denselben Wert haben (Test).
+   * Hauptknopf = die Akzentfarbe (`--color-akzent`). `akzent[700]` (Tailwind „teal-700“, von vielen
+   * Links benutzt) hat denselben Wert (Test).
    */
   knopf: string;
   knopfHover: string;
+  knopfText: string;
   /** feine Linien (Kartenrand, Tabellenlinien) */
   linie: string;
+  /** Fokus-Ring (mindestens 3:1 zu Seite, Karte und Kachel) */
+  fokus: string;
   /**
-   * Diagrammreihen (allgemein, ohne Bedeutung): acht klar unterscheidbare Farbtöne, angelehnt an
-   * Okabe-Ito und Tableau 10, je Design abgestimmt; jede hat mindestens 3:1 Kontrast zur Karte (Test).
+   * Diagrammreihen (allgemein, ohne Bedeutung): acht Farben, ausgehend von der Okabe-Ito-Reihe an die
+   * Stimmung des Designs angepasst; jede mindestens 3:1 zur Karte, alle Paare deutlich verschieden in
+   * OKLab, auch bei simulierter Deuteranopie (Test test/diagramm-palette.test.ts).
    */
   diagramm: string[];
+  /** Achsen: Raster (hell, nur waagerecht), Nulllinie, Beschriftung in der Nebentextfarbe */
   achse: { raster: string; null: string; text: string };
-  /** Modern: dezente Tönung je Kennzahl-Kachel (der Reihe nach) */
-  kachelToene: string[];
   /** PDF und Excel: Akzentfarbe der Überschriften, Linien und Kopfzeilen */
-  export: { akzent: string; linie: string; kopfHintergrund: string; kopfText: string; titelSerif: boolean };
+  export: { akzent: string; linie: string; kopfHintergrund: string; kopfText: string; titelSerif: boolean; abschnittLinie: boolean };
 }
 
 export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
-  /** Klassisch: viel Weiß, Dunkelblau als Akzent, feine graue Linien (ruhig wie Bank-Software). */
+  /**
+   * Klassisch („sachlich“, für Banken, Prüfer, institutionelle Investoren): kompakt, Dunkelblau als
+   * einziger Akzent (auch für Verweise), kühle Graustufen, weiße Kacheln mit 1-px-Rahmen.
+   */
   KLASSISCH: {
+    dichte: "kompakt",
+    neutral: {
+      50: "#f8fafc",
+      100: "#f1f4f8",
+      200: "#e2e7ee",
+      300: "#cbd3de",
+      400: "#94a1b4",
+      500: "#5a6981",
+      600: "#46536a",
+      700: "#334056",
+      800: "#1f2a3c",
+      900: "#111a2b",
+      950: "#060b16",
+    },
     akzent: { 50: "#eef2f8", 100: "#dbe3ef", 200: "#b9c7dd", 600: "#24467d", 700: "#1d3a6a", 800: "#172f56" },
-    verweis: { 50: "#f1f5fb", 100: "#e1e9f5", 200: "#c6d4ea", 700: "#1f4b8a", 800: "#1a3f74", 900: "#14315a" },
-    seite: "#f9fafb",
+    verweis: { 50: "#f1f5fb", 100: "#e1e9f5", 200: "#c6d4ea", 700: "#1d3a6a", 800: "#172f56", 900: "#14294a" },
+    seite: "#f8f9fb",
     karte: "#ffffff",
+    kachel: "#ffffff",
     leiste: "#14213a",
     knopf: "#1d3a6a",
     knopfHover: "#24467d",
-    linie: "#e3e7ee",
-    diagramm: ["#1d3a6a", "#c26a0e", "#2f86c0", "#8b55a8", "#2e8b7e", "#c2456e", "#5f6b7d", "#8a6a2e"],
-    achse: { raster: "#e6e9ef", null: "#94a3b8", text: "#64748b" },
-    kachelToene: [],
-    export: { akzent: "#1d3a6a", linie: "#d5dbe5", kopfHintergrund: "#eef2f8", kopfText: "#1d3a6a", titelSerif: false },
+    knopfText: "#ffffff",
+    linie: "#e2e6ed",
+    fokus: "#1d3a6a",
+    // kühl: Marine, Himmelblau, Rost, Petrol, Violett, Grün, Beere, Dunkelbraun
+    diagramm: ["#1d3a6a", "#418ad1", "#a24e10", "#116e56", "#7b358b", "#48a260", "#bf5da2", "#612c06"],
+    achse: { raster: "#eceff3", null: "#94a1b4", text: "#5a6981" },
+    export: { akzent: "#1d3a6a", linie: "#d5dbe5", kopfHintergrund: "#eef2f8", kopfText: "#1d3a6a", titelSerif: false, abschnittLinie: false },
   },
-  /** Warm: Sand- und Steintöne, Bronze als Akzent, Serifenschrift für Seitentitel (wie eine Privatbank). */
+  /**
+   * Warm („hochwertig“, für Family Offices, Privatinvestoren, Beiräte): Sand- und Steintöne, Bronze als
+   * einziger Akzent, Kacheln auf heller warmer Fläche mit Bronzelinie links, Serifen in Titeln.
+   */
   WARM: {
+    dichte: "normal",
     neutral: {
       50: "#f7f3ec",
       100: "#efe9df",
       200: "#e2d9cb",
       300: "#cdc1ae",
       400: "#a39784",
-      500: "#736859",
-      600: "#5c5347",
+      500: "#6a5f50",
+      600: "#574e42",
       700: "#463f36",
       800: "#322c25",
       900: "#221e19",
       950: "#15120f",
     },
     akzent: { 50: "#f6efe4", 100: "#ecdfca", 200: "#dcc4a0", 600: "#8a6635", 700: "#74552b", 800: "#5e4423" },
-    verweis: { 50: "#f7f1e7", 100: "#efe3d0", 200: "#e0cba9", 700: "#7a5627", 800: "#654621", 900: "#4b341a" },
+    verweis: { 50: "#f7f1e7", 100: "#efe3d0", 200: "#e0cba9", 700: "#74552b", 800: "#654621", 900: "#4b341a" },
     seite: "#f3eee5",
     karte: "#fffdf9",
+    kachel: "#fffdf9",
     leiste: "#29231c",
     knopf: "#74552b",
-    knopfHover: "#8a6635",
+    knopfHover: "#674b25",
+    knopfText: "#ffffff",
     linie: "#e4dacb",
-    diagramm: ["#74552b", "#3f6f8f", "#c0621f", "#5f7a2e", "#8e5a7e", "#2f8580", "#a9763a", "#4a4540"],
-    achse: { raster: "#e8dfd1", null: "#a39784", text: "#736859" },
-    kachelToene: [],
-    export: { akzent: "#74552b", linie: "#e0d5c4", kopfHintergrund: "#f3ece0", kopfText: "#5e4423", titelSerif: true },
+    fokus: "#74552b",
+    // erdig, klar verschiedene Farbtöne: Bronze, Stahlblau, Oliv, Lavendel, Aubergine, Salbei, Tinte, Moos
+    diagramm: ["#74552b", "#3f6f8f", "#5f7a2e", "#9e6ec0", "#582d42", "#62908d", "#053279", "#353500"],
+    achse: { raster: "#ede6da", null: "#a39784", text: "#6a5f50" },
+    export: { akzent: "#74552b", linie: "#e0d5c4", kopfHintergrund: "#f3ece0", kopfText: "#5e4423", titelSerif: true, abschnittLinie: true },
   },
-  /** Modern: weiß und luftig, große Kennzahlen in sanft getönten Karten, runde Ecken. */
+  /**
+   * Modern („klar“, für technikaffine Asset Manager und jüngere Teams): hell und luftig, Indigo als
+   * einziger Akzent, alle Kacheln auf derselben hellen neutralen Fläche (Tönung nur mit Bedeutung).
+   */
   MODERN: {
+    dichte: "luftig",
+    neutral: {
+      50: "#f8fafc",
+      100: "#f1f5f9",
+      200: "#e2e8f0",
+      300: "#cbd5e1",
+      400: "#94a3b8",
+      500: "#5d6c84",
+      600: "#475569",
+      700: "#334155",
+      800: "#1e293b",
+      900: "#0f172a",
+      950: "#020617",
+    },
     akzent: { 50: "#eef2ff", 100: "#e0e7ff", 200: "#c7d2fe", 600: "#4f46e5", 700: "#4338ca", 800: "#3730a3" },
     verweis: { 50: "#eef2ff", 100: "#e0e7ff", 200: "#c7d2fe", 700: "#4338ca", 800: "#3730a3", 900: "#312e81" },
     seite: "#ffffff",
     karte: "#ffffff",
+    kachel: "#f6f7f9",
     leiste: "#111827",
     knopf: "#4338ca",
-    knopfHover: "#4f46e5",
+    knopfHover: "#3b31b8",
+    knopfText: "#ffffff",
     linie: "#eceff4",
-    diagramm: ["#4338ca", "#d4621a", "#0a82c4", "#b026c2", "#0e8f8f", "#d0457f", "#5b6b80", "#5f8a1f"],
-    achse: { raster: "#eef1f5", null: "#94a3b8", text: "#64748b" },
-    kachelToene: ["#eef2ff", "#ecf6fd", "#f4effd", "#ebf7f8", "#fbf3ea", "#f1f3f6"],
-    export: { akzent: "#4338ca", linie: "#e2e6ee", kopfHintergrund: "#eef2ff", kopfText: "#3730a3", titelSerif: false },
+    fokus: "#4338ca",
+    // kräftig: Indigo, Orange, Ozeanblau, Magenta, Grün, Violett, Braun, Pink
+    diagramm: ["#4338ca", "#d0560c", "#1685af", "#890185", "#2f751d", "#a053fd", "#6b2f01", "#e63f9f"],
+    achse: { raster: "#f0f2f5", null: "#94a3b8", text: "#5d6c84" },
+    export: { akzent: "#4338ca", linie: "#e2e6ee", kopfHintergrund: "#eef2ff", kopfText: "#3730a3", titelSerif: false, abschnittLinie: false },
   },
 };
 
@@ -216,25 +278,41 @@ export function wirksamesDesign(eigene: string | null | undefined, voreinstellun
 /** Wert des Attributs `data-design` (klein geschrieben). */
 export const designAttribut = (d: Design) => d.toLowerCase();
 
+/** Farb-Variablen einer Palette (ohne Selektor). */
+export function paletteVariablen(p: DesignPalette): string[] {
+  const v: string[] = [];
+  for (const [k, w] of Object.entries(p.neutral)) v.push(`--color-slate-${k}:${w}`);
+  for (const [k, w] of Object.entries(p.akzent)) v.push(`--color-teal-${k}:${w}`);
+  for (const [k, w] of Object.entries(p.verweis)) v.push(`--color-sky-${k}:${w}`);
+  v.push(
+    `--color-white:${p.karte}`,
+    `--color-seite:${p.seite}`,
+    `--color-kachel:${p.kachel}`,
+    `--color-leiste:${p.leiste}`,
+    `--color-knopf:${p.knopf}`,
+    `--color-knopf-hover:${p.knopfHover}`,
+    `--color-knopf-text:${p.knopfText}`,
+    `--color-akzent:${p.knopf}`,
+    `--color-linie:${p.linie}`,
+    `--color-fokus:${p.fokus}`,
+    `--color-leiste-neben:${p.neutral[400]}`,
+  );
+  p.diagramm.forEach((w, i) => v.push(`--diagramm-${i + 1}:${w}`));
+  v.push(`--achse-raster:${p.achse.raster}`, `--achse-null:${p.achse.null}`, `--achse-text:${p.achse.text}`);
+  return v;
+}
+
 /**
  * CSS-Variablen aller Designs (eingebunden im Wurzel-Layout). Überschreibt die Tailwind-Reihen
  * slate/teal/sky und „white“ je Design, damit bestehende Klassen ohne Änderung das Design übernehmen,
- * und setzt eigene Variablen für Seite, Seitenleiste, Knopf, Linien, Diagramme und Kachel-Tönung.
- * Ohne `data-design` gilt das Standarddesign.
+ * und setzt eigene Variablen für Seite, Kachel, Seitenleiste, Knopf, Linien, Fokus und Diagramme.
+ * Ohne `data-design` gilt das Standarddesign. Ein `data-design` weiter innen (Vorschaukarten) zeigt
+ * dort das andere Design.
  */
 export function designCss(): string {
   return DESIGNS.map((d) => {
-    const p = DESIGN_PALETTE[d];
-    const v: string[] = [];
-    if (p.neutral) for (const [k, w] of Object.entries(p.neutral)) v.push(`--color-slate-${k}:${w}`);
-    for (const [k, w] of Object.entries(p.akzent)) v.push(`--color-teal-${k}:${w}`);
-    for (const [k, w] of Object.entries(p.verweis)) v.push(`--color-sky-${k}:${w}`);
-    v.push(`--color-white:${p.karte}`, `--color-seite:${p.seite}`, `--color-leiste:${p.leiste}`, `--color-knopf:${p.knopf}`, `--color-knopf-hover:${p.knopfHover}`, `--color-akzent:${p.knopf}`, `--color-linie:${p.linie}`);
-    p.diagramm.forEach((w, i) => v.push(`--diagramm-${i + 1}:${w}`));
-    v.push(`--achse-raster:${p.achse.raster}`, `--achse-null:${p.achse.null}`, `--achse-text:${p.achse.text}`);
-    p.kachelToene.forEach((w, i) => v.push(`--kachel-ton-${i + 1}:${w}`));
     const auswahl = d === DESIGN_STANDARD ? `:root,[data-design="${designAttribut(d)}"]` : `[data-design="${designAttribut(d)}"]`;
-    return `${auswahl}{${v.join(";")}}`;
+    return `${auswahl}{${paletteVariablen(DESIGN_PALETTE[d]).join(";")}}`;
   }).join("\n");
 }
 
@@ -242,12 +320,6 @@ export function designCss(): string {
 export const diagrammFarbenFuer = (d: Design) => DESIGN_PALETTE[d].diagramm;
 /** Achsenfarben als feste Werte (PDF), passend zum Design. */
 export const achseFarbeFuer = (d: Design) => DESIGN_PALETTE[d].achse;
-
-/**
- * Tailwind-Standard der Graustufen „slate“ (als Hex), für Designs ohne eigene `neutral`-Reihe.
- * Nur für Prüfungen (Kontrast) und feste Ausgaben; die Oberfläche nutzt die Tailwind-Variablen.
- */
-export const SLATE_STANDARD = { 300: "#cad5e2", 400: "#90a1b9", 500: "#62748e", 600: "#45556c", 700: "#314158", 900: "#0f172b" } as const;
 
 /** Relative Leuchtdichte nach WCAG 2.x. */
 function leuchtdichte(hex: string): number {
@@ -264,32 +336,53 @@ export function kontrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-/**
- * Text-/Hintergrund-Paare eines Designs, die mindestens 4,5:1 erreichen müssen (WCAG AA für Text):
- * Fließ- und Nebentext, Links und Akzent auf Seite und Karte, Knopftext, Achsenbeschriftung, Seitenleiste.
- */
-export function kontrastPaare(d: Design): Array<{ name: string; text: string; hintergrund: string }> {
-  const p = DESIGN_PALETTE[d];
-  const n = p.neutral ?? SLATE_STANDARD;
-  const paare: Array<[string, string, string]> = [];
-  for (const [flaeche, hg] of [
-    ["Karte", p.karte],
-    ["Seite", p.seite],
-  ] as const) {
-    paare.push([`Nebentext (slate-500) auf ${flaeche}`, n[500], hg]);
-    paare.push([`Text (slate-600) auf ${flaeche}`, n[600], hg]);
-    paare.push([`Text (slate-700) auf ${flaeche}`, n[700], hg]);
-    paare.push([`Akzent/Links auf ${flaeche}`, p.knopf, hg]);
-    paare.push([`Akzent 700 (teal-700) auf ${flaeche}`, p.akzent[700]!, hg]);
-    paare.push([`Verweis (sky-700) auf ${flaeche}`, p.verweis[700]!, hg]);
-    paare.push([`Achsenbeschriftung auf ${flaeche}`, p.achse.text, hg]);
-  }
-  paare.push(["Akzent 700 auf Akzent 50 (aktive Zeile)", p.akzent[700]!, p.akzent[50]!]);
-  paare.push(["Verweis 900 auf Verweis 50 (Hinweis)", p.verweis[900]!, p.verweis[50]!]);
-  paare.push(["Knopftext auf Knopf", "#ffffff", p.knopf]);
-  paare.push(["Knopftext auf Knopf (Hover)", "#ffffff", p.knopfHover]);
-  paare.push(["Text auf Seitenleiste", "#ffffff", p.leiste]);
-  paare.push(["Export-Kopfzeile", p.export.kopfText, p.export.kopfHintergrund]);
+export type KontrastPaar = { name: string; text: string; hintergrund: string; min: number };
 
-  return paare.map(([name, text, hintergrund]) => ({ name, text, hintergrund }));
+/**
+ * Alle Paare eines Designs mit Mindestkontrast nach WCAG 2.1: Text 4,5:1 (1.4.3), Fokus-Ring 3:1 (1.4.11).
+ * Text, Nebentext, Verweis und Akzent auf Seite, Karte und Kachel; Knopftext auf dem Knopf; Text in der
+ * Seitenleiste; Achsenbeschriftung; Hinweisflächen; Export-Kopfzeile.
+ */
+export function kontrastPaare(d: Design | DesignPalette): KontrastPaar[] {
+  const p = typeof d === "string" ? DESIGN_PALETTE[d] : d;
+  const n = p.neutral;
+  const paare: KontrastPaar[] = [];
+  const text = (name: string, t: string, hg: string) => paare.push({ name, text: t, hintergrund: hg, min: 4.5 });
+  for (const [flaeche, hg] of [
+    ["Seite", p.seite],
+    ["Karte", p.karte],
+    ["Kachel", p.kachel],
+  ] as const) {
+    text(`Text (slate-900) auf ${flaeche}`, n[900], hg);
+    text(`Text (slate-800) auf ${flaeche}`, n[800], hg);
+    text(`Text (slate-700) auf ${flaeche}`, n[700], hg);
+    text(`Text (slate-600) auf ${flaeche}`, n[600], hg);
+    text(`Nebentext (slate-500) auf ${flaeche}`, n[500], hg);
+    text(`Akzent/Links auf ${flaeche}`, p.knopf, hg);
+    text(`Akzent-Text (teal-600) auf ${flaeche}`, p.akzent[600], hg);
+    text(`Akzent-Text (teal-700) auf ${flaeche}`, p.akzent[700], hg);
+    text(`Akzent-Text (teal-800) auf ${flaeche}`, p.akzent[800], hg);
+    text(`Verweis (sky-700) auf ${flaeche}`, p.verweis[700], hg);
+    text(`Achsenbeschriftung auf ${flaeche}`, p.achse.text, hg);
+    paare.push({ name: `Fokus-Ring auf ${flaeche}`, text: p.fokus, hintergrund: hg, min: 3 });
+  }
+  text("Akzent 700 auf Akzent 50 (aktive Zeile)", p.akzent[700], p.akzent[50]);
+  text("Akzent 800 auf Akzent 100 (aktiver Reiter)", p.akzent[800], p.akzent[100]);
+  text("Verweis 900 auf Verweis 50 (Hinweis)", p.verweis[900], p.verweis[50]);
+  text("Verweis 800 auf Verweis 100", p.verweis[800], p.verweis[100]);
+  text("Knopftext auf Knopf", p.knopfText, p.knopf);
+  text("Knopftext auf Knopf (Hover)", p.knopfText, p.knopfHover);
+  text("Text (weiß) auf Seitenleiste", "#ffffff", p.leiste);
+  text("Text (slate-200) auf Seitenleiste", n[200], p.leiste);
+  text("Text (slate-300) auf Seitenleiste", n[300], p.leiste);
+  text("Nebentext (slate-400) auf Seitenleiste", n[400], p.leiste);
+  text("Export-Kopfzeile", p.export.kopfText, p.export.kopfHintergrund);
+  return paare;
+}
+
+/** Paare unter ihrem Mindestwert (leer = alles bestanden). Gerundet auf zwei Stellen wie im Test. */
+export function kontrastFehler(d: Design | DesignPalette): Array<KontrastPaar & { wert: number }> {
+  return kontrastPaare(d)
+    .map((x) => ({ ...x, wert: Math.round(kontrast(x.text, x.hintergrund) * 100) / 100 }))
+    .filter((x) => x.wert < x.min);
 }

@@ -302,7 +302,7 @@ export default async function VersicherungenSeite({ searchParams }: PageProps<"/
                           ausrichtung="rechts"
                         />
                       ) : h.praemie.gesamt === 0 ? (
-                        <span className="text-xs text-slate-400">–</span>
+                        <span className="text-xs text-slate-500">–</span>
                       ) : (
                         <Unbekannt t={t} grund={h.flaeche ? tv.praemieFehlt : tv.flaecheFehlt} />
                       )}
@@ -343,7 +343,7 @@ export default async function VersicherungenSeite({ searchParams }: PageProps<"/
                     {g.flaeche ? f.flaeche(g.flaeche) : <Unbekannt t={t} grund={tv.flaecheFehlt} />}
                   </td>
                   <td className={rechts} data-sortwert={jeQm?.toFixed(4) ?? ""}>
-                    {jeQm ? f.betrag(jeQm) : g.praemie.gesamt === 0 ? <span className="text-xs text-slate-400">–</span> : <Unbekannt t={t} />}
+                    {jeQm ? f.betrag(jeQm) : g.praemie.gesamt === 0 ? <span className="text-xs text-slate-500">–</span> : <Unbekannt t={t} />}
                   </td>
                 </tr>
               );
@@ -399,7 +399,7 @@ export default async function VersicherungenSeite({ searchParams }: PageProps<"/
                             </span>
                           )}
                         </td>
-                        <td data-sortwert={p.naechsterTermin ?? ""}>{p.naechsterTermin ? f.datum(p.naechsterTermin) : <span className="text-xs text-slate-400">{tv.keineTermine}</span>}</td>
+                        <td data-sortwert={p.naechsterTermin ?? ""}>{p.naechsterTermin ? f.datum(p.naechsterTermin) : <span className="text-xs text-slate-500">{tv.keineTermine}</span>}</td>
                       </tr>
                     )),
                 )}

@@ -13,7 +13,7 @@ function ZellInhalt({ z, unbekannt }: { z: Zelle; unbekannt?: string }): ReactNo
   return (
     <span className={klasse} title={titel} data-unbekannt={z.unbekannt ? "" : undefined} data-pruefen={z.pruefen ? "" : undefined}>
       {z.unbekannt ? (unbekannt ?? z.text) : z.text}
-      {titel && <span className="ml-1 cursor-help text-xs text-slate-400">ⓘ</span>}
+      {titel && <span className="ml-1 cursor-help text-xs text-slate-500">ⓘ</span>}
     </span>
   );
 }

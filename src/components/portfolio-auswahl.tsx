@@ -18,7 +18,7 @@ export function PortfolioAuswahl({
   const suche = useSearchParams().toString();
   return (
     <form action={aktion} className="space-y-1">
-      <label htmlFor="portfolio" className="block text-xs text-slate-400">
+      <label htmlFor="portfolio" className="block text-xs text-leiste-neben">
         {label}
       </label>
       <input type="hidden" name="zurueck" value={suche ? `${pfad}?${suche}` : pfad} />

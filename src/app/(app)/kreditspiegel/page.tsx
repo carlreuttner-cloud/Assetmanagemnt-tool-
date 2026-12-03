@@ -264,7 +264,7 @@ function AbweichungZelle({ d, bank, plan, formel, t, f, fehlt }: { d: Decimal | 
   return (
     <td className={rechts} data-sortwert={d?.toFixed(2) ?? ""} data-abweichung={abw ? "ja" : d === null ? "unbekannt" : "nein"}>
       <MitHerleitung
-        wert={d === null ? <Unbekannt t={t} /> : <span className={abw ? "font-semibold text-red-700" : "text-slate-400"}>{abw && d.greaterThan(0) ? "+" : ""}{f.betrag(d)}</span>}
+        wert={d === null ? <Unbekannt t={t} /> : <span className={abw ? "font-semibold text-red-700" : "text-slate-500"}>{abw && d.greaterThan(0) ? "+" : ""}{f.betrag(d)}</span>}
         herleitung={herleitung}
         t={t}
         ausrichtung="rechts"
@@ -308,7 +308,7 @@ function WertZelle({ wert, herleitung, t, f, faellig = true }: { wert: Decimal |
   return (
     <td className={rechts} data-sortwert={wert?.toFixed(2) ?? ""}>
       <MitHerleitung
-        wert={wert === null ? <Unbekannt t={t} /> : !faellig && wert.isZero() ? <span className="text-slate-400">–</span> : f.betrag(wert)}
+        wert={wert === null ? <Unbekannt t={t} /> : !faellig && wert.isZero() ? <span className="text-slate-500">–</span> : f.betrag(wert)}
         herleitung={herleitung}
         t={t}
         ausrichtung="rechts"
@@ -407,7 +407,7 @@ function KreditZeile({
           <WertZelle wert={z.bank.zins} herleitung={bankHerleitung(z, "ZINS", t, f)} t={t} f={f} faellig={z.faellig} />
           <WertZelle wert={z.bank.tilgung} herleitung={bankHerleitung(z, "TILGUNG", t, f)} t={t} f={f} faellig={z.faellig} />
           <td className={rechts} data-sortwert={z.bank.sondertilgung.toFixed(2)}>
-            {z.bank.sondertilgung.isZero() ? <span className="text-slate-400">–</span> : f.betrag(z.bank.sondertilgung)}
+            {z.bank.sondertilgung.isZero() ? <span className="text-slate-500">–</span> : f.betrag(z.bank.sondertilgung)}
           </td>
           <WertZelle wert={z.plan?.zins ?? null} herleitung={planHerleitung(z, t, f)} t={t} f={f} faellig={z.faellig} />
           <WertZelle wert={z.plan?.tilgung ?? null} herleitung={planHerleitung(z, t, f)} t={t} f={f} faellig={z.faellig} />
@@ -426,7 +426,7 @@ function KreditZeile({
             <ZinssatzWert k={k} referenzwerte={referenzwerte} stichtag={z.monatsende} t={t} f={f} />
           </td>
           <td>{k.zinsArt === "VARIABEL" ? <Link href={`/zinsanpassungen#kredit-${k.id}`} className="hover:underline">{t.zinsArten.VARIABEL}</Link> : t.zinsArten.FEST}</td>
-          <td data-sortwert={k.zinsArt === "FEST" ? (k.zinsbindungBis ?? "") : ""}>{k.zinsArt === "FEST" && k.zinsbindungBis ? f.datum(k.zinsbindungBis) : <span className="text-slate-400">–</span>}</td>
+          <td data-sortwert={k.zinsArt === "FEST" ? (k.zinsbindungBis ?? "") : ""}>{k.zinsArt === "FEST" && k.zinsbindungBis ? f.datum(k.zinsbindungBis) : <span className="text-slate-500">–</span>}</td>
         </>
       }
       detail={<Verlauf k={k} bis={z.monat} t={t} f={f} />}
@@ -439,10 +439,10 @@ function Verlauf({ k, bis, t, f }: { k: KreditDaten; bis: number; t: Texte; f: F
   const ts = t.kreditspiegel;
   const vs = ts.verlaufSpalten;
   const monate = monatsverlauf(k, bis, 12).reverse();
-  const wert = (w: Decimal | null | undefined, faellig = true) => (w === null || w === undefined ? <Unbekannt t={t} /> : !faellig && w.isZero() ? <span className="text-slate-400">–</span> : f.betrag(w));
+  const wert = (w: Decimal | null | undefined, faellig = true) => (w === null || w === undefined ? <Unbekannt t={t} /> : !faellig && w.isZero() ? <span className="text-slate-500">–</span> : f.betrag(w));
   const delta = (d: Decimal | null) => (
     <td className={rechts} data-sortwert={d?.toFixed(2) ?? ""}>
-      {d === null ? <Unbekannt t={t} /> : <span className={istAbweichung(d) ? "font-semibold text-red-700" : "text-slate-400"}>{istAbweichung(d) && d.greaterThan(0) ? "+" : ""}{f.betrag(d)}</span>}
+      {d === null ? <Unbekannt t={t} /> : <span className={istAbweichung(d) ? "font-semibold text-red-700" : "text-slate-500"}>{istAbweichung(d) && d.greaterThan(0) ? "+" : ""}{f.betrag(d)}</span>}
     </td>
   );
   return (
@@ -475,7 +475,7 @@ function Verlauf({ k, bis, t, f }: { k: KreditDaten; bis: number; t: Texte; f: F
               <td className={rechts} data-sortwert={m.bank.tilgung?.toFixed(2) ?? ""}>{wert(m.bank.tilgung, m.faellig)}</td>
               <td className={rechts} data-sortwert={m.plan?.tilgung.toFixed(2) ?? ""}>{wert(m.plan?.tilgung, m.faellig)}</td>
               {delta(m.abweichung.tilgung)}
-              <td className={rechts} data-sortwert={m.bank.sondertilgung.toFixed(2)}>{m.bank.sondertilgung.isZero() ? <span className="text-slate-400">–</span> : f.betrag(m.bank.sondertilgung)}</td>
+              <td className={rechts} data-sortwert={m.bank.sondertilgung.toFixed(2)}>{m.bank.sondertilgung.isZero() ? <span className="text-slate-500">–</span> : f.betrag(m.bank.sondertilgung)}</td>
               <td className={rechts} data-sortwert={m.restschuld?.betrag.toFixed(2) ?? ""}>
                 {m.restschuld ? (
                   <>

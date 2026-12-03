@@ -472,7 +472,7 @@ export default async function LiquiditaetSeite({ searchParams }: PageProps<"/liq
                 </thead>
                 <tbody>
                   {g.positionen.map((p) => (
-                    <tr key={p.id} className={imPlan(p.monat) ? undefined : "text-slate-400"}>
+                    <tr key={p.id} className={imPlan(p.monat) ? undefined : "text-slate-500"}>
                       <td>
                         <span className="font-medium tabular-nums">{formatMonat(p.monat)}</span> {p.bezeichnung}
                         <div className="text-xs text-slate-500">
