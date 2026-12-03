@@ -4,8 +4,10 @@
 
 - Sprache: Code-Bezeichner für Fachbegriffe auf Deutsch ohne Umlaute (`Mietverhaeltnis`, `flaeche`), Oberflächentexte nur über `src/i18n`.
 - Fachliche Daten nur über `kontext.db` (siehe `src/lib/db/mandant.ts`), nie über `basisDb`.
-- Jede Seite und Server-Aktion beginnt mit `pruefeZugriff(bereich, aktion)`; für HAUSVERWALTUNG und INVESTOR zusätzlich `sichtbarkeit()` filtern.
+- Jede Seite und Server-Aktion beginnt mit `pruefeZugriff(bereich, aktion)` (abgesichert durch `test/zugriff-abdeckung.test.ts`; neue Ausnahmen dort begründen); für HAUSVERWALTUNG und INVESTOR zusätzlich `sichtbarkeit()` filtern.
 - Schreibaktionen und Bearbeiten-Seiten prüfen den Datensatz zusätzlich mit `pruefeSichtbar()` bzw. neue Bezüge mit `pruefeBezug()` (`src/lib/auth/datensatz.ts`), damit Datenfreigaben und -sperren auch beim Ändern gelten.
+- Client-Komponenten (`"use client"`) importieren `@/i18n` nicht (sonst landet das ganze Wörterbuch im Browser; einzige Ausnahme bisher: die Import-Formulare unter `/import`): Texte als Props von der Server-Seite übergeben, Platzhalter mit `fuelle` aus `@/i18n/fuelle`, Klassen/Knopfstil aus `@/components/klassen`.
+- Neue Fremdschlüssel im Schema bekommen einen `@@index`. Rechengrundlagen für viele Gesellschaften in einem Zug laden (z. B. `ladeGebuehrenGrundlagen`), nicht je Zeile abfragen.
 - Zahl-/Datumsformate über `src/lib/intl.ts`, Farben nur aus `src/lib/farben.ts`.
 - Beträge nur als Decimal (`src/lib/geld.ts`), nie `number`/`parseFloat`. An den Browser als Text.
 - Mieten: gespeichert wird nur die Monats-Nettokaltmiete; überall zusätzlich die Jahresnettokaltmiete mit `jahresNettokaltmiete()` (`src/lib/miete.ts`) anzeigen, nie speichern.

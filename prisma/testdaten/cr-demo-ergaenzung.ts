@@ -459,7 +459,7 @@ export async function ergaenzeCrDemo(db: PrismaClient, mandantId: string, d: CrD
   for (const x of haeuser.filter((y) => crHaus.get(y.bezeichnung)?.portfolio === "P1").slice(0, 6)) {
     await db.dcfRechnung.create({ data: { mandantId, hausId: x.id, name: "Basisfall 10 Jahre (Demo)", haltedauer: 10, mietsteigerung: "2", mietausfall: "2", bewirtschaftung: "12", instandhaltungQm: "14", kostensteigerung: "2.5", diskontzins: "5.5", exitRendite: "4.5", verkaufskosten: "2.5", leerstandEinrechnen: true, notiz: "Annahmen Demo, nicht aus Marktdaten" } });
     await db.dcfRechnung.create({ data: { mandantId, hausId: x.id, name: "Vorsichtig 10 Jahre (Demo)", haltedauer: 10, mietsteigerung: "1", mietausfall: "4", bewirtschaftung: "14", instandhaltungQm: "18", kostensteigerung: "3", diskontzins: "6.5", exitRendite: "5.25", verkaufskosten: "3", leerstandEinrechnen: true, notiz: "Annahmen Demo, nicht aus Marktdaten" } });
-    await db.exitrechnung.create({ data: { mandantId, hausId: x.id, name: "Verkauf Ende 2027 zum Verkehrswert (Demo)", verkaufsdatum: tag("2027-12-31"), preisBasis: "VERKEHRSWERT", maklerProzent: "3.57", sonstigeProzent: "0.5", vfeProzent: "2", notiz: DEMO } });
+    await db.exitrechnung.create({ data: { mandantId, hausId: x.id, name: "Verkauf Ende 2027 zum Verkehrswert (Demo)", verkaufsdatum: tag("2027-12-31"), preisBasis: "marktwert", maklerProzent: "3.57", sonstigeProzent: "0.5", vfeProzent: "2", notiz: DEMO } });
   }
   const basisP = basisParameter(5, "RATE");
   await db.szenario.createMany({

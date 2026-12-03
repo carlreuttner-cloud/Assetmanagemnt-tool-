@@ -7,7 +7,7 @@
  */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { fuelle } from "@/i18n";
+import { fuelle } from "@/i18n/fuelle";
 import {
   HERKUNFT_SPEICHER,
   HERKUNFT_SPRUNG,

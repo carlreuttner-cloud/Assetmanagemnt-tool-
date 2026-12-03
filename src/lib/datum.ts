@@ -13,8 +13,13 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 export function isoDatum(datum: Date): IsoDatum;
 export function isoDatum(datum: Date | null | undefined): IsoDatum | null;
 export function isoDatum(datum: Date | null | undefined): IsoDatum | null {
-  return datum ? datum.toISOString().slice(0, 10) : null;
+  if (!datum) return null;
+  // Schneller Weg für übliche Jahre (wird je Seite zehntausendfach aufgerufen); sonst wie bisher über toISOString.
+  const jahr = datum.getUTCFullYear();
+  if (!(jahr >= 1000 && jahr <= 9999)) return datum.toISOString().slice(0, 10);
+  return `${jahr}-${ZWEI[datum.getUTCMonth() + 1]}-${ZWEI[datum.getUTCDate()]}`;
 }
+const ZWEI = Array.from({ length: 32 }, (_, i) => String(i).padStart(2, "0"));
 
 /** "JJJJ-MM-TT" als Date für die Datenbank (00:00 UTC). */
 export function alsDbDatum(datum: IsoDatum): Date {
@@ -22,10 +27,18 @@ export function alsDbDatum(datum: IsoDatum): Date {
   return new Date(`${datum}T00:00:00Z`);
 }
 
+const TAGE_IM_MONAT = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
 export function istIsoDatum(text: string): boolean {
   if (!ISO.test(text)) return false;
-  const d = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+  // Kalenderprüfung durch Rechnen statt über ein Date-Objekt (gleiches Ergebnis, wird sehr oft aufgerufen).
+  const z = (i: number) => text.charCodeAt(i) - 48;
+  const jahr = z(0) * 1000 + z(1) * 100 + z(2) * 10 + z(3);
+  const monat = z(5) * 10 + z(6);
+  const tag = z(8) * 10 + z(9);
+  if (monat < 1 || monat > 12 || tag < 1) return false;
+  const schaltjahr = jahr % 4 === 0 && (jahr % 100 !== 0 || jahr % 400 === 0);
+  return tag <= (monat === 2 && schaltjahr ? 29 : TAGE_IM_MONAT[monat - 1]);
 }
 
 /** Heutiges Datum in Deutschland (Europe/Berlin) als "JJJJ-MM-TT". */
@@ -37,6 +50,15 @@ export function heute(zeitzone = "Europe/Berlin"): IsoDatum {
 
 /** Fortlaufende Monatsnummer (Jahr × 12 + Monat − 1). */
 export function monatsNummer(datum: IsoDatum): number {
+  // Schneller Weg für "JJJJ-MM…" (wird in Schleifen über Tilgungspläne sehr oft aufgerufen); sonst wie bisher.
+  if (datum.length >= 7 && datum.charCodeAt(4) === 45) {
+    const z = (i: number) => datum.charCodeAt(i) - 48;
+    const j1 = z(0), j2 = z(1), j3 = z(2), j4 = z(3), m1 = z(5), m2 = z(6);
+    const ziffer = (n: number) => n >= 0 && n <= 9;
+    if (ziffer(j1) && ziffer(j2) && ziffer(j3) && ziffer(j4) && ziffer(m1) && ziffer(m2) && (datum.length === 7 || datum.charCodeAt(7) === 45)) {
+      return (j1 * 1000 + j2 * 100 + j3 * 10 + j4) * 12 + m1 * 10 + m2 - 1;
+    }
+  }
   const [jahr, monat] = datum.split("-").map(Number);
   return jahr * 12 + monat - 1;
 }

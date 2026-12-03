@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Karte, Leer, Marke, Seitenkopf, Tabelle, type Ton } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { sichtbareMietverhaeltnisse } from "@/lib/daten/mailversand";
+import { mailSichtbar } from "@/lib/mailversand";
 import { formatierer } from "@/lib/format";
 import { isoDatum } from "@/lib/datum";
 import { mailVersandEingerichtet } from "@/lib/mail-senden";
@@ -14,7 +16,9 @@ export default async function MailversandSeite() {
   const t = texte(kontext.mandant.sprache);
   const tm = t.mailversand;
   const f = formatierer(kontext.mandant);
-  const mails = await kontext.db.mailversand.findMany({ orderBy: { erstelltAm: "desc" }, take: 200, include: { hausverwaltung: { select: { name: true } }, aufgabe: { select: { id: true, titel: true } } } });
+  const sichtbar = await sichtbareMietverhaeltnisse(kontext);
+  const alleMails = await kontext.db.mailversand.findMany({ orderBy: { erstelltAm: "desc" }, take: 200, include: { hausverwaltung: { select: { name: true } }, aufgabe: { select: { id: true, titel: true } } } });
+  const mails = alleMails.filter((m) => mailSichtbar(m, sichtbar));
   return (
     <div className="space-y-6">
       <Seitenkopf titel={tm.titel} beschreibung={t.seiten.mailversand} />

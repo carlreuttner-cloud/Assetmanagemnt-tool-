@@ -10,7 +10,7 @@ import { darf } from "@/lib/auth/rechte";
 import { bewerteHaus } from "@/lib/bewertung";
 import { isoDatum, istIsoDatum } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
-import { gewaehlterPreis, PREIS_BASEN, preisvorschlaege, rechneExit, type ExitParameter, type PreisBasis } from "@/lib/exit";
+import { alsPreisBasis, gewaehlterPreis, PREIS_BASEN, preisvorschlaege, rechneExit, type ExitParameter, type PreisBasis } from "@/lib/exit";
 import { formatierer } from "@/lib/format";
 import { dezimal, parseBetrag, type Decimal } from "@/lib/geld";
 import { exitLoeschen, exitSpeichern } from "./aktionen";
@@ -99,7 +99,7 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
   const datumRoh = wert("datum");
   const p: ExitParameter = {
     verkaufsdatum: sp.d && istIsoDatum(datumRoh) ? datumRoh : geladen ? isoDatum(geladen.verkaufsdatum) : standardDatum,
-    basis: PREIS_BASEN.find((b) => b === wert("basis")) ?? (geladen?.preisBasis as PreisBasis | undefined) ?? standardBasis,
+    basis: alsPreisBasis(wert("basis")) ?? alsPreisBasis(geladen?.preisBasis) ?? standardBasis,
     preis: zahl("preis", te.preis, d(geladen?.preis)),
     faktor: zahl("faktor", te.faktor, d(geladen?.faktor)),
     maklerProzent: zahl("makler", te.makler, d(geladen?.maklerProzent)) ?? dezimal(0),

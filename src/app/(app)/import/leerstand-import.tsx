@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { Feld, Felder, Marke, Tabelle, knopfKlasse, rechts, type Ton } from "@/components/ui";
-import { fuelle, type Texte } from "@/i18n";
+import { fuelle, texte, type Texte } from "@/i18n";
 import { formatierer } from "@/lib/format";
 import type { ZeilenStatus } from "@/lib/import/leerstandsliste";
 import { leerstandUebernehmen, leerstandVorschau, type LeerstandVorschau, type LeerstandVorschauErgebnis } from "./leerstand-aktionen";
@@ -175,7 +175,8 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
   );
 }
 
-export function LeerstandImport({ t, mandant }: { t: Texte; mandant: { waehrung: string; sprache: string } }) {
+export function LeerstandImport({ mandant }: { mandant: { waehrung: string; sprache: string } }) {
+  const t = texte(mandant.sprache);
   const tl = t.leerstandImport;
   const [ergebnis, pruefen, laeuft] = useActionState<LeerstandVorschauErgebnis, FormData>(leerstandVorschau, {});
   const [aktiv, setAktiv] = useState(false);

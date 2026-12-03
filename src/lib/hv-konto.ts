@@ -61,16 +61,6 @@ export function summiereStaende(staende: Array<KontoStand>): KontenSumme {
   };
 }
 
-/** Gesellschaftskonten: Stände je Kontobezeichnung, jüngster Stand je Konto bis zum Stichtag. */
-export function gesellschaftsKonten<T extends KontostandEintrag & { konto: string }>(staende: T[], stichtag: IsoDatum): Array<{ konto: string } & KontoStand<T>> {
-  const jeKonto = new Map<string, T[]>();
-  for (const s of staende) jeKonto.set(s.konto, [...(jeKonto.get(s.konto) ?? []), s]);
-  return [...jeKonto.entries()]
-    .map(([konto, liste]) => ({ konto, ...letzterStand(liste, stichtag) }))
-    .filter((k) => k.stand !== null)
-    .sort((a, b) => a.konto.localeCompare(b.konto, "de"));
-}
-
 // ---------------------------------------------------------------------------
 // IBAN
 
@@ -88,14 +78,4 @@ export function ibanGueltig(iban: string): boolean {
   let rest = 0;
   for (const ziffer of umgestellt) rest = (rest * 10 + Number(ziffer)) % 97;
   return rest === 1;
-}
-
-// ---------------------------------------------------------------------------
-// Überweisungen der Hausverwaltung an die Gesellschaft
-
-export interface UeberweisungEintrag {
-  id: string;
-  datum: IsoDatum;
-  betrag: Decimal;
-  quelle: string;
 }

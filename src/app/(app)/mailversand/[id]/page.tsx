@@ -4,6 +4,8 @@ import { Formular } from "@/components/formular";
 import { Angaben, Feld, Felder, Karte, Marke, Seitenkopf, Textfeld } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { sichtbareMietverhaeltnisse } from "@/lib/daten/mailversand";
+import { mailSichtbar } from "@/lib/mailversand";
 import { isoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
 import { mailVersandEingerichtet } from "@/lib/mail-senden";
@@ -17,7 +19,7 @@ export default async function MailSeite({ params }: PageProps<"/mailversand/[id]
   const f = formatierer(kontext.mandant);
   const { id } = await params;
   const m = await kontext.db.mailversand.findFirst({ where: { id }, include: { hausverwaltung: { select: { id: true, name: true } }, aufgabe: { select: { id: true, titel: true, status: true } } } });
-  if (!m) notFound();
+  if (!m || !mailSichtbar(m, await sichtbareMietverhaeltnisse(kontext))) notFound();
   const mvs = await kontext.db.mietverhaeltnis.findMany({ where: { id: { in: m.mietverhaeltnisIds } }, select: { id: true, mieter: { select: { name: true } }, einheit: { select: { bezeichnung: true, haus: { select: { bezeichnung: true } } } } } });
   const entwurf = m.status !== "GESENDET";
   return (

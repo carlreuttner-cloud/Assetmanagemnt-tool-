@@ -382,12 +382,6 @@ export interface AuflagePruefung {
   naechsterTermin: IsoDatum | null;
 }
 
-/** Nachweistermine einer Auflage im Zeitraum [von, bis]. */
-export function nachweisTermine(a: AuflageDaten, von: IsoDatum, bis: IsoDatum): IsoDatum[] {
-  if (!a.nachweisErsterTermin || !a.nachweisIntervallMonate) return [];
-  return testTermine(a.nachweisErsterTermin, a.nachweisIntervallMonate, von, bis);
-}
-
 /**
  * Prüft eine Auflage für ein belastetes Haus: passende Police (aktiv), Sicherungsschein für die Bank
  * dieses Kredits (falls verlangt) und Nachweis an die Bank seit dem vorletzten Termin.

@@ -53,7 +53,6 @@ export const MINDERUNG_HOECHSTENS_MONATE = 12;
 const KEINE_AENDERUNG: ReadonlySet<MietaenderungArt> = new Set(["BEFRISTETE_MINDERUNG", "MINDERUNG_ENDE"]);
 export const zaehltAlsMietaenderung = (art: MietaenderungArt | null): art is MietaenderungArt => art !== null && !KEINE_AENDERUNG.has(art);
 
-export const istMietaenderungArt = (x: string): x is MietaenderungArt => (MIETAENDERUNG_ARTEN as readonly string[]).includes(x);
 export const istMinderungGrund = (x: string): x is MinderungGrund => (MINDERUNG_GRUENDE as readonly string[]).includes(x);
 
 /** Soll-Miete eines Mietverhältnisses laut einer gespeicherten Mieterliste. */

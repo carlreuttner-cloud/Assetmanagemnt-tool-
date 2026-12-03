@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import { knopfKlasse } from "@/components/ui";
+import { knopfKlasse } from "@/components/klassen";
 import { versicherungImport, type ImportErgebnis } from "./aktionen";
 
 type Texte = {

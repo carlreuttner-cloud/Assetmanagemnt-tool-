@@ -271,6 +271,7 @@ model HausZuweisung {
 
   @@unique([mitgliedschaftId, hausId])
   @@index([mandantId])
+  @@index([hausId])
 }
 
 /// Welche Gesellschaften ein Investor sehen darf.
@@ -286,6 +287,7 @@ model GesellschaftZuweisung {
 
   @@unique([mitgliedschaftId, gesellschaftId])
   @@index([mandantId])
+  @@index([gesellschaftId])
 }
 
 // ---------------------------------------------------------------------------
@@ -834,6 +836,7 @@ model Kredit {
 
   @@index([mandantId])
   @@index([gesellschaftId])
+  @@index([gesellschafterId])
 }
 
 enum ZinssicherungArt {
@@ -1015,6 +1018,7 @@ model Kreditsaldo {
 
   @@index([mandantId])
   @@index([kreditId, stichtag])
+  @@index([importvorgangId])
 }
 
 /// Tilgungsplan eines Kredits. Jede Änderung (z. B. nach Zinsanpassung) wird als
@@ -1080,6 +1084,7 @@ model Investition {
   @@index([mandantId])
   @@index([hausId])
   @@index([massnahmeId])
+  @@index([einheitId])
 }
 
 enum MassnahmeStatus {
@@ -1118,6 +1123,7 @@ model Massnahme {
 
   @@index([mandantId])
   @@index([hausId])
+  @@index([einheitId])
 }
 
 /// Dokument mit optionalem Bezug zu genau einem Objekt (Gesellschaft, Haus, ...).
@@ -1200,6 +1206,14 @@ model Dokument {
 
   @@index([mandantId])
   @@index([mandantId, bestaetigt])
+  @@index([hochgeladenVonId])
+  @@index([gesellschaftId])
+  @@index([hausId])
+  @@index([briefserieId])
+  @@index([einheitId])
+  @@index([mietverhaeltnisId])
+  @@index([kreditId])
+  @@index([versicherungId])
 }
 
 enum DokumentTextQuelle {
@@ -1264,6 +1278,7 @@ model Aenderungsprotokoll {
 
   @@index([mandantId, zeitpunkt])
   @@index([tabelle, datensatzId])
+  @@index([benutzerId])
 }
 
 /// Herkunft eines im Bearbeiten-Modus geänderten Werts (Grundregel 3). Je Änderung ein Eintrag; der
@@ -1350,6 +1365,9 @@ model Importvorgang {
   salden   Kreditsaldo[]
 
   @@index([mandantId, erstelltAm])
+  @@index([benutzerId])
+  @@index([hausId])
+  @@index([kreditId])
 }
 
 /// Gespeichertes Was-wäre-wenn-Szenario. Die Parameter stehen als JSON (Beträge als Text,
@@ -1372,6 +1390,8 @@ model Szenario {
   benutzer     Benutzer?     @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
 
   @@index([mandantId])
+  @@index([gesellschaftId])
+  @@index([benutzerId])
 }
 
 enum AbschlussQuelle {
@@ -1501,6 +1521,9 @@ model Dokumentnachweis {
 
   @@index([mandantId])
   @@index([vorgabeId])
+  @@index([gesellschaftId])
+  @@index([hausId])
+  @@index([kreditId])
 }
 
 enum KapitalbewegungArt {
@@ -1541,6 +1564,8 @@ model Gesellschafter {
 
   @@index([mandantId])
   @@index([gesellschaftId])
+  @@index([investorId])
+  @@index([mitgliedschaftId])
 }
 
 /// Einlage, Rückzahlung oder Ausschüttung eines Gesellschafters.
@@ -1563,6 +1588,7 @@ model Kapitalbewegung {
 
   @@index([mandantId])
   @@index([gesellschafterId])
+  @@index([abrufPositionId])
 }
 
 /// Verteilungsregeln eines Verkaufserlöses laut Gesellschaftsvertrag. Fehlt der Eintrag, sind die Regeln unbekannt.
@@ -1662,6 +1688,7 @@ model KiAnalyse {
 
   @@index([mandantId])
   @@index([gesellschaftId])
+  @@index([benutzerId])
 }
 
 /// KI-Vorschlag für Szenario- und Exit-Annahmen eines Hauses (nur auf Knopfdruck). Gespeichert werden
@@ -1688,6 +1715,7 @@ model KiVorschlag {
 
   @@index([mandantId])
   @@index([hausId])
+  @@index([benutzerId])
 }
 
 /// Favoriten und „zuletzt angesehen“ je Benutzer und Mandant: ein Eintrag je aufgerufener Detailseite.
@@ -1808,6 +1836,7 @@ model Kontobewegung {
   dokument     Dokument?    @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
 
   @@index([mandantId, gesellschaftId, datum])
+  @@index([dokumentId])
 }
 
 /// Gespeicherte Exit-Kalkulation eines Hauses (Annahmen; gerechnet wird immer neu im Code).
@@ -1956,6 +1985,8 @@ model Eingang {
 
   @@index([mandantId, status])
   @@index([mandantId, pruefsumme])
+  @@index([uploadLinkId])
+  @@index([eingangMailId])
 }
 
 /// Persönlicher, widerrufbarer Link zum Hochladen in den Posteingang (z. B. für Hausverwaltung,
@@ -2102,6 +2133,8 @@ model Sicherheit {
   kredite      SicherheitKredit[]
 
   @@index([mandantId])
+  @@index([gesellschaftId])
+  @@index([dokumentId])
 }
 
 model SicherheitHaus {
@@ -2115,6 +2148,7 @@ model SicherheitHaus {
   haus       Haus       @relation(fields: [hausId], references: [id], onDelete: Cascade)
 
   @@unique([sicherheitId, hausId])
+  @@index([hausId])
 }
 
 /// Welche Kredite eine Sicherheit sichert (Zweckerklärung)
@@ -2129,6 +2163,7 @@ model SicherheitKredit {
   kredit     Kredit     @relation(fields: [kreditId], references: [id], onDelete: Cascade)
 
   @@unique([sicherheitId, kreditId])
+  @@index([kreditId])
 }
 
 enum AngebotStatus {
@@ -2189,6 +2224,9 @@ model Bankangebot {
   dokument     Dokument?     @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
 
   @@index([mandantId, status])
+  @@index([gesellschaftId])
+  @@index([kreditId])
+  @@index([dokumentId])
 }
 
 enum RegelMerkmal {
@@ -2226,6 +2264,9 @@ model Zuordnungsregel {
   kredit       Kredit?       @relation(fields: [kreditId], references: [id], onDelete: Cascade)
 
   @@unique([mandantId, merkmal, wert])
+  @@index([gesellschaftId])
+  @@index([hausId])
+  @@index([kreditId])
 }
 
 /// Erstellter Covenant-Nachweis für die Bank: eingefrorener Stand aller Werte zum Stichtag (JSON),
@@ -2317,6 +2358,7 @@ model KapitalabrufPosition {
   eingaenge      Kapitalbewegung[]
 
   @@index([mandantId, abrufId])
+  @@index([gesellschafterId])
 }
 
 enum PlanStatus {
@@ -2564,6 +2606,7 @@ model Briefserie {
   dokumente    Dokument[]
 
   @@index([mandantId])
+  @@index([briefvorlageId])
 }
 
 enum MieterstandArt {
@@ -2593,6 +2636,7 @@ model Mieterstand {
   zeilen        MieterstandZeile[]
 
   @@index([mandantId, hausId, stichtag])
+  @@index([importvorgangId])
 }
 
 /// Eine Einheit in einem Mieterstand. Fehlende Werte bleiben null (= unbekannt).
@@ -2768,6 +2812,10 @@ model Datenfreigabe {
   @@index([mandantId])
   @@index([gruppeId])
   @@index([mitgliedschaftId])
+  @@index([portfolioId])
+  @@index([gesellschaftId])
+  @@index([hausId])
+  @@index([hausverwaltungId])
 }
 
 enum MarktArt {
@@ -2888,6 +2936,7 @@ model Vertragsauslese {
   @@index([kreditId])
   @@index([gutachtenId])
   @@index([versicherungId])
+  @@index([benutzerId])
 }
 
 /// Bestätigte Vertragsangabe mit Quelle (Dokument, Seite, Zitat), z. B. Indexierung,
@@ -2924,6 +2973,9 @@ model Vertragsangabe {
   @@unique([gutachtenId, feld])
   @@unique([versicherungId, feld])
   @@index([mandantId])
+  @@index([dokumentId])
+  @@index([ausleseId])
+  @@index([bestaetigtVonId])
 }
 
 enum InvestorArt {
@@ -3056,6 +3108,8 @@ model Transaktionsraum {
   ereignisse   Transaktionsereignis[]
 
   @@index([mandantId])
+  @@index([gesellschaftId])
+  @@index([hausId])
 }
 
 /// Freigabe eines Dokuments in einem Transaktionsraum
@@ -3073,6 +3127,7 @@ model TransaktionsraumDokument {
 
   @@unique([raumId, dokumentId])
   @@index([mandantId])
+  @@index([dokumentId])
 }
 
 /// Frage der Gegenpartei. Die KI schreibt nur einen Entwurf mit Fundstellen aus den freigegebenen
@@ -3205,6 +3260,9 @@ model Aufgabe {
 
   @@index([mandantId, status])
   @@index([mandantId, schluessel])
+  @@index([gesellschaftId])
+  @@index([hausId])
+  @@index([zustaendigId])
 }
 
 /// Einzelwert aus einem Dokument auslesen („So bekommst du diese Zahl“ → „Dokument hochladen“).
@@ -3238,6 +3296,9 @@ model Zahlauslese {
 
   @@index([mandantId, feld])
   @@index([dokumentId])
+  @@index([hausId])
+  @@index([kreditId])
+  @@index([einheitId])
 }
 
 enum BerichtArt {
@@ -3282,6 +3343,8 @@ model Bericht {
 
   @@index([mandantId, erstelltAm])
   @@index([gesellschaftId])
+  @@index([kreditId])
+  @@index([vorlageId])
 }
 
 enum VorlagenFormat {
@@ -3337,6 +3400,7 @@ model Berichtsvorlage {
 
   @@index([mandantId, name])
   @@index([gesellschaftId])
+  @@index([vorgaengerId])
 }
 
 /// KI-Recherche öffentlicher Marktdaten für eine Stadt, nur auf Knopfdruck. Die Vorschläge werden
@@ -3469,6 +3533,7 @@ model Mailversand {
 
   @@index([mandantId, status])
   @@index([aufgabeId])
+  @@index([hausverwaltungId])
 }
 
 // ---------------------------------------------------------------------------
@@ -3531,6 +3596,12 @@ model Notiz {
   @@index([mandantId, hausId])
   @@index([mandantId, einheitId])
   @@index([mandantId, faelligAm])
+  @@index([kreditId])
+  @@index([mieterId])
+  @@index([dokumentId])
+  @@index([erwaehntId])
+  @@index([erstelltVonId])
+  @@index([aufgabeId])
 }
 
 /// Gruppen, die eine Notiz mit Sichtbarkeit GRUPPEN zusätzlich sehen.
@@ -3546,6 +3617,7 @@ model NotizGruppe {
 
   @@unique([notizId, gruppeId])
   @@index([mandantId])
+  @@index([gruppeId])
 }
 
 // ---------------------------------------------------------------------------
@@ -3585,6 +3657,8 @@ model Leerstandsmeldung {
   auslese  HvBerichtAuslese? @relation(fields: [hvAusleseId], references: [id], onDelete: SetNull)
 
   @@index([mandantId, einheitId])
+  @@index([dokumentId])
+  @@index([hvAusleseId])
 }
 
 /// Konto der Hausverwaltung für ein Haus (Mietenkonto). Die Gesellschaftskonten stehen in Bankkontostand.
@@ -3609,6 +3683,7 @@ model HvKonto {
   ueberweisungen HvUeberweisung[]
 
   @@index([mandantId, hausId])
+  @@index([hausverwaltungId])
 }
 
 /// Kontostand eines HV-Kontos mit Stichtag und Quelle, dazu die Summen aus dem HV-Bericht.
@@ -3637,6 +3712,8 @@ model HvKontostand {
   auslese  HvBerichtAuslese? @relation(fields: [hvAusleseId], references: [id], onDelete: SetNull)
 
   @@index([mandantId, hvKontoId, stichtag])
+  @@index([dokumentId])
+  @@index([hvAusleseId])
 }
 
 /// Überweisung vom HV-Konto an die Gesellschaft (laut HV-Bericht oder von Hand). Betrag immer positiv.
@@ -3663,6 +3740,8 @@ model HvUeberweisung {
 
   @@index([mandantId, gesellschaftId, datum])
   @@index([hvKontoId])
+  @@index([dokumentId])
+  @@index([hvAusleseId])
 }
 
 /// Ausgelesener Vorschlag aus einem HV-Bericht (KI oder Muster). Übernommen wird erst nach Bestätigung.

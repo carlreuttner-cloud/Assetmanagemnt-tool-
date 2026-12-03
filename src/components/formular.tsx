@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { AktionsErgebnis } from "@/lib/formular";
-import { knopfKlasse, type KnopfArt } from "./ui";
+import { knopfKlasse, type KnopfArt } from "./klassen";
 
 type Aktion = (vorher: AktionsErgebnis, fd: FormData) => Promise<AktionsErgebnis>;
 

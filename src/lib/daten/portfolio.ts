@@ -50,7 +50,7 @@ export async function ladeRechengrundlage(
         haeuser: { select: { hausId: true, anteilProzent: true } },
         buchungen: { select: { datum: true, art: true, betrag: true, saldoNach: true } },
         salden: { select: { id: true, stichtag: true, stichtagHinweis: true, art: true, betrag: true, quelle: true, quelleText: true, status: true } },
-        tilgungsplaene: { select: { version: true, gueltigAb: true, zeilen: true } },
+        tilgungsplaene: { select: { version: true, gueltigAb: true, zeilen: { select: { faelligAm: true, zins: true, tilgung: true, rate: true, restschuld: true } } } },
         zinssicherungen: { select: { id: true, art: true, satz: true, nominal: true, beginn: true, ende: true, bank: true, quelle: true }, orderBy: { beginn: "asc" } },
       },
     }),

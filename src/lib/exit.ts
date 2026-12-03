@@ -23,6 +23,8 @@ import { berechneTilgungsplan, gueltigerTilgungsplan, restschuldNachweis, zinssa
 
 export const PREIS_BASEN = ["miete", "marktwert", "gutachten", "frei"] as const;
 export type PreisBasis = (typeof PREIS_BASEN)[number];
+/** Gespeicherte oder übergebene Preisbasis prüfen; unbekannte Werte (z. B. aus alten Daten) ergeben null statt eines Absturzes. */
+export const alsPreisBasis = (wert: string | null | undefined): PreisBasis | null => PREIS_BASEN.find((b) => b === wert) ?? null;
 
 export interface ExitParameter {
   verkaufsdatum: IsoDatum;

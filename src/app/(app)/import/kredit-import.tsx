@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { fuelle, type Texte } from "@/i18n";
+import { fuelle, texte, type Texte } from "@/i18n";
 import { Feld, Marke, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { formatierer } from "@/lib/format";
 import {
@@ -184,7 +184,8 @@ function Vorschau({
   );
 }
 
-export function KreditImport({ t, kredite, mandant }: { t: Texte; kredite: KreditOption[]; mandant: { waehrung: string; sprache: string } }) {
+export function KreditImport({ kredite, mandant }: { kredite: KreditOption[]; mandant: { waehrung: string; sprache: string } }) {
+  const t = texte(mandant.sprache);
   const ti = t.importe;
   const [ergebnis, pruefen, laeuft] = useActionState<KreditVorschauErgebnis, FormData>(kreditbuchungenVorschau, {});
   const [aktiv, setAktiv] = useState(false);

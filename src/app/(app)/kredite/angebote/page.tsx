@@ -23,7 +23,7 @@ export default async function BankangeboteSeite({ searchParams }: PageProps<"/kr
 
   const angebote = await kontext.db.bankangebot.findMany({
     where: angebotFilter(sicht),
-    orderBy: [{ status: "desc" }, { erstelltAm: "desc" }],
+    orderBy: [{ status: "desc" }, { erstelltAm: "desc" }, { id: "desc" }],
     include: { gesellschaft: { select: { name: true } }, kredit: { select: { bezeichnung: true } } },
   });
   const bestaetigt = angebote.filter((a) => a.status === "BESTAETIGT");
