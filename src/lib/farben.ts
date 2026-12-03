@@ -36,6 +36,19 @@ export const NEUTRAL_FARBE = "#cbd5e1";
 export const DIAGRAMM_FARBEN = Array.from({ length: 8 }, (_, i) => `var(--diagramm-${i + 1})`);
 
 /**
+ * Strichart für Liniendiagramme mit vielen Linien: Solange die Farben reichen, sind alle Linien durchgezogen;
+ * danach wiederholen sich die Farben mit gepunkteter bzw. strichpunktierter Linie, damit jede Linie eindeutig bleibt.
+ * (Gestrichelt „5 4“ bleibt für Vergleichs- und Teilwerte reserviert.)
+ */
+export const LINIEN_STRICHE = [undefined, "1.5 3", "9 3 1.5 3"] as const;
+
+/** Farbe und Strichart der i-ten von `anzahl` Linien. */
+export function linienStil(i: number, anzahl: number): { farbe: string; strich: string | undefined } {
+  const n = DIAGRAMM_FARBEN.length;
+  return { farbe: DIAGRAMM_FARBEN[i % n], strich: anzahl > n ? LINIEN_STRICHE[Math.floor(i / n) % LINIEN_STRICHE.length] : undefined };
+}
+
+/**
  * Gedämpfte Farben für Änderungen zwischen zwei Ständen: Text und heller Hintergrund.
  * Die Bedeutung steht immer zusätzlich als Pfeil und im Tooltip, damit sie ohne Farbe lesbar ist.
  */

@@ -15,10 +15,12 @@ export function hvOptionen(verwaltungen: Array<{ id: string; name: string }>, ak
  * Teilt eine Reihe in Abschnitte aus vollständigen Ständen (durchgezogen) und aus Ständen mit nur
  * Leerstandsdaten (gestrichelt, Mindestwerte). Der Übergangspunkt gehört zu beiden Abschnitten.
  */
-export function geteilteReihen<P extends { x: string; y: Decimal | null; nurLeerstand: boolean }>(name: string, farbe: string, punkte: P[], zusatz: string) {
+export function geteilteReihen<P extends { x: string; y: Decimal | null; nurLeerstand: boolean }>(name: string, farbe: string, punkte: P[], zusatz: string, extra: { gruppe?: string; strich?: string } = {}) {
   const nurNah = (i: number) => punkte[i].nurLeerstand || !!punkte[i - 1]?.nurLeerstand || !!punkte[i + 1]?.nurLeerstand;
+  // beide Abschnitte bilden einen Legenden-Eintrag (Gruppe), damit sie zusammen aus- und eingeblendet werden
+  const gruppe = extra.gruppe ?? name;
   return [
-    { name, farbe, punkte: punkte.map((p) => ({ x: p.x, y: p.nurLeerstand ? null : p.y })) },
-    ...(punkte.some((p) => p.nurLeerstand) ? [{ name: `${name} (${zusatz})`, farbe, gestrichelt: true, punkte: punkte.map((p, i) => ({ x: p.x, y: nurNah(i) ? p.y : null })) }] : []),
+    { name, farbe, strich: extra.strich, gruppe, punkte: punkte.map((p) => ({ x: p.x, y: p.nurLeerstand ? null : p.y })) },
+    ...(punkte.some((p) => p.nurLeerstand) ? [{ name: `${name} (${zusatz})`, legende: name, farbe, gruppe, gestrichelt: true, punkte: punkte.map((p, i) => ({ x: p.x, y: nurNah(i) ? p.y : null })) }] : []),
   ];
 }

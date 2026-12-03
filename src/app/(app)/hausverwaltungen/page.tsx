@@ -1,20 +1,24 @@
 import { Liniendiagramm } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
-import { MitHerleitung } from "@/components/herleitung";
+import { Begriff, MitHerleitung } from "@/components/herleitung";
 import { Bearbeitbar } from "@/components/bearbeitbar";
 import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { Feld, Felder, Karte, Leer, MieteZelle, Seitenkopf, Tabelle, Textfeld, rechts } from "@/components/ui";
-import { texte } from "@/i18n";
+import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { ladeHausBestand, ladeHausverwaltungen, ladeZuordnungen } from "@/lib/daten/hausverwaltung";
-import { ladeStandSummen } from "@/lib/daten/mieterstand";
-import { DIAGRAMM_FARBEN } from "@/lib/farben";
+import { ladeMietverlaufJeHaus, ladeStandSummen } from "@/lib/daten/mieterstand";
+import { linienStil } from "@/lib/farben";
 import { formatierer } from "@/lib/format";
-import { dezimal } from "@/lib/geld";
+import { dezimal, type Decimal } from "@/lib/geld";
 import { entwicklung, haeuserAm } from "@/lib/hausverwaltung";
+import { formatMonat, isoDatum, monatsende, monatsNummer, plusMonate, type IsoDatum } from "@/lib/datum";
+import { hvMietentwicklung, monatsTage, vergleichZwoelfMonate } from "@/lib/hv-mietentwicklung";
+import { MIETVERLAUF_ZEITRAEUME, zeitraumAb, type MietverlaufZeitraum } from "@/lib/mietverlauf";
+import { JnkmDiagramm, type JnkmReihe } from "./jnkm-diagramm";
 import { hausverwaltungSpeichern } from "./aktionen";
 import { geteilteReihen } from "./ton";
 
@@ -26,11 +30,12 @@ export default async function HausverwaltungenSeite() {
   const stichtag = ansichtStichtag(kontext);
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const sicht = await bereichsSicht(kontext);
-  const [verwaltungen, zuordnungen, staende, haeuser] = await Promise.all([
+  const [verwaltungen, zuordnungen, staende, haeuser, mietStaende] = await Promise.all([
     ladeHausverwaltungen(kontext),
     ladeZuordnungen(kontext),
     ladeStandSummen(kontext, idFilter(sicht.hausIds)),
-    kontext.db.haus.findMany({ where: { id: idFilter(sicht.hausIds) }, select: { id: true, bezeichnung: true } }),
+    kontext.db.haus.findMany({ where: { id: idFilter(sicht.hausIds) }, select: { id: true, bezeichnung: true, kaufdatum: true } }),
+    ladeMietverlaufJeHaus(kontext, idFilter(sicht.hausIds)),
   ]);
   const hausName = new Map(haeuser.map((h) => [h.id, h.bezeichnung]));
   const zeilen = await Promise.all(
@@ -45,14 +50,65 @@ export default async function HausverwaltungenSeite() {
       return { v, ids, einheiten: bestand.reduce((s, h) => s + h.einheiten, 0), flaeche, leerFlaeche, quote: flaeche.isZero() ? null : leerFlaeche.dividedBy(flaeche).times(100), leere: leere.length, entgangen, ohneErwartet };
     }),
   );
+  const stil = (i: number) => linienStil(i, verwaltungen.length);
   const reihen = verwaltungen.flatMap((v, i) =>
     geteilteReihen(
       v.name,
-      DIAGRAMM_FARBEN[i % DIAGRAMM_FARBEN.length],
+      stil(i).farbe,
       entwicklung(staende, { zuordnungen, hausverwaltungId: v.id }).map((p) => ({ x: p.stichtag, y: p.summen.leerQuote.wert, nurLeerstand: p.nurLeerstand })),
       t.mieterstand.arten.NUR_LEERSTAND,
+      { gruppe: v.id, strich: stil(i).strich },
     ),
   );
+
+  // Entwicklung der Jahresnettokaltmiete (Soll) je Hausverwaltung, Monat für Monat
+  const tj = th.jnkm;
+  const kaufdatum = new Map(haeuser.map((h) => [h.id, isoDatum(h.kaufdatum)]));
+  const ersterStand = mietStaende.map((s) => s.stichtag).filter((d) => d <= stichtag).sort()[0] ?? null;
+  const monate = monatsTage(ersterStand, stichtag);
+  const ab = Object.fromEntries(MIETVERLAUF_ZEITRAEUME.map((z) => [z, zeitraumAb(z, stichtag)])) as Record<MietverlaufZeitraum, IsoDatum | null>;
+  const mitVorzeichen = (w: Decimal | null) => (w === null ? tj.unbekannt : `${w.greaterThan(0) ? "+" : ""}${f.prozent(w, 1)}`);
+  const jnkm = verwaltungen.map((v, i) => {
+    const verlauf = hvMietentwicklung(mietStaende, { zuordnungen, hausverwaltungId: v.id, stichtag, kaufdatum, tage: monate });
+    const basisMonat = Object.fromEntries(
+      MIETVERLAUF_ZEITRAEUME.map((z) => [z, verlauf.find((p) => (!ab[z] || p.tag >= ab[z]!) && p.jnkm !== null)?.tag ?? null]),
+    ) as Record<MietverlaufZeitraum, IsoDatum | null>;
+    const reihe: JnkmReihe = {
+      id: v.id,
+      name: v.name,
+      ...stil(i),
+      punkte: verlauf.map((p) => ({
+        // gleichmäßige Abstände: im laufenden Monat (gerechnet zum Stichtag) am Monatsende zeichnen
+        x: monatsende(monatsNummer(p.tag)),
+        eur: p.jnkm?.toFixed() ?? null,
+        start: Object.fromEntries(MIETVERLAUF_ZEITRAEUME.map((z) => [z, p.zumStart[z]?.toFixed() ?? null])) as Record<MietverlaufZeitraum, string | null>,
+        vorjahr: p.zumVorjahr?.toFixed() ?? null,
+        kopf: [v.name, fuelle(tj.monat, { monat: formatMonat(p.tag, f.sprache) }), fuelle(tj.wert, { wert: p.jnkm ? f.betrag(p.jnkm) : tj.unbekannt })],
+        startText: Object.fromEntries(
+          MIETVERLAUF_ZEITRAEUME.map((z) => [z, fuelle(tj.zumStart, { monat: basisMonat[z] ? formatMonat(basisMonat[z]!, f.sprache) : tj.unbekannt, wert: mitVorzeichen(p.zumStart[z]) })]),
+        ) as Record<MietverlaufZeitraum, string>,
+        vorjahrText: fuelle(tj.zumVorjahr, { wert: mitVorzeichen(p.zumVorjahr) }),
+        fuss: [
+          fuelle(tj.haeuser, { mit: p.haeuserMitWert, gesamt: p.haeuser }),
+          !p.stichtagVon ? tj.quelleKeine : p.stichtagVon === p.stichtagBis ? fuelle(tj.quelleEine, { von: f.datum(p.stichtagVon) }) : fuelle(tj.quelle, { von: f.datum(p.stichtagVon), bis: f.datum(p.stichtagBis) }),
+          ...(p.unvollstaendig && p.jnkm ? [tj.unvollstaendig] : []),
+        ],
+        unvollstaendig: p.unvollstaendig,
+      })),
+    };
+    return { v, reihe, vergleich: vergleichZwoelfMonate(verlauf, stichtag) };
+  });
+  const monatJetzt = formatMonat(stichtag, f.sprache);
+  const monatVorher = formatMonat(plusMonate(stichtag, -12), f.sprache);
+  const mitJnkm = jnkm.some((j) => j.reihe.punkte.some((p) => p.eur !== null));
+  const jnkmHerleitung = (m: NonNullable<(typeof jnkm)[number]["vergleich"]["aktuell"]>) => ({
+    berechnung: tj.herleitungWert,
+    werte: [[tj.herleitungHaeuser, `${m.haeuserMitWert} / ${m.haeuser}`]] as Array<[string, string]>,
+    quelle: m.stichtagVon ? (m.stichtagVon === m.stichtagBis ? fuelle(tj.quelleEine, { von: f.datum(m.stichtagVon) }) : fuelle(tj.quelle, { von: f.datum(m.stichtagVon), bis: f.datum(m.stichtagBis) })) : tj.quelleKeine,
+    stichtag: f.datum(m.tag),
+    fehlt: m.haeuser > m.haeuserMitWert ? [fuelle(tj.fehltHaeuser, { anzahl: m.haeuser - m.haeuserMitWert })] : undefined,
+  });
+  const diagrammTexte = t.diagramm;
 
   const bh = await bearbeitenFuer(kontext, "Hausverwaltung", verwaltungen.map((v) => v.id));
 
@@ -108,8 +164,92 @@ export default async function HausverwaltungenSeite() {
       {reihen.some((r) => r.punkte.length > 0) && (
         <Karte titel={th.entwicklungVergleich}>
           <p className="mb-3 text-xs text-slate-500">{th.entwicklungVergleichBeschreibung}</p>
-          <Liniendiagramm reihen={reihen} formatY={(w) => f.prozent(w, 1)} formatX={(d) => f.datum(d).slice(3)} ab0 />
-          <p className="mt-2 text-xs text-slate-500">{th.lueckeHinweis} {th.gestricheltHinweis}</p>
+          <Liniendiagramm reihen={reihen} formatY={(w) => f.prozent(w, 1)} formatX={(d) => f.datum(d).slice(3)} ab0 achse={{ art: "prozent", stellen: 1 }} auswahl="hausverwaltungen" sprache={f.sprache} />
+          <p className="mt-2 text-xs text-slate-500">
+            {th.lueckeHinweis} {th.gestricheltHinweis} {th.legendeHinweis}
+          </p>
+        </Karte>
+      )}
+
+      {verwaltungen.length > 0 && (
+        <Karte titel={tj.titel}>
+          <p className="mb-3 text-xs text-slate-500">
+            <Begriff k="JNKM" t={t} /> {tj.beschreibung}
+          </p>
+          <div data-jnkm-karte>
+            {mitJnkm ? (
+              <JnkmDiagramm
+                reihen={jnkm.map((j) => j.reihe)}
+                ab={ab}
+                xTexte={Object.fromEntries(monate.map((m) => [monatsende(monatsNummer(m)), formatMonat(m, f.sprache)]))}
+                sprache={f.sprache}
+                waehrung={f.waehrung}
+                texte={{ darstellung: tj.darstellung, ansichten: tj.ansichten, zeitraum: tj.zeitraum, zeitraeume: tj.zeitraeume, achse: tj.achse, keineDaten: tj.keineDaten }}
+                diagrammTexte={diagrammTexte}
+              />
+            ) : (
+              <Leer>{tj.keineDaten}</Leer>
+            )}
+          </div>
+          {mitJnkm && (
+            <>
+              <p className="mt-2 text-xs text-slate-500">
+                {tj.prozentHinweis} {tj.lueckeHinweis} {th.legendeHinweis}
+              </p>
+              <div className="mt-4">
+                <Tabelle>
+                  <thead>
+                    <tr>
+                      <th>{tj.tabelle.name}</th>
+                      <th className={rechts}>{fuelle(tj.tabelle.aktuell, { monat: monatJetzt })}</th>
+                      <th className={rechts}>{fuelle(tj.tabelle.vorher, { monat: monatVorher })}</th>
+                      <th className={rechts}>{tj.tabelle.differenz}</th>
+                      <th className={rechts}>{tj.tabelle.prozent}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {jnkm.map(({ v, reihe, vergleich: z }) => (
+                      <tr key={v.id} data-jnkm-zeile={v.name}>
+                        <td>
+                          <span className="inline-flex items-center gap-1.5">
+                            <svg width="14" height="8" aria-hidden className="shrink-0">
+                              <line x1="1" x2="13" y1="4" y2="4" stroke={reihe.farbe} strokeWidth="2" strokeDasharray={reihe.strich} />
+                            </svg>
+                            {v.name}
+                          </span>
+                        </td>
+                        {[z.aktuell, z.vorher].map((m, k) => (
+                          <td key={k} className={rechts} data-sortwert={m?.jnkm?.toFixed() ?? ""}>
+                            {m?.jnkm ? (
+                              <MitHerleitung ausrichtung="rechts" t={t} wert={`${f.betrag(m.jnkm)}${m.unvollstaendig ? " *" : ""}`} herleitung={jnkmHerleitung(m)} />
+                            ) : (
+                              <span className="text-slate-500">{t.allgemein.unbekannt}</span>
+                            )}
+                          </td>
+                        ))}
+                        <td className={rechts} data-sortwert={z.differenz?.toFixed() ?? ""}>
+                          {z.differenz ? (
+                            <MitHerleitung
+                              ausrichtung="rechts"
+                              t={t}
+                              wert={`${z.differenz.greaterThan(0) ? "+" : ""}${f.betrag(z.differenz)}`}
+                              herleitung={{ berechnung: tj.herleitungVeraenderung, werte: [[fuelle(tj.tabelle.aktuell, { monat: monatJetzt }), f.betrag(z.aktuell!.jnkm)], [fuelle(tj.tabelle.vorher, { monat: monatVorher }), f.betrag(z.vorher!.jnkm)]], stichtag: `${f.datum(z.vorher!.tag)} / ${f.datum(z.aktuell!.tag)}` }}
+                            />
+                          ) : (
+                            <span className="text-slate-500">{t.allgemein.unbekannt}</span>
+                          )}
+                        </td>
+                        <td className={rechts} data-sortwert={z.prozent?.toFixed() ?? ""}>
+                          {z.prozent ? mitVorzeichen(z.prozent) : <span className="text-slate-500">{t.allgemein.unbekannt}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Tabelle>
+                {jnkm.some((j) => j.vergleich.aktuell?.unvollstaendig || j.vergleich.vorher?.unvollstaendig) && <p className="mt-1 text-xs text-amber-700">{`* ${tj.unvollstaendig}`}</p>}
+              </div>
+            </>
+          )}
         </Karte>
       )}
 

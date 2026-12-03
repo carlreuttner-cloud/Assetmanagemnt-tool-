@@ -19,6 +19,7 @@ import {
   type ZeilenVergleich,
 } from "@/lib/mieterstand";
 import type { StandMieten } from "@/lib/mietverlauf";
+import type { HausStandMieten } from "@/lib/hv-mietentwicklung";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 
 type Db = Kontext["db"];
@@ -142,11 +143,16 @@ export async function ladeStandSummen(kontext: Kontext, hausFilter: string | { i
  * reine Leerstandslisten haben keine Mieten (unbekannt).
  */
 export async function ladeMietverlauf(kontext: Kontext, hausId: string): Promise<StandMieten[]> {
+  return ladeMietverlaufJeHaus(kontext, hausId);
+}
+
+/** Wie `ladeMietverlauf`, für mehrere Häuser auf einmal (z. B. Entwicklung je Hausverwaltung). */
+export async function ladeMietverlaufJeHaus(kontext: Kontext, hausFilter: string | { in: string[] } | undefined): Promise<HausStandMieten[]> {
   const [koepfe, gruppen] = await Promise.all([
-    kontext.db.mieterstand.findMany({ where: { hausId }, select: { id: true, stichtag: true, erstelltAm: true, art: true, quelle: true } }),
+    kontext.db.mieterstand.findMany({ where: { hausId: hausFilter }, select: { id: true, hausId: true, stichtag: true, erstelltAm: true, art: true, quelle: true } }),
     kontext.db.mieterstandZeile.groupBy({
       by: ["standId", "leer"],
-      where: { stand: { hausId } },
+      where: { stand: { hausId: hausFilter } },
       _sum: { sollMiete: true, istMiete: true },
       _count: { _all: true, sollMiete: true, istMiete: true },
     }),
@@ -168,6 +174,7 @@ export async function ladeMietverlauf(kontext: Kontext, hausId: string): Promise
     const ist = wert("istMiete");
     return {
       id: s.id,
+      hausId: s.hausId,
       stichtag: isoDatum(s.stichtag),
       erstelltAm: s.erstelltAm.toISOString(),
       quelle: s.quelle,

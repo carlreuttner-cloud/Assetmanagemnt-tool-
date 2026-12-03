@@ -1,32 +1,36 @@
 /**
  * Schlanke SVG-Diagramme (Server-Komponenten, keine Bibliothek). Werte kommen als Decimal und
- * werden nur für die Zeichenposition in Bildschirmkoordinaten umgerechnet.
+ * werden nur für die Zeichenposition in Bildschirmkoordinaten umgerechnet. Liniendiagramme nutzen die
+ * gemeinsame Komponente `LinienDiagramm` (Legende zum Ein-/Ausblenden, Hervorheben, Tooltip).
  */
 import type { Decimal } from "@/lib/geld";
-import { alsDbDatum, type IsoDatum } from "@/lib/datum";
+import type { IsoDatum } from "@/lib/datum";
+import { STANDARD_SPRACHE, texte } from "@/i18n";
+import { LinienDiagramm, type DiagrammReihe, type LegendenEintrag } from "./linien-diagramm";
+import { skala, type AchsenFormat } from "@/lib/diagramm-skala";
 
 /** Allgemeine Diagrammfarben, zentral in src/lib/farben.ts. */
 import { ACHSE_FARBE, BEDEUTUNG_FARBE, DIAGRAMM_FARBEN, ENTWURF_FARBE } from "@/lib/farben";
 export const FARBEN = DIAGRAMM_FARBEN;
 
-/** Punkte mit y = null sind unbekannt: die Linie wird dort unterbrochen statt auf 0 gezogen. */
-export type Reihe = { name: string; farbe?: string; punkte: { x: IsoDatum; y: Decimal | null }[]; gestrichelt?: boolean };
+/**
+ * Punkte mit y = null sind unbekannt: die Linie wird dort unterbrochen statt auf 0 gezogen.
+ * `gruppe` fasst Reihen zu einem Legenden-Eintrag zusammen (z. B. Teilabschnitte einer Hausverwaltung).
+ */
+export type Reihe = {
+  name: string;
+  farbe?: string;
+  strich?: string;
+  punkte: { x: IsoDatum; y: Decimal | null; zusatz?: string[]; unvollstaendig?: boolean }[];
+  gestrichelt?: boolean;
+  gruppe?: string;
+  /** Name in der Legende (Standard: name) */
+  legende?: string;
+};
 
 const B = 600;
 const H = 240;
 const RAND = { l: 72, r: 28, o: 12, u: 28 };
-
-function px(wert: Decimal, min: Decimal, max: Decimal) {
-  const anteil = max.equals(min) ? 0.5 : wert.minus(min).dividedBy(max.minus(min)).toNumber();
-  return RAND.o + (1 - anteil) * (H - RAND.o - RAND.u);
-}
-
-function rundeSkala(min: Decimal, max: Decimal) {
-  // 5 % Luft oben und unten; bei konstanten Werten ±10 %.
-  const spanne = max.minus(min);
-  if (spanne.isZero()) return { min: min.minus(min.abs().times("0.1")), max: max.plus(max.abs().times("0.1")).plus(1) };
-  return { min: min.minus(spanne.times("0.05")), max: max.plus(spanne.times("0.05")) };
-}
 
 export function Liniendiagramm({
   reihen,
@@ -35,6 +39,9 @@ export function Liniendiagramm({
   nullLinie = false,
   ab0 = false,
   grenzen = [],
+  achse,
+  auswahl,
+  sprache = STANDARD_SPRACHE,
 }: {
   /** waagerechte Grenzlinien (z. B. Covenant-Grenze), gestrichelt mit Beschriftung */
   grenzen?: { name: string; wert: Decimal; farbe?: string }[];
@@ -44,98 +51,50 @@ export function Liniendiagramm({
   nullLinie?: boolean;
   /** y-Achse bei 0 beginnen */
   ab0?: boolean;
+  /** Format der Achsenwerte wie `formatY`: dann passt sich die y-Achse beim Ausblenden an die sichtbaren Linien an */
+  achse?: AchsenFormat;
+  /** gemeinsame, gespeicherte Legenden-Auswahl mehrerer Diagramme (siehe LinienDiagramm) */
+  auswahl?: string;
+  sprache?: string;
 }) {
   const alle = reihen.flatMap((r) => r.punkte).filter((p): p is { x: IsoDatum; y: Decimal } => p.y !== null);
   if (alle.length === 0) return null;
-  const xs = alle.map((p) => alsDbDatum(p.x).getTime());
-  const xMin = Math.min(...xs);
-  const xMax = Math.max(...xs);
-  let yMin = alle.reduce((m, p) => (p.y.lessThan(m) ? p.y : m), alle[0].y);
-  let yMax = alle.reduce((m, p) => (p.y.greaterThan(m) ? p.y : m), alle[0].y);
-  for (const g of grenzen) {
-    if (g.wert.lessThan(yMin)) yMin = g.wert;
-    if (g.wert.greaterThan(yMax)) yMax = g.wert;
+  const s = skala(
+    alle.map((p) => p.y),
+    { ab0, grenzen: grenzen.map((g) => g.wert) },
+  )!;
+  const zahl = (w: Decimal) => w.toFixed();
+  const stile = reihen.map((r, i) => ({ farbe: r.farbe ?? FARBEN[i % FARBEN.length], strich: r.strich }));
+  const kReihen: DiagrammReihe[] = reihen.map((r, i) => ({
+    schluessel: String(i),
+    gruppe: r.gruppe ?? r.name,
+    name: r.name,
+    farbe: stile[i].farbe,
+    strich: stile[i].strich,
+    gestrichelt: r.gestrichelt,
+    punkte: r.punkte.map((p) => ({ x: p.x, y: p.y === null ? null : zahl(p.y), titel: p.y === null ? [] : [r.name, `${formatX(p.x)}: ${formatY(p.y)}`, ...(p.zusatz ?? [])], unvollstaendig: p.unvollstaendig })),
+  }));
+  const legende: LegendenEintrag[] = [];
+  for (const [i, r] of reihen.entries()) {
+    const gruppe = r.gruppe ?? r.name;
+    if (legende.some((e) => e.gruppe === gruppe)) continue;
+    const teile = reihen.filter((x) => (x.gruppe ?? x.name) === gruppe);
+    legende.push({ gruppe, name: r.legende ?? r.name, farbe: stile[i].farbe, strich: stile[i].strich, gestrichelt: teile.every((x) => x.gestrichelt) });
   }
-  if (ab0 && yMin.greaterThan(0)) yMin = yMin.times(0);
-  ({ min: yMin, max: yMax } = rundeSkala(yMin, yMax));
-  if (ab0 && yMin.lessThan(0) && alle.every((p) => p.y.greaterThanOrEqualTo(0))) yMin = yMin.times(0);
-
-  const x = (d: IsoDatum) => {
-    const t = alsDbDatum(d).getTime();
-    return RAND.l + (xMax === xMin ? 0.5 : (t - xMin) / (xMax - xMin)) * (B - RAND.l - RAND.r);
-  };
-  const linien = [0, 1, 2, 3, 4].map((i) => yMin.plus(yMax.minus(yMin).times(i).dividedBy(4)));
-  const xTicks = [...new Set([alle[0].x, ...alle.map((p) => p.x)])]
-    .sort()
-    // jede n-te Beschriftung plus die letzte; eine zu nah an der letzten fällt weg (sonst überlappen sie)
-    .filter((_, i, l) => {
-      const n = Math.ceil(l.length / 6);
-      return l.length <= 6 || i === l.length - 1 || (i % n === 0 && l.length - 1 - i >= n / 2);
-    });
-
   return (
-    <div>
-      <svg viewBox={`0 0 ${B} ${H}`} className="h-auto w-full" role="img">
-        {linien.map((w, i) => (
-          <g key={i}>
-            <line x1={RAND.l} x2={B - RAND.r} y1={px(w, yMin, yMax)} y2={px(w, yMin, yMax)} stroke={ACHSE_FARBE.raster} />
-            <text x={RAND.l - 6} y={px(w, yMin, yMax) + 4} textAnchor="end" fontSize="11" fill={ACHSE_FARBE.text}>
-              {formatY(w)}
-            </text>
-          </g>
-        ))}
-        {nullLinie && yMin.lessThan(0) && yMax.greaterThan(0) && (
-          <line x1={RAND.l} x2={B - RAND.r} y1={px(yMin.times(0), yMin, yMax)} y2={px(yMin.times(0), yMin, yMax)} stroke={ACHSE_FARBE.null} />
-        )}
-        {xTicks.map((d) => (
-          <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="11" fill={ACHSE_FARBE.text}>
-            {formatX(d)}
-          </text>
-        ))}
-        {grenzen.map((g) => (
-          <g key={g.name} data-grenzlinie>
-            <line x1={RAND.l} x2={B - RAND.r} y1={px(g.wert, yMin, yMax)} y2={px(g.wert, yMin, yMax)} stroke={g.farbe ?? BEDEUTUNG_FARBE.negativ} strokeWidth="1.5" strokeDasharray="6 4" />
-            <text x={B - RAND.r} y={px(g.wert, yMin, yMax) - 4} textAnchor="end" fontSize="10" fill={g.farbe ?? BEDEUTUNG_FARBE.negativ}>
-              {`${g.name}: ${formatY(g.wert)}`}
-            </text>
-          </g>
-        ))}
-        {reihen.map((r, i) => {
-          const farbe = r.farbe ?? FARBEN[i % FARBEN.length];
-          const sortiert = [...r.punkte].sort((a, b) => (a.x < b.x ? -1 : 1));
-          // in zusammenhängende Abschnitte ohne unbekannte Werte zerlegen
-          const abschnitte: { x: IsoDatum; y: Decimal }[][] = [[]];
-          for (const p of sortiert) {
-            if (p.y === null) abschnitte.push([]);
-            else abschnitte[abschnitte.length - 1].push({ x: p.x, y: p.y });
-          }
-          const punkte = abschnitte.flat();
-          return (
-            <g key={r.name}>
-              {abschnitte
-                .filter((a) => a.length > 0)
-                .map((a, j) => (
-                  <polyline
-                    key={j}
-                    fill="none"
-                    stroke={farbe}
-                    strokeWidth="2"
-                    strokeDasharray={r.gestrichelt ? "5 4" : undefined}
-                    points={a.map((p) => `${x(p.x)},${px(p.y, yMin, yMax)}`).join(" ")}
-                  />
-                ))}
-              {punkte.length <= 40 &&
-                punkte.map((p) => (
-                  <circle key={p.x} cx={x(p.x)} cy={px(p.y, yMin, yMax)} r="3" fill={farbe}>
-                    <title>{`${r.name} · ${formatX(p.x)}: ${formatY(p.y)}`}</title>
-                  </circle>
-                ))}
-            </g>
-          );
-        })}
-      </svg>
-      {reihen.length > 1 && <Legende eintraege={reihen.map((r, i) => ({ name: r.name, farbe: r.farbe ?? FARBEN[i % FARBEN.length] }))} />}
-    </div>
+    <LinienDiagramm
+      reihen={kReihen}
+      legende={reihen.length > 1 ? legende : []}
+      xTexte={Object.fromEntries([...new Set(alle.map((p) => p.x))].map((x) => [x, formatX(x)]))}
+      achse={achse ?? null}
+      festeAchse={{ min: zahl(s.min), max: zahl(s.max), ticks: s.ticks.map((w) => ({ wert: zahl(w), text: formatY(w) })) }}
+      sprache={sprache}
+      ab0={ab0}
+      nullLinie={nullLinie}
+      grenzen={grenzen.map((g) => ({ name: g.name, wert: zahl(g.wert), text: `${g.name}: ${formatY(g.wert)}`, farbe: g.farbe }))}
+      auswahl={auswahl}
+      texte={texte(sprache).diagramm}
+    />
   );
 }
 
