@@ -6179,7 +6179,7 @@ export const de = {
     logoTyp: "Das Logo muss eine PNG- oder JPEG-Datei sein.",
     hinweisBriefe: "Serienbriefe an Mieter behalten ihr festes Briefformat und werden nicht gebrandet.",
     designs: "Akzentfarbe in den Designs",
-    designsText: "Die eigene Farbe ersetzt in allen drei Designs (Klassisch, Warm, Modern) die Akzentfarbe: Links, Hauptknöpfe, aktive Reiter, ⓘ und Fokusrahmen. Hellere und dunklere Stufen werden aus ihr gerechnet. Das Logo erscheint oben in der Seitenleiste, auf der Anmeldeseite und in den PDF-Berichten.",
+    designsText: "Die eigene Farbe ersetzt in allen drei Designs (Klassisch, Modern, Warm) die Akzentfarbe: Links, Hauptknöpfe, aktive Reiter, ⓘ und Fokusrahmen. Hellere und dunklere Stufen werden aus ihr gerechnet. Das Logo erscheint oben in der Seitenleiste, auf der Anmeldeseite und in den PDF-Berichten.",
     keineFarbe: "Keine eigene Farbe gesetzt: Jedes Design verwendet seine eigene Akzentfarbe.",
     verwendet: "Verwendet: {farbe}",
     angepasst: "Angepasst: {wunsch} erreicht in diesem Design nicht überall den nötigen Kontrast (Text 4,5 : 1, Fokusrahmen 3 : 1). Deshalb wird automatisch die dunklere Stufe {farbe} verwendet.",

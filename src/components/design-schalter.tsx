@@ -6,7 +6,7 @@ import { DESIGNS, designAttribut, type Design } from "@/lib/farben";
 import { DesignVorschau, type DesignVorschauTexte } from "@/components/design-vorschau";
 
 /**
- * Schalter „Design: Klassisch / Warm / Modern“ oben rechts. Wirkt sofort (Attribut `data-design` am
+ * Schalter „Design: Klassisch / Modern / Warm“ oben rechts. Wirkt sofort (Attribut `data-design` am
  * App-Rahmen) und speichert die Wahl je Benutzer; danach rendert der Server die Seite neu (z. B. die
  * Verlaufslinien im Design „Modern“). Beim Darüberfahren bzw. Fokus zeigt er eine kleine Vorschau
  * mit Untertitel und Zielgruppe. Ändert nur das Aussehen, keine Zahlen und keine Inhalte.

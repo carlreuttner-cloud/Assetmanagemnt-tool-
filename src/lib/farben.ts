@@ -104,7 +104,7 @@ export const ZAHLUNG_FARBE = { ist: "#0f766e", plan: "#99d5cf" } as const;
 // gut/schlecht/Warnung, Änderungen) bleiben in allen Designs identisch und stehen oben.
 // ---------------------------------------------------------------------------------------------
 
-export const DESIGNS = ["KLASSISCH", "WARM", "MODERN"] as const;
+export const DESIGNS = ["KLASSISCH", "MODERN", "WARM"] as const;
 export type Design = (typeof DESIGNS)[number];
 export const DESIGN_STANDARD: Design = "KLASSISCH";
 
@@ -194,41 +194,6 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
     export: { akzent: "#1d3a6a", linie: "#d5dbe5", kopfHintergrund: "#eef2f8", kopfText: "#1d3a6a", titelSerif: false, abschnittLinie: false },
   },
   /**
-   * Warm („hochwertig“, für Family Offices, Privatinvestoren, Beiräte): Sand- und Steintöne, Bronze als
-   * einziger Akzent, Kacheln auf heller warmer Fläche mit Bronzelinie links, Serifen in Titeln.
-   */
-  WARM: {
-    dichte: "normal",
-    neutral: {
-      50: "#f7f3ec",
-      100: "#efe9df",
-      200: "#e2d9cb",
-      300: "#cdc1ae",
-      400: "#a39784",
-      500: "#6a5f50",
-      600: "#574e42",
-      700: "#463f36",
-      800: "#322c25",
-      900: "#221e19",
-      950: "#15120f",
-    },
-    akzent: { 50: "#f6efe4", 100: "#ecdfca", 200: "#dcc4a0", 600: "#8a6635", 700: "#74552b", 800: "#5e4423" },
-    verweis: { 50: "#f7f1e7", 100: "#efe3d0", 200: "#e0cba9", 700: "#74552b", 800: "#654621", 900: "#4b341a" },
-    seite: "#f3eee5",
-    karte: "#fffdf9",
-    kachel: "#fffdf9",
-    leiste: "#29231c",
-    knopf: "#74552b",
-    knopfHover: "#674b25",
-    knopfText: "#ffffff",
-    linie: "#e4dacb",
-    fokus: "#74552b",
-    // erdig, klar verschiedene Farbtöne: Bronze, Stahlblau, Oliv, Lavendel, Aubergine, Salbei, Tinte, Moos
-    diagramm: ["#74552b", "#3f6f8f", "#5f7a2e", "#9e6ec0", "#582d42", "#62908d", "#053279", "#353500"],
-    achse: { raster: "#ede6da", null: "#a39784", text: "#6a5f50" },
-    export: { akzent: "#74552b", linie: "#e0d5c4", kopfHintergrund: "#f3ece0", kopfText: "#5e4423", titelSerif: true, abschnittLinie: true },
-  },
-  /**
    * Modern („klar“, für technikaffine Asset Manager und jüngere Teams): hell und luftig, Indigo als
    * einziger Akzent, alle Kacheln auf derselben hellen neutralen Fläche (Tönung nur mit Bedeutung).
    */
@@ -262,6 +227,41 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
     diagramm: ["#4338ca", "#d0560c", "#1685af", "#890185", "#2f751d", "#a053fd", "#6b2f01", "#e63f9f"],
     achse: { raster: "#f0f2f5", null: "#94a3b8", text: "#5d6c84" },
     export: { akzent: "#4338ca", linie: "#e2e6ee", kopfHintergrund: "#eef2ff", kopfText: "#3730a3", titelSerif: false, abschnittLinie: false },
+  },
+  /**
+   * Warm („hochwertig“, für Family Offices, Privatinvestoren, Beiräte): Sand- und Steintöne, Bronze als
+   * einziger Akzent, Kacheln auf heller warmer Fläche mit Bronzelinie links, Serifen in Titeln.
+   */
+  WARM: {
+    dichte: "normal",
+    neutral: {
+      50: "#f7f3ec",
+      100: "#efe9df",
+      200: "#e2d9cb",
+      300: "#cdc1ae",
+      400: "#a39784",
+      500: "#6a5f50",
+      600: "#574e42",
+      700: "#463f36",
+      800: "#322c25",
+      900: "#221e19",
+      950: "#15120f",
+    },
+    akzent: { 50: "#f6efe4", 100: "#ecdfca", 200: "#dcc4a0", 600: "#8a6635", 700: "#74552b", 800: "#5e4423" },
+    verweis: { 50: "#f7f1e7", 100: "#efe3d0", 200: "#e0cba9", 700: "#74552b", 800: "#654621", 900: "#4b341a" },
+    seite: "#f3eee5",
+    karte: "#fffdf9",
+    kachel: "#fffdf9",
+    leiste: "#29231c",
+    knopf: "#74552b",
+    knopfHover: "#674b25",
+    knopfText: "#ffffff",
+    linie: "#e4dacb",
+    fokus: "#74552b",
+    // erdig, klar verschiedene Farbtöne: Bronze, Stahlblau, Oliv, Lavendel, Aubergine, Salbei, Tinte, Moos
+    diagramm: ["#74552b", "#3f6f8f", "#5f7a2e", "#9e6ec0", "#582d42", "#62908d", "#053279", "#353500"],
+    achse: { raster: "#ede6da", null: "#a39784", text: "#6a5f50" },
+    export: { akzent: "#74552b", linie: "#e0d5c4", kopfHintergrund: "#f3ece0", kopfText: "#5e4423", titelSerif: true, abschnittLinie: true },
   },
 };
 
