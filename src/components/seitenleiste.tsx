@@ -59,10 +59,14 @@ export function EbenenReiterzeile({ ebenen, unterseitenText }: { ebenen: NavEben
   return (
     <div className="mb-6 min-w-0">
       <nav
-        className="flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:thin] md:flex-wrap md:overflow-visible"
+        className="flex flex-nowrap items-end gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:thin] md:flex-wrap md:overflow-visible"
         aria-label={ebene.text}
         data-ebenen-reiter
       >
+        {/* Name der Ebene, damit man ohne breite Seitenleiste sieht, wo man ist */}
+        <span className="shrink-0 whitespace-nowrap py-2 pr-3 text-xs font-semibold uppercase tracking-wide text-slate-500" data-ebenen-name>
+          {ebene.text}
+        </span>
         {ebene.reiter.map((r) => {
           const aktiv = r.schluessel === reiter.schluessel;
           return (
@@ -355,8 +359,9 @@ export function Tooltip({ children }: { children: ReactNode }) {
 }
 
 /**
- * Rahmen der Seitenleiste: ab 1024 px fest links (in der Seitenleisten-Navigation auf eine Symbolleiste
- * einklappbar), darunter eine Schublade mit Menü-Knopf in einer schmalen Kopfzeile.
+ * Rahmen der Seitenleiste: ab 1024 px fest links (auf eine Symbolleiste einklappbar), darunter eine Schublade
+ * mit Menü-Knopf in einer schmalen Kopfzeile. Der Schalter sitzt in der Navigation „Seitenleiste“ als runder
+ * Knopf am Rand, in „Reiter“ (`schalterUnten`) ganz unten in der Leiste („Leiste ausklappen/einklappen“).
  */
 export function Leiste({
   voll,
@@ -365,11 +370,16 @@ export function Leiste({
   schmalStart,
   titel,
   texte,
+  cookie = LEISTE_SCHMAL_COOKIE,
+  schalterUnten = false,
 }: {
   voll: ReactNode;
   schmal?: ReactNode;
   einklappbar: boolean;
   schmalStart: boolean;
+  /** Cookie, unter dem die Wahl gemerkt wird (Wert „an“ = schmal) */
+  cookie?: string;
+  schalterUnten?: boolean;
   titel: ReactNode;
   texte: { einklappen: string; ausklappen: string; menue: string; menueSchliessen: string };
 }) {
@@ -395,7 +405,7 @@ export function Leiste({
   const umschalten = () => {
     const neu = !istSchmal;
     setzeSchmal(neu);
-    document.cookie = `${LEISTE_SCHMAL_COOKIE}=${neu ? "an" : "aus"}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `${cookie}=${neu ? "an" : "aus"}; path=/; max-age=31536000; samesite=lax`;
   };
   const zeigeSchmal = istSchmal && !schubladeOffen && !!schmal;
 
@@ -439,7 +449,21 @@ export function Leiste({
           </button>
         )}
         {zeigeSchmal ? schmal : voll}
-        {einklappbar && (
+        {einklappbar && schalterUnten && (
+          <div className={`hidden shrink-0 border-t border-slate-800 lg:flex ${zeigeSchmal ? "justify-center py-2" : "px-4 py-2"}`}>
+            <button
+              type="button"
+              onClick={umschalten}
+              aria-label={istSchmal ? texte.ausklappen : texte.einklappen}
+              className={`group relative flex items-center gap-2 rounded-md text-sm ${FOKUS_LEISTE} ${LEISTE_RUHE} ${zeigeSchmal ? "h-10 w-10 justify-center" : "w-full px-3 py-2"}`}
+              data-leiste-schalter
+            >
+              {istSchmal ? <PanelLeftOpen aria-hidden className="h-5 w-5 shrink-0" /> : <PanelLeftClose aria-hidden className="h-4 w-4 shrink-0" />}
+              {zeigeSchmal ? <Tooltip>{texte.ausklappen}</Tooltip> : <span className="truncate">{texte.einklappen}</span>}
+            </button>
+          </div>
+        )}
+        {einklappbar && !schalterUnten && (
           <button
             type="button"
             onClick={umschalten}

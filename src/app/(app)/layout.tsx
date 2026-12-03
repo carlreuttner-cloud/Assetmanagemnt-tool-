@@ -31,7 +31,9 @@ import { ansichtStichtag, getKontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit, sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
 import { formatDatum, heute } from "@/lib/datum";
-import { LEISTE_SCHMAL_COOKIE, NAVIGATION_STANDARD, erlaubteEbenen } from "@/lib/navigation";
+import { LEISTE_SCHMAL_COOKIE, NAVIGATION_STANDARD, REITER_LEISTE_COOKIE, erlaubteEbenen } from "@/lib/navigation";
+import { monogramm } from "@/lib/flyout";
+import { EbenenSymbolleiste } from "@/components/symbolleiste";
 import { PRAESENTATION_COOKIE, PRAESENTATION_RAHMEN } from "@/lib/praesentation";
 import { QUELLEN_COOKIE } from "@/lib/quellen";
 
@@ -81,6 +83,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const markenStil = markenCss(markenAkzente(marke.farbe), `#${PRAESENTATION_RAHMEN}`);
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
   const leisteSchmal = (await cookies()).get(LEISTE_SCHMAL_COOKIE)?.value === "an";
+  // In „Reiter“ ist die schmale Symbolleiste der Standard; „aus“ = breite Ebenenliste
+  const reiterSchmal = (await cookies()).get(REITER_LEISTE_COOKIE)?.value !== "aus";
   const tn = t.navigationsart;
   const suchTexte = {
     platzhalter: t.suche.platzhalter,
@@ -116,27 +120,62 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="mt-1 text-xs text-leiste-neben">{kontext.mandant.name}</div>
     </div>
   );
+  const portfolioAuswahl = mitAuswahl && (
+    <Suspense>
+      <PortfolioAuswahl
+        key={auswahlWert}
+        aktion={portfolioWaehlen}
+        wert={auswahlWert}
+        label={t.auswahl.titel}
+        optionen={[
+          { wert: "", text: t.auswahl.alle },
+          ...portfolios.map((p) => ({ wert: p.id, text: p.name })),
+          { wert: AUSWAHL_OHNE, text: t.auswahl.ohne },
+        ]}
+      />
+    </Suspense>
+  );
+  const mandantWahl = kontext.mandanten.length > 1 && (
+    <form action={mandantWechseln} className="space-y-1">
+      <label htmlFor="mandantId" className="block">{t.konto.mandant}</label>
+      <div className="flex gap-1">
+        <select
+          id="mandantId"
+          name="mandantId"
+          defaultValue={kontext.mandant.id}
+          className="min-w-0 flex-1 rounded bg-slate-800 px-2 py-1 text-slate-100"
+        >
+          {kontext.mandanten.map((m) => (
+            <option key={m.id} value={m.id}>{m.name}</option>
+          ))}
+        </select>
+        <button className="rounded bg-slate-700 px-2 py-1 text-slate-100 hover:bg-slate-600">OK</button>
+      </div>
+    </form>
+  );
+  const navigationSchalter = (
+    <NavigationSchalter
+      art={navigationsart}
+      aktion={navigationWaehlen}
+      texte={{ schalter: tn.schalter, hinweis: tn.hinweis, NEU: tn.NEU, SEITENLEISTE: tn.SEITENLEISTE }}
+    />
+  );
+  const benutzer = (
+    <div>
+      <div className="text-slate-200">{kontext.benutzer.name}</div>
+      <div>{t.rollen[kontext.mandanten.find((m) => m.id === kontext.mandant.id)?.rolle ?? kontext.rolle]}</div>
+    </div>
+  );
+  const abmeldenForm = (
+    <form action={abmelden}>
+      <button className="hover:text-white">{t.konto.abmelden}</button>
+    </form>
+  );
   const voll = (
     <>
       {kopf}
       <div data-seitenleiste-mitte className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        {mitAuswahl && (
-          <div className="mb-5 px-3">
-            <Suspense>
-              <PortfolioAuswahl
-                key={auswahlWert}
-                aktion={portfolioWaehlen}
-                wert={auswahlWert}
-                label={t.auswahl.titel}
-                optionen={[
-                  { wert: "", text: t.auswahl.alle },
-                  ...portfolios.map((p) => ({ wert: p.id, text: p.name })),
-                  { wert: AUSWAHL_OHNE, text: t.auswahl.ohne },
-                ]}
-              />
-            </Suspense>
-          </div>
-        )}
+        {mitAuswahl && <div className="mb-5 px-3">{portfolioAuswahl}</div>}
 
         {neu ? <EbenenNavigation ebenen={ebenen} /> : <NavigationsBaum ebenen={ebenen} speicher={`navbaum:${kontext.benutzer.id}:${kontext.mandant.id}`} label={tn.baum} />}
         {darfSuchen && <Merkliste texte={{ favoriten: t.lesezeichen.favoriten, zuletzt: t.lesezeichen.zuletzt, keineFavoriten: t.lesezeichen.keineFavoriten }} />}
@@ -144,38 +183,42 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
       <div data-seitenleiste-unten className="shrink-0 space-y-3 border-t border-slate-800 px-7 pb-4 pt-4 text-xs text-leiste-neben">
         <SucheKnopf texte={suchTexte} />
-        {kontext.mandanten.length > 1 && (
-          <form action={mandantWechseln} className="space-y-1">
-            <label htmlFor="mandantId" className="block">{t.konto.mandant}</label>
-            <div className="flex gap-1">
-              <select
-                id="mandantId"
-                name="mandantId"
-                defaultValue={kontext.mandant.id}
-                className="min-w-0 flex-1 rounded bg-slate-800 px-2 py-1 text-slate-100"
-              >
-                {kontext.mandanten.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
-              <button className="rounded bg-slate-700 px-2 py-1 text-slate-100 hover:bg-slate-600">OK</button>
-            </div>
-          </form>
-        )}
-        <NavigationSchalter
-          art={navigationsart}
-          aktion={navigationWaehlen}
-          texte={{ schalter: tn.schalter, hinweis: tn.hinweis, NEU: tn.NEU, SEITENLEISTE: tn.SEITENLEISTE }}
-        />
-        <div>
-          <div className="text-slate-200">{kontext.benutzer.name}</div>
-          <div>{t.rollen[kontext.mandanten.find((m) => m.id === kontext.mandant.id)?.rolle ?? kontext.rolle]}</div>
-        </div>
-        <form action={abmelden}>
-          <button className="hover:text-white">{t.konto.abmelden}</button>
-        </form>
+        {mandantWahl}
+        {navigationSchalter}
+        {benutzer}
+        {abmeldenForm}
       </div>
     </>
+  );
+  // Navigation „Reiter“: schmale Symbolleiste mit Aufklapp-Menü je Ebene; Konto-Menü mit Name, Auswahl, Navigation, Abmelden
+  const symbolleiste = (
+    <EbenenSymbolleiste
+      ebenen={ebenen}
+      marke={{
+        logo: marke.logoVersion ? `/api/branding/logo?v=${marke.logoVersion}` : undefined,
+        monogramm: monogramm(kontext.mandant.name),
+        titel: `${t.app.titel} · ${kontext.mandant.name}`,
+      }}
+      suche={<SucheKnopf texte={suchTexte} schmal />}
+      merkliste={darfSuchen}
+      texte={{
+        symbolleiste: tn.symbolleiste,
+        favoriten: t.lesezeichen.favoriten,
+        zuletzt: t.lesezeichen.zuletzt,
+        keineFavoriten: t.lesezeichen.keineFavoriten,
+        keineZuletzt: tn.keineZuletzt,
+        konto: tn.konto,
+      }}
+      konto={
+        <div className="space-y-4 px-3 pb-2 text-xs text-leiste-neben" data-konto-menue>
+          {benutzer}
+          {portfolioAuswahl}
+          {mandantWahl}
+          {navigationSchalter}
+          {abmeldenForm}
+        </div>
+      }
+    />
   );
   // Eingeklappte Seitenleiste (nur in der Navigation „Seitenleiste“): Symbole je Ebene, Suche
   const schmal = (
@@ -199,12 +242,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </a>
       {/* Ab 1024 px fest links mit voller Fensterhöhe (nur der mittlere Teil scrollt), darunter Schublade mit Menü-Knopf. */}
       <Leiste
+        key={navigationsart}
         voll={voll}
-        schmal={neu ? undefined : schmal}
-        einklappbar={!neu}
-        schmalStart={leisteSchmal}
+        schmal={neu ? symbolleiste : schmal}
+        einklappbar
+        schmalStart={neu ? reiterSchmal : leisteSchmal}
+        cookie={neu ? REITER_LEISTE_COOKIE : LEISTE_SCHMAL_COOKIE}
+        schalterUnten={neu}
         titel={t.app.titel}
-        texte={{ einklappen: tn.einklappen, ausklappen: tn.ausklappen, menue: tn.menue, menueSchliessen: tn.menueSchliessen }}
+        texte={
+          neu
+            ? { einklappen: tn.leisteEinklappen, ausklappen: tn.leisteAusklappen, menue: tn.menue, menueSchliessen: tn.menueSchliessen }
+            : { einklappen: tn.einklappen, ausklappen: tn.ausklappen, menue: tn.menue, menueSchliessen: tn.menueSchliessen }
+        }
       />
       {/* Befehlspalette (Strg K): Seiten immer, Datensätze nur mit Recht „Suche“ */}
       <Befehlspalette texte={suchTexte} ebenen={ebenen} datensaetze={darfSuchen} />
