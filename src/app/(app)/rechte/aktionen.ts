@@ -9,10 +9,10 @@ import { ANSICHT_COOKIE, getKontext, pruefeZugriff } from "@/lib/auth/kontext";
 import { AUSSCHNITT_BEREICHE, BEREICHE, STUFEN, VORLAGE_RECHTE, VORLAGEN, einzelRechteAus, gruppenRechteAus, startseite, type Bereich, type Stufe } from "@/lib/auth/rechte";
 import { DOKUMENT_KATEGORIEN } from "@/lib/dokument-vorschlag";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
-import { FESTE_REITER, NAVIGATION } from "@/lib/navigation";
+import { FESTE_REITER, SEITEN } from "@/lib/navigation";
 
 /** Alle Reiterpfade, die sich ein- und ausschalten lassen. */
-const SCHALTBARE_REITER = NAVIGATION.flatMap((g) => g.reiter.map((r) => r.pfad)).filter((p) => !FESTE_REITER.includes(p));
+const SCHALTBARE_REITER = SEITEN.map((s) => s.pfad).filter((p) => !FESTE_REITER.includes(p));
 const TYPEN: string[] = DOKUMENT_KATEGORIEN.map((k) => k.name);
 
 const istBereich = (b: string): b is Bereich => (BEREICHE as readonly string[]).includes(b);

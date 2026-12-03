@@ -138,6 +138,7 @@ export default async function WaterfallSeite({ params, searchParams }: PageProps
     <div className="space-y-6">
       <Seitenkopf
         titel={<Begriff k="Waterfall" t={t}>{tw.titel}</Begriff>}
+        krume={tw.titel}
         beschreibung={`${g.name} · ${tw.beschreibung}`}
         zurueck={{ href: `/gesellschaften/${id}`, text: g.name }}
         aktionen={<KnopfLink href={`/gesellschaften/${id}/gesellschafter`}>{tw.gesellschafterVerwalten}</KnopfLink>}

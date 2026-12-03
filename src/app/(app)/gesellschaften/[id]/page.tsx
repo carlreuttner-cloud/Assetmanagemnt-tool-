@@ -105,6 +105,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
     <div className="space-y-6">
       <Seitenkopf
         titel={<Bearbeitbar {...gb} feld="name" wert={g.name} />}
+        krume={g.name}
         beschreibung={
           <>
             <Bearbeitbar {...gb} feld="rechtsform" wert={g.rechtsform} anzeige={g.rechtsform ?? ""} />

@@ -32,11 +32,16 @@ Eine Web-App für Immobilienbestände. Sie führt Gesellschaften, Häuser, Miete
 
 ## 2. Alle Funktionen
 
-Die Klickpfade nennen die neue Navigation nach Ebenen (Voreinstellung): erst die Ebene links, dann den Reiter oben, bei Sammelreitern danach die Unterseite. Die Abschnitte 2.1 bis 2.7 sind weiter nach den Gruppen der klassischen Navigation geordnet.
+Die Klickpfade nennen die Navigation nach Ebenen: erst die Ebene links, dann den Reiter, bei Sammelreitern danach die Unterseite. Sie gelten in beiden Darstellungen („Reiter“ und „Seitenleiste“) gleich. Die Abschnitte 2.1 bis 2.7 sind nach Themen geordnet.
 
-### 2.0 Navigation: neu und klassisch
+### 2.0 Navigation: Reiter und Seitenleiste
 
-Links steht die Ebene, auf der man arbeitet, oben stehen höchstens sieben Reiter je Ebene. Unterseiten in eckigen Klammern erscheinen als zweite, kleine Reiterzeile unter dem Reiter. Unten in der Seitenleiste schaltet jeder Benutzer für sich zwischen „neu“ und „klassisch“ um; Adressen, Favoriten und „zuletzt angesehen“ bleiben gleich.
+Es gibt eine Navigation nach Ebenen in zwei Darstellungen. Unten in der Seitenleiste schaltet jeder Benutzer für sich zwischen „Reiter“ und „Seitenleiste“ um; Ebenen, Reiter, Unterseiten, Adressen, Rechte, Favoriten und „zuletzt angesehen“ sind in beiden gleich.
+
+- **Reiter** (Voreinstellung): Links steht die Ebene, auf der man arbeitet, oben stehen höchstens sieben Reiter je Ebene. Unterseiten in eckigen Klammern erscheinen als zweite, kleine Reiterzeile (Pillen) unter dem Reiter.
+- **Seitenleiste**: Links steht ein aufklappbarer Baum Ebene → Reiter → Unterseiten. Die Ebene der aktuellen Seite ist aufgeklappt, der aktive Eintrag hervorgehoben; ob die übrigen Ebenen auf- oder zugeklappt sind, merkt sich der Browser je Benutzer. Oben gibt es keine Reiterzeile, sondern Brotkrumen (z. B. „Häuser › Ahornweg 20, Karlsruhe › Gutachtenhistorie“) und darunter den Seitentitel; der Inhalt hat dadurch mehr Höhe. Mit dem kleinen Knopf am Rand klappt die Leiste auf eine schmale Symbolleiste ein (ein Symbol je Ebene mit Tooltip), damit breite Tabellen mehr Platz haben; der Zustand wird gemerkt. Der Baum lässt sich mit Pfeiltasten (↑ ↓ wählen, → aufklappen, ← zuklappen bzw. zur Ebene), Pos1/Ende und Enter bedienen.
+
+Die bisherige Darstellung „klassisch“ (Gruppen Überblick, Hausverwaltung, Finanzierung …) gibt es nicht mehr; wer sie gewählt hatte (selbst oder als Voreinstellung des Mandanten), sieht nach dem Update die Darstellung „Reiter“.
 
 | Links (Ebene) | Reiter oben [Unterseiten] |
 | --- | --- |
@@ -50,9 +55,19 @@ Links steht die Ebene, auf der man arbeitet, oben stehen höchstens sieben Reite
 | **Dokumente und Berichte** | Dokumente [Dokumenten-Checkliste, Posteingang, Archiv (GoBD)] · Datenraum [Datenraum, Transaktionsräume] · Dateien und Importe · Fehlende Daten · Berichte [Berichte, Berichtsvorlagen] |
 | **Verwaltung** | Benutzer und Rechte · Änderungsprotokoll · Einstellungen [Einstellungen, Anmeldung (SSO), Branding, API-Schlüssel, Anmeldeprotokoll] |
 
-![Neue Navigation: Ebene „Häuser“, Reiter „Investitionen“ mit Unterseiten](bilder/15-navigation-neu.jpg)
+![Navigation „Reiter“: Ebene „Häuser“, Reiter „Investitionen“ mit Unterseiten](bilder/15-navigation-neu.jpg)
 
-Klassisch bleibt wie bisher: links Überblick, Hausverwaltung, Finanzierung, Dokumente, Analyse, Investorenportal und Verwaltung, oben alle Reiter der Gruppe. Finanzen, Gesellschafter und Waterfall stehen in beiden Varianten an der einzelnen Gesellschaft, Gutachten am einzelnen Haus. Covenants (am Kredit und auf der Startseite) und Mietrückstände (in der Mieterliste) haben keine eigene Seite.
+![Navigation „Seitenleiste“: Baum links, Brotkrumen über dem Seitentitel](bilder/navigation/seitenleiste-haus-gutachten.jpg)
+
+Finanzen, Gesellschafter und Waterfall stehen an der einzelnen Gesellschaft, Gutachten am einzelnen Haus. Covenants (am Kredit und auf der Startseite) und Mietrückstände (in der Mieterliste) haben keine eigene Seite.
+
+| Funktion | Was sie tut | Nutzen | Klickpfad | Status |
+| --- | --- | --- | --- | --- |
+| Navigation „Seitenleiste“ | Zeigt dieselbe Navigation als aufklappbaren Baum links (Ebene → Reiter → Unterseiten), oben Brotkrumen statt Reiterzeile; per Tastatur bedienbar. | Alles auf einen Blick links, mehr Höhe für den Inhalt. | Schalter „Navigation: Reiter / Seitenleiste“ unten in der Seitenleiste | fertig |
+| Schmale Symbolleiste | Klappt die Seitenleiste auf ein Symbol je Ebene mit Tooltip ein und merkt sich den Zustand. | Mehr Breite für große Tabellen. | Navigation „Seitenleiste“ → kleiner Knopf oben am rechten Rand der Leiste | fertig: nur in der Darstellung „Seitenleiste“; Favoriten und Ansicht-Auswahl sind eingeklappt nicht sichtbar |
+| Brotkrumen | Zeigen über dem Seitentitel den Weg Ebene › Reiter › Unterseite › Datensatz, jedes Glied anklickbar. | Man sieht sofort, wo man ist, und springt eine Ebene höher. | in „Seitenleiste“ auf jeder Seite; in „Reiter“ auf Detailseiten (Haus, Gesellschaft, Kredit, Mieter, Portfolio und deren Unterseiten) | fertig: auf Detailseiten ersetzen sie den bisherigen kleinen Link „← Häuser“ |
+| Befehlspalette | Strg K (Mac ⌘K) oder das Suchfeld unten links öffnet ein Suchfenster: findet Seiten nach Namen (eigene Gruppe „Seiten“, z. B. „Tilgungspläne“ oder „Glossar“, auch ohne Umlaute) und wie bisher Gesellschaften, Häuser, Einheiten, Mieter und Kredite; ↑ ↓ wählen, Enter öffnet. | Jede Seite und jeder Datensatz ist mit wenigen Tasten erreichbar, ohne die Navigation zu kennen. | Strg K oder „Suchen …“ unten in der Seitenleiste | fertig: zeigt nur Seiten, die der Benutzer sehen darf |
+| Schmale Bildschirme | Unter 1024 px wird die Seitenleiste zur Schublade mit Menü-Knopf oben links; unter 768 px scrollen Reiter und Unterseiten waagerecht, statt umzubrechen. | Auf Tablet und Handy bleibt der Inhalt breit. | Menü-Knopf ☰ oben links | fertig |
 
 **Zurück zum Herkunftsort**
 
@@ -63,7 +78,7 @@ Klassisch bleibt wie bisher: links Überblick, Hausverwaltung, Finanzierung, Dok
 | Zustand beim Rücksprung | Stellt Filter, Sortierung, Seite der Liste, Reiter, aufgeklappte Bereiche und die Scroll-Position wieder her; funktioniert auch mit dem Zurück-Knopf des Browsers. | Lange Listen nicht erneut filtern und suchen. | Zurück-Knopf, Pfad oder Browser-Zurück | fertig |
 | Vorauswahl des Herkunftsobjekts | Öffnet man aus einem Haus, einer Gesellschaft oder einem Portfolio eine Seite mit Auswahl (z. B. Auswertungen, Leerstände, Mieter, Kredite, Fristen), ist das Objekt vorausgewählt; aus einem Haus oder Kredit wird auf reinen Gesellschafts-Seiten dessen Gesellschaft gewählt. | Kein erneutes Suchen in Auswahllisten. | Haus → Auswertungen | fertig |
 
-Der Verlauf liegt nur im jeweiligen Browser-Tab (getrennt je Benutzer und Mandant) und wird nicht auf dem Server gespeichert; andere Benutzer sehen ihn nicht. Wird eine Seite direkt aufgerufen (Adresse eingetippt, Link von außen), erscheint kein Knopf. Einschränkungen: Aufgeklappte Bereiche werden nur wiederhergestellt, wenn die Seite gleich aufgebaut ist; der bisherige kleine Link „← Häuser“ im Seitenkopf (eine Ebene höher) bleibt zusätzlich bestehen. Gleich in beiden Navigationen und allen drei Designs.
+Der Verlauf liegt nur im jeweiligen Browser-Tab (getrennt je Benutzer und Mandant) und wird nicht auf dem Server gespeichert; andere Benutzer sehen ihn nicht. Wird eine Seite direkt aufgerufen (Adresse eingetippt, Link von außen), erscheint kein Knopf. Einschränkungen: Aufgeklappte Bereiche werden nur wiederhergestellt, wenn die Seite gleich aufgebaut ist; auf Detailseiten führen die Brotkrumen eine Ebene höher (früher der kleine Link „← Häuser“). Gleich in beiden Navigationen und allen drei Designs.
 
 ### 2.0a Design: Klassisch, Warm, Modern
 
@@ -211,7 +226,7 @@ In allen Designs steht unter den wichtigsten Kennzahlen (Übersicht, Gesellschaf
 | KI-Analyse | Analysiert eine Gesellschaft auf Knopfdruck, mit Beleg je Aussage. | Schneller Überblick über Risiken. | Analyse → KI → KI-Analyse | teilweise: braucht einen KI-Schlüssel |
 | Glossar | Erklärt alle Fachbegriffe und Abkürzungen. | Jeder versteht die Zahlen. | Analyse → Hilfe → Glossar | fertig |
 | Hilfe | Zeigt diese Funktionsübersicht als PDF. | Neue Nutzer finden sich zurecht. | Analyse → Hilfe | fertig |
-| Suche | Findet Gesellschaften, Häuser, Mieter, Kredite und Dokumente. | Alles ist mit wenigen Tasten erreichbar. | Suchfeld unten links oder Strg+K | fertig |
+| Suche (Befehlspalette) | Findet Seiten nach Namen sowie Gesellschaften, Häuser, Einheiten, Mieter und Kredite. | Alles ist mit wenigen Tasten erreichbar. | Suchfeld unten links oder Strg+K | fertig |
 | Export | Gibt jede Ansicht als Excel oder PDF aus, mit Quellen. | Zahlen lassen sich weitergeben. | Knöpfe „Excel“ und „PDF“ oben rechts | fertig |
 
 ### 2.6 Investorenportal
@@ -232,8 +247,8 @@ Die App verschickt nie automatisch etwas an Investoren. Berichte werden erst nac
 | Ansicht als … | Zeigt die App so, wie ein anderer Benutzer sie sieht. | Rechte lassen sich sicher prüfen. | Verwaltung → Benutzer und Rechte → „Ansicht als“ | fertig |
 | Demo zurücksetzen | Baut den Demo-Mandanten mit einem Knopf neu auf (Daten, Dokumente, Notizen, Aufgaben, Szenarien); der Mandantenname muss zur Sicherheit eingetippt werden. | Nach jeder Vorführung ist die Demo wieder im Ausgangszustand, andere Mandanten und Benutzerkonten bleiben unberührt. | Verwaltung → Benutzer und Rechte → „Demo zurücksetzen“ | fertig: nur für Admins und nur im Mandanten „CR Demo Immobilien GmbH“ (als Demo gekennzeichnet), dauert etwa eine Minute |
 | Anmeldeprotokoll | Zeigt Anmeldungen und gesperrte Zugänge. | Fehlversuche fallen auf. | Verwaltung → Einstellungen → Anmeldeprotokoll | fertig |
-| Navigation neu / klassisch | Schaltet zwischen der neuen Navigation nach Ebenen und der bisherigen Navigation um; wirkt sofort und wird je Benutzer gespeichert. | Wer die alte Gliederung gewohnt ist, behält sie; Adressen, Favoriten und „zuletzt angesehen“ gelten in beiden. | Schalter „Navigation“ unten in der Seitenleiste | fertig |
-| Einstellungen: Voreinstellung der Navigation | Legt für den Mandanten fest, welche Navigation Benutzer sehen, die nicht selbst umgeschaltet haben (Standard: neu); steht im Änderungsprotokoll. | Der Admin entscheidet, womit neue Benutzer starten. | Verwaltung → Einstellungen | fertig |
+| Navigation Reiter / Seitenleiste | Schaltet zwischen den beiden Darstellungen der Navigation um (siehe 2.0); wirkt sofort und wird je Benutzer gespeichert. | Jeder arbeitet so, wie es ihm liegt; Adressen, Rechte, Favoriten und „zuletzt angesehen“ gelten in beiden. | Schalter „Navigation“ unten in der Seitenleiste | fertig |
+| Einstellungen: Voreinstellung der Navigation | Legt für den Mandanten fest, welche Navigation Benutzer sehen, die nicht selbst umgeschaltet haben (Standard: Reiter); steht im Änderungsprotokoll. | Der Admin entscheidet, womit neue Benutzer starten. | Verwaltung → Einstellungen | fertig |
 | Design Klassisch / Warm / Modern | Schaltet das Aussehen um (Farben, Schrift, Abstände, Kennzahl-Karten, Diagrammfarben); wirkt sofort, wird je Benutzer gespeichert und gilt auch für PDFs und Excel-Exporte. | Jeder arbeitet im Stil, der ihm liegt; Zahlen und Inhalte bleiben in allen Designs gleich. | Schalter „Design“ oben rechts | fertig: Serienbriefe an Mieter bleiben bewusst neutral; Verlaufslinien nur bei Verkehrswert, Restschuld und Soll-Miete (dort gibt es Monatswerte) |
 | Einstellungen: Voreinstellung des Designs | Legt für den Mandanten fest, welches Design Benutzer sehen, die nicht selbst gewählt haben (Standard: Klassisch); steht im Änderungsprotokoll. | Der Admin bestimmt den Auftritt für alle neuen Benutzer. | Verwaltung → Einstellungen | fertig |
 | Vorjahr und Covenant-Grenze unter Kennzahlen | Zeigt klein unter Verkehrswert, Restschuld und Soll-Miete den Wert ein Jahr früher und unter LTV/DSCR die Spanne der Covenant-Grenzen der Kredite. | Entwicklung und Abstand zur Vertragsgrenze auf einen Blick, ohne in die Kreditseiten zu wechseln. | Überblick → Kennzahlen; Gesellschaft; Haus | fertig: Vorjahr der Restschuld nicht je Haus (Kredite mehrerer Häuser), dort nur Covenant-Grenzen |

@@ -8,28 +8,34 @@ import type { SortZustand } from "@/lib/sortierung";
 import type { Parameter } from "@/lib/seiten";
 import { KarteEinklappbar, TabelleEinklappbar } from "./einklappen";
 import { TabellenRahmen } from "./tabellen-sortierung";
+import { SeitenBrotkrumen } from "./navigation-kontext";
 import { knopfKlasse, type KnopfArt } from "./klassen";
 
 export { knopfKlasse, rechts, zahl, type KnopfArt } from "./klassen";
 
 export function Seitenkopf({
   titel,
+  krume,
   beschreibung,
   zurueck,
   aktionen,
 }: {
   titel: ReactNode;
+  /** Titel als reiner Text für die Brotkrumen (nötig, wenn `titel` kein Text ist, z. B. `Bearbeitbar`) */
+  krume?: string;
   beschreibung?: ReactNode;
   zurueck?: { href: string; text: string };
   aktionen?: ReactNode;
 }) {
+  const zurueckLink = zurueck && (
+    <Link href={zurueck.href} className="mb-2 inline-block text-sm text-slate-500 hover:text-slate-800">
+      ← {zurueck.text}
+    </Link>
+  );
   return (
     <div className="mb-6">
-      {zurueck && (
-        <Link href={zurueck.href} className="mb-2 inline-block text-sm text-slate-500 hover:text-slate-800">
-          ← {zurueck.text}
-        </Link>
-      )}
+      {/* Brotkrumen (Seitenleiste: immer; Reiter: auf Detailseiten), sonst der Zurück-Link */}
+      <SeitenBrotkrumen titel={krume ?? (typeof titel === "string" ? titel : undefined)} zurueck={zurueck} sonst={zurueckLink} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold" data-seitentitel>

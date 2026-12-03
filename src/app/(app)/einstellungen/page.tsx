@@ -30,8 +30,9 @@ export default async function EinstellungenSeite() {
       <Karte titel={tn.karte} einklappbar={false}>
         <ul className="-mt-2 mb-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
           <li>{tn.beschreibungNEU}</li>
-          <li>{tn.beschreibungKLASSISCH}</li>
+          <li>{tn.beschreibungSEITENLEISTE}</li>
         </ul>
+        <p className="mb-4 text-sm text-slate-600">{tn.gleich}</p>
         {schreiben ? (
           <Formular aktion={navigationVoreinstellungSpeichern} absenden={t.allgemein.speichern}>
             <Felder>

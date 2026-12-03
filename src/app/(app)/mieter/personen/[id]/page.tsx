@@ -44,6 +44,7 @@ export default async function MieterPersonSeite({ params }: PageProps<"/mieter/p
     <div className="max-w-5xl space-y-6">
       <Seitenkopf
         titel={<Bearbeitbar tabelle="Mieter" id={id} feld="name" wert={mieter.name} darf={bearbeitenRechte(kontext).mieterDetails} quellen={qMieter} t={t} f={f} />}
+        krume={mieter.name}
         beschreibung={mieter.istFirma ? tm.istFirma : undefined}
         zurueck={{ href: "/mieter", text: tm.titel }}
         aktionen={

@@ -6,39 +6,36 @@ import { DESIGN_STANDARD, designAttribut } from "@/lib/farben";
 import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
 import Link from "next/link";
+import { Layers } from "lucide-react";
 import { ansichtBeenden } from "./rechte/aktionen";
 import { BearbeitenModus, BearbeitenSchalter } from "@/components/bearbeiten";
 import { BEARBEITEN_COOKIE } from "@/lib/bearbeiten";
 import { darfBearbeiten } from "@/lib/daten/bearbeiten";
 import { bearbeitenTexte } from "@/components/bearbeitbar";
 import { ExportLeiste } from "@/components/export-leiste";
-import { GlobaleSuche } from "@/components/globale-suche";
+import { Befehlspalette, SucheKnopf } from "@/components/globale-suche";
+import { NavigationAnbieter } from "@/components/navigation-kontext";
 import { Herkunft } from "@/components/herkunft";
 import { Merkliste } from "@/components/lesezeichen";
 import { PortfolioAuswahl } from "@/components/portfolio-auswahl";
 import { PraesentationSchalter } from "@/components/praesentation-schalter";
 import { QuellenSchalter } from "@/components/quellen-schalter";
 import { Sprungziel } from "@/components/sprungziel";
-import { EbenenNavigation, EbenenReiterzeile, NavigationSchalter, Reiterzeile, SeitenleistenNavigation, type NavEbeneMitText, type NavGruppeMitText } from "@/components/seitenleiste";
+import { EbenenNavigation, EbenenReiterzeile, EbenenSymbole, Leiste, NavigationSchalter, NavigationsBaum, type NavEbeneMitText } from "@/components/seitenleiste";
 import { fuelle, texte } from "@/i18n";
 import { AUSWAHL_OHNE, ladeAuswahl } from "@/lib/auth/auswahl";
 import { ansichtStichtag, getKontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit, sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
 import { formatDatum, heute } from "@/lib/datum";
-import { NAVIGATION_STANDARD, erlaubteEbenen, erlaubteNavigation } from "@/lib/navigation";
+import { LEISTE_SCHMAL_COOKIE, NAVIGATION_STANDARD, erlaubteEbenen } from "@/lib/navigation";
 import { PRAESENTATION_COOKIE, PRAESENTATION_RAHMEN } from "@/lib/praesentation";
 import { QUELLEN_COOKIE } from "@/lib/quellen";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const kontext = await getKontext();
   const t = texte(kontext.mandant.sprache);
-  const gruppen: NavGruppeMitText[] = erlaubteNavigation((b, aktion) => darf(kontext.rechte, b, aktion), kontext.rechte).map((g) => ({
-    ...g,
-    text: t.navigationGruppen[g.schluessel],
-    reiterTexte: Object.fromEntries(g.reiter.map((r) => [r.pfad, t.navigation[r.textSchluessel]])),
-  }));
-  // Neue Navigation nach Ebenen: dieselbe Liste, dieselben Rechte
+  // Navigation nach Ebenen (eine Liste, dieselben Rechte); „Reiter“ (NEU) oder „Seitenleiste“ stellen sie nur anders dar
   const navigationsart = kontext.navigation?.art ?? NAVIGATION_STANDARD;
   const neu = navigationsart === "NEU";
   const ebenen: NavEbeneMitText[] = erlaubteEbenen((b, aktion) => darf(kontext.rechte, b, aktion), kontext.rechte).map((e) => ({
@@ -77,6 +74,23 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   }
   const design = kontext.design?.art ?? DESIGN_STANDARD;
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
+  const leisteSchmal = (await cookies()).get(LEISTE_SCHMAL_COOKIE)?.value === "an";
+  const tn = t.navigationsart;
+  const suchTexte = {
+    platzhalter: t.suche.platzhalter,
+    kuerzel: t.suche.kuerzel,
+    label: t.suche.label,
+    alleAnzeigen: t.suche.alleAnzeigen,
+    laeuft: t.suche.laeuft,
+    keineTreffer: t.suche.keineTreffer,
+    arten: t.suche.arten,
+    oeffnen: t.suche.oeffnen,
+    palette: t.suche.palette,
+    paletteHinweis: t.suche.paletteHinweis,
+    seiten: t.suche.seiten,
+    schliessen: t.suche.schliessen,
+  };
+  const darfSuchen = darf(kontext.rechte, "suche");
   const praesentationAn = (await cookies()).get(PRAESENTATION_COOKIE)?.value === "an";
   // Globaler Bearbeiten-Schalter: nur mit Schreibrecht in mindestens einem Bereich (nie in „Ansicht als …“)
   const bearbeitenErlaubt = darfBearbeiten(kontext) && !kontext.ansichtAls;
@@ -84,16 +98,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const auswahlWert = auswahl?.art === "portfolio" ? auswahl.id : auswahl?.art === "ohne" ? AUSWAHL_OHNE : "";
   const auswahlName = auswahl?.art === "portfolio" ? auswahl.name : auswahl?.art === "ohne" ? t.auswahl.ohne : null;
 
-  return (
-    <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} className="flex min-h-screen">
-      {/* Volle Fensterhöhe, bleibt beim Scrollen stehen. Nur der mittlere Teil scrollt; Suche und Konto bleiben unten. */}
-      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-leiste text-white">
-        <div className="shrink-0 px-7 pb-4 pt-4">
-          <div className="text-sm font-semibold">{t.app.titel}</div>
-          <div className="mt-1 text-xs text-slate-400">{kontext.mandant.name}</div>
-        </div>
-
-        <div data-seitenleiste-mitte className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+  const kopf = (
+    <div className="shrink-0 px-7 pb-4 pt-4">
+      <div className="text-sm font-semibold">{t.app.titel}</div>
+      <div className="mt-1 text-xs text-slate-400">{kontext.mandant.name}</div>
+    </div>
+  );
+  const voll = (
+    <>
+      {kopf}
+      <div data-seitenleiste-mitte className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {mitAuswahl && (
           <div className="mb-5 px-3">
             <Suspense>
@@ -112,60 +126,76 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         )}
 
-        {neu ? <EbenenNavigation ebenen={ebenen} /> : <SeitenleistenNavigation gruppen={gruppen} />}
-        {darf(kontext.rechte, "suche") && (
-          <Merkliste texte={{ favoriten: t.lesezeichen.favoriten, zuletzt: t.lesezeichen.zuletzt, keineFavoriten: t.lesezeichen.keineFavoriten }} />
-        )}
-        </div>
+        {neu ? <EbenenNavigation ebenen={ebenen} /> : <NavigationsBaum ebenen={ebenen} speicher={`navbaum:${kontext.benutzer.id}:${kontext.mandant.id}`} label={tn.baum} />}
+        {darfSuchen && <Merkliste texte={{ favoriten: t.lesezeichen.favoriten, zuletzt: t.lesezeichen.zuletzt, keineFavoriten: t.lesezeichen.keineFavoriten }} />}
+      </div>
 
-        <div data-seitenleiste-unten className="shrink-0 space-y-3 border-t border-slate-800 px-7 pb-4 pt-4 text-xs text-slate-400">
-          {darf(kontext.rechte, "suche") && (
-            <GlobaleSuche
-              texte={{
-                platzhalter: t.suche.platzhalter,
-                kuerzel: t.suche.kuerzel,
-                label: t.suche.label,
-                alleAnzeigen: t.suche.alleAnzeigen,
-                laeuft: t.suche.laeuft,
-                keineTreffer: t.suche.keineTreffer,
-                arten: t.suche.arten,
-              }}
-            />
-          )}
-          {kontext.mandanten.length > 1 && (
-            <form action={mandantWechseln} className="space-y-1">
-              <label htmlFor="mandantId" className="block">{t.konto.mandant}</label>
-              <div className="flex gap-1">
-                <select
-                  id="mandantId"
-                  name="mandantId"
-                  defaultValue={kontext.mandant.id}
-                  className="min-w-0 flex-1 rounded bg-slate-800 px-2 py-1 text-slate-100"
-                >
-                  {kontext.mandanten.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
-                <button className="rounded bg-slate-700 px-2 py-1 text-slate-100 hover:bg-slate-600">OK</button>
-              </div>
-            </form>
-          )}
-          <NavigationSchalter
-            art={navigationsart}
-            aktion={navigationWaehlen}
-            texte={{ schalter: t.navigationsart.schalter, hinweis: t.navigationsart.hinweis, NEU: t.navigationsart.NEU, KLASSISCH: t.navigationsart.KLASSISCH }}
-          />
-          <div>
-            <div className="text-slate-200">{kontext.benutzer.name}</div>
-            <div>{t.rollen[kontext.mandanten.find((m) => m.id === kontext.mandant.id)?.rolle ?? kontext.rolle]}</div>
-          </div>
-          <form action={abmelden}>
-            <button className="hover:text-white">{t.konto.abmelden}</button>
+      <div data-seitenleiste-unten className="shrink-0 space-y-3 border-t border-slate-800 px-7 pb-4 pt-4 text-xs text-slate-400">
+        <SucheKnopf texte={suchTexte} />
+        {kontext.mandanten.length > 1 && (
+          <form action={mandantWechseln} className="space-y-1">
+            <label htmlFor="mandantId" className="block">{t.konto.mandant}</label>
+            <div className="flex gap-1">
+              <select
+                id="mandantId"
+                name="mandantId"
+                defaultValue={kontext.mandant.id}
+                className="min-w-0 flex-1 rounded bg-slate-800 px-2 py-1 text-slate-100"
+              >
+                {kontext.mandanten.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+              <button className="rounded bg-slate-700 px-2 py-1 text-slate-100 hover:bg-slate-600">OK</button>
+            </div>
           </form>
+        )}
+        <NavigationSchalter
+          art={navigationsart}
+          aktion={navigationWaehlen}
+          texte={{ schalter: tn.schalter, hinweis: tn.hinweis, NEU: tn.NEU, SEITENLEISTE: tn.SEITENLEISTE }}
+        />
+        <div>
+          <div className="text-slate-200">{kontext.benutzer.name}</div>
+          <div>{t.rollen[kontext.mandanten.find((m) => m.id === kontext.mandant.id)?.rolle ?? kontext.rolle]}</div>
         </div>
-      </aside>
+        <form action={abmelden}>
+          <button className="hover:text-white">{t.konto.abmelden}</button>
+        </form>
+      </div>
+    </>
+  );
+  // Eingeklappte Seitenleiste (nur in der Navigation „Seitenleiste“): Symbole je Ebene, Suche
+  const schmal = (
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-3 py-4">
+      <Layers role="img" aria-label={`${t.app.titel} · ${kontext.mandant.name}`} className="h-6 w-6 text-slate-300" />
+      {/* ohne overflow, damit die Tooltips rechts neben den Symbolen nicht abgeschnitten werden */}
+      <div className="flex-1 px-3">
+        <EbenenSymbole ebenen={ebenen} />
+      </div>
+      <SucheKnopf texte={suchTexte} schmal />
+    </div>
+  );
 
-      <main id="inhalt" data-quellen={quellenAn ? "an" : "aus"} data-bearbeiten={bearbeitenAn ? "an" : "aus"} className="min-w-0 flex-1 p-8">
+  return (
+    <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen }}>
+    <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} data-navigationsart={navigationsart} className="flex min-h-screen flex-col lg:flex-row">
+      <a href="#inhalt" className="sr-only z-[60] rounded-md bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow focus:not-sr-only focus:fixed focus:left-4 focus:top-4" data-nicht-drucken>
+        {tn.zumInhalt}
+      </a>
+      {/* Ab 1024 px fest links mit voller Fensterhöhe (nur der mittlere Teil scrollt), darunter Schublade mit Menü-Knopf. */}
+      <Leiste
+        voll={voll}
+        schmal={neu ? undefined : schmal}
+        einklappbar={!neu}
+        schmalStart={leisteSchmal}
+        titel={t.app.titel}
+        texte={{ einklappen: tn.einklappen, ausklappen: tn.ausklappen, menue: tn.menue, menueSchliessen: tn.menueSchliessen }}
+      />
+      {/* Befehlspalette (Strg K): Seiten immer, Datensätze nur mit Recht „Suche“ */}
+      <Befehlspalette texte={suchTexte} ebenen={ebenen} datensaetze={darfSuchen} />
+
+      <main id="inhalt" tabIndex={-1} data-quellen={quellenAn ? "an" : "aus"} data-bearbeiten={bearbeitenAn ? "an" : "aus"} className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:p-8">
         <BearbeitenModus an={bearbeitenAn} darf={bearbeitenErlaubt} stand={!!kontext.standZum} texte={bearbeitenTexte(t)}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3" data-nicht-drucken>
           <StandAuswahl
@@ -218,7 +248,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         )}
         <div className="flex flex-wrap items-start gap-x-4">
           <div className="min-w-0 flex-1">
-            {neu ? <EbenenReiterzeile ebenen={ebenen} unterseitenText={t.navigationsart.unterseiten} /> : <Reiterzeile gruppen={gruppen} />}
+            {neu && <EbenenReiterzeile ebenen={ebenen} unterseitenText={tn.unterseiten} />}
           </div>
           <div className="mb-4 ml-auto flex flex-wrap items-center gap-2" data-nicht-drucken data-werkzeugleiste>
             <ExportLeiste
@@ -283,5 +313,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </BearbeitenModus>
       </main>
     </div>
+    </NavigationAnbieter>
   );
 }

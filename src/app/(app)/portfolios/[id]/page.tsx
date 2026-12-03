@@ -43,6 +43,7 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
     <div className="space-y-6">
       <Seitenkopf
         titel={<Bearbeitbar tabelle="Portfolio" id={id} feld="name" wert={portfolio.name} darf={bp.darf} quellen={bp.quellen} t={t} f={f} />}
+        krume={portfolio.name}
         beschreibung={portfolio.beschreibung || bp.darf ? <Bearbeitbar tabelle="Portfolio" id={id} feld="beschreibung" wert={portfolio.beschreibung} anzeige={portfolio.beschreibung ?? ""} darf={bp.darf} quellen={bp.quellen} t={t} f={f} /> : null}
         zurueck={{ href: "/portfolios", text: tp.titel }}
         aktionen={<Merken kontext={kontext} t={t} art="portfolio" pfad={`/portfolios/${id}`} titel={portfolio.name} />}
