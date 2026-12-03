@@ -48,8 +48,8 @@ export function FavoritKnopf({
   );
 }
 
-/** Favoriten und „zuletzt angesehen“ in der Seitenleiste; lädt nach jeder Navigation neu. */
-export function Merkliste({ texte }: { texte: { favoriten: string; zuletzt: string; keineFavoriten: string } }) {
+/** Favoriten und „zuletzt angesehen“ des Benutzers; lädt nach jeder Navigation und nach jedem Stern neu. */
+export function useLesezeichen(): { favoriten: LesezeichenEintrag[]; zuletzt: LesezeichenEintrag[] } | null {
   const pfad = usePathname();
   const [daten, setDaten] = useState<{ favoriten: LesezeichenEintrag[]; zuletzt: LesezeichenEintrag[] } | null>(null);
   const [zaehler, setZaehler] = useState(0);
@@ -74,7 +74,13 @@ export function Merkliste({ texte }: { texte: { favoriten: string; zuletzt: stri
       abbruch.abort();
     };
   }, [pfad, zaehler]);
+  return daten;
+}
 
+/** Favoriten und „zuletzt angesehen“ in der Seitenleiste. */
+export function Merkliste({ texte }: { texte: { favoriten: string; zuletzt: string; keineFavoriten: string } }) {
+  const pfad = usePathname();
+  const daten = useLesezeichen();
   if (!daten) return null;
   const liste = (eintraege: LesezeichenEintrag[], stern: boolean) => (
     <ul className="mt-1 space-y-0.5">

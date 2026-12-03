@@ -30,6 +30,8 @@ export const NAVIGATION_STANDARD: Navigationsart = "NEU";
 
 /** Cookie für die eingeklappte Seitenleiste (Symbolleiste); der Server liest es, damit beim Laden nichts springt. */
 export const LEISTE_SCHMAL_COOKIE = "leiste_schmal";
+/** Cookie für die Leiste in der Navigation „Reiter“: „an“ oder fehlend = schmale Symbolleiste (Standard), „aus“ = breite Ebenenliste. */
+export const REITER_LEISTE_COOKIE = "reiter_leiste_schmal";
 
 /**
  * Eine Seite der App mit ihrem Platz in der Navigation: `ebene` (Seitenleiste); `sammel` fasst mehrere
