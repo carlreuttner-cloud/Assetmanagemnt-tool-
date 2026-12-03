@@ -96,8 +96,6 @@ export function schnitt(a: Umfang, b: Umfang): Umfang {
   return { gesellschaftIds: schnittIds(a.gesellschaftIds, b.gesellschaftIds), hausIds: schnittIds(a.hausIds, b.hausIds) };
 }
 
-export const istVoll = (u: Umfang) => u.gesellschaftIds === "alle" && u.hausIds === "alle";
-
 /**
  * Ausschnitt je Bereich: Grundeinstellung (`basis`) geschnitten mit den Einschränkungen.
  *

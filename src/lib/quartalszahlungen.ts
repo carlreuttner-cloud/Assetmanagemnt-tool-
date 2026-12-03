@@ -27,7 +27,6 @@ export const quartalJahr = (q: QuartalNr) => Math.floor(q / 4);
 /** 1 bis 4 */
 export const quartalImJahr = (q: QuartalNr) => (q % 4) + 1;
 export const quartalsende = (q: QuartalNr): IsoDatum => monatsende(q * 3 + 2);
-export const quartalsanfang = (q: QuartalNr): IsoDatum => `${quartalJahr(q)}-${String((q % 4) * 3 + 1).padStart(2, "0")}-01`;
 /** Schlüssel für Adressen, z. B. „2026-4“ */
 export const quartalSchluessel = (q: QuartalNr) => `${quartalJahr(q)}-${quartalImJahr(q)}`;
 export function quartalAusSchluessel(text: string | undefined): QuartalNr | null {

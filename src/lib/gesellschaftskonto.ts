@@ -27,7 +27,7 @@
  * - Reichweite: gleiche Fortschreibung über 12 Quartale; letztes Quartalsende mit Stand ≥ 0.
  * - Fehlende Werte bleiben unbekannt (null), nie 0.
  */
-import { monatsende, monatsNummer, tageZwischen, type IsoDatum } from "./datum";
+import { monatsende, monatsNummer, type IsoDatum } from "./datum";
 import { dezimal, type Decimal } from "./geld";
 import type { KreditDaten, ReferenzWert } from "./kredit";
 import type { PlanpositionDaten } from "./liquiditaet";
@@ -665,6 +665,3 @@ export function reichweiteSortwert(s: ReichweiteStatus): number | null {
   if (s.art === "reicht") return 999;
   return s.quartaleBisLuecke;
 }
-
-/** Ob ein Stand mehr als `grenze` Tage vor dem Stichtag liegt. */
-export const standAlt = (stichtag: IsoDatum, bezug: IsoDatum, grenze: number) => tageZwischen(stichtag, bezug) > grenze;
