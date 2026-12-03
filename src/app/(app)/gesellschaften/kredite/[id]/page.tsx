@@ -137,6 +137,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
       <span hidden data-herkunft-bezug={`gesellschaft:${kredit.gesellschaft.id}`} />
       <Seitenkopf
         titel={<Bearbeitbar {...kb} feld="bezeichnung" wert={kredit.bezeichnung} />}
+        krume={kredit.bezeichnung}
         beschreibung={
           <>
             <Bearbeitbar {...kb} feld="bank" wert={kredit.bank} anzeige={kredit.bank ?? ""} />

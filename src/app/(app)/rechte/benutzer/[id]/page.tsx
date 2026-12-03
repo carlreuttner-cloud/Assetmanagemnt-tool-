@@ -6,7 +6,7 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { BEREICHE } from "@/lib/auth/rechte";
 import { ladeRechteverwaltung } from "@/lib/daten/rechte";
 import { DOKUMENT_KATEGORIEN } from "@/lib/dokument-vorschlag";
-import { FESTE_REITER, NAVIGATION, reiterSichtbar } from "@/lib/navigation";
+import { FESTE_REITER, reiterSichtbar, seitenJeEbene } from "@/lib/navigation";
 import { ansichtStarten, benutzerSpeichern, freigabeHinzufuegen, freigabeLoeschen } from "../../aktionen";
 import { AusschnittTabelle } from "../../ausschnitt-teile";
 import { Haken } from "../../felder";
@@ -103,12 +103,12 @@ export default async function BenutzerRechtePage({ params }: PageProps<"/rechte/
 
           <h3 className="mt-6 mb-2 text-sm font-semibold">{tr.reiter}</h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {NAVIGATION.map((n) => {
-              const reiter = n.reiter.filter((r) => !FESTE_REITER.includes(r.pfad));
+            {seitenJeEbene().map((n) => {
+              const reiter = n.seiten.filter((r) => !FESTE_REITER.includes(r.pfad));
               if (reiter.length === 0) return null;
               return (
                 <fieldset key={n.schluessel} className="rounded-lg border border-slate-200 p-3">
-                  <legend className="px-1 text-sm font-semibold text-slate-800">{t.navigationGruppen[n.schluessel]}</legend>
+                  <legend className="px-1 text-sm font-semibold text-slate-800">{t.navigationEbenen[n.schluessel]}</legend>
                   {reiter.map((r) => {
                     const wert = e?.reiter?.[r.pfad];
                     return (

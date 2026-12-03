@@ -4,77 +4,41 @@ import { darf } from "@/lib/auth/rechte";
 import { filterHref } from "@/lib/filter";
 import {
   EBENEN,
-  NAVIGATION,
+  NAVIGATIONSARTEN,
   SEITEN,
   aktiveEbene,
-  aktiverReiter,
   ebenenNavigation,
   erlaubteEbenen,
-  erlaubteNavigation,
   reiterErlaubt,
+  reiterSichtbar,
+  seiteZuPfad,
+  seitenJeEbene,
   wirksameNavigation,
 } from "@/lib/navigation";
+import { seitenTreffer } from "@/lib/suche";
+import { brotkrumen } from "@/components/navigation-kontext";
 import type { Rechte } from "@/lib/auth/rechte";
 
 const t = texte();
 
-describe("Navigation", () => {
-  const alle = erlaubteNavigation(() => true);
-
-  it("hat für jede Gruppe und jeden Reiter einen Text und eindeutige Pfade", () => {
-    const pfade = NAVIGATION.flatMap((g) => g.reiter.map((r) => r.pfad));
-    expect(new Set(pfade).size).toBe(pfade.length);
-    for (const g of NAVIGATION) {
-      expect(t.navigationGruppen[g.schluessel]).toBeTruthy();
-      for (const r of g.reiter) expect(t.navigation[r.textSchluessel]).toBeTruthy();
-    }
-  });
-
-  it("findet den Reiter über den längsten passenden Pfad", () => {
-    expect(aktiverReiter(alle, "/")?.reiter.pfad).toBe("/");
-    expect(aktiverReiter(alle, "/gesellschaften/abc")?.reiter.pfad).toBe("/gesellschaften");
-    expect(aktiverReiter(alle, "/gesellschaften/kredite/abc")?.reiter.pfad).toBe("/kredite");
-    expect(aktiverReiter(alle, "/gesellschaften/referenzzinsen")?.gruppe.schluessel).toBe("finanzierung");
-    expect(aktiverReiter(alle, "/haeuser/einheiten/x")?.reiter.pfad).toBe("/einheiten");
-    expect(aktiverReiter(alle, "/haeuser/x")?.reiter.pfad).toBe("/haeuser");
-    expect(aktiverReiter(alle, "/portfolios/p1")?.reiter.pfad).toBe("/portfolios");
-    // kein Präfix-Treffer über Wortgrenzen hinweg
-    expect(aktiverReiter(alle, "/haeuserx")?.reiter.pfad).not.toBe("/haeuser");
-  });
-
-  it("filtert Reiter nach Rolle und lässt leere Gruppen weg", () => {
-    const hv = erlaubteNavigation((b) => darf("HAUSVERWALTUNG", b));
-    expect(hv.map((g) => g.schluessel)).toEqual(["dokumente"]);
-    expect(hv[0].reiter.map((r) => r.pfad)).toEqual(["/import"]);
-    const investor = erlaubteNavigation((b) => darf("INVESTOR", b)).flatMap((g) => g.reiter.map((r) => r.pfad));
-    expect(investor).toEqual(expect.arrayContaining(["/portal", "/portfolios", "/kredite", "/einheiten", "/investitionen"]));
-    expect(investor).not.toContain("/import");
-  });
-});
-
-describe("Navigation neu und klassisch aus derselben Liste", () => {
+describe("Navigation aus einer Liste (Reiter und Seitenleiste)", () => {
   const ebenen = ebenenNavigation();
   const pfadeNeu = (e: ReturnType<typeof ebenenNavigation>) => e.flatMap((x) => x.reiter.flatMap((r) => r.ziele.map((z) => z.pfad)));
 
-  it("lässt die klassische Navigation unverändert (Gruppen und Reihenfolge der Reiter)", () => {
-    expect(Object.fromEntries(NAVIGATION.map((g) => [g.schluessel, g.reiter.map((r) => r.pfad)]))).toEqual({
-      ueberblick: ["/", "/auswertungen", "/gesellschaften", "/portfolios", "/beteiligte", "/bewertung", "/marktvergleich", "/maerkte", "/kapitalkonten", "/renditen", "/kapitalabrufe", "/plan-ist", "/budget", "/fristen", "/aufgaben", "/notizen", "/stichtagsvergleich", "/fehlende-daten", "/berichte"],
-      // neu: Rückstände mit Vormonatsvergleich direkt nach Mieter, Versicherungen nach Energie
-      hausverwaltung: ["/haeuser", "/einheiten", "/leerstaende", "/mieter", "/rueckstaende", "/indexmieten", "/serienbriefe", "/mailversand", "/gewerbe", "/stellplaetze", "/investitionen", "/energie", "/versicherungen", "/instandhaltung", "/hausverwaltungen"],
-      // neu: Kreditspiegel nach Kredite, Zinsanpassungen nach Zinsrisiko
-      finanzierung: ["/kredite", "/kreditspiegel", "/refinanzierung", "/zinsrisiko", "/zinsanpassungen", "/sondertilgungen", "/sicherheiten", "/beleihungsreserve", "/kredite/angebote", "/tilgungsplaene", "/quartalszahlungen", "/monatsende", "/gesellschaftskonten", "/liquiditaet", "/ausschuettungen", "/gesellschaften/referenzzinsen", "/szenarien", "/ankauf", "/exit", "/dcf", "/ki-vorschlag"],
-      dokumente: ["/posteingang", "/dokumente", "/datenraum", "/transaktionen", "/archiv", "/import"],
-      analyse: ["/ki-fragen", "/ki-assistent", "/glossar", "/hilfe"],
-      portal: ["/portal", "/investoren"],
-      // neu: Einstellungen (Voreinstellung der Navigation), erscheint in beiden Varianten
-      verwaltung: ["/rechte", "/aenderungen", "/einstellungen"],
-    });
+  it("kennt nur noch die Darstellungen Reiter (NEU) und Seitenleiste", () => {
+    expect([...NAVIGATIONSARTEN]).toEqual(["NEU", "SEITENLEISTE"]);
+    expect(t.navigationsart.NEU).toBe("Reiter");
+    expect(t.navigationsart.SEITENLEISTE).toBe("Seitenleiste");
+    expect(JSON.stringify(t.navigationsart).toLowerCase()).not.toContain("klassisch");
   });
 
-  it("zeigt jede Seite der Liste in beiden Varianten genau einmal", () => {
-    const klassisch = NAVIGATION.flatMap((g) => g.reiter.map((r) => r.pfad)).sort();
-    const liste = SEITEN.map((s) => s.pfad).sort();
-    expect(klassisch).toEqual(liste);
+  it("hat eindeutige Pfade mit Text", () => {
+    const pfade = SEITEN.map((s) => s.pfad);
+    expect(new Set(pfade).size).toBe(pfade.length);
+    for (const s of SEITEN) expect(t.navigation[s.textSchluessel]).toBeTruthy();
+  });
+
+  it("zeigt jede Seite der Liste genau einmal", () => {
     const neu = pfadeNeu(ebenen);
     expect(new Set(neu).size).toBe(neu.length);
     for (const s of SEITEN) {
@@ -118,36 +82,124 @@ describe("Navigation neu und klassisch aus derselben Liste", () => {
     expect(finde("/rechte/benutzer/x")).toEqual(["verwaltung", "/rechte", "/rechte"]);
     expect(finde("/datenhilfe/feld/x")).toEqual(["dokumente", "/fehlende-daten", "/fehlende-daten"]);
     expect(finde("/suche")).toBeNull();
+    // kein Präfix-Treffer über Wortgrenzen hinweg
+    expect(finde("/haeuserx")).toBeNull();
   });
 
-  it("wendet in beiden Varianten dieselben Rechte an", () => {
+  it("ordnet jeden Pfad der Seite zu, deren Rechte gelten", () => {
+    expect(seiteZuPfad("/")?.pfad).toBe("/");
+    expect(seiteZuPfad("/gesellschaften/abc")?.pfad).toBe("/gesellschaften");
+    expect(seiteZuPfad("/gesellschaften/kredite/abc")?.pfad).toBe("/kredite");
+    expect(seiteZuPfad("/haeuser/einheiten/x")?.pfad).toBe("/einheiten");
+    expect(seiteZuPfad("/rechte/branding")?.pfad).toBe("/einstellungen");
+    expect(seiteZuPfad("/berichte/vorlagen/x")?.pfad).toBe("/berichte");
+    expect(seiteZuPfad("/suche")).toBeNull();
+  });
+
+  it("filtert nach Rolle und ausgeblendeten Reitern und lässt leere Ebenen weg", () => {
     const basis: Rechte = { admin: false, reiterAus: ["/kredite", "/berichte"], hausverwaltungsdetails: false } as unknown as Rechte;
     for (const rolle of ["ADMIN", "MITARBEITER", "HAUSVERWALTUNG", "INVESTOR", "EXTERN"] as const) {
       for (const rechte of [undefined, basis]) {
         const pruefe = (b: Parameters<typeof darf>[1], aktion?: "schreiben") => darf(rolle, b, aktion);
-        const klassisch = erlaubteNavigation(pruefe, rechte).flatMap((g) => g.reiter.map((r) => r.pfad));
         const neu = erlaubteEbenen(pruefe, rechte);
+        const erwartet = SEITEN.filter((s) => pruefe(s.bereich, s.aktion) && (!rechte || reiterSichtbar(rechte, s.pfad))).map((s) => s.pfad);
         const seiten = new Set(SEITEN.map((s) => s.pfad));
-        expect(pfadeNeu(neu).filter((p) => seiten.has(p)).sort()).toEqual([...klassisch].sort());
+        expect(pfadeNeu(neu).filter((p) => seiten.has(p)).sort()).toEqual([...erwartet].sort());
         for (const e of neu) expect(e.reiter.length).toBeGreaterThan(0);
       }
     }
+    const hv = erlaubteEbenen((b) => darf("HAUSVERWALTUNG", b));
+    expect(pfadeNeu(hv)).toEqual(["/import"]);
+    const investor = pfadeNeu(erlaubteEbenen((b) => darf("INVESTOR", b)));
+    expect(investor).toEqual(expect.arrayContaining(["/portal", "/portfolios", "/kredite", "/einheiten", "/investitionen"]));
+    expect(investor).not.toContain("/import");
     // Unterseite nur mit Schreibrecht (Berichtsvorlagen); ausgeblendeter Reiter nimmt seine Unterseiten mit
     expect(pfadeNeu(erlaubteEbenen((b, aktion) => darf("INVESTOR", b, aktion)))).not.toContain("/berichte/vorlagen");
     expect(pfadeNeu(erlaubteEbenen((b, aktion) => darf("ADMIN", b, aktion)))).toContain("/berichte/vorlagen");
     expect(pfadeNeu(erlaubteEbenen(() => true, basis))).not.toContain("/berichte/vorlagen");
     expect(reiterErlaubt(basis, "/berichte/vorlagen/x")).toBe(false);
     expect(reiterErlaubt(basis, "/gesellschaften/kredite/x")).toBe(false);
+    expect(reiterErlaubt(basis, "/gesellschaften/x")).toBe(true);
     // Verwaltung lässt sich nicht abschalten
     expect(reiterErlaubt({ ...basis, reiterAus: ["/rechte", "/einstellungen"] }, "/rechte/branding")).toBe(true);
   });
 
-  it("nimmt die eigene Wahl vor der Voreinstellung des Mandanten, sonst neu", () => {
+  it("gruppiert die Reiter der Rechteverwaltung nach Ebenen", () => {
+    const je = seitenJeEbene();
+    expect(je.map((e) => e.schluessel)).toEqual(EBENEN);
+    expect(je.flatMap((e) => e.seiten.map((s) => s.pfad)).sort()).toEqual(SEITEN.map((s) => s.pfad).sort());
+  });
+
+  it("nimmt die eigene Wahl vor der Voreinstellung des Mandanten, sonst Reiter", () => {
     expect(wirksameNavigation(null, null)).toBe("NEU");
-    expect(wirksameNavigation(null, "KLASSISCH")).toBe("KLASSISCH");
-    expect(wirksameNavigation("NEU", "KLASSISCH")).toBe("NEU");
-    expect(wirksameNavigation("KLASSISCH", "NEU")).toBe("KLASSISCH");
+    expect(wirksameNavigation(null, "SEITENLEISTE")).toBe("SEITENLEISTE");
+    expect(wirksameNavigation("NEU", "SEITENLEISTE")).toBe("NEU");
+    expect(wirksameNavigation("SEITENLEISTE", "NEU")).toBe("SEITENLEISTE");
+    // alte Werte gelten nicht mehr (die Migration setzt sie auf NEU)
+    expect(wirksameNavigation("KLASSISCH", null)).toBe("NEU");
     expect(wirksameNavigation("quatsch", undefined)).toBe("NEU");
+  });
+});
+
+describe("Brotkrumen", () => {
+  const mitText = erlaubteEbenen(() => true).map((e) => ({
+    ...e,
+    text: t.navigationEbenen[e.schluessel],
+    reiter: e.reiter.map((r) => ({ ...r, text: r.sammel ? t.navigationSammel[r.sammel] : t.navigation[r.textSchluessel], ziele: r.ziele.map((z) => ({ ...z, text: t.navigation[z.textSchluessel] })) })),
+  }));
+  const texte = (p: string, seite: Parameters<typeof brotkrumen>[2] = {}) => brotkrumen(mitText, p, seite)?.krumen.map((k) => k.text);
+
+  it("zeigt Ebene › Reiter › Unterseite und lässt gleiche Namen hintereinander weg", () => {
+    expect(texte("/haeuser")).toEqual(["Häuser"]);
+    expect(texte("/tilgungsplaene")).toEqual(["Finanzierung", "Zahlungen", "Tilgungspläne"]);
+    expect(texte("/rechte/branding")).toEqual(["Verwaltung", "Einstellungen", "Branding"]);
+    expect(brotkrumen(mitText, "/haeuser", {})?.detail).toBe(false);
+  });
+
+  it("nimmt auf Detailseiten den Datensatz und den Seitentitel dazu", () => {
+    const haus = { href: "/haeuser/h1", text: "Ahornweg 20, Karlsruhe" };
+    expect(texte("/haeuser/h1/gutachten", { titel: "Gutachten", zurueck: haus })).toEqual(["Häuser", "Ahornweg 20, Karlsruhe", "Gutachten"]);
+    // Zurück zur Liste ist schon als Reiter da
+    expect(texte("/haeuser/h1", { titel: "Ahornweg 20, Karlsruhe", zurueck: { href: "/haeuser", text: "Häuser" } })).toEqual(["Häuser", "Ahornweg 20, Karlsruhe"]);
+    expect(brotkrumen(mitText, "/haeuser/h1", {})?.detail).toBe(true);
+    expect(texte("/gesellschaften/kredite/k1", { titel: "Darlehen 1", zurueck: { href: "/gesellschaften/g1", text: "CR Alpha GmbH" } })).toEqual([
+      "Finanzierung",
+      "Kredite",
+      "CR Alpha GmbH",
+      "Darlehen 1",
+    ]);
+  });
+});
+
+describe("Befehlspalette: Seiten finden", () => {
+  const mitText = erlaubteEbenen(() => true).map((e) => ({
+    text: t.navigationEbenen[e.schluessel],
+    reiter: e.reiter.map((r) => ({ text: r.sammel ? t.navigationSammel[r.sammel] : t.navigation[r.textSchluessel], ziele: r.ziele.map((z) => ({ pfad: z.pfad, text: t.navigation[z.textSchluessel] })) })),
+  }));
+
+  it("findet Seiten nach Namen, auch ohne Umlaute", () => {
+    expect(seitenTreffer(mitText, "Tilgungspl")[0]).toMatchObject({ pfad: "/tilgungsplaene", text: "Tilgungspläne", unter: "Finanzierung › Zahlungen" });
+    expect(seitenTreffer(mitText, "tilgungsplaene")[0]?.pfad).toBe("/tilgungsplaene");
+    expect(seitenTreffer(mitText, "glossar")[0]?.pfad).toBe("/glossar");
+    expect(seitenTreffer(mitText, "  ")).toEqual([]);
+    expect(seitenTreffer(mitText, "xyzxyz")).toEqual([]);
+  });
+
+  it("findet Sammelreiter und zeigt nur erlaubte Seiten", () => {
+    expect(seitenTreffer(mitText, "Zahlungen").map((x) => x.pfad)).toContain("/tilgungsplaene");
+    const investor = erlaubteEbenen((b, aktion) => darf("INVESTOR", b, aktion)).map((e) => ({
+      text: t.navigationEbenen[e.schluessel],
+      reiter: e.reiter.map((r) => ({ text: t.navigation[r.textSchluessel], ziele: r.ziele.map((z) => ({ pfad: z.pfad, text: t.navigation[z.textSchluessel] })) })),
+    }));
+    expect(seitenTreffer(investor, "Import")).toEqual([]);
+    expect(seitenTreffer(mitText, "Import").map((x) => x.pfad)).toContain("/import");
+  });
+
+  it("zeigt höchstens acht Treffer, beste zuerst", () => {
+    const viele = seitenTreffer(mitText, "e");
+    expect(viele.length).toBeLessThanOrEqual(8);
+    const k = seitenTreffer(mitText, "Kredit");
+    expect(k[0]?.pfad).toBe("/kredite");
   });
 });
 

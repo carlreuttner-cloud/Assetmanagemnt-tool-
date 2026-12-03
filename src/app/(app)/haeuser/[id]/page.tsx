@@ -192,6 +192,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       <span hidden data-herkunft-bezug={`gesellschaft:${haus.gesellschaft.id}`} />
       <Seitenkopf
         titel={<Bearbeitbar {...hb} feld="bezeichnung" wert={haus.bezeichnung} />}
+        krume={haus.bezeichnung}
         beschreibung={
           <>
             <Bearbeitbar {...hb} feld="strasse" wert={haus.strasse} anzeige={haus.strasse !== haus.bezeichnung ? (haus.strasse ?? "") : ""} />

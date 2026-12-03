@@ -6,7 +6,7 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { BEREICHE } from "@/lib/auth/rechte";
 import { ladeRechteverwaltung } from "@/lib/daten/rechte";
 import { DOKUMENT_KATEGORIEN } from "@/lib/dokument-vorschlag";
-import { DETAIL_REITER, FESTE_REITER, NAVIGATION } from "@/lib/navigation";
+import { DETAIL_REITER, FESTE_REITER, seitenJeEbene } from "@/lib/navigation";
 import { gruppeLoeschen, gruppeSpeichern } from "../../aktionen";
 import { AusschnittTabelle } from "../../ausschnitt-teile";
 import { Haken, ReiterAuswahl } from "../../felder";
@@ -20,10 +20,10 @@ export default async function GruppePage({ params }: PageProps<"/rechte/gruppen/
   const g = v.gruppen.find((x) => x.id === id);
   if (!g) notFound();
   const loeschen = gruppeLoeschen.bind(null, id);
-  const reiterGruppen = NAVIGATION.map((n) => ({
+  const reiterGruppen = seitenJeEbene().map((n) => ({
     schluessel: n.schluessel,
-    text: t.navigationGruppen[n.schluessel],
-    reiter: n.reiter
+    text: t.navigationEbenen[n.schluessel],
+    reiter: n.seiten
       .filter((r) => !FESTE_REITER.includes(r.pfad))
       .map((r) => ({ pfad: r.pfad, text: t.navigation[r.textSchluessel], an: !g.rechte.reiterAus.includes(r.pfad), detail: DETAIL_REITER.includes(r.pfad) })),
   })).filter((n) => n.reiter.length > 0);

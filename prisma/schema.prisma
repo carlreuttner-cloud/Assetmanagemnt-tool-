@@ -31,7 +31,7 @@ enum Rolle {
 /// Darstellung der Navigation; beide kommen aus derselben Liste (src/lib/navigation.ts).
 enum Navigationsart {
   NEU
-  KLASSISCH
+  SEITENLEISTE
 }
 
 /// Aussehen der Oberfläche (nur Farben, Schrift, Abstände; Zahlen und Inhalte bleiben gleich). Farben in src/lib/farben.ts.
@@ -60,7 +60,7 @@ model Mandant {
   sprache                           String         @default("de-DE")
   /// Demo-Mandant zum Vorführen: nur solche Mandanten lassen sich mit „Demo zurücksetzen“ neu aufbauen.
   istDemo                           Boolean        @default(false)
-  /// Voreinstellung der Navigation für alle Benutzer des Mandanten (neu = nach Ebenen, klassisch = bisherige Gruppen).
+  /// Voreinstellung der Navigation für alle Benutzer des Mandanten (NEU = „Reiter“: Ebenen links, Reiter oben; SEITENLEISTE = aufklappbarer Baum links, Brotkrumen oben).
   navigation                        Navigationsart @default(NEU)
   /// Voreinstellung des Designs für alle Benutzer des Mandanten.
   design                            Design         @default(KLASSISCH)
