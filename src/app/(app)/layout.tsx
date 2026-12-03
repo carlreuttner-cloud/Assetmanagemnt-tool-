@@ -7,7 +7,9 @@ import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
 import Link from "next/link";
 import { ansichtBeenden } from "./rechte/aktionen";
-import { BearbeitenBereich, BearbeitenSchalter } from "@/components/bearbeiten";
+import { BearbeitenModus, BearbeitenSchalter } from "@/components/bearbeiten";
+import { BEARBEITEN_COOKIE } from "@/lib/bearbeiten";
+import { darfBearbeiten } from "@/lib/daten/bearbeiten";
 import { bearbeitenTexte } from "@/components/bearbeitbar";
 import { ExportLeiste } from "@/components/export-leiste";
 import { GlobaleSuche } from "@/components/globale-suche";
@@ -76,6 +78,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const design = kontext.design?.art ?? DESIGN_STANDARD;
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
   const praesentationAn = (await cookies()).get(PRAESENTATION_COOKIE)?.value === "an";
+  // Globaler Bearbeiten-Schalter: nur mit Schreibrecht in mindestens einem Bereich (nie in „Ansicht als …“)
+  const bearbeitenErlaubt = darfBearbeiten(kontext) && !kontext.ansichtAls;
+  const bearbeitenAn = bearbeitenErlaubt && (await cookies()).get(BEARBEITEN_COOKIE)?.value === "an";
   const auswahlWert = auswahl?.art === "portfolio" ? auswahl.id : auswahl?.art === "ohne" ? AUSWAHL_OHNE : "";
   const auswahlName = auswahl?.art === "portfolio" ? auswahl.name : auswahl?.art === "ohne" ? t.auswahl.ohne : null;
 
@@ -160,7 +165,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </aside>
 
-      <main id="inhalt" data-quellen={quellenAn ? "an" : "aus"} className="min-w-0 flex-1 p-8">
+      <main id="inhalt" data-quellen={quellenAn ? "an" : "aus"} data-bearbeiten={bearbeitenAn ? "an" : "aus"} className="min-w-0 flex-1 p-8">
+        <BearbeitenModus an={bearbeitenAn} darf={bearbeitenErlaubt} stand={!!kontext.standZum} texte={bearbeitenTexte(t)}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3" data-nicht-drucken>
           <StandAuswahl
             aktion={standWaehlen}
@@ -210,10 +216,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {kontext.umfang.hinweise.map((h) => fuelle(t.rechte.ausschnitt.hinweisTeil, { bereich: t.rechte.bereiche[h.bereich], ziele: h.ziele.join(", ") })).join("; ")}. {t.rechte.ausschnitt.hinweisSummen}
           </div>
         )}
-        <BearbeitenBereich
-          texte={bearbeitenTexte(t)}
-          kopf={
-            <>
+        <div className="flex flex-wrap items-start gap-x-4">
           <div className="min-w-0 flex-1">
             {neu ? <EbenenReiterzeile ebenen={ebenen} unterseitenText={t.navigationsart.unterseiten} /> : <Reiterzeile gruppen={gruppen} />}
           </div>
@@ -247,14 +250,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               ki={{ erlaubt: darf(kontext.rechte, "kiAssistent") }}
             />
             <QuellenSchalter an={quellenAn} texte={{ schalter: t.quellen.schalter, an: t.quellen.an, aus: t.quellen.aus, hinweis: t.quellen.hinweis }} />
-            <BearbeitenSchalter />
+            {bearbeitenErlaubt && <BearbeitenSchalter />}
           </div>
           <div className="mb-4" data-nicht-drucken>
             <PraesentationSchalter an={praesentationAn} texte={{ schalter: t.praesentation.schalter, starten: t.praesentation.starten, beenden: t.praesentation.beenden }} />
           </div>
-                    </>
-          }
-        >
+        </div>
         {/* Zurück zum Herkunftsort und Pfad der letzten Stationen (nur im Browser-Tab gemerkt) */}
         <Suspense>
           <Herkunft
@@ -279,7 +280,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         )}
         {children}
         <Sprungziel />
-        </BearbeitenBereich>
+        </BearbeitenModus>
       </main>
     </div>
   );

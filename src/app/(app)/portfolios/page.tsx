@@ -6,6 +6,8 @@ import { Feld, Felder, Karte, Leer, MieteZelle, Seitenkopf, Tabelle, rechts } fr
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
+import { Bearbeitbar } from "@/components/bearbeitbar";
+import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { ladePortfolioGruppen } from "@/lib/daten/gesellschaften";
 import { ladeAmpel } from "@/lib/daten/warnungen";
 import { formatierer } from "@/lib/format";
@@ -24,6 +26,8 @@ export default async function PortfoliosSeite() {
   const ampel = await ladeAmpel(kontext, stichtag, grundlage);
   // Wer nicht schreiben darf, sieht nur Portfolios mit sichtbaren Gesellschaften; "Ohne Portfolio" nur, wenn belegt.
   const zeilen = gruppen.filter((g) => (g.portfolio ? schreiben || g.zeilen.length > 0 : g.zeilen.length > 0));
+  const bp = await bearbeitenFuer(kontext, "Portfolio", zeilen.flatMap((g) => (g.portfolio ? [g.portfolio.id] : [])));
+  const bg = await bearbeitenFuer(kontext, "Gesellschaft", zeilen.flatMap((g) => g.zeilen.map((z) => z.id)));
 
   return (
     <div className="space-y-6">
@@ -58,13 +62,17 @@ export default async function PortfoliosSeite() {
                 <tr key={portfolio?.id ?? "ohne"} className="hover:bg-slate-50">
                   <td>
                     {portfolio ? (
-                      <Link href={`/portfolios/${portfolio.id}`} className="font-medium hover:underline">
-                        {portfolio.name}
-                      </Link>
+                      <Bearbeitbar tabelle="Portfolio" id={portfolio.id} feld="name" wert={portfolio.name} darf={bp.darf} quellen={bp.quellen} t={t} f={f} href={`/portfolios/${portfolio.id}`} linkKlasse="font-medium hover:underline" />
                     ) : (
                       <span className="font-medium italic text-slate-700">{tp.ohne}</span>
                     )}
-                    <div className="text-xs text-slate-500">{portfolio ? portfolio.beschreibung : tp.ohneBeschreibung}</div>
+                    <div className="text-xs text-slate-500">
+                      {portfolio ? (
+                        <Bearbeitbar tabelle="Portfolio" id={portfolio.id} feld="beschreibung" wert={portfolio.beschreibung} anzeige={portfolio.beschreibung ?? ""} darf={bp.darf} quellen={bp.quellen} t={t} f={f} />
+                      ) : (
+                        tp.ohneBeschreibung
+                      )}
+                    </div>
                   </td>
                   <td className={rechts}>{gs.length}</td>
                   <td className={rechts}>{k.haeuser}</td>
@@ -138,7 +146,7 @@ export default async function PortfoliosSeite() {
               }
             >
               {g.portfolio?.beschreibung && <p className="-mt-2 mb-3 text-sm text-slate-500">{g.portfolio.beschreibung}</p>}
-              <GesellschaftenTabelle zeilen={g.zeilen} summe={g.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name })} t={t} f={f} stichtag={stichtag} ampel={ampel} />
+              <GesellschaftenTabelle zeilen={g.zeilen} summe={g.summe} summeText={fuelle(t.gesellschaften.summeGruppe, { name })} t={t} f={f} stichtag={stichtag} ampel={ampel} bearbeiten={bg} />
             </Karte>
           );
         })}

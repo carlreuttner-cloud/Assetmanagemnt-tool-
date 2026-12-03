@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Begriff, Kennzahl } from "@/components/herleitung";
 import { Leer, MieteZelle, Tabelle, rechts } from "@/components/ui";
 import { fuelle, type Texte } from "@/i18n";
@@ -6,6 +7,8 @@ import type { IsoDatum } from "@/lib/datum";
 import type { Formatierer } from "@/lib/format";
 import type { Kennzahlen } from "@/lib/kennzahlen";
 import { AMPEL_GRUEN, type AmpelStand } from "@/lib/warnungen";
+import type { Wertquellen } from "@/lib/daten/bearbeiten";
+import { Bearbeitbar } from "./bearbeitbar";
 import { LeerstandZelle } from "./nutzungsart";
 
 export type GesellschaftsZeile = {
@@ -19,6 +22,11 @@ export type GesellschaftsZeile = {
   portfolio?: { id: string; name: string } | null;
 };
 
+/** Rechtsform unter dem Namen: wie bisher nur mit Wert sichtbar, im Bearbeiten-Modus auch leer (zum Nachtragen). */
+function BearbeitbarZeile({ children }: { children: ReactNode }) {
+  return <div className="text-xs text-slate-500 empty:hidden">{children}</div>;
+}
+
 /** Gesellschaften mit ihren Häusern und Kennzahlen; optional mit Summenzeile. */
 export function GesellschaftenTabelle({
   zeilen,
@@ -29,7 +37,10 @@ export function GesellschaftenTabelle({
   stichtag,
   mitPortfolio = false,
   ampel,
+  bearbeiten,
 }: {
+  /** Bearbeiten-Modus: Name und Rechtsform direkt änderbar (Recht „schreiben“ im Bereich Gesellschaften) */
+  bearbeiten?: { darf: boolean; quellen: Wertquellen };
   zeilen: GesellschaftsZeile[];
   /** Ampel je Gesellschaft aus den Warnungen; mit Ampel stehen kritische Gesellschaften zuerst */
   ampel?: Map<string, AmpelStand>;
@@ -74,10 +85,20 @@ export function GesellschaftenTabelle({
         {zeilen.map(({ id, name, rechtsform, haeuser, kredite, k, portfolio }) => (
           <tr key={id} className="align-top hover:bg-slate-50">
             <td>
-              <Link href={`/gesellschaften/${id}`} className="font-medium text-slate-900 hover:underline">
-                {name}
-              </Link>
-              {rechtsform && <div className="text-xs text-slate-500">{rechtsform}</div>}
+              {bearbeiten ? (
+                <Bearbeitbar tabelle="Gesellschaft" id={id} feld="name" wert={name} darf={bearbeiten.darf} quellen={bearbeiten.quellen} t={t} f={f} href={`/gesellschaften/${id}`} linkKlasse="font-medium text-slate-900 hover:underline" />
+              ) : (
+                <Link href={`/gesellschaften/${id}`} className="font-medium text-slate-900 hover:underline">
+                  {name}
+                </Link>
+              )}
+              {bearbeiten ? (
+                <BearbeitbarZeile>
+                  <Bearbeitbar tabelle="Gesellschaft" id={id} feld="rechtsform" wert={rechtsform} anzeige={rechtsform ?? ""} darf={bearbeiten.darf} quellen={bearbeiten.quellen} t={t} f={f} />
+                </BearbeitbarZeile>
+              ) : (
+                rechtsform && <div className="text-xs text-slate-500">{rechtsform}</div>
+              )}
               {haeuser.length > 0 && (
                 <ul className="mt-1 flex flex-wrap gap-1">
                   {haeuser.map((h) => (

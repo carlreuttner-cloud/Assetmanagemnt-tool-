@@ -1,7 +1,8 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
-import type { BearbeitbareTabelle, UeberschreibBezug } from "@/lib/bearbeiten";
+import { sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
+import { BEARBEITBAR, BEARBEITEN_BEREICHE, type BearbeitbareTabelle, type UeberschreibBezug } from "@/lib/bearbeiten";
 import { dezimal, type Decimal } from "@/lib/geld";
 
 export type WertquelleEintrag = { alterWert: string | null; neuerWert: string | null; benutzerName: string; zeitpunkt: Date; quelleText?: string | null };
@@ -50,5 +51,31 @@ export function bearbeitenRechte(kontext: Kontext) {
     mieter: darf(kontext.rechte, "mieter", "schreiben"),
     mieterDetails: darf(kontext.rechte, "mieter", "schreiben") && kontext.rechte.hausverwaltungsdetails,
     gesellschaften: darf(kontext.rechte, "gesellschaften", "schreiben"),
+    investoren: darf(kontext.rechte, "investoren", "schreiben"),
+    bewertung: darf(kontext.rechte, "bewertung", "schreiben"),
   };
+}
+
+/**
+ * Sieht der Benutzer den globalen Schalter „Bearbeiten“? Ja, sobald er in mindestens einem Bereich mit
+ * änderbaren Ausgangswerten schreiben darf. Investoren, Banken und andere Nur-Lesen-Rollen sehen ihn nicht.
+ */
+export function darfBearbeiten(kontext: Kontext): boolean {
+  return BEARBEITEN_BEREICHE.some((b) => darf(kontext.rechte, b, "schreiben"));
+}
+
+/** Darf der Benutzer Felder dieser Tabelle im Bearbeiten-Modus ändern (Recht „schreiben“ im Bereich der Tabelle)? */
+export function darfTabelle(kontext: Kontext, tabelle: BearbeitbareTabelle): boolean {
+  const bereich = BEARBEITBAR[tabelle].bereich;
+  if (!darf(kontext.rechte, bereich, "schreiben")) return false;
+  if (tabelle === "Mieter") return kontext.rechte.hausverwaltungsdetails;
+  // Portfolios und Hausverwaltungen bündeln mehrere Gesellschaften bzw. Häuser: nur mit vollem Ausschnitt änderbar.
+  if (tabelle === "Portfolio") return sichtbarkeitFuer(kontext, bereich).gesellschaftIds === "alle";
+  if (tabelle === "Hausverwaltung") return sichtbarkeitFuer(kontext, bereich).hausIds === "alle";
+  return true;
+}
+
+/** Recht und Quellen (Verlauf) für eine Liste von Datensätzen einer Tabelle, wie sie Tabellen-Bausteine erwarten. */
+export async function bearbeitenFuer(kontext: Kontext, tabelle: BearbeitbareTabelle, ids: string[]): Promise<{ darf: boolean; quellen: Wertquellen }> {
+  return { darf: darfTabelle(kontext, tabelle), quellen: await ladeWertquellen(kontext, tabelle, ids) };
 }

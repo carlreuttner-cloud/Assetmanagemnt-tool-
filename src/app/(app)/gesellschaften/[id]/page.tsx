@@ -348,10 +348,10 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
       <Karte titel={t.gesellschaften.stammdaten}>
         <Angaben
           eintraege={[
-            [t.gesellschaften.rechtsform, g.rechtsform],
+            [t.gesellschaften.rechtsform, <Bearbeitbar key="rf" {...gb} feld="rechtsform" wert={g.rechtsform} />],
             [t.gesellschaften.registernummer, <Bearbeitbar key="rn" {...gb} feld="registernummer" wert={g.registernummer} />],
             [t.gesellschaften.steuernummer, <Bearbeitbar key="sn" {...gb} feld="steuernummer" wert={g.steuernummer} />],
-            [t.allgemein.notiz, g.notiz],
+            [t.allgemein.notiz, <Bearbeitbar key="nz" {...gb} feld="notiz" wert={g.notiz} />],
           ]}
         />
       </Karte>

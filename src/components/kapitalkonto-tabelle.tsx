@@ -5,6 +5,8 @@ import { fuelle, type Texte } from "@/i18n";
 import type { Formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { anteilEinlagen, anteilWeichtAb, kontosummen, type Bewegung, type Kontosummen } from "@/lib/kapitalkonto";
+import type { Wertquellen } from "@/lib/daten/bearbeiten";
+import { Bearbeitbar } from "./bearbeitbar";
 
 export type KontoGesellschafter = { id: string; name: string; beteiligungProzent: Decimal | null; bewegungen: Bewegung[] };
 
@@ -15,12 +17,15 @@ export function KapitalkontoTabelle({
   link,
   t,
   f,
+  bearbeiten,
 }: {
   gesellschafter: KontoGesellschafter[];
   stichtag: string;
   link?: (id: string) => string;
   t: Texte;
   f: Formatierer;
+  /** Bearbeiten-Modus: Name und Beteiligung je Gesellschafter änderbar */
+  bearbeiten?: { darf: boolean; quellen: Wertquellen };
 }) {
   const tk = t.kapitalkonten;
   const zeilen = gesellschafter.map((g) => ({ g, s: kontosummen(g.bewegungen) }));
@@ -79,7 +84,9 @@ export function KapitalkontoTabelle({
           return (
             <tr key={g.id}>
               <td>
-                {link ? (
+                {bearbeiten ? (
+                  <Bearbeitbar tabelle="Gesellschafter" id={g.id} feld="name" wert={g.name} darf={bearbeiten.darf} quellen={bearbeiten.quellen} t={t} f={f} href={link?.(g.id)} linkKlasse="font-medium hover:underline" />
+                ) : link ? (
                   <Link href={link(g.id)} className="font-medium hover:underline">
                     {g.name}
                   </Link>
@@ -89,7 +96,26 @@ export function KapitalkontoTabelle({
                 {s.anzahl === 0 && <div className="text-xs text-amber-700">{tk.keineBewegungen}</div>}
                 {s.ohneDatum > 0 && <div className="text-xs text-amber-700">{fuelle(tk.ohneDatum, { anzahl: s.ohneDatum })}</div>}
               </td>
-              <td className={rechts}>{g.beteiligungProzent === null ? <Unbekannt t={t} /> : f.prozent(g.beteiligungProzent, 2)}</td>
+              <td className={rechts}>
+                {bearbeiten ? (
+                  <Bearbeitbar
+                    tabelle="Gesellschafter"
+                    id={g.id}
+                    feld="beteiligungProzent"
+                    wert={g.beteiligungProzent}
+                    anzeige={g.beteiligungProzent === null ? <Unbekannt t={t} /> : f.prozent(g.beteiligungProzent, 2)}
+                    darf={bearbeiten.darf}
+                    quellen={bearbeiten.quellen}
+                    t={t}
+                    f={f}
+                    rechts
+                  />
+                ) : g.beteiligungProzent === null ? (
+                  <Unbekannt t={t} />
+                ) : (
+                  f.prozent(g.beteiligungProzent, 2)
+                )}
+              </td>
               <td className={rechts}>
                 {anteil === null ? (
                   <Unbekannt t={t} />

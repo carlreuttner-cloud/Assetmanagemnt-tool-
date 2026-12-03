@@ -3,14 +3,15 @@
  * änderbar aus, wenn der Benutzer im Bereich „schreiben“ darf; sonst erscheint nur die Anzeige.
  * Wurde ein Wert in der Ansicht geändert, zeigt das ⓘ die Quelle „Eingabe am … durch …“ und den Verlauf.
  */
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { fuelle, type Texte } from "@/i18n";
-import { KENNZAHL_EINHEIT, eingabeQuelle, feldDefinition, type BearbeitbareTabelle, type FeldTyp, type UeberschreibBezug, type UeberschreibKennzahl } from "@/lib/bearbeiten";
+import { BEARBEITBAR, KENNZAHL_EINHEIT, eingabeQuelle, feldDefinition, type BearbeitbareTabelle, type FeldTyp, type UeberschreibBezug, type UeberschreibKennzahl } from "@/lib/bearbeiten";
 import type { Ueberschreibungen, WertquelleEintrag, Wertquellen } from "@/lib/daten/bearbeiten";
 import { isoDatum } from "@/lib/datum";
 import type { Formatierer } from "@/lib/format";
 import type { DezimalEingabe } from "@/lib/geld";
-import { BearbeitbarFeld, UeberschreibbarWert } from "./bearbeiten";
+import { BearbeitbarFeld, GesperrtFeld, UeberschreibbarWert } from "./bearbeiten";
 import { MitHerleitung } from "./herleitung";
 
 type Rohwert = DezimalEingabe | Date | string | null | undefined;
@@ -78,6 +79,9 @@ export function Bearbeitbar({
   t,
   f,
   rechts,
+  gesperrtGrund,
+  href,
+  linkKlasse,
 }: {
   tabelle: BearbeitbareTabelle;
   id: string;
@@ -90,19 +94,65 @@ export function Bearbeitbar({
   t: Texte;
   f: Formatierer;
   rechts?: boolean;
+  /** Grund, warum das Feld gesperrt ist (Standard: Bereich nur lesen) */
+  gesperrtGrund?: string;
+  /** Wert ist ein Link (z. B. Name in einer Liste): im Bearbeiten-Modus änderbar, daneben ↗ zum Öffnen */
+  href?: string;
+  linkKlasse?: string;
 }) {
   const def = feldDefinition(tabelle, feld);
   const rohwert = eingabeWert(def.typ, wert, f);
   const eintraege = quellen?.get(`${id}:${feld}`);
   const basis = anzeige ?? zeigeWert(def.typ, wert, f, t);
-  const mitQuelle = eintraege?.length ? <MitHerleitung wert={basis} herleitung={quellenHerleitung(def.typ, eintraege, t, f)} t={t} ausrichtung={rechts ? "rechts" : "links"} /> : basis;
-  if (!darf) return <>{mitQuelle}</>;
-  return <BearbeitbarFeld ziel={{ art: "feld", tabelle, id, feld }} typ={def.typ} rohwert={rohwert} label={def.label(t)} anzeige={mitQuelle} rechts={rechts} />;
+  const verlinkt = href ? (
+    <Link href={href} className={linkKlasse}>
+      {basis}
+    </Link>
+  ) : (
+    basis
+  );
+  const herleitung = eintraege?.length ? quellenHerleitung(def.typ, eintraege, t, f) : null;
+  const mitQuelle = herleitung ? <MitHerleitung wert={verlinkt} herleitung={herleitung} t={t} ausrichtung={rechts ? "rechts" : "links"} /> : verlinkt;
+  if (!darf) return <GesperrtFeld anzeige={mitQuelle} grund={gesperrtGrund ?? gesperrtText(t, tabelle)} />;
+  // Im Bearbeiten-Modus öffnet ein Klick auf den Wert das Feld; der Link bleibt über ↗ erreichbar.
+  const imModus = href ? (
+    <>
+      {herleitung ? <MitHerleitung wert={basis} herleitung={herleitung} t={t} ausrichtung={rechts ? "rechts" : "links"} /> : basis}
+    </>
+  ) : (
+    mitQuelle
+  );
+  const oeffnen = href ? (
+    <Link href={href} className="ml-1 text-xs text-sky-700 hover:underline" title={t.bearbeiten.oeffnen} data-bearbeiten-oeffnen>
+      ↗
+    </Link>
+  ) : undefined;
+  return <BearbeitbarFeld ziel={{ art: "feld", tabelle, id, feld }} typ={def.typ} rohwert={rohwert} label={def.label(t)} anzeige={mitQuelle} anzeigeImModus={imModus} nebenan={oeffnen} rechts={rechts} />;
+}
+
+/** Teile mit Trennzeichen (z. B. „Person · Straße, PLZ Ort · E-Mail“); leere Teile entfallen wie bei `filter(Boolean).join()`. */
+export function Aufzaehlung({ teile, trenner }: { teile: Array<ReactNode | null | false | undefined | "">; trenner: string }) {
+  const da = teile.filter((x) => x !== null && x !== undefined && x !== false && x !== "");
+  return (
+    <>
+      {da.map((x, i) => (
+        <span key={i}>
+          {i > 0 && trenner}
+          {x}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Grund für ein gesperrtes Feld: Bereich nur lesen oder Datensatz außerhalb des Ausschnitts. */
+export function gesperrtText(t: Texte, tabelle: BearbeitbareTabelle): string {
+  return fuelle(t.bearbeiten.gesperrtHinweis, { bereich: t.rechte.bereiche[BEARBEITBAR[tabelle].bereich] });
 }
 
 /** Verkehrswert eines Hauses: eine Änderung legt einen neuen Verkehrswert mit Stichtag heute an (der bisherige bleibt im Verlauf). */
 export function VerkehrswertEingabe({ hausId, wert, anzeige, darf, t, f }: { hausId: string; wert: DezimalEingabe | null; anzeige: ReactNode; darf: boolean; t: Texte; f: Formatierer }) {
-  if (!darf) return <>{anzeige}</>;
+  if (!darf) return <GesperrtFeld anzeige={anzeige} grund={gesperrtText(t, "Haus")} />;
   return <BearbeitbarFeld ziel={{ art: "verkehrswert", hausId }} typ="betrag" rohwert={wert == null ? "" : f.eingabe(wert, 2)} label={t.bearbeiten.verkehrswertNeu} anzeige={anzeige} />;
 }
 
@@ -169,22 +219,20 @@ export function bearbeitenTexte(t: Texte) {
     an: tb.an,
     aus: tb.aus,
     hinweis: tb.hinweis,
-    modus: tb.modus,
-    anzahl: tb.anzahl,
-    keine: tb.keine,
-    speichern: t.allgemein.speichern,
+    balken: tb.balken,
+    balkenHinweis: tb.balkenHinweis,
+    ausschalten: tb.ausschalten,
+    anklicken: tb.anklicken,
+    feldGespeichert: tb.feldGespeichert,
+    rueckgaengigGemacht: tb.rueckgaengigGemacht,
     speichert: tb.speichert,
-    verwerfen: tb.verwerfen,
-    verwerfenFrage: tb.verwerfenFrage,
     rueckgaengig: tb.rueckgaengig,
-    verlassenFrage: tb.verwerfenFrage,
+    gesperrt: tb.gesperrt,
+    gesperrtStand: tb.gesperrtStand,
     ueberschreiben: tb.ueberschreiben,
     ueberschrieben: tb.ueberschrieben,
     berechnet: tb.berechnet,
     zurueckZurBerechnung: tb.zurueckZurBerechnung,
-    wirdZurueckgesetzt: tb.wirdZurueckgesetzt,
     angaben: tb.angaben,
-    neuerWert: tb.verkehrswertNeu,
-    geaendert: tb.geaendert,
   };
 }
