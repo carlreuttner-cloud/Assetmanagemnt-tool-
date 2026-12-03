@@ -6,7 +6,7 @@ import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
 import { kontosummen } from "@/lib/kapitalkonto";
 import type { Beteiligung } from "@/lib/beteiligte";
-import { ladeGebuehrenGrundlage } from "./gebuehren";
+import { ladeGebuehrenGrundlagen } from "./gebuehren";
 
 /**
  * Alle Gesellschafter der sichtbaren Gesellschaften mit Investor, Kapitalkonto und dem Ergebnis des
@@ -39,12 +39,9 @@ export async function ladeBeteiligungen(
       },
     },
   });
-  const ergebnisse = await Promise.all(
-    gesellschaften.map(async (g) => {
-      const grundlage = await ladeGebuehrenGrundlage(kontext, g.id);
-      return grundlage ? grundlage.waterfallAm(stichtag, { ohneKosten: true }) : null;
-    }),
-  );
+  // Eine gemeinsame Rechengrundlage für alle Gesellschaften statt rund 20 Abfragen je Gesellschaft
+  const grundlagen = await ladeGebuehrenGrundlagen(kontext, gesellschaften.map((g) => g.id));
+  const ergebnisse = gesellschaften.map((g) => grundlagen.get(g.id)?.waterfallAm(stichtag, { ohneKosten: true }) ?? null);
   const beteiligungen: Beteiligung[] = gesellschaften.flatMap((g, i) => {
     const wf = ergebnisse[i];
     return g.gesellschafter.map((gs) => ({

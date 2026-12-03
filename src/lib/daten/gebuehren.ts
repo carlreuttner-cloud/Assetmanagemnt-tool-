@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import type { Kontext } from "@/lib/auth/kontext";
 import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal } from "@/lib/geld";
@@ -12,26 +13,49 @@ import { erlaubt, ladeRechengrundlage } from "./portfolio";
 
 const NULL = dezimal(0);
 
+type Grundlage = Awaited<ReturnType<typeof ladeRechengrundlage>>;
+
+/** Auswahl der Gesellschaftsdaten für NAV, Gebühren und Promote (Häuser nur im sichtbaren Umfang). */
+const gesellschaftAuswahl = (sicht: Grundlage["sicht"]) =>
+  ({
+    id: true,
+    name: true,
+    waterfallvertrag: true,
+    haeuser: {
+      where: { id: erlaubt(sicht.hausIds) },
+      orderBy: { bezeichnung: "asc" },
+      select: { id: true, bezeichnung: true, verkehrswerte: { select: { stichtag: true, wert: true, quelle: true } } },
+    },
+    kontostaende: { select: { id: true, konto: true, stichtag: true, betrag: true, quelle: true } },
+    gesellschafter: { orderBy: { name: "asc" }, select: { id: true, name: true, beteiligungProzent: true, gewinnanteilProzent: true, bewegungen: { select: { art: true, datum: true, betrag: true } } } },
+    gebuehrenregeln: { orderBy: [{ art: "asc" }, { gueltigAb: "asc" }] },
+  }) satisfies Prisma.GesellschaftSelect;
+
 /** Lädt alles, was NAV, Gebühren und Promote einer Gesellschaft brauchen (nur sichtbare Daten). */
 export async function ladeGebuehrenGrundlage(kontext: Kontext, gesellschaftId: string) {
   const grundlage = await ladeRechengrundlage(kontext, { gesellschaftId });
   const g = await kontext.db.gesellschaft.findFirst({
     where: { id: erlaubt(grundlage.sicht.gesellschaftIds, gesellschaftId) },
-    select: {
-      id: true,
-      name: true,
-      waterfallvertrag: true,
-      haeuser: {
-        where: { id: erlaubt(grundlage.sicht.hausIds) },
-        orderBy: { bezeichnung: "asc" },
-        select: { id: true, bezeichnung: true, verkehrswerte: { select: { stichtag: true, wert: true, quelle: true } } },
-      },
-      kontostaende: { select: { id: true, konto: true, stichtag: true, betrag: true, quelle: true } },
-      gesellschafter: { orderBy: { name: "asc" }, select: { id: true, name: true, beteiligungProzent: true, gewinnanteilProzent: true, bewegungen: { select: { art: true, datum: true, betrag: true } } } },
-      gebuehrenregeln: { orderBy: [{ art: "asc" }, { gueltigAb: "asc" }] },
-    },
+    select: gesellschaftAuswahl(grundlage.sicht),
   });
-  if (!g) return null;
+  return g ? baueGebuehrenGrundlage(g, grundlage) : null;
+}
+
+/**
+ * Dasselbe für mehrere Gesellschaften mit zwei Abfragen statt zwei je Gesellschaft (z. B. Beteiligte:
+ * vorher rund 20 Abfragen je Gesellschaft). Ergebnis je Gesellschaft wie `ladeGebuehrenGrundlage`.
+ */
+export async function ladeGebuehrenGrundlagen(kontext: Kontext, gesellschaftIds: string[]) {
+  const grundlage = await ladeRechengrundlage(kontext);
+  const sichtbar = grundlage.sicht.gesellschaftIds;
+  const ids = sichtbar === "alle" ? gesellschaftIds : gesellschaftIds.filter((id) => sichtbar.includes(id));
+  const gesellschaften = ids.length ? await kontext.db.gesellschaft.findMany({ where: { id: { in: ids } }, select: gesellschaftAuswahl(grundlage.sicht) }) : [];
+  return new Map(gesellschaften.map((g) => [g.id, baueGebuehrenGrundlage(g, grundlage)]));
+}
+
+type GesellschaftZeile = Prisma.GesellschaftGetPayload<{ select: ReturnType<typeof gesellschaftAuswahl> }>;
+
+function baueGebuehrenGrundlage(g: GesellschaftZeile, grundlage: Grundlage) {
 
   const haeuser = g.haeuser.map((h) => ({ id: h.id, name: h.bezeichnung, verkehrswerte: h.verkehrswerte.map((v) => ({ stichtag: isoDatum(v.stichtag), wert: dezimal(v.wert), quelle: v.quelle })) }));
   const hausDaten = grundlage.haeuser.filter((h) => h.gesellschaftId === g.id);
@@ -93,7 +117,7 @@ export async function ladeGebuehrenGrundlage(kontext: Kontext, gesellschaftId: s
    * sonst bleiben diese Posten unbekannt.
    */
   function waterfallAm(stichtag: IsoDatum, { ohneKosten = false }: { ohneKosten?: boolean } = {}): WaterfallErgebnis {
-    const v = g!.waterfallvertrag;
+    const v = g.waterfallvertrag;
     const annahme = ohneKosten ? dezimal(0) : NULL;
     return rechneWaterfall({
       datum: stichtag,
