@@ -5,6 +5,7 @@ import { bereichsSicht } from "@/lib/auth/auswahl";
 import { idFilter, sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, formatDatum, heute, isoDatum, type IsoDatum } from "@/lib/datum";
 import { dokumentStatus, zaehleStatus, type AutomatischerStand, type Bezug, type DokumentBewertung } from "@/lib/dokumente";
+import { GEBAEUDE_ARTEN, gebaeudenachweis } from "@/lib/versicherung";
 
 export type ChecklistenObjekt = { bezug: Bezug; id: string; name: string; unter: string | null; href: string };
 export type ChecklistenZelle = {
@@ -15,7 +16,8 @@ export type ChecklistenZelle = {
 
 /**
  * Lädt die Checkliste für den sichtbaren Ausschnitt (optional nur ein Objekt): aktive Vorgaben,
- * erfasste Nachweise und den automatischen Stand aus Gutachten, Jahresabschlüssen und Saldenbestätigungen.
+ * erfasste Nachweise und den automatischen Stand aus Gutachten, Jahresabschlüssen, Saldenbestätigungen
+ * und laufenden Gebäudepolicen (Ansicht „Versicherungen“).
  */
 export async function ladeCheckliste(kontext: Kontext, nur?: { bezug: Bezug; id: string }, optionen: { bereich?: boolean } = {}) {
   const { db } = kontext;
@@ -39,7 +41,7 @@ export async function ladeCheckliste(kontext: Kontext, nur?: { bezug: Bezug; id:
       ? db.haus.findMany({
           where: { id: nur ? (sicht.hausIds === "alle" || sicht.hausIds.includes(nur.id) ? nur.id : { in: [] }) : hFilter },
           orderBy: { bezeichnung: "asc" },
-          select: { id: true, bezeichnung: true, gesellschaft: { select: { name: true } }, gutachten: { where: { stichtag: { lte: alsDbDatum(stichtag) } }, orderBy: { stichtag: "desc" }, take: 1, select: { stichtag: true } } },
+          select: { id: true, bezeichnung: true, gesellschaftId: true, einheiten: { select: { art: true } }, gesellschaft: { select: { name: true } }, gutachten: { where: { stichtag: { lte: alsDbDatum(stichtag) } }, orderBy: { stichtag: "desc" }, take: 1, select: { stichtag: true } } },
         })
       : [],
     !nur || nur.bezug === "KREDIT"
@@ -56,6 +58,29 @@ export async function ladeCheckliste(kontext: Kontext, nur?: { bezug: Bezug; id:
       : [],
   ]);
 
+  // Versicherungsnachweis aus der Ansicht „Versicherungen“ (laufende Gebäudepolice), damit nichts doppelt gepflegt wird.
+  const policen = haeuser.length
+    ? (
+        await db.versicherung.findMany({
+          where: { art: { in: [...GEBAEUDE_ARTEN] }, gesellschaftId: { in: [...new Set(haeuser.map((h) => h.gesellschaftId))] } },
+          select: { id: true, gesellschaftId: true, hausId: true, art: true, versicherer: true, beginn: true, ablauf: true, kuendigungsfristMonate: true, automatischeVerlaengerung: true, verlaengerungMonate: true, kuendigenZum: true, gekuendigtZum: true, stand: true },
+        })
+      ).map((p) => ({
+        ...p,
+        beginn: isoDatum(p.beginn),
+        ablauf: isoDatum(p.ablauf),
+        kuendigenZum: isoDatum(p.kuendigenZum),
+        gekuendigtZum: isoDatum(p.gekuendigtZum),
+        stand: isoDatum(p.stand),
+        versicherungssumme: null,
+        wert1914: null,
+        anpassungsfaktor: null,
+        jahrespraemie: null,
+        risiken: { feuer: null, leitungswasser: null, sturmHagel: null, elementar: null, mietausfall: null },
+        kredite: [],
+      }))
+    : [];
+
   const objekte: Array<ChecklistenObjekt & { auto: Partial<Record<string, AutomatischerStand>> }> = [
     ...gesellschaften.map((g) => {
       const ja = g.abschluesse[0];
@@ -70,13 +95,23 @@ export async function ladeCheckliste(kontext: Kontext, nur?: { bezug: Bezug; id:
     }),
     ...haeuser.map((h) => {
       const ga = h.gutachten[0];
+      const versicherungsnachweis = (x: typeof h): Partial<Record<string, AutomatischerStand>> => {
+        const flaechen = x.einheiten.filter((e) => e.art !== "STELLPLATZ");
+        const n = gebaeudenachweis({ id: x.id, gesellschaftId: x.gesellschaftId, nurGewerbe: flaechen.length > 0 && flaechen.every((e) => e.art === "GEWERBE") }, policen, stichtag);
+        return n
+          ? { VERSICHERUNG: { datum: n.datum, gueltigBis: n.gueltigBis, beschreibung: fuelle(t.dokumente.autoVersicherung, { versicherer: n.police.versicherer, datum: formatDatum(n.datum, sprache), bis: formatDatum(n.gueltigBis, sprache) }) } }
+          : {};
+      };
       return {
         bezug: "HAUS" as const,
         id: h.id,
         name: h.bezeichnung,
         unter: h.gesellschaft.name,
         href: `/haeuser/${h.id}`,
-        auto: ga ? { GUTACHTEN: { datum: isoDatum(ga.stichtag), beschreibung: fuelle(t.dokumente.autoGutachten, { datum: formatDatum(ga.stichtag, sprache) }) } } : {},
+        auto: {
+          ...(ga ? { GUTACHTEN: { datum: isoDatum(ga.stichtag), beschreibung: fuelle(t.dokumente.autoGutachten, { datum: formatDatum(ga.stichtag, sprache) }) } } : {}),
+          ...versicherungsnachweis(h),
+        },
       };
     }),
     ...kredite.map((k) => {

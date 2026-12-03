@@ -97,6 +97,7 @@ async function sichtbarerDatensatz(kontext: Kontext, sicht: Sichtbarkeit, tabell
     Kredit: { gesellschaftId: true },
     Gesellschaft: { id: true },
     HvKonto: { hausId: true },
+    Versicherung: { hausId: true, gesellschaftId: true },
   };
   const d = await delegate(kontext.db, tabelle).findFirst({ where: { id: datensatzId }, select: { id: true, [feld]: true, ...zusatz[tabelle] } });
   if (!d) return null;
@@ -108,6 +109,10 @@ async function sichtbarerDatensatz(kontext: Kontext, sicht: Sichtbarkeit, tabell
         ? darfSehen(sicht.hausIds, d.hausId as string)
         : tabelle === "Mietverhaeltnis"
           ? darfSehen(sicht.hausIds, hausId(d.einheit))
+          : tabelle === "Versicherung"
+            ? d.hausId
+              ? darfSehen(sicht.hausIds, d.hausId as string)
+              : darfSehen(sicht.gesellschaftIds, d.gesellschaftId as string)
           : tabelle === "Mieter"
             ? sicht.hausIds === "alle" || (d.mietverhaeltnisse as Array<{ einheit: unknown }>).some((m) => darfSehen(sicht.hausIds, hausId(m.einheit)))
             : tabelle === "Kredit"

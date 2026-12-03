@@ -32,6 +32,8 @@ export interface AutomatischerStand {
   datum: IsoDatum;
   /** z. B. "Gutachten vom 31.12.2025" */
   beschreibung: string;
+  /** Gültig bis (z. B. Ende der laufenden Versicherungsperiode); ohne Angabe Datum + Gültigkeit der Vorgabe */
+  gueltigBis?: IsoDatum;
 }
 
 export interface DokumentBewertung {
@@ -51,7 +53,11 @@ export function dokumentStatus(vorgabe: Vorgabe, nachweis: Nachweis | null, auto
   let herkunft: DokumentBewertung["herkunft"] = null;
   let datum: IsoDatum | null = null;
   if (ausNachweis && automatik) {
-    if (ausNachweis.dokumentDatum && ausNachweis.dokumentDatum >= automatik.datum) {
+    // Mit eigenem Gültigkeitsende (laufende Police) gewinnt der Stand, der länger gilt.
+    const nachweisGewinnt = automatik.gueltigBis && vorgabe.gueltigMonate !== null
+      ? !!ausNachweis.dokumentDatum && plusMonate(ausNachweis.dokumentDatum, vorgabe.gueltigMonate) > automatik.gueltigBis
+      : !!ausNachweis.dokumentDatum && ausNachweis.dokumentDatum >= automatik.datum;
+    if (nachweisGewinnt) {
       herkunft = "nachweis";
       datum = ausNachweis.dokumentDatum;
     } else {
@@ -68,7 +74,7 @@ export function dokumentStatus(vorgabe: Vorgabe, nachweis: Nachweis | null, auto
   if (!herkunft) return { status: "fehlt", datum: null, gueltigBis: null, herkunft: nachweis ? "nachweis" : null, automatik };
   if (vorgabe.gueltigMonate === null) return { status: "vorhanden", datum, gueltigBis: null, herkunft, automatik };
   if (!datum) return { status: "datumFehlt", datum: null, gueltigBis: null, herkunft, automatik };
-  const gueltigBis = plusMonate(datum, vorgabe.gueltigMonate);
+  const gueltigBis = herkunft === "automatik" && automatik?.gueltigBis ? automatik.gueltigBis : plusMonate(datum, vorgabe.gueltigMonate);
   const status: DokumentStatus = gueltigBis < stichtag ? "veraltet" : gueltigBis <= plusTage(stichtag, VORWARNUNG_TAGE) ? "laeuftAb" : "vorhanden";
   return { status, datum, gueltigBis, herkunft, automatik };
 }
@@ -86,7 +92,7 @@ export type Bezug = "GESELLSCHAFT" | "HAUS" | "KREDIT";
 
 /** Pfadteil der Dokument-Checkliste je Bezug (`/dokumente/<teil>/<id>`). */
 export const BEZUG_PFAD_DOKUMENTE: Record<Bezug, string> = { GESELLSCHAFT: "gesellschaft", HAUS: "haus", KREDIT: "kredit" };
-export type Automatik = "GUTACHTEN" | "JAHRESABSCHLUSS" | "SALDENBESTAETIGUNG";
+export type Automatik = "GUTACHTEN" | "JAHRESABSCHLUSS" | "SALDENBESTAETIGUNG" | "VERSICHERUNG";
 
 /**
  * Vorschlag für Pflichtdokumente; Namen und Beschreibungen stehen in `src/i18n` (dokumente.standard).
@@ -101,7 +107,7 @@ export const STANDARD_VORGABEN: Array<{ schluessel: string; bezug: Bezug; guelti
   { schluessel: "kaufvertrag", bezug: "HAUS", gueltigMonate: null, automatik: null },
   { schluessel: "gutachten", bezug: "HAUS", gueltigMonate: 36, automatik: "GUTACHTEN" },
   { schluessel: "energieausweis", bezug: "HAUS", gueltigMonate: 120, automatik: null },
-  { schluessel: "versicherung", bezug: "HAUS", gueltigMonate: 12, automatik: null },
+  { schluessel: "versicherung", bezug: "HAUS", gueltigMonate: 12, automatik: "VERSICHERUNG" },
   { schluessel: "baulasten", bezug: "HAUS", gueltigMonate: null, automatik: null },
   { schluessel: "darlehensvertrag", bezug: "KREDIT", gueltigMonate: null, automatik: null },
   { schluessel: "sicherheiten", bezug: "KREDIT", gueltigMonate: null, automatik: null },

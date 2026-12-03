@@ -32,6 +32,7 @@ export const STAND_MODELLE: Record<string, { feld: string; leer: boolean }> = {
   HvKontostand: { feld: "stichtag", leer: false },
   HvUeberweisung: { feld: "datum", leer: false },
   Leerstandsmeldung: { feld: "gemeldetAm", leer: false },
+  Versicherung: { feld: "beginn", leer: true },
 };
 
 /** Ende des Stichtags (UTC), damit auch Zeitstempel am Stichtag selbst zählen. */

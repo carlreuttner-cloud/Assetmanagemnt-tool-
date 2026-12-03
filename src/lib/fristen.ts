@@ -27,6 +27,7 @@ export const FRIST_ARTEN = [
   "mietende",
   "mieterhoehung",
   "indexanpassung",
+  "versicherung",
   "energieausweis",
   "notiz",
 ] as const;
@@ -35,7 +36,7 @@ export const FRIST_ARTEN = [
 export const FRIST_GRUPPEN = {
   finanzierung: ["zinsbindung", "zinsanpassung", "kreditende", "sicherungsende", "covenanttest", "sondertilgung", "refinanzierung", "kapitalabruf"],
   mietvertraege: ["mietrueckstand", "mietende", "mieterhoehung", "indexanpassung"],
-  gebaeude: ["energieausweis"],
+  gebaeude: ["versicherung", "energieausweis"],
   notizen: ["notiz"],
 } as const satisfies Record<string, readonly FristArt[]>;
 
@@ -104,6 +105,10 @@ export type FristTexte = {
   grundKapitalabruf?: string;
   /** mit {art}, {klasse} */
   grundEnergieausweis?: string;
+  /** Versicherung: je Terminart, mit {versicherer}, {datum}, {frist} */
+  grundVersicherung?: { ablauf: string; kuendigung: string; verpasst: string; ohneNachfolger: string; nachweis: string; nachweisFaellig: string };
+  /** mit {fehlt} */
+  versicherungOhneTermin?: string;
   /** mit {autor}, {text} */
   grundNotiz?: string;
   /** mit {betrag}, {monatsmieten}, {stand} */
@@ -132,6 +137,10 @@ export type FristEingabe = {
   /** maßgeblicher Energieausweis je Haus mit Gültigkeitsende */
   /** Notizen mit Fälligkeit (nur die für den Benutzer sichtbaren) */
   notizen?: Array<{ id: string; text: string; objekt: string; href: string; gesellschaftId: string; gesellschaft: string; faelligAm: IsoDatum; autor: string }>;
+  /** Versicherungstermine (Ablauf, letzter Kündigungstermin, Nachweis an Bank), Texte schon formatiert */
+  versicherungen?: Array<{ art: "ablauf" | "kuendigung" | "verpasst" | "ohneNachfolger" | "nachweis" | "nachweisFaellig"; datum: IsoDatum; titel: string; gesellschaftId: string; gesellschaft: string; href: string; werte: Record<string, string> }>;
+  /** Policen ohne berechenbaren Termin (Ablauf oder Kündigungsfrist fehlt) */
+  versicherungsluecken?: Array<{ titel: string; gesellschaft: string; href: string; fehlt: string }>;
   energieausweise?: Array<{ hausId: string; haus: string; gesellschaftId: string; gesellschaft: string; gueltigBis: IsoDatum; art: string; klasse: string }>;
   /** Mietrückstände über RUECKSTAND_MONATSMIETEN Monatsmieten (nur mit Recht auf Hausverwaltungsdetails) */
   rueckstaende?: Array<{ id: string; mieter: string; einheit: string; haus: string; gesellschaftId: string; stand: IsoDatum; betrag: string; betragWert: Decimal; monatsmieten: string; /** Entwicklung zum Vormonat als Satz */ entwicklung?: string }>;
@@ -258,6 +267,14 @@ export function sammleFristen(e: FristEingabe, stichtag: IsoDatum, bis: IsoDatum
     if (!t.grundNotiz || !imRahmen(n.faelligAm)) continue;
     const zeile = n.text.trim().split(/\r?\n/)[0];
     fristen.push({ art: "notiz", datum: n.faelligAm, titel: n.objekt, unter: n.gesellschaft, href: n.href, gesellschaftId: n.gesellschaftId, grundlage: fuelle(t.grundNotiz, { autor: n.autor, text: zeile.length > 140 ? `${zeile.slice(0, 139)}…` : zeile }) });
+  }
+  // Versicherungen: verpasste Kündigung und Ablauf ohne Nachfolger bleiben mit ihrem Datum als „fällig“ sichtbar.
+  for (const v of e.versicherungen ?? []) {
+    if (!t.grundVersicherung || !imRahmen(v.datum)) continue;
+    fristen.push({ art: "versicherung", datum: v.datum, titel: v.titel, unter: v.gesellschaft, href: v.href, gesellschaftId: v.gesellschaftId, grundlage: fuelle(t.grundVersicherung[v.art], v.werte) });
+  }
+  for (const l of e.versicherungsluecken ?? []) {
+    if (t.versicherungOhneTermin) luecken.push({ art: "versicherung", titel: l.titel, unter: l.gesellschaft, href: l.href, grund: fuelle(t.versicherungOhneTermin, { fehlt: l.fehlt }) });
   }
   for (const a of e.energieausweise ?? []) {
     if (!t.grundEnergieausweis || !imRahmen(a.gueltigBis)) continue;

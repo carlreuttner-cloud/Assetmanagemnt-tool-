@@ -1,5 +1,7 @@
 import { Formular } from "@/components/formular";
-import { Auswahl, Felder, Karte, KnopfLink, Seitenkopf } from "@/components/ui";
+import { Auswahl, Feld, Felder, Karte, KnopfLink, Seitenkopf } from "@/components/ui";
+import { ladeVorlauf } from "@/lib/daten/versicherungen";
+import { vorlaufSpeichern } from "../versicherungen/aktionen";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -14,7 +16,7 @@ export default async function EinstellungenSeite() {
   const t = texte(kontext.mandant.sprache);
   const tn = t.navigationsart;
   const schreiben = darf(kontext.rechte, "benutzerverwaltung", "schreiben");
-  const [wahl, designWahl] = await Promise.all([zaehleNavigationswahl(kontext), zaehleDesignwahl(kontext)]);
+  const [wahl, designWahl, vorlauf] = await Promise.all([zaehleNavigationswahl(kontext), zaehleDesignwahl(kontext), ladeVorlauf(kontext)]);
   const td = t.design;
   const designVoreinstellung = kontext.design?.voreinstellung ?? DESIGN_STANDARD;
   const designOptionen = DESIGNS.map((d) => ({ wert: d, text: td[d] }));
@@ -63,6 +65,18 @@ export default async function EinstellungenSeite() {
           </p>
         )}
         <p className="mt-3 text-xs text-slate-500">{fuelle(td.eigeneWahl, designWahl)}</p>
+      </Karte>
+
+      <Karte titel={<span id="versicherungen">{t.versicherungen.vorlauf.titel}</span>} einklappbar={false}>
+        <p className="-mt-2 mb-3 text-sm text-slate-600">{fuelle(t.versicherungen.vorlaufHinweis, { ablauf: vorlauf.ablaufTage, kuendigung: vorlauf.kuendigungTage })}</p>
+        {schreiben ? (
+          <Formular aktion={vorlaufSpeichern} absenden={t.allgemein.speichern}>
+            <Felder>
+              <Feld name="ablaufTage" label={t.versicherungen.vorlauf.ablauf} wert={String(vorlauf.ablaufTage)} inputMode="numeric" pflicht />
+              <Feld name="kuendigungTage" label={t.versicherungen.vorlauf.kuendigung} wert={String(vorlauf.kuendigungTage)} inputMode="numeric" pflicht />
+            </Felder>
+          </Formular>
+        ) : null}
       </Karte>
 
       <Karte titel={tn.weitere} einklappbar={false}>

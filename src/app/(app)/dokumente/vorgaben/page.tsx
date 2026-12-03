@@ -74,7 +74,7 @@ export default async function VorgabenSeite() {
               name="automatik"
               label={td.automatik}
               leerText={td.automatikKeine}
-              optionen={(["GUTACHTEN", "JAHRESABSCHLUSS", "SALDENBESTAETIGUNG"] as const).map((a) => ({ wert: a, text: td.automatiken[a] }))}
+              optionen={(["GUTACHTEN", "JAHRESABSCHLUSS", "SALDENBESTAETIGUNG", "VERSICHERUNG"] as const).map((a) => ({ wert: a, text: td.automatiken[a] }))}
               hinweis={td.automatikHinweis}
             />
             <Feld name="beschreibung" label={td.beschreibungFeld} breit />

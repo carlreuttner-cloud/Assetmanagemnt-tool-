@@ -59,8 +59,8 @@ describe("Navigation neu und klassisch aus derselben Liste", () => {
   it("lässt die klassische Navigation unverändert (Gruppen und Reihenfolge der Reiter)", () => {
     expect(Object.fromEntries(NAVIGATION.map((g) => [g.schluessel, g.reiter.map((r) => r.pfad)]))).toEqual({
       ueberblick: ["/", "/auswertungen", "/gesellschaften", "/portfolios", "/beteiligte", "/bewertung", "/marktvergleich", "/maerkte", "/kapitalkonten", "/renditen", "/kapitalabrufe", "/plan-ist", "/budget", "/fristen", "/aufgaben", "/notizen", "/stichtagsvergleich", "/fehlende-daten", "/berichte"],
-      // neu: Rückstände mit Vormonatsvergleich direkt nach Mieter
-      hausverwaltung: ["/haeuser", "/einheiten", "/leerstaende", "/mieter", "/rueckstaende", "/indexmieten", "/serienbriefe", "/mailversand", "/gewerbe", "/stellplaetze", "/investitionen", "/energie", "/instandhaltung", "/hausverwaltungen"],
+      // neu: Rückstände mit Vormonatsvergleich direkt nach Mieter, Versicherungen nach Energie
+      hausverwaltung: ["/haeuser", "/einheiten", "/leerstaende", "/mieter", "/rueckstaende", "/indexmieten", "/serienbriefe", "/mailversand", "/gewerbe", "/stellplaetze", "/investitionen", "/energie", "/versicherungen", "/instandhaltung", "/hausverwaltungen"],
       // neu: Kreditspiegel nach Kredite, Zinsanpassungen nach Zinsrisiko
       finanzierung: ["/kredite", "/kreditspiegel", "/refinanzierung", "/zinsrisiko", "/zinsanpassungen", "/sondertilgungen", "/sicherheiten", "/beleihungsreserve", "/kredite/angebote", "/tilgungsplaene", "/quartalszahlungen", "/kapitaldienst", "/reichweite", "/liquiditaet", "/ausschuettungen", "/gesellschaften/referenzzinsen", "/szenarien", "/ankauf", "/exit", "/dcf", "/ki-vorschlag"],
       dokumente: ["/posteingang", "/dokumente", "/datenraum", "/transaktionen", "/archiv", "/import"],

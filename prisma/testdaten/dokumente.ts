@@ -2,7 +2,8 @@
  * Frei erfundene Dokumenten-Checkliste für die Testdaten: Pflichtdokumente aus der Vorschlagsliste
  * und Nachweise mit einer Mischung aus aktuell, veraltet, ohne Datum, fehlend und nicht erforderlich.
  * Für Gutachten, Jahresabschluss und Saldenbestätigung gibt es keine Nachweise: Deren Stand
- * ergibt sich automatisch aus den Testdaten.
+ * ergibt sich automatisch aus den Testdaten. Den Versicherungsnachweis gibt es weiter als Nachweis
+ * (Mandanten ohne erfasste Policen); erfasste Policen ergänzen ihn automatisch.
  */
 import { de } from "../../src/i18n/de";
 import { STANDARD_VORGABEN, type Bezug } from "../../src/lib/dokumente";
@@ -14,7 +15,7 @@ export interface TestVorgabe {
   beschreibung: string;
   bezug: Bezug;
   gueltigMonate: number | null;
-  automatik: "GUTACHTEN" | "JAHRESABSCHLUSS" | "SALDENBESTAETIGUNG" | null;
+  automatik: "GUTACHTEN" | "JAHRESABSCHLUSS" | "SALDENBESTAETIGUNG" | "VERSICHERUNG" | null;
   reihenfolge: number;
 }
 
@@ -46,7 +47,7 @@ function datumZwischen(z: ReturnType<typeof zufall>, vonJahr: number, bisJahr: n
 export function baueNachweise(objekte: Array<{ bezug: Bezug; schluessel: string; ort?: string }>): TestNachweis[] {
   const liste: TestNachweis[] = [];
   for (const o of objekte) {
-    for (const v of TEST_VORGABEN.filter((x) => x.bezug === o.bezug && !x.automatik)) {
+    for (const v of TEST_VORGABEN.filter((x) => x.bezug === o.bezug && (!x.automatik || x.automatik === "VERSICHERUNG"))) {
       const z = zufall(`dok-${o.schluessel}-${v.schluessel}`);
       const basis = { vorgabe: v.schluessel, bezug: o.bezug, objekt: o.schluessel, ablageort: z.waehle(ABLAGE), notiz: null as string | null };
       if (v.schluessel === "baulasten" && (o.ort === "München" || o.ort === "Augsburg")) {

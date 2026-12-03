@@ -28,6 +28,22 @@ export const BEARBEITBAR = {
       stadtteil: { typ: "text", label: (t) => t.haeuser.stadtteil },
       kaufpreis: { typ: "betrag", label: (t) => t.haeuser.kaufpreis },
       kaufdatum: { typ: "datum", label: (t) => t.haeuser.kaufdatum },
+      wiederaufbauwert: { typ: "betrag", label: (t) => t.versicherungen.wiederaufbauwert },
+    },
+  },
+  Versicherung: {
+    bereich: "haeuser",
+    felder: {
+      versicherer: { typ: "text", pflicht: true, label: (t) => t.versicherungen.felder.versicherer },
+      makler: { typ: "text", label: (t) => t.versicherungen.felder.makler },
+      policennummer: { typ: "text", label: (t) => t.versicherungen.felder.policennummer },
+      versicherungsnehmer: { typ: "text", label: (t) => t.versicherungen.felder.versicherungsnehmer },
+      beginn: { typ: "datum", label: (t) => t.versicherungen.felder.beginn },
+      ablauf: { typ: "datum", label: (t) => t.versicherungen.felder.ablauf },
+      versicherungssumme: { typ: "betrag", label: (t) => t.versicherungen.felder.versicherungssumme },
+      wert1914: { typ: "betrag", label: (t) => t.versicherungen.felder.wert1914 },
+      selbstbehalt: { typ: "betrag", label: (t) => t.versicherungen.felder.selbstbehalt },
+      jahrespraemie: { typ: "betrag", label: (t) => t.versicherungen.felder.jahrespraemie },
     },
   },
   Einheit: {

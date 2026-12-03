@@ -6,11 +6,12 @@ import { isoDatum } from "@/lib/datum";
 import { zuText } from "@/lib/geld";
 import { FELDER, type GepruefteAuslese, type VertragsArt } from "@/lib/vertragsauslese";
 import { erlaubt } from "./portfolio";
+import { versicherungFilter } from "./versicherungen";
 
 export type Vertragsziel = { art: VertragsArt; id: string };
 
 /** Bereich, dessen Rechte für die Vertragsart gelten. */
-export const AUSLESE_BEREICH: Record<VertragsArt, Bereich> = { MIETVERTRAG: "mieter", KREDITVERTRAG: "gesellschaften", GUTACHTEN: "haeuser" };
+export const AUSLESE_BEREICH: Record<VertragsArt, Bereich> = { MIETVERTRAG: "mieter", KREDITVERTRAG: "gesellschaften", GUTACHTEN: "haeuser", VERSICHERUNG: "haeuser" };
 
 /** Darf der Benutzer auslesen (KI und Bearbeiten des Vertrags)? */
 export function darfAuslesen(kontext: Kontext, art: VertragsArt) {
@@ -54,6 +55,35 @@ export async function ladeVertrag(kontext: Kontext, ziel: Vertragsziel): Promise
       },
     };
   }
+  if (ziel.art === "VERSICHERUNG") {
+    const v = await db.versicherung.findFirst({
+      where: { AND: [{ id: ziel.id }, versicherungFilter(sicht)] },
+      select: {
+        id: true, art: true, versicherer: true, policennummer: true, versicherungsnehmer: true, beginn: true, ablauf: true, kuendigungsfristMonate: true, versicherungssumme: true,
+        wert1914: true, anpassungsfaktor: true, selbstbehalt: true, jahrespraemie: true, mietausfallMonate: true, hausId: true, haus: { select: { bezeichnung: true } }, gesellschaft: { select: { name: true } },
+      },
+    });
+    if (!v) return null;
+    return {
+      titel: `${v.haus?.bezeichnung ?? v.gesellschaft.name} · ${v.versicherer}${v.policennummer ? ` · ${v.policennummer}` : ""}`,
+      href: `/versicherungen/${v.id}`,
+      hausId: v.hausId ?? undefined,
+      werte: {
+        versicherer: v.versicherer,
+        policennummer: v.policennummer,
+        versicherungsnehmer: v.versicherungsnehmer,
+        versicherungsbeginn: isoDatum(v.beginn),
+        versicherungsablauf: isoDatum(v.ablauf),
+        kuendigungsfristMonate: v.kuendigungsfristMonate === null ? null : String(v.kuendigungsfristMonate),
+        versicherungssumme: zuText(v.versicherungssumme),
+        wert1914: zuText(v.wert1914),
+        anpassungsfaktor: zuText(v.anpassungsfaktor),
+        selbstbehalt: zuText(v.selbstbehalt),
+        jahrespraemie: zuText(v.jahrespraemie),
+        mietausfallMonate: v.mietausfallMonate === null ? null : String(v.mietausfallMonate),
+      },
+    };
+  }
   const k = await db.kredit.findFirst({
     where: { id: ziel.id, gesellschaftId: erlaubt(sicht.gesellschaftIds) },
     select: { id: true, bezeichnung: true, ursprungsbetrag: true, sollzins: true, referenzzins: true, marge: true, zinsbindungBis: true, laufzeitBis: true },
@@ -74,16 +104,24 @@ export async function ladeVertrag(kontext: Kontext, ziel: Vertragsziel): Promise
 }
 
 /** Bezug der Auslesen und Angaben auf den Vertrag bzw. das Gutachten. */
-export const bezugFeld = (ziel: Vertragsziel): { mietverhaeltnisId: string } | { kreditId: string } | { gutachtenId: string } =>
-  ziel.art === "MIETVERTRAG" ? { mietverhaeltnisId: ziel.id } : ziel.art === "KREDITVERTRAG" ? { kreditId: ziel.id } : { gutachtenId: ziel.id };
+export const bezugFeld = (ziel: Vertragsziel): { mietverhaeltnisId: string } | { kreditId: string } | { gutachtenId: string } | { versicherungId: string } =>
+  ziel.art === "MIETVERTRAG"
+    ? { mietverhaeltnisId: ziel.id }
+    : ziel.art === "KREDITVERTRAG"
+      ? { kreditId: ziel.id }
+      : ziel.art === "VERSICHERUNG"
+        ? { versicherungId: ziel.id }
+        : { gutachtenId: ziel.id };
 
 /**
  * Dokumente, die ausgelesen werden können: beim Vertrag die verknüpften Dokumente, beim Gutachten
  * die Dokumente des Hauses (Gutachten liegen als Hausdokument ab).
  */
-export async function dokumentBezug(kontext: Kontext, ziel: Vertragsziel): Promise<{ mietverhaeltnisId: string } | { kreditId: string } | { hausId: string } | null> {
+export async function dokumentBezug(kontext: Kontext, ziel: Vertragsziel): Promise<{ mietverhaeltnisId: string } | { kreditId: string } | { hausId: string } | { versicherungId: string } | null> {
   if (ziel.art === "MIETVERTRAG") return { mietverhaeltnisId: ziel.id };
   if (ziel.art === "KREDITVERTRAG") return { kreditId: ziel.id };
+  // Police: die mit der Police verknüpften Dokumente (Police, Nachträge)
+  if (ziel.art === "VERSICHERUNG") return { versicherungId: ziel.id };
   const g = await kontext.db.gutachten.findFirst({ where: { id: ziel.id }, select: { hausId: true } });
   return g ? { hausId: g.hausId } : null;
 }
@@ -131,12 +169,13 @@ export async function ladeAuslese(kontext: Kontext, id: string) {
       mietverhaeltnisId: true,
       kreditId: true,
       gutachtenId: true,
+      versicherungId: true,
       benutzer: { select: { name: true } },
       angaben: { select: { feld: true } },
     },
   });
   if (!a) return null;
-  const ziel: Vertragsziel = { art: a.art, id: (a.art === "MIETVERTRAG" ? a.mietverhaeltnisId : a.art === "KREDITVERTRAG" ? a.kreditId : a.gutachtenId) ?? "" };
+  const ziel: Vertragsziel = { art: a.art, id: (a.art === "MIETVERTRAG" ? a.mietverhaeltnisId : a.art === "KREDITVERTRAG" ? a.kreditId : a.art === "VERSICHERUNG" ? a.versicherungId : a.gutachtenId) ?? "" };
   // Dokument über die gefilterte Tabelle laden: Dokumenttyp-Rechte gelten auch hier.
   const [vertrag, dokument, angaben, covenants] = await Promise.all([
     ladeVertrag(kontext, ziel),

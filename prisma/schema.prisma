@@ -51,21 +51,24 @@ enum GruppenVorlage {
 }
 
 model Mandant {
-  id          String         @id @default(cuid())
-  name        String
-  slug        String         @unique
+  id                                String         @id @default(cuid())
+  name                              String
+  slug                              String         @unique
   /// ISO-4217-Code. Vorerst immer EUR, für spätere Mehrwährungsfähigkeit vorbereitet.
-  waehrung    String         @default("EUR")
+  waehrung                          String         @default("EUR")
   /// BCP-47-Sprachcode für Oberfläche und Formatierung, vorerst "de-DE".
-  sprache     String         @default("de-DE")
+  sprache                           String         @default("de-DE")
   /// Demo-Mandant zum Vorführen: nur solche Mandanten lassen sich mit „Demo zurücksetzen“ neu aufbauen.
-  istDemo     Boolean        @default(false)
+  istDemo                           Boolean        @default(false)
   /// Voreinstellung der Navigation für alle Benutzer des Mandanten (neu = nach Ebenen, klassisch = bisherige Gruppen).
-  navigation  Navigationsart @default(NEU)
+  navigation                        Navigationsart @default(NEU)
   /// Voreinstellung des Designs für alle Benutzer des Mandanten.
-  design      Design         @default(KLASSISCH)
-  erstelltAm  DateTime       @default(now())
-  geaendertAm DateTime       @updatedAt
+  design                            Design         @default(KLASSISCH)
+  /// Vorlauf für Hinweise zu Versicherungen: Tage vor dem Ablauf bzw. vor dem letzten Kündigungstermin
+  versicherungVorlaufAblaufTage     Int            @default(90)
+  versicherungVorlaufKuendigungTage Int            @default(30)
+  erstelltAm                        DateTime       @default(now())
+  geaendertAm                       DateTime       @updatedAt
 
   mitgliedschaften          Mitgliedschaft[]
   hausZuweisungen           HausZuweisung[]
@@ -138,6 +141,9 @@ model Mandant {
   benutzergruppen           Benutzergruppe[]
   gruppenmitglieder         Gruppenmitglied[]
   einzelrechte              Einzelrecht[]
+  versicherungen            Versicherung[]
+  versicherungKredite       VersicherungKredit[]
+  versicherungsauflagen     Versicherungsauflage[]
   datenfreigaben            Datenfreigabe[]
   portfolios                Portfolio[]
   lesezeichen               Lesezeichen[]
@@ -350,30 +356,33 @@ model Gesellschaft {
   notizen Notiz[]
 
   hvUeberweisungen HvUeberweisung[]
+  versicherungen   Versicherung[]
 
   @@index([mandantId])
   @@index([portfolioId])
 }
 
 model Haus {
-  id             String    @id @default(cuid())
-  mandantId      String
-  gesellschaftId String
-  bezeichnung    String
-  strasse        String?
-  plz            String?
-  ort            String?
+  id               String    @id @default(cuid())
+  mandantId        String
+  gesellschaftId   String
+  bezeichnung      String
+  strasse          String?
+  plz              String?
+  ort              String?
   /// Stadtteil bzw. Bezirk (für die Ansicht „Märkte“); null = unbekannt
-  stadtteil      String?
+  stadtteil        String?
   /// Lage für die Karte (WGS84); null = unbekannt, wird nie geschätzt
-  breitengrad    Decimal?  @db.Decimal(9, 6)
-  laengengrad    Decimal?  @db.Decimal(9, 6)
-  land           String    @default("DE")
-  kaufpreis      Decimal?  @db.Decimal(14, 2)
-  kaufdatum      DateTime? @db.Date
-  notiz          String?
-  erstelltAm     DateTime  @default(now())
-  geaendertAm    DateTime  @updatedAt
+  breitengrad      Decimal?  @db.Decimal(9, 6)
+  laengengrad      Decimal?  @db.Decimal(9, 6)
+  land             String    @default("DE")
+  kaufpreis        Decimal?  @db.Decimal(14, 2)
+  kaufdatum        DateTime? @db.Date
+  /// Wiederaufbauwert (Neubaukosten) laut Versicherer, Makler oder Gutachten; Vergleichswert für die Unterversicherung. null = unbekannt
+  wiederaufbauwert Decimal?  @db.Decimal(14, 2)
+  notiz            String?
+  erstelltAm       DateTime  @default(now())
+  geaendertAm      DateTime  @updatedAt
 
   mandant            Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   gesellschaft       Gesellschaft              @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
@@ -410,6 +419,7 @@ model Haus {
 
   hvKonten          HvKonto[]
   hvBerichtAuslesen HvBerichtAuslese[]
+  versicherungen    Versicherung[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -795,26 +805,28 @@ model Kredit {
   erstelltAm                DateTime           @default(now())
   geaendertAm               DateTime           @updatedAt
 
-  mandant           Mandant            @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  gesellschaft      Gesellschaft       @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
-  gesellschafter    Gesellschafter?    @relation(fields: [gesellschafterId], references: [id], onDelete: SetNull)
-  haeuser           KreditHaus[]
-  covenants         Covenant[]
-  buchungen         Kreditbuchung[]
-  salden            Kreditsaldo[]
-  tilgungsplaene    Tilgungsplan[]
-  dokumente         Dokument[]
-  zuordnungsregeln  Zuordnungsregel[]
-  importe           Importvorgang[]
-  dokumentnachweise Dokumentnachweis[]
-  zinssicherungen   Zinssicherung[]
-  bankangebote      Bankangebot[]
-  sicherheiten      SicherheitKredit[]
-  covenantNachweise CovenantNachweis[]
-  vertragsauslesen  Vertragsauslese[]
-  vertragsangaben   Vertragsangabe[]
-  zahlauslesen      Zahlauslese[]
-  berichte          Bericht[]
+  mandant               Mandant                @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft          Gesellschaft           @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
+  gesellschafter        Gesellschafter?        @relation(fields: [gesellschafterId], references: [id], onDelete: SetNull)
+  haeuser               KreditHaus[]
+  covenants             Covenant[]
+  buchungen             Kreditbuchung[]
+  salden                Kreditsaldo[]
+  tilgungsplaene        Tilgungsplan[]
+  dokumente             Dokument[]
+  zuordnungsregeln      Zuordnungsregel[]
+  importe               Importvorgang[]
+  dokumentnachweise     Dokumentnachweis[]
+  zinssicherungen       Zinssicherung[]
+  bankangebote          Bankangebot[]
+  sicherheiten          SicherheitKredit[]
+  covenantNachweise     CovenantNachweis[]
+  vertragsauslesen      Vertragsauslese[]
+  vertragsangaben       Vertragsangabe[]
+  zahlauslesen          Zahlauslese[]
+  berichte              Bericht[]
+  versicherungen        VersicherungKredit[]
+  versicherungsauflagen Versicherungsauflage[]
 
   notizen Notiz[]
 
@@ -1152,6 +1164,8 @@ model Dokument {
   einheitId           String?
   mietverhaeltnisId   String?
   kreditId            String?
+  /// Versicherungspolice, zu der das Dokument gehört (Police, Nachtrag, Sicherungsschein, Nachweis an die Bank)
+  versicherungId      String?
   erstelltAm          DateTime            @default(now())
   geaendertAm         DateTime            @default(now()) @updatedAt
 
@@ -1163,6 +1177,7 @@ model Dokument {
   einheit            Einheit?                   @relation(fields: [einheitId], references: [id], onDelete: SetNull)
   mietverhaeltnis    Mietverhaeltnis?           @relation(fields: [mietverhaeltnisId], references: [id], onDelete: SetNull)
   kredit             Kredit?                    @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  versicherung       Versicherung?              @relation(fields: [versicherungId], references: [id], onDelete: SetNull)
   seiten             DokumentSeite[]
   transaktionsraeume TransaktionsraumDokument[]
   vertragsauslesen   Vertragsauslese[]
@@ -1431,6 +1446,8 @@ enum DokumentAutomatik {
   GUTACHTEN
   JAHRESABSCHLUSS
   SALDENBESTAETIGUNG
+  /// Versicherungsnachweis aus den erfassten Policen (Ansicht Versicherungen)
+  VERSICHERUNG
 }
 
 /// Pflichtdokument (Art), das je Gesellschaft, Haus oder Kredit vorliegen soll.
@@ -2786,6 +2803,8 @@ enum VertragsArt {
   KREDITVERTRAG
   /// Verkehrswertgutachten (Bodenwert, Gebäudewert, Ertragswert …)
   GUTACHTEN
+  /// Versicherungspolice oder Nachtrag
+  VERSICHERUNG
 }
 
 /// Auf Knopfdruck gestartete KI-Auslese eines Vertragsdokuments. Gespeichert wird das geprüfte
@@ -2799,6 +2818,7 @@ model Vertragsauslese {
   mietverhaeltnisId String?
   kreditId          String?
   gutachtenId       String?
+  versicherungId    String?
   benutzerId        String?
   modell            String
   status            KiAnalyseStatus
@@ -2813,6 +2833,7 @@ model Vertragsauslese {
   mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
   kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
   gutachten       Gutachten?       @relation(fields: [gutachtenId], references: [id], onDelete: Cascade)
+  versicherung    Versicherung?    @relation(fields: [versicherungId], references: [id], onDelete: Cascade)
   benutzer        Benutzer?        @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
   angaben         Vertragsangabe[]
 
@@ -2821,6 +2842,7 @@ model Vertragsauslese {
   @@index([mietverhaeltnisId])
   @@index([kreditId])
   @@index([gutachtenId])
+  @@index([versicherungId])
 }
 
 /// Bestätigte Vertragsangabe mit Quelle (Dokument, Seite, Zitat), z. B. Indexierung,
@@ -2832,6 +2854,7 @@ model Vertragsangabe {
   mietverhaeltnisId String?
   kreditId          String?
   gutachtenId       String?
+  versicherungId    String?
   feld              String
   /// Wert als Text (Datum JJJJ-MM-TT, Beträge und Prozent mit Punkt, sonst Wortlaut)
   wert              String
@@ -2846,6 +2869,7 @@ model Vertragsangabe {
   mietverhaeltnis Mietverhaeltnis? @relation(fields: [mietverhaeltnisId], references: [id], onDelete: Cascade)
   kredit          Kredit?          @relation(fields: [kreditId], references: [id], onDelete: Cascade)
   gutachten       Gutachten?       @relation(fields: [gutachtenId], references: [id], onDelete: Cascade)
+  versicherung    Versicherung?    @relation(fields: [versicherungId], references: [id], onDelete: Cascade)
   dokument        Dokument?        @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
   auslese         Vertragsauslese? @relation(fields: [ausleseId], references: [id], onDelete: SetNull)
   bestaetigtVon   Benutzer?        @relation(fields: [bestaetigtVonId], references: [id], onDelete: SetNull)
@@ -2853,6 +2877,7 @@ model Vertragsangabe {
   @@unique([mietverhaeltnisId, feld])
   @@unique([kreditId, feld])
   @@unique([gutachtenId, feld])
+  @@unique([versicherungId, feld])
   @@index([mandantId])
 }
 
@@ -3627,4 +3652,145 @@ model HvBerichtAuslese {
   @@index([mandantId, hausId])
   @@index([dokumentId])
   @@index([eingangId])
+}
+
+// ---------------------------------------------------------------------------
+// Versicherungen
+// ---------------------------------------------------------------------------
+
+enum VersicherungArt {
+  WOHNGEBAEUDE
+  /// Gewerbe- bzw. Inhaltsversicherung (Geschäftsgebäude, Inventar)
+  GEWERBE_INHALT
+  /// Haus- und Grundbesitzerhaftpflicht
+  HAFTPFLICHT
+  /// Elementarschäden (Überschwemmung, Starkregen, Erdbeben …) als eigene Police
+  ELEMENTAR
+  GLAS
+  /// Mietausfall als eigene Police
+  MIETAUSFALL
+  TERROR
+  BAULEISTUNG
+  SONSTIGE
+}
+
+enum VersicherungZahlweise {
+  JAEHRLICH
+  HALBJAEHRLICH
+  VIERTELJAEHRLICH
+  MONATLICH
+}
+
+/// Versicherungspolice je Haus (hausId) oder für eine ganze Gesellschaft (nur gesellschaftId, z. B. Haftpflicht
+/// für alle Häuser). Gespeichert werden nur Angaben laut Police; Ablauf der laufenden Periode, letzter
+/// Kündigungstermin, Status und Versicherungssumme aus Wert 1914 werden berechnet (src/lib/versicherung.ts).
+model Versicherung {
+  id                        String                 @id @default(cuid())
+  mandantId                 String
+  gesellschaftId            String
+  /// leer = Police gilt für die Gesellschaft (alle Häuser)
+  hausId                    String?
+  art                       VersicherungArt
+  /// Bezeichnung bei „Sonstige“ oder Zusatz (z. B. „Photovoltaik“)
+  bezeichnung               String?
+  versicherer               String
+  makler                    String?
+  policennummer             String?
+  versicherungsnehmer       String?
+  beginn                    DateTime?              @db.Date
+  /// Ablauf laut Police (Ende der ersten bzw. der genannten Versicherungsperiode); null = unbekannt
+  ablauf                    DateTime?              @db.Date
+  /// Kündigungsfrist in Monaten vor dem Ablauf; null = unbekannt
+  kuendigungsfristMonate    Int?
+  /// Verlängert sich ohne Kündigung automatisch; null = unbekannt
+  automatischeVerlaengerung Boolean?
+  /// Dauer der Verlängerung in Monaten (meist 12)
+  verlaengerungMonate       Int                    @default(12)
+  /// Die Police soll zu diesem Ablauf gekündigt werden (z. B. Wechsel des Versicherers)
+  kuendigenZum              DateTime?              @db.Date
+  /// Die Police ist gekündigt und endet zu diesem Datum
+  gekuendigtZum             DateTime?              @db.Date
+  /// Versicherungssumme laut Police (fester Betrag); bei gleitendem Neuwert oft leer
+  versicherungssumme        Decimal?               @db.Decimal(14, 2)
+  /// Versicherungswert 1914 (gleitender Neuwert)
+  wert1914                  Decimal?               @db.Decimal(14, 2)
+  /// Anpassungsfaktor (gleitender Neuwertfaktor) laut Police bzw. Beitragsrechnung
+  anpassungsfaktor          Decimal?               @db.Decimal(9, 4)
+  selbstbehalt              Decimal?               @db.Decimal(14, 2)
+  /// Jahresprämie brutto (inkl. Versicherungsteuer)
+  jahrespraemie             Decimal?               @db.Decimal(14, 2)
+  zahlweise                 VersicherungZahlweise?
+  /// Abgedeckte Risiken; null = unbekannt
+  feuer                     Boolean?
+  leitungswasser            Boolean?
+  sturmHagel                Boolean?
+  elementar                 Boolean?
+  mietausfall               Boolean?
+  /// Mietausfall: Dauer der Leistung in Monaten
+  mietausfallMonate         Int?
+  /// Herkunft der Angaben, z. B. „Police vom 01.01.2026“, „Nachtrag 2“, „Maklerliste“
+  quelle                    String?
+  /// Stand der Angaben laut Quelle
+  stand                     DateTime?              @db.Date
+  notiz                     String?
+  erstelltAm                DateTime               @default(now())
+  geaendertAm               DateTime               @updatedAt
+
+  mandant          Mandant              @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft     Gesellschaft         @relation(fields: [gesellschaftId], references: [id], onDelete: Cascade)
+  haus             Haus?                @relation(fields: [hausId], references: [id], onDelete: Cascade)
+  kredite          VersicherungKredit[]
+  dokumente        Dokument[]
+  vertragsauslesen Vertragsauslese[]
+  vertragsangaben  Vertragsangabe[]
+
+  @@index([mandantId])
+  @@index([gesellschaftId])
+  @@index([hausId])
+}
+
+/// Bank eines Kredits als Sicherungsgläubiger der Police (Sicherungsschein) und Nachweis an die Bank.
+model VersicherungKredit {
+  id                    String    @id @default(cuid())
+  mandantId             String
+  versicherungId        String
+  kreditId              String
+  /// Sicherungsschein für die Bank ausgestellt (Bank als Sicherungsgläubiger eingetragen)
+  sicherungsschein      Boolean   @default(false)
+  sicherungsscheinDatum DateTime? @db.Date
+  /// Zuletzt an die Bank geschickter Versicherungsnachweis
+  nachweisAnBankAm      DateTime? @db.Date
+
+  mandant      Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  versicherung Versicherung @relation(fields: [versicherungId], references: [id], onDelete: Cascade)
+  kredit       Kredit       @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+
+  @@unique([versicherungId, kreditId])
+  @@index([mandantId])
+  @@index([kreditId])
+}
+
+/// Auflage im Kreditvertrag: Für die belasteten Häuser muss eine Police dieser Art bestehen
+/// (auf Wunsch mit Sicherungsschein für die Bank und regelmäßigem Nachweis).
+model Versicherungsauflage {
+  id                           String          @id @default(cuid())
+  mandantId                    String
+  kreditId                     String
+  art                          VersicherungArt
+  /// Bank muss als Sicherungsgläubiger eingetragen sein (Sicherungsschein)
+  sicherungsscheinErforderlich Boolean         @default(true)
+  /// Nachweis an die Bank: ein Termin (z. B. der erste) und Abstand in Monaten; ohne beides keine Termine
+  nachweisErsterTermin         DateTime?       @db.Date
+  nachweisIntervallMonate      Int?
+  /// Fundstelle im Kreditvertrag, z. B. „Darlehensvertrag § 9 Abs. 2“
+  quelle                       String?
+  notiz                        String?
+  erstelltAm                   DateTime        @default(now())
+  geaendertAm                  DateTime        @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  kredit  Kredit  @relation(fields: [kreditId], references: [id], onDelete: Cascade)
+
+  @@unique([kreditId, art])
+  @@index([mandantId])
 }
