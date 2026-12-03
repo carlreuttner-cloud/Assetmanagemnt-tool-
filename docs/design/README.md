@@ -8,7 +8,8 @@ Dieser Ordner sammelt alles, was im Claude-Projekt „website design“ zum Auss
 |---|---|---|
 | [prompts/1-navigation-layout-diagramme-login.md](prompts/1-navigation-layout-diagramme-login.md) | Navigation „Seitenleiste“ statt „klassisch“, Layout und Hierarchie, Diagramme mit vielen Linien, Login-Seite | umgesetzt in PR #129 bis #132 |
 | [prompts/2-drei-designs.md](prompts/2-drei-designs.md) | Die Designs Klassisch, Warm und Modern je Zielgruppe schärfen, Kontrast- und Farbtests, Mandanten-Branding, Design-Vorschau | umgesetzt in PR #134 |
-| [prompts/3-reihenfolge-und-dark-mode.md](prompts/3-reihenfolge-und-dark-mode.md) | Reihenfolge Klassisch, Modern, Warm; Farbschema hell/dunkel/automatisch für alle drei Designs | offen |
+| [prompts/3-reihenfolge-und-dark-mode.md](prompts/3-reihenfolge-und-dark-mode.md) | Reihenfolge Klassisch, Modern, Warm; Farbschema hell/dunkel/automatisch für alle drei Designs | Reihenfolge umgesetzt in PR #135, Dunkelmodus offen |
+| [prompts/4-reiter-mit-symbolleiste.md](prompts/4-reiter-mit-symbolleiste.md) | Navigation „Reiter“ mit Symbolleiste links, Aufklapp-Menü je Ebene, Reiter oben | offen |
 
 Einen Prompt verwendet man so: den ganzen Inhalt der Datei an Claude Code geben. Jeder Prompt verweist auf die Regeln in `CLAUDE.md`. Vor allem gilt dort: Design-Änderungen ändern keine Zahlen.
 
