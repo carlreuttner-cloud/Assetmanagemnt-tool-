@@ -20,6 +20,12 @@ describe("Kontrast der Design-Paletten (WCAG AA, mindestens 4,5:1)", () => {
       for (const farbe of [BEDEUTUNG_FARBE.negativ, BEDEUTUNG_FARBE.gut, BEDEUTUNG_FARBE.warnung]) expect(kontrast(farbe, karte)).toBeGreaterThanOrEqual(4.5);
     });
 
+    it(`${d}: Diagrammfarben als Linien mindestens 3:1 zur Karte (WCAG 1.4.11) und alle verschieden`, () => {
+      const p = DESIGN_PALETTE[d];
+      for (const farbe of p.diagramm) expect(kontrast(farbe, p.karte)).toBeGreaterThanOrEqual(3);
+      expect(new Set(p.diagramm).size).toBe(p.diagramm.length);
+    });
+
     it(`${d}: genau eine Akzentfarbe (Knopf = teal-700 = Export-Akzent)`, () => {
       const p = DESIGN_PALETTE[d];
       expect(p.akzent[700]).toBe(p.knopf);

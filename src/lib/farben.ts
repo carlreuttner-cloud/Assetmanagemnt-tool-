@@ -36,16 +36,17 @@ export const NEUTRAL_FARBE = "#cbd5e1";
 export const DIAGRAMM_FARBEN = Array.from({ length: 8 }, (_, i) => `var(--diagramm-${i + 1})`);
 
 /**
- * Strichart für Liniendiagramme mit vielen Linien: Solange die Farben reichen, sind alle Linien durchgezogen;
- * danach wiederholen sich die Farben mit gepunkteter bzw. strichpunktierter Linie, damit jede Linie eindeutig bleibt.
- * (Gestrichelt „5 4“ bleibt für Vergleichs- und Teilwerte reserviert.)
+ * Symbol je Linie (zusätzlich zur Farbe, damit Linien auch ohne Farbsehen unterscheidbar sind):
+ * am Linienende, in der Legende und an einzelnen Punkten. Gestrichelt bleibt für Vergleichs- und
+ * Teilwerte reserviert und dient nicht zur Unterscheidung.
  */
-export const LINIEN_STRICHE = [undefined, "1.5 3", "9 3 1.5 3"] as const;
+export const LINIEN_SYMBOLE = ["kreis", "quadrat", "dreieck", "raute", "plus", "dreieckUnten", "kreuz", "fuenfeck"] as const;
+export type LinienSymbol = (typeof LINIEN_SYMBOLE)[number];
 
-/** Farbe und Strichart der i-ten von `anzahl` Linien. */
-export function linienStil(i: number, anzahl: number): { farbe: string; strich: string | undefined } {
+/** Farbe und Symbol der i-ten Linie. Ab der neunten Linie wiederholen sich die Farben mit anderem Symbol. */
+export function linienStil(i: number): { farbe: string; symbol: LinienSymbol } {
   const n = DIAGRAMM_FARBEN.length;
-  return { farbe: DIAGRAMM_FARBEN[i % n], strich: anzahl > n ? LINIEN_STRICHE[Math.floor(i / n) % LINIEN_STRICHE.length] : undefined };
+  return { farbe: DIAGRAMM_FARBEN[i % n], symbol: LINIEN_SYMBOLE[(i + Math.floor(i / n)) % LINIEN_SYMBOLE.length] };
 }
 
 /**
@@ -129,7 +130,10 @@ export interface DesignPalette {
   knopfHover: string;
   /** feine Linien (Kartenrand, Tabellenlinien) */
   linie: string;
-  /** Diagrammreihen (allgemein, ohne Bedeutung) */
+  /**
+   * Diagrammreihen (allgemein, ohne Bedeutung): acht klar unterscheidbare Farbtöne, angelehnt an
+   * Okabe-Ito und Tableau 10, je Design abgestimmt; jede hat mindestens 3:1 Kontrast zur Karte (Test).
+   */
   diagramm: string[];
   achse: { raster: string; null: string; text: string };
   /** Modern: dezente Tönung je Kennzahl-Kachel (der Reihe nach) */
@@ -149,7 +153,7 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
     knopf: "#1d3a6a",
     knopfHover: "#24467d",
     linie: "#e3e7ee",
-    diagramm: ["#1d3a6a", "#4f7cb8", "#8a6d3b", "#6b5b95", "#2f7f8f", "#8f9db3", "#3f4b5b", "#b0894f"],
+    diagramm: ["#1d3a6a", "#c26a0e", "#2f86c0", "#8b55a8", "#2e8b7e", "#c2456e", "#5f6b7d", "#8a6a2e"],
     achse: { raster: "#e6e9ef", null: "#94a3b8", text: "#64748b" },
     kachelToene: [],
     export: { akzent: "#1d3a6a", linie: "#d5dbe5", kopfHintergrund: "#eef2f8", kopfText: "#1d3a6a", titelSerif: false },
@@ -177,7 +181,7 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
     knopf: "#74552b",
     knopfHover: "#8a6635",
     linie: "#e4dacb",
-    diagramm: ["#8a6635", "#4e5b6b", "#a88a5e", "#5f6f52", "#7b5e7b", "#c2a77c", "#3e3a34", "#6f8796"],
+    diagramm: ["#74552b", "#3f6f8f", "#c0621f", "#5f7a2e", "#8e5a7e", "#2f8580", "#a9763a", "#4a4540"],
     achse: { raster: "#e8dfd1", null: "#a39784", text: "#736859" },
     kachelToene: [],
     export: { akzent: "#74552b", linie: "#e0d5c4", kopfHintergrund: "#f3ece0", kopfText: "#5e4423", titelSerif: true },
@@ -192,7 +196,7 @@ export const DESIGN_PALETTE: Record<Design, DesignPalette> = {
     knopf: "#4338ca",
     knopfHover: "#4f46e5",
     linie: "#eceff4",
-    diagramm: ["#4f46e5", "#0ea5e9", "#a855f7", "#0891b2", "#db7c26", "#64748b", "#c026d3", "#2563eb"],
+    diagramm: ["#4338ca", "#d4621a", "#0a82c4", "#b026c2", "#0e8f8f", "#d0457f", "#5b6b80", "#5f8a1f"],
     achse: { raster: "#eef1f5", null: "#94a3b8", text: "#64748b" },
     kachelToene: ["#eef2ff", "#ecf6fd", "#f4effd", "#ebf7f8", "#fbf3ea", "#f1f3f6"],
     export: { akzent: "#4338ca", linie: "#e2e6ee", kopfHintergrund: "#eef2ff", kopfText: "#3730a3", titelSerif: false },
@@ -286,5 +290,6 @@ export function kontrastPaare(d: Design): Array<{ name: string; text: string; hi
   paare.push(["Knopftext auf Knopf (Hover)", "#ffffff", p.knopfHover]);
   paare.push(["Text auf Seitenleiste", "#ffffff", p.leiste]);
   paare.push(["Export-Kopfzeile", p.export.kopfText, p.export.kopfHintergrund]);
+
   return paare.map(([name, text, hintergrund]) => ({ name, text, hintergrund }));
 }

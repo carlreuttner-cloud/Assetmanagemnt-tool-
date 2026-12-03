@@ -19,6 +19,7 @@ import { formatMonat, isoDatum, monatsende, monatsNummer, plusMonate, type IsoDa
 import { hvMietentwicklung, monatsTage, vergleichZwoelfMonate } from "@/lib/hv-mietentwicklung";
 import { MIETVERLAUF_ZEITRAEUME, zeitraumAb, type MietverlaufZeitraum } from "@/lib/mietverlauf";
 import { JnkmDiagramm, type JnkmReihe } from "./jnkm-diagramm";
+import { LinienZeichen } from "@/components/linien-diagramm";
 import { hausverwaltungSpeichern } from "./aktionen";
 import { geteilteReihen } from "./ton";
 
@@ -50,14 +51,14 @@ export default async function HausverwaltungenSeite() {
       return { v, ids, einheiten: bestand.reduce((s, h) => s + h.einheiten, 0), flaeche, leerFlaeche, quote: flaeche.isZero() ? null : leerFlaeche.dividedBy(flaeche).times(100), leere: leere.length, entgangen, ohneErwartet };
     }),
   );
-  const stil = (i: number) => linienStil(i, verwaltungen.length);
+  const stil = (i: number) => linienStil(i);
   const reihen = verwaltungen.flatMap((v, i) =>
     geteilteReihen(
       v.name,
       stil(i).farbe,
       entwicklung(staende, { zuordnungen, hausverwaltungId: v.id }).map((p) => ({ x: p.stichtag, y: p.summen.leerQuote.wert, nurLeerstand: p.nurLeerstand })),
       t.mieterstand.arten.NUR_LEERSTAND,
-      { gruppe: v.id, strich: stil(i).strich },
+      { gruppe: v.id, symbol: stil(i).symbol },
     ),
   );
 
@@ -88,6 +89,11 @@ export default async function HausverwaltungenSeite() {
           MIETVERLAUF_ZEITRAEUME.map((z) => [z, fuelle(tj.zumStart, { monat: basisMonat[z] ? formatMonat(basisMonat[z]!, f.sprache) : tj.unbekannt, wert: mitVorzeichen(p.zumStart[z]) })]),
         ) as Record<MietverlaufZeitraum, string>,
         vorjahrText: fuelle(tj.zumVorjahr, { wert: mitVorzeichen(p.zumVorjahr) }),
+        kurz: {
+          eur: p.jnkm ? f.betrag(p.jnkm) : tj.unbekannt,
+          vorjahr: mitVorzeichen(p.zumVorjahr),
+          start: Object.fromEntries(MIETVERLAUF_ZEITRAEUME.map((z) => [z, mitVorzeichen(p.zumStart[z])])) as Record<MietverlaufZeitraum, string>,
+        },
         fuss: [
           fuelle(tj.haeuser, { mit: p.haeuserMitWert, gesamt: p.haeuser }),
           !p.stichtagVon ? tj.quelleKeine : p.stichtagVon === p.stichtagBis ? fuelle(tj.quelleEine, { von: f.datum(p.stichtagVon) }) : fuelle(tj.quelle, { von: f.datum(p.stichtagVon), bis: f.datum(p.stichtagBis) }),
@@ -212,9 +218,7 @@ export default async function HausverwaltungenSeite() {
                       <tr key={v.id} data-jnkm-zeile={v.name}>
                         <td>
                           <span className="inline-flex items-center gap-1.5">
-                            <svg width="14" height="8" aria-hidden className="shrink-0">
-                              <line x1="1" x2="13" y1="4" y2="4" stroke={reihe.farbe} strokeWidth="2" strokeDasharray={reihe.strich} />
-                            </svg>
+                            <LinienZeichen farbe={reihe.farbe} symbol={reihe.symbol} />
                             {v.name}
                           </span>
                         </td>

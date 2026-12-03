@@ -8,13 +8,14 @@ import { StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { einpassen, farbeAlsRgb } from "@/lib/branding";
 import type { Marke } from "@/lib/daten/branding";
 import type { IsoDatum } from "@/lib/datum";
-import { BEDEUTUNG_FARBE, DESIGN_STANDARD, achseFarbeFuer } from "@/lib/farben";
+import { BEDEUTUNG_FARBE, DESIGN_STANDARD, achseFarbeFuer, linienStil, type LinienSymbol } from "@/lib/farben";
+import { beschriftungenVerteilen, symbolPfad } from "@/lib/diagramm-linien";
 import type { Decimal } from "@/lib/geld";
 import { A4, DUNKEL, GRAU, RAND, fusszeilen, markenKopf, neuesPdf, pdfText } from "./schreiber";
 
 export interface OnePagerDiagramm {
   titel: string;
-  reihen: Array<{ name: string; farbe: string; punkte: Array<{ x: IsoDatum; y: Decimal | null }> }>;
+  reihen: Array<{ name: string; farbe: string; symbol?: LinienSymbol; punkte: Array<{ x: IsoDatum; y: Decimal | null }> }>;
   format: (w: Decimal) => string;
   grenze?: { name: string; wert: Decimal } | null;
   ab0?: boolean;
@@ -51,7 +52,8 @@ const AMPEL = { rot: BEDEUTUNG_FARBE.negativ, gelb: BEDEUTUNG_FARBE.warnung, gru
 function zeichneDiagramm(p: PDFPage, font: PDFFont, fett: PDFFont, d: OnePagerDiagramm, x0: number, yOben: number, breite: number, hoehe: number, keinDiagramm: string, ACHSE_FARBE: { raster: string }) {
   p.drawText(pdfText(d.titel), { x: x0, y: yOben - 9, size: 8.5, font: fett, color: DUNKEL });
   const links = x0 + 42;
-  const rechts = x0 + breite - 4;
+  // rechts Platz für den letzten Wert am Linienende
+  const rechts = x0 + breite - 46;
   const oben = yOben - 20;
   const unten = yOben - hoehe + 22;
   const alle = d.reihen.flatMap((r) => r.punkte).filter((q): q is { x: IsoDatum; y: Decimal } => q.y !== null);
@@ -90,11 +92,17 @@ function zeichneDiagramm(p: PDFPage, font: PDFFont, fett: PDFFont, d: OnePagerDi
     p.drawText(text, { x: rechts - font.widthOfTextAtSize(text, 6), y: y + 2, size: 6, font, color: hex(BEDEUTUNG_FARBE.negativ) });
   }
   let lx = x0;
-  for (const r of d.reihen) {
+  const enden: Array<{ y: number; text: string; farbe: ReturnType<typeof hex>; symbol: LinienSymbol }> = [];
+  for (const [i, r] of d.reihen.entries()) {
     const farbe = hex(r.farbe);
+    const symbol = r.symbol ?? linienStil(i).symbol;
+    // Symbol als SVG-Pfad (y nach unten) an der PDF-Position (y nach oben)
+    const zeichen = (x: number, y: number, groesse: number) => p.drawSvgPath(symbolPfad(symbol, 0, 0, groesse), { x, y, color: farbe });
     const sortiert = [...r.punkte].sort((a, b) => (a.x < b.x ? -1 : 1));
     let vorher: { x: number; y: number } | null = null;
-    for (const q of sortiert) {
+    let letzter: { x: number; y: number; w: Decimal } | null = null;
+    const jeder = Math.max(1, Math.ceil(sortiert.length / 6));
+    for (const [k, q] of sortiert.entries()) {
       // unbekannte Werte unterbrechen die Linie
       if (q.y === null) {
         vorher = null;
@@ -102,14 +110,30 @@ function zeichneDiagramm(p: PDFPage, font: PDFFont, fett: PDFFont, d: OnePagerDi
       }
       const punkt = { x: px(zeit(q.x)), y: py(q.y.toNumber()) };
       if (vorher) p.drawLine({ start: vorher, end: punkt, thickness: 1.3, color: farbe });
-      p.drawCircle({ x: punkt.x, y: punkt.y, size: 1.3, color: farbe });
+      if (k % jeder === 0) zeichen(punkt.x, punkt.y, 1.8);
       vorher = punkt;
+      letzter = { ...punkt, w: q.y };
+    }
+    if (letzter) {
+      zeichen(letzter.x, letzter.y, 2.4);
+      enden.push({ y: letzter.y, text: pdfText(d.format(letzter.w)), farbe, symbol });
     }
     if (d.reihen.length > 1) {
-      p.drawRectangle({ x: lx, y: yOben - hoehe + 3, width: 7, height: 3, color: farbe });
-      p.drawText(pdfText(r.name), { x: lx + 10, y: yOben - hoehe + 2, size: 6.5, font, color: GRAU });
-      lx += 16 + font.widthOfTextAtSize(pdfText(r.name), 6.5);
+      p.drawLine({ start: { x: lx, y: yOben - hoehe + 4.5 }, end: { x: lx + 12, y: yOben - hoehe + 4.5 }, thickness: 1.3, color: farbe });
+      zeichen(lx + 6, yOben - hoehe + 4.5, 2);
+      p.drawText(pdfText(r.name), { x: lx + 16, y: yOben - hoehe + 2, size: 6.5, font, color: GRAU });
+      lx += 24 + font.widthOfTextAtSize(pdfText(r.name), 6.5);
     }
+  }
+  // Letzter Wert je Linie am rechten Ende, senkrecht auseinandergeschoben (PDF-y nach oben, daher gespiegelt)
+  for (const e of beschriftungenVerteilen(
+    enden.map((x) => ({ ...x, y: -x.y })),
+    -oben,
+    -unten,
+    8,
+  )) {
+    p.drawSvgPath(symbolPfad(e.symbol, 0, 0, 2), { x: rechts + 5, y: -e.yText, color: e.farbe });
+    p.drawText(e.text, { x: rechts + 9, y: -e.yText - 2.2, size: 6.2, font, color: DUNKEL });
   }
 }
 
