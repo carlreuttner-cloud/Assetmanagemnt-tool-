@@ -41,6 +41,13 @@ enum Design {
   MODERN
 }
 
+/// Farbschema der Oberfläche (hell, dunkel oder wie das Betriebssystem); unabhängig vom Design, ändert keine Zahlen. Farben in src/lib/farben.ts.
+enum Farbschema {
+  HELL
+  DUNKEL
+  AUTOMATISCH
+}
+
 /// Vorlage, aus der eine Benutzergruppe angelegt wurde (danach frei anpassbar)
 enum GruppenVorlage {
   INVESTOR
@@ -64,6 +71,8 @@ model Mandant {
   navigation                        Navigationsart @default(NEU)
   /// Voreinstellung des Designs für alle Benutzer des Mandanten.
   design                            Design         @default(KLASSISCH)
+  /// Voreinstellung des Farbschemas (hell, dunkel, automatisch) für alle Benutzer des Mandanten.
+  farbschema                        Farbschema     @default(HELL)
   /// Vorlauf für Hinweise zu Versicherungen: Tage vor dem Ablauf bzw. vor dem letzten Kündigungstermin
   versicherungVorlaufAblaufTage     Int            @default(90)
   versicherungVorlaufKuendigungTage Int            @default(30)
@@ -219,6 +228,8 @@ model Mitgliedschaft {
   navigation Navigationsart?
   /// Eigene Wahl des Designs; null = Voreinstellung des Mandanten.
   design     Design?
+  /// Eigene Wahl des Farbschemas; null = Voreinstellung des Mandanten.
+  farbschema Farbschema?
   erstelltAm DateTime        @default(now())
 
   mandant                 Mandant                 @relation(fields: [mandantId], references: [id], onDelete: Cascade)

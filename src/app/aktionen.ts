@@ -16,8 +16,8 @@ import { restMinuten } from "@/lib/sicherheit/login-sperre";
 import { setzeFavorit } from "@/lib/daten/lesezeichen";
 import { BEREICH_JE_ART, pfadPasst } from "@/lib/lesezeichen";
 import { speichereNavigationswahl } from "@/lib/daten/navigationswahl";
-import { speichereDesignwahl } from "@/lib/daten/designwahl";
-import { alsDesign } from "@/lib/farben";
+import { speichereDesignwahl, speichereFarbschemawahl } from "@/lib/daten/designwahl";
+import { alsDesign, alsFarbschema, FARBSCHEMA_COOKIE, farbschemaAttribut } from "@/lib/farben";
 import { NAVIGATIONSARTEN, type Navigationsart } from "@/lib/navigation";
 
 export type AnmeldeStatus = { fehler?: string };
@@ -131,5 +131,19 @@ export async function designWaehlen(art: string): Promise<void> {
   const design = alsDesign(art);
   if (!design) return;
   await speichereDesignwahl(kontext, design);
+  refresh();
+}
+
+/**
+ * Schalter „Farbschema: hell / dunkel / automatisch“ oben rechts: merkt die Wahl je Benutzer und spiegelt
+ * sie im Cookie `farbschema` (damit <html> und die Anmeldeseite ohne Datenbank passend erscheinen).
+ * Ändert nur das Aussehen, keine Daten oder Zahlen; jeder angemeldete Benutzer darf für sich umschalten.
+ */
+export async function farbschemaWaehlen(art: string): Promise<void> {
+  const kontext = await getKontext();
+  const farbschema = alsFarbschema(art);
+  if (!farbschema) return;
+  await speichereFarbschemawahl(kontext, farbschema);
+  (await cookies()).set(FARBSCHEMA_COOKIE, farbschemaAttribut(farbschema), { sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 400 });
   refresh();
 }
