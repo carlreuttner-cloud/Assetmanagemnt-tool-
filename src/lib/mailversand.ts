@@ -7,9 +7,6 @@
  * Empfänger gesperrt, damit nie etwas an Investoren geht.
  */
 
-export const MAIL_ANLAESSE = ["MIETERHOEHUNG", "RUECKSTAND", "FREI"] as const;
-export type MailAnlass = (typeof MAIL_ANLAESSE)[number];
-
 export interface AnfragePosten {
   mietverhaeltnisId: string;
   mieter: string;
@@ -99,3 +96,10 @@ export function pruefeEmpfaenger(an: string, cc: string | null, investorAdressen
   if (gesperrt.length > 0) return { art: "investor", adressen: gesperrt };
   return { an: a.gueltig, cc: c.gueltig.filter((x) => !a.gueltig.includes(x)) };
 }
+
+/**
+ * Eine Anfrage ist sichtbar, wenn alle betroffenen Mietverhältnisse sichtbar sind. Anfragen ohne
+ * Mietverhältnis lassen sich keinem Haus zuordnen und sind nur ohne Einschränkung sichtbar.
+ */
+export const mailSichtbar = (mail: { mietverhaeltnisIds: string[] }, sichtbar: Set<string> | "alle") =>
+  sichtbar === "alle" || (mail.mietverhaeltnisIds.length > 0 && mail.mietverhaeltnisIds.every((id) => sichtbar.has(id)));

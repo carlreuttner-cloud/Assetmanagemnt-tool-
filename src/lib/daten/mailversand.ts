@@ -1,5 +1,6 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
+import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, heute, isoDatum } from "@/lib/datum";
 import { ladeFristEingabe } from "@/lib/daten/fristen";
 import { formatierer } from "@/lib/format";
@@ -90,4 +91,15 @@ export async function ladeInvestorAdressen(kontext: Kontext): Promise<Set<string
     kontext.db.mitgliedschaft.findMany({ where: { rolle: "INVESTOR" }, select: { benutzer: { select: { email: true } } } }),
   ]);
   return new Set([...investoren.map((i) => i.email!), ...ansprech.map((a) => a.email!), ...benutzer.map((b) => b.benutzer.email)].map((x) => x.trim().toLowerCase()));
+}
+
+/**
+ * Mietverhältnisse im sichtbaren Umfang des Benutzers ("alle" ohne Einschränkung). Grundlage dafür, dass
+ * Datenfreigaben und -sperren auch für gespeicherte Anfragen gelten (Liste, Ansicht, Speichern, Senden, Löschen).
+ */
+export async function sichtbareMietverhaeltnisse(kontext: Kontext): Promise<Set<string> | "alle"> {
+  const sicht = await sichtbarkeit(kontext);
+  if (sicht.hausIds === "alle") return "alle";
+  const mvs = await kontext.db.mietverhaeltnis.findMany({ where: { einheit: { hausId: { in: sicht.hausIds } } }, select: { id: true } });
+  return new Set(mvs.map((m) => m.id));
 }

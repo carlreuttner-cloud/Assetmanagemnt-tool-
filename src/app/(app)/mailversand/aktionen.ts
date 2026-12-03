@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
-import { ladeAnfragePosten, ladeInvestorAdressen } from "@/lib/daten/mailversand";
+import { ladeAnfragePosten, ladeInvestorAdressen, sichtbareMietverhaeltnisse } from "@/lib/daten/mailversand";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 import { mailVersandEingerichtet, sendeMail } from "@/lib/mail-senden";
-import { entwuerfeJeHausverwaltung, pruefeEmpfaenger, type MailEntwurf } from "@/lib/mailversand";
+import { entwuerfeJeHausverwaltung, mailSichtbar, pruefeEmpfaenger, type MailEntwurf } from "@/lib/mailversand";
 
 /** Nur mit Schreibrecht für Mieter und Hausverwaltungsdetails (Mieternamen, Rückstände). */
 async function mailKontext() {
@@ -19,7 +19,8 @@ async function mailKontext() {
 
 async function entwurf(kontext: Kontext, id: string, meldung: string) {
   const m = await kontext.db.mailversand.findFirst({ where: { id } });
-  if (!m) throw new EingabeFehler(meldung);
+  // Datenfreigaben und -sperren gelten auch für gespeicherte Anfragen
+  if (!m || !mailSichtbar(m, await sichtbareMietverhaeltnisse(kontext))) throw new EingabeFehler(meldung);
   return m;
 }
 
