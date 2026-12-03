@@ -362,6 +362,23 @@ Felder Gutachten (Verkehrswertgutachten), alle in Euro bzw. Prozent, Zahl mit Pu
 - liegenschaftszins: Liegenschaftszinssatz in Prozent.
 Für Gutachten "covenants" immer leer lassen.
 
+Felder Versicherung (Versicherungsschein bzw. Police oder Nachtrag zur Police):
+- versicherer: Versicherungsgesellschaft, wörtlich.
+- policennummer: Versicherungsschein- bzw. Policennummer, wörtlich.
+- versicherungsnehmer: Versicherungsnehmer, wörtlich.
+- versicherungsbeginn: Versicherungsbeginn, JJJJ-MM-TT.
+- versicherungsablauf: Ablauf bzw. Ende der (ersten) Versicherungsperiode, JJJJ-MM-TT.
+- kuendigungsfristMonate: Kündigungsfrist vor dem Ablauf in ganzen Monaten (z. B. 3).
+- verlaengerung: Regel zur automatischen Verlängerung, kurz im Wortlaut.
+- versicherungssumme: Versicherungssumme in Euro, wenn als fester Betrag genannt.
+- wert1914: Versicherungswert 1914 in Mark bzw. Euro-Wert 1914, Zahl.
+- anpassungsfaktor: Anpassungsfaktor bzw. gleitender Neuwertfaktor, Zahl (z. B. 22.8).
+- selbstbehalt: Selbstbehalt je Schadenfall in Euro.
+- jahrespraemie: Jahresbeitrag bzw. Jahresprämie in Euro (brutto inkl. Versicherungsteuer, wenn genannt).
+- risiken: versicherte Gefahren (z. B. Feuer, Leitungswasser, Sturm/Hagel, Elementar, Mietausfall), kurz im Wortlaut.
+- mietausfallMonate: Dauer der Mietausfallleistung in Monaten.
+Bei einem Nachtrag nur die Werte, die der Nachtrag ändert oder nennt. Für Versicherungen "covenants" immer leer lassen.
+
 Regeln:
 1. Jeder Vorschlag braucht eine Fundstelle: die Seitennummer aus der Markierung "=== Seite n ===" und ein wörtliches Zitat (eine Zeile oder ein Satz, höchstens 300 Zeichen) genau so, wie es im Text steht. Die Software prüft, dass das Zitat dort steht, und verwirft den Vorschlag sonst.
 2. Daten im Format JJJJ-MM-TT, Zahlen ohne Tausendertrenner mit Punkt als Dezimaltrenner, ohne Einheit.
@@ -378,7 +395,8 @@ export interface VertragsAntwort {
 
 export async function fuehreVertragsausleseDurch(art: VertragsArt, seiten: string[], t: Texte): Promise<VertragsAntwort> {
   const { text, gekuerzt } = dokumentAlsText(seiten);
-  const nachricht = `Vertragsart: ${art === "MIETVERTRAG" ? "Mietvertrag" : art === "KREDITVERTRAG" ? "Kreditvertrag" : "Gutachten"}\n\n${text}`;
+  const name = { MIETVERTRAG: "Mietvertrag", KREDITVERTRAG: "Kreditvertrag", GUTACHTEN: "Gutachten", VERSICHERUNG: "Versicherung" }[art];
+  const nachricht = `Vertragsart: ${name}\n\n${text}`;
   const { json, ...rest } = await frageClaude(ANWEISUNG_VERTRAG, nachricht, ausleseSchema(art), t, "medium");
   return { ergebnis: geprueft(() => pruefeAuslese(json, art, seiten, gekuerzt), t), ...rest };
 }

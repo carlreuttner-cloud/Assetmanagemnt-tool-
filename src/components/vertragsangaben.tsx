@@ -12,6 +12,7 @@ export function angabeText(typ: FeldTyp, feld: string, wert: string | null, f: F
   if (wert === null || wert === "") return "–";
   if (typ === "datum") return f.datum(wert);
   if (typ === "prozent") return f.prozent(wert, 3);
+  if (typ === "zahl") return f.zahl(wert, feld === "anpassungsfaktor" ? 4 : 0);
   if (typ === "betrag") return feld === "anfangsmiete" ? `${f.betrag(wert)} (${t.allgemein.jahr} ${f.jahresmiete(wert)})` : f.betrag(wert);
   return wert;
 }
@@ -35,8 +36,8 @@ export function VertragsangabenKarte({
   const tv = t.vertragsauslese;
   const mitText = daten.dokumente.filter((d) => d.mitText);
   return (
-    <Karte titel={<span id="vertragsangaben">{art === "GUTACHTEN" ? tv.karteGutachten : tv.karte}</span>}>
-      <p className="mb-3 text-xs text-slate-500">{art === "GUTACHTEN" ? tv.karteGutachtenHinweis : tv.karteHinweis}</p>
+    <Karte titel={<span id="vertragsangaben">{art === "GUTACHTEN" ? tv.karteGutachten : art === "VERSICHERUNG" ? tv.karteVersicherung : tv.karte}</span>}>
+      <p className="mb-3 text-xs text-slate-500">{art === "GUTACHTEN" ? tv.karteGutachtenHinweis : art === "VERSICHERUNG" ? tv.karteVersicherungHinweis : tv.karteHinweis}</p>
       {daten.angaben.length === 0 ? (
         <Leer>{tv.keineAngaben}</Leer>
       ) : (

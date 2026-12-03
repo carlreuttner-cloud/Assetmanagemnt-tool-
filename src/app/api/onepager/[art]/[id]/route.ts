@@ -10,7 +10,7 @@ import { formatierer } from "@/lib/format";
 import { gruppenKennzahlen, hausKennzahlen, verkehrswertEintragAm, vollstaendig } from "@/lib/kennzahlen";
 import { restschuld } from "@/lib/kredit";
 import { onePagerPdf, type OnePagerInhalt } from "@/lib/pdf/onepager";
-import type { Ampel } from "@/lib/warnungen";
+import { istVersicherungshinweis, type Ampel } from "@/lib/warnungen";
 
 /**
  * One-Pager als PDF für ein Haus (`/api/onepager/haus/<id>`) oder eine Gesellschaft
@@ -56,7 +56,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/onep
   const kreditIds = new Set(a.kredite.map((x) => x.id));
   const warnungen = haus
     ? hausStatus(haus, a.kredite, a.warnungen).warnungen
-    : a.warnungen.filter((w) => (w.art === "leerstand" || w.art === "rueckstand" ? hausIds.has(w.hausId) : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === gesellschaft.id : kreditIds.has(w.kreditId)));
+    : a.warnungen.filter((w) => (istVersicherungshinweis(w) ? false : w.art === "leerstand" || w.art === "rueckstand" ? hausIds.has(w.hausId) : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === gesellschaft.id : kreditIds.has(w.kreditId)));
   const ampel: Ampel = warnungen.some((w) => w.stufe === "hoch") ? "rot" : warnungen.length > 0 ? "gelb" : "gruen";
 
   const erstellt = f.datum(stichtag);

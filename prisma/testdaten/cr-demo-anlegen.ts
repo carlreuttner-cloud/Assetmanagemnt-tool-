@@ -16,6 +16,7 @@ import { baueCrBerichte } from "./cr-demo-berichte";
 import { ergaenzeCrMinderungen } from "./cr-demo-minderungen";
 import { ergaenzeCrAuswertung } from "./cr-demo-auswertung";
 import { ergaenzeCrHvKonten } from "./cr-demo-hvkonten";
+import { ergaenzeCrVersicherungen } from "./cr-demo-versicherungen";
 import { demoPdf } from "./demo-pdf";
 import { TEST_VORGABEN } from "./dokumente";
 import { euribor, monatsanfang, monatsNummer } from "./hilfen";
@@ -309,6 +310,8 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
   await ergaenzeCrMinderungen(db, mandantId, { id: admin.id, name: admin.name });
   // HV-Konten, Überweisungen der Hausverwaltungen, Leerstandsmeldungen, HV-Berichte
   await ergaenzeCrHvKonten(db, mandantId, { id: admin.id, name: admin.name });
+  // Versicherungen: Policen je Haus, Haftpflicht je Gesellschaft, Sicherungsscheine, Auflagen der Kredite
+  await ergaenzeCrVersicherungen(db, mandantId, { id: admin.id, name: admin.name });
 
   const summe = (p: "P1" | "P2") => d.haeuser.filter((x) => x.portfolio === p).reduce((s, x) => s.plus(x.marktwert), dezimal(0));
   const nachArt = (a: string) => einheiten.filter((e) => e.art === a).length;

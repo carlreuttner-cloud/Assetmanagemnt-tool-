@@ -49,6 +49,8 @@ const BEZUGSFELDER = {
   hvKonto: ["hausId"],
   hvBerichtAuslese: ["hausId"],
   leerstandsmeldung: ["einheitId"],
+  versicherung: ["gesellschaftId", "hausId"],
+  versicherungsauflage: ["kreditId"],
 } as const satisfies Record<string, readonly (keyof Bezug)[]>;
 
 export type SichtModell = keyof typeof BEZUGSFELDER | "mieter";

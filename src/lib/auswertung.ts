@@ -11,7 +11,7 @@ import { gruppenKennzahlen, hausKennzahlen, vollstaendig, type HausDaten, type K
 import { restschuld, type KreditDaten, type ReferenzWert } from "./kredit";
 import { monatsmieteBasis } from "./rueckstand";
 import type { Liquiditaetsplan } from "./liquiditaet";
-import type { Ampel, StatusWerte, Warnung } from "./warnungen";
+import { istVersicherungshinweis, type Ampel, type StatusWerte, type Warnung } from "./warnungen";
 import { gruppenRisiko, kreditRisiko } from "./zinsrisiko";
 
 const NULL = dezimal(0);
@@ -357,7 +357,7 @@ export function hausStatus(
 ): { ampel: Ampel; warnungen: Warnung[] } {
   const kreditIds = new Set(kredite.filter((k) => k.haeuser.some((x) => x.hausId === haus.id)).map((k) => k.id));
   const eigene = warnungen.filter((w) =>
-    w.art === "leerstand" || w.art === "rueckstand" ? w.hausId === haus.id : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === haus.gesellschaftId : kreditIds.has(w.kreditId),
+    istVersicherungshinweis(w) ? false : w.art === "leerstand" || w.art === "rueckstand" ? w.hausId === haus.id : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === haus.gesellschaftId : kreditIds.has(w.kreditId),
   );
   const ampel: Ampel = eigene.some((w) => w.stufe === "hoch") ? "rot" : eigene.length > 0 ? "gelb" : "gruen";
   return { ampel, warnungen: eigene };

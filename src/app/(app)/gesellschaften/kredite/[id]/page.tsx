@@ -25,6 +25,7 @@ import { ladeCheckliste } from "@/lib/daten/dokumente";
 import { sondertilgungAusDb } from "@/lib/daten/sondertilgung";
 import { SondertilgungKarte } from "./sondertilgung-karte";
 import { VertragsangabenKarte } from "@/components/vertragsangaben";
+import { VersicherungsauflagenKarte } from "../../../versicherungen/auflagen-karte";
 import { darfAuslesen, ladeVertragsangaben } from "@/lib/daten/vertragsauslese";
 import { covenantKennzahlen } from "@/lib/kennzahlen";
 import { anpassungsTermin } from "@/lib/zinsanpassung";
@@ -699,6 +700,8 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
           </details>
         )}
       </Karte>
+
+      <VersicherungsauflagenKarte kontext={kontext} kreditId={kredit.id} t={t} f={f} />
 
       {kredit.covenants.length > 0 && (
         <Karte titel={<span id="covenant-nachweis">{t.covenantNachweis.karte}</span>}>

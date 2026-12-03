@@ -9,7 +9,7 @@ import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@
 import { KI_MODELL, KiFehler, fuehreVertragsausleseDurch, kiModus } from "@/lib/ki-claude";
 import { demoAuslese, feldDefinition, pruefeAuslese, spaltenWert, type VertragsArt } from "@/lib/vertragsauslese";
 
-const ARTEN: readonly VertragsArt[] = ["MIETVERTRAG", "KREDITVERTRAG", "GUTACHTEN"];
+const ARTEN: readonly VertragsArt[] = ["MIETVERTRAG", "KREDITVERTRAG", "GUTACHTEN", "VERSICHERUNG"];
 
 /**
  * Liest ein Vertragsdokument aus (nur auf Knopfdruck) und speichert das geprüfte Ergebnis,
@@ -90,7 +90,7 @@ export async function angabenUebernehmen(id: string, _v: AktionsErgebnis, fd: Fo
       if (!def) continue;
       if (def.spalte) {
         const w = spaltenWert(def.typ, v.wert);
-        spalten[def.spalte] = def.typ === "datum" ? alsDbDatum(w as IsoDatum) : def.typ === "text" ? w : String(w);
+        spalten[def.spalte] = def.typ === "datum" ? alsDbDatum(w as IsoDatum) : def.typ === "text" ? w : def.ganzzahl ? Number(String(w)) : String(w);
       }
       const angabe = { feld: v.feld, wert: v.wert, dokumentId: daten.dokument.id, seite: v.seite, zitat: v.zitat, ausleseId: id, bestaetigtVonId: kontext.benutzer.id, bestaetigtAm: new Date() };
       const vorhanden = await db.vertragsangabe.findFirst({ where: { ...bezug, feld: v.feld }, select: { id: true } });
@@ -100,6 +100,8 @@ export async function angabenUebernehmen(id: string, _v: AktionsErgebnis, fd: Fo
     if (Object.keys(spalten).length > 0) {
       if (art === "MIETVERTRAG") await db.mietverhaeltnis.update({ where: { id: daten.ziel.id }, data: spalten });
       else if (art === "KREDITVERTRAG") await db.kredit.update({ where: { id: daten.ziel.id }, data: spalten });
+      // Police bzw. Nachtrag: Werte gelten danach „laut Police“ (Quelle je Feld in der Vertragsangabe)
+      else if (art === "VERSICHERUNG") await db.versicherung.update({ where: { id: daten.ziel.id }, data: spalten });
       // Gutachten: Werte gelten danach als „laut Gutachten“ (Quelle in der Vertragsangabe); der Gebäudewert
       // ersetzt damit die Ableitung Verkehrswert − Bodenwert.
       else await db.gutachten.update({ where: { id: daten.ziel.id }, data: spalten });

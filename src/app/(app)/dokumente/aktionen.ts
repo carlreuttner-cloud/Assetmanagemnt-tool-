@@ -11,7 +11,7 @@ import { STANDARD_VORGABEN, type Bezug } from "@/lib/dokumente";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 
 const BEZUEGE = ["GESELLSCHAFT", "HAUS", "KREDIT"] as const;
-const AUTOMATIKEN = ["GUTACHTEN", "JAHRESABSCHLUSS", "SALDENBESTAETIGUNG"] as const;
+const AUTOMATIKEN = ["GUTACHTEN", "JAHRESABSCHLUSS", "SALDENBESTAETIGUNG", "VERSICHERUNG"] as const;
 const ERFASSUNG = ["vorhanden", "fehlt", "nichtErforderlich"] as const;
 
 async function schreibKontext() {

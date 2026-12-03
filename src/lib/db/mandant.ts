@@ -203,6 +203,7 @@ const FREMDSCHLUESSEL: Record<string, string> = {
   vorlageId: "berichtsvorlage",
   vorgaengerId: "berichtsvorlage",
   aufgabeId: "aufgabe",
+  versicherungId: "versicherung",
 };
 /** Gleiche Prüfung für die Relationsschreibweise `haus: { connect: { id } }`. */
 const RELATIONEN: Record<string, string> = Object.fromEntries(

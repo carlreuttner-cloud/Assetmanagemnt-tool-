@@ -23,6 +23,7 @@ import { covenantPuffer, type Folge } from "./covenant";
 import { monatsmieteBasis } from "./rueckstand";
 import { restschuld, zinsbindung, type KreditDaten, type ReferenzWert } from "./kredit";
 import type { Liquiditaetsplan } from "./liquiditaet";
+import type { AuflageMangel, VersicherungArt } from "./versicherung";
 import { handlungsbedarf, letzterVollstaendigerMonat, spiegelMonat, type Markierung } from "./kreditspiegel";
 import { mitZinsanpassung, zinsanpassungPrognose, ZINSANPASSUNG_HINWEIS_TAGE } from "./zinsanpassung";
 
@@ -49,10 +50,22 @@ export type Warnung =
     }
   | { art: "zinsanpassung"; stufe: WarnStufe; kreditId: string; datum: IsoDatum; satzAktuell: Decimal | null; satzNeu: Decimal | null; veraenderungZinsJahr: Decimal | null }
   /** Guthaben des Gesellschaftskontos reicht weniger als 4 Quartale (Reichweite; Quartalsnummern) */
-  | { art: "reichweite"; stufe: WarnStufe; gesellschaftId: string; bis: number | null; ersteLuecke: number; fehlbetrag: Decimal | null };
+  | { art: "reichweite"; stufe: WarnStufe; gesellschaftId: string; bis: number | null; ersteLuecke: number; fehlbetrag: Decimal | null }
+  /** Police abgelaufen ohne Nachfolger, Kündigung verpasst oder bald fällig (Ansicht „Versicherungen“) */
+  | { art: "versicherung"; stufe: WarnStufe; policeId: string; gesellschaftId: string; hausId: string | null; grund: "ohneNachfolger" | "verpasst" | "laeuftBald" | "kuendigungBald"; datum: IsoDatum; versicherer: string; versicherungsart: VersicherungArt }
+  /** Pflichtdeckung eines Hauses unvollständig (fehlt) oder unklar (Ablauf unbekannt) */
+  | { art: "versicherungsluecke"; stufe: WarnStufe; hausId: string; fehlt: VersicherungArt[]; unklar: VersicherungArt[] }
+  /** Versicherungsauflage eines Kredits für ein belastetes Haus nicht erfüllt */
+  | { art: "versicherungsauflage"; stufe: WarnStufe; kreditId: string; hausId: string; versicherungsart: VersicherungArt; mangel: AuflageMangel[] };
 
 /** Hinweise ohne Einfluss auf die Ampel je Gesellschaft (Datenpflege bzw. Termine, kein Risiko an sich). */
-export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung", "reichweite"];
+/** Versicherungshinweise ändern die Ampel (noch) nicht: Deckung ist kein Kennzahlenrisiko und die Ampel-Regeln bleiben vergleichbar. */
+export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung", "reichweite", "versicherung", "versicherungsluecke", "versicherungsauflage"];
+
+/** Versicherungshinweise (Ansicht „Versicherungen“): fließen nicht in Ampeln von Auswertungen und One-Pager ein. */
+export function istVersicherungshinweis(w: Warnung): w is Extract<Warnung, { art: "versicherung" | "versicherungsluecke" | "versicherungsauflage" }> {
+  return w.art === "versicherung" || w.art === "versicherungsluecke" || w.art === "versicherungsauflage";
+}
 
 export interface CovenantWarnung {
   stufe: WarnStufe;

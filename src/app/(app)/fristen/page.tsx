@@ -26,7 +26,7 @@ const MONATE_WAHL = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const STANDARD = "6";
 /** Arten mit Knopf „Anfrage an Hausverwaltung“ */
 const ANFRAGE: Partial<Record<FristArt, "MIETERHOEHUNG" | "RUECKSTAND">> = { mieterhoehung: "MIETERHOEHUNG", mietrueckstand: "RUECKSTAND" };
-const TON: Record<FristArt, Ton> = { notiz: "neutral", refinanzierung: "warnung", kapitalabruf: "warnung", sondertilgung: "gut", zinsbindung: "schlecht", kreditende: "warnung", sicherungsende: "warnung", zinsanpassung: "warnung", covenanttest: "neutral", mietrueckstand: "schlecht", mietende: "warnung", mieterhoehung: "gut", indexanpassung: "gut", energieausweis: "warnung" };
+const TON: Record<FristArt, Ton> = { notiz: "neutral", refinanzierung: "warnung", kapitalabruf: "warnung", sondertilgung: "gut", zinsbindung: "schlecht", kreditende: "warnung", sicherungsende: "warnung", zinsanpassung: "warnung", covenanttest: "neutral", mietrueckstand: "schlecht", mietende: "warnung", mieterhoehung: "gut", indexanpassung: "gut", versicherung: "warnung", energieausweis: "warnung" };
 
 export default async function FristenSeite({ searchParams }: PageProps<"/fristen">) {
   const sp = await searchParams;

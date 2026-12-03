@@ -8,10 +8,11 @@ import { Merken } from "@/components/merken";
 import { notFound } from "next/navigation";
 import { CovenantMarke, PufferWert, SperrenMarke, ZinsbindungMarke } from "@/components/kredit-marken";
 import { covenantPuffer, sperrenStatus } from "@/lib/covenant";
+import { ladeVersicherungen } from "@/lib/daten/versicherungen";
 import { Begriff, Glossar, Kennzahl, KapitaldienstWert, RestschuldWert, ZinssatzWert } from "@/components/herleitung";
 import { KennzahlKacheln } from "@/components/kennzahl-kacheln";
 import { FehlendeDatenHinweis } from "@/components/fehlende-daten-hinweis";
-import { Angaben, Karte, KnopfLink, Leer, MieteZelle, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
+import { Angaben, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -52,6 +53,10 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
   const notizListe = await ladeNotizen(kontext, { bezug: { art: "gesellschaft", id } });
   const notizen = { art: "gesellschaft" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
+  // Versicherungsauflagen der Kredite (Ansicht „Versicherungen“): Hinweis in der Covenant-Spalte
+  const versicherungsMaengel = new Set(
+    (await ladeVersicherungen(kontext)).kreditAuflagen.filter((x) => x.kredit.gesellschaftId === id && x.pruefungen.some((p) => p.mangel.length > 0)).map((x) => x.kredit.id),
+  );
   const sperren = g.kredite.flatMap((kredit) => {
     const daten = eigeneKredite.find((x) => x.id === kredit.id);
     if (!daten) return [];
@@ -217,7 +222,14 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
                     <td>
                       <ZinsbindungMarke zb={zinsbindung(daten, stichtag)} t={t} f={f} />
                     </td>
-                    <td>{pruefungen.length > 0 && <CovenantMarke eingehalten={verletzt ? false : pruefungen.every((p) => p.eingehalten) ? true : null} t={t} />}</td>
+                    <td>
+                      {pruefungen.length > 0 && <CovenantMarke eingehalten={verletzt ? false : pruefungen.every((p) => p.eingehalten) ? true : null} t={t} />}
+                      {versicherungsMaengel.has(daten.id) && (
+                        <Link href={`/gesellschaften/kredite/${daten.id}#versicherungsauflagen`} className="ml-1" data-versicherungsauflage="mangel">
+                          <Marke ton="warnung">{t.versicherungen.auflage.warnung}</Marke>
+                        </Link>
+                      )}
+                    </td>
                   </tr>
                 );
               })}

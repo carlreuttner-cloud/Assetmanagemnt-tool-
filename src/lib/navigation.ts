@@ -74,6 +74,7 @@ export const SEITEN: NavSeite[] = [
   { ebene: "haeuser", sammel: "investitionen", gruppe: "hausverwaltung", platz: 12, bereich: "haeuser", pfad: "/instandhaltung", textSchluessel: "instandhaltung" },
   { ebene: "haeuser", sammel: "investitionen", gruppe: "ueberblick", platz: 13, bereich: "gesellschaften", pfad: "/budget", textSchluessel: "budget" },
   { ebene: "haeuser", gruppe: "hausverwaltung", platz: 11, bereich: "haeuser", pfad: "/energie", textSchluessel: "energie" },
+  { ebene: "haeuser", gruppe: "hausverwaltung", platz: 11.5, bereich: "haeuser", pfad: "/versicherungen", textSchluessel: "versicherungen" },
   { ebene: "haeuser", sammel: "ankaufExit", gruppe: "finanzierung", platz: 15, bereich: "szenarien", pfad: "/exit", textSchluessel: "exit" },
   { ebene: "haeuser", sammel: "ankaufExit", gruppe: "finanzierung", platz: 14, bereich: "szenarien", pfad: "/ankauf", textSchluessel: "ankauf" },
 

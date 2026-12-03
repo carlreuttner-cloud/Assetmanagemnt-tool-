@@ -1,5 +1,5 @@
 /**
- * Vertragsauslese (reine Funktionen): Mietverträge und Kreditverträge werden nach festen Feldern
+ * Vertragsauslese (reine Funktionen): Mietverträge, Kreditverträge, Gutachten und Versicherungspolicen werden nach festen Feldern
  * durchsucht. Die KI liefert je Feld nur einen Vorschlag mit Fundstelle (Seite und wörtliches
  * Zitat). Der Code prüft jeden Vorschlag:
  * 1. Feld bekannt, Wert im Format und Bereich des Feldes (Datum, Betrag, Prozent, Text),
@@ -13,8 +13,9 @@ import { dezimal, type Decimal } from "./geld";
 
 export const AUSLESE_VERSION = 1;
 
-export type VertragsArt = "MIETVERTRAG" | "KREDITVERTRAG" | "GUTACHTEN";
-export type FeldTyp = "datum" | "betrag" | "prozent" | "text";
+export type VertragsArt = "MIETVERTRAG" | "KREDITVERTRAG" | "GUTACHTEN" | "VERSICHERUNG";
+/** `zahl`: Zahl ohne Einheit (z. B. Monate, Anpassungsfaktor) */
+export type FeldTyp = "datum" | "betrag" | "prozent" | "zahl" | "text";
 
 /**
  * Felder je Vertragsart. `spalte`: wird bei Übernahme zusätzlich in diese Spalte geschrieben
@@ -22,7 +23,7 @@ export type FeldTyp = "datum" | "betrag" | "prozent" | "text";
  * Die Anfangsmiete wird bewusst nicht in die Soll-Miete geschrieben, weil spätere Erhöhungen
  * sonst überschrieben würden.
  */
-export const FELDER: Record<VertragsArt, ReadonlyArray<{ feld: string; typ: FeldTyp; spalte?: string; min?: number; max?: number }>> = {
+export const FELDER: Record<VertragsArt, ReadonlyArray<{ feld: string; typ: FeldTyp; spalte?: string; min?: number; max?: number; ganzzahl?: boolean }>> = {
   MIETVERTRAG: [
     { feld: "beginn", typ: "datum", spalte: "beginn" },
     { feld: "ende", typ: "datum", spalte: "ende" },
@@ -54,6 +55,23 @@ export const FELDER: Record<VertragsArt, ReadonlyArray<{ feld: string; typ: Feld
     { feld: "rohertragJahr", typ: "betrag", spalte: "rohertragJahr", min: 0, max: 1_000_000_000 },
     { feld: "reinertragJahr", typ: "betrag", spalte: "reinertragJahr", min: 0, max: 1_000_000_000 },
     { feld: "liegenschaftszins", typ: "prozent", spalte: "liegenschaftszins", min: 0, max: 15 },
+  ],
+  // Versicherungspolice oder Nachtrag: Werte gelten danach „laut Police“ bzw. „laut Nachtrag“ (Quelle je Feld).
+  VERSICHERUNG: [
+    { feld: "versicherer", typ: "text", spalte: "versicherer" },
+    { feld: "policennummer", typ: "text", spalte: "policennummer" },
+    { feld: "versicherungsnehmer", typ: "text", spalte: "versicherungsnehmer" },
+    { feld: "versicherungsbeginn", typ: "datum", spalte: "beginn" },
+    { feld: "versicherungsablauf", typ: "datum", spalte: "ablauf" },
+    { feld: "kuendigungsfristMonate", typ: "zahl", spalte: "kuendigungsfristMonate", min: 0, max: 36, ganzzahl: true },
+    { feld: "verlaengerung", typ: "text" },
+    { feld: "versicherungssumme", typ: "betrag", spalte: "versicherungssumme", min: 0, max: 10_000_000_000 },
+    { feld: "wert1914", typ: "betrag", spalte: "wert1914", min: 0, max: 1_000_000_000 },
+    { feld: "anpassungsfaktor", typ: "zahl", spalte: "anpassungsfaktor", min: 1, max: 100 },
+    { feld: "selbstbehalt", typ: "betrag", spalte: "selbstbehalt", min: 0, max: 100_000_000 },
+    { feld: "jahrespraemie", typ: "betrag", spalte: "jahrespraemie", min: 0, max: 100_000_000 },
+    { feld: "risiken", typ: "text" },
+    { feld: "mietausfallMonate", typ: "zahl", spalte: "mietausfallMonate", min: 1, max: 60, ganzzahl: true },
   ],
 };
 
@@ -213,13 +231,14 @@ export function wertImZitat(typ: FeldTyp, wert: string, zitat: string): boolean 
 }
 
 /** Prüft und vereinheitlicht einen Wert; null = Format oder Bereich falsch. */
-export function pruefeWert(typ: FeldTyp, roh: string, min?: number, max?: number): { wert: string } | { grund: VerwurfGrund } {
+export function pruefeWert(typ: FeldTyp, roh: string, min?: number, max?: number, ganzzahl = false): { wert: string } | { grund: VerwurfGrund } {
   const w = roh.trim();
   if (w === "") return { grund: "leer" };
   if (typ === "text") return w.length <= MAX_TEXTWERT ? { wert: w } : { grund: "format" };
   if (typ === "datum") return istIsoDatum(w) ? { wert: w } : { grund: "format" };
   const d = leseZahl(w);
   if (!d) return { grund: "format" };
+  if (typ === "zahl" && ganzzahl && !d.isInteger()) return { grund: "format" };
   if ((min !== undefined && d.lessThan(min)) || (max !== undefined && d.greaterThan(max))) return { grund: "bereich" };
   return { wert: d.toFixed() };
 }
@@ -237,7 +256,7 @@ export function pruefeAuslese(json: unknown, art: VertragsArt, seiten: string[],
       verworfen.push({ feld: v.feld, wert: v.wert, grund: "unbekanntesFeld", seite: v.seite });
       continue;
     }
-    const geprueft = pruefeWert(def.typ, v.wert, def.min, def.max);
+    const geprueft = pruefeWert(def.typ, v.wert, def.min, def.max, def.ganzzahl);
     if ("grund" in geprueft) {
       verworfen.push({ feld: v.feld, wert: v.wert, grund: geprueft.grund, seite: v.seite });
       continue;
@@ -349,6 +368,22 @@ const REGELN: Record<VertragsArt, Regel[]> = {
     { feld: "reinertragJahr", stichwort: /reinertrag/i, wert: "zahl" },
     { feld: "liegenschaftszins", stichwort: /liegenschaftszins/i, wert: "zahl" },
   ],
+  VERSICHERUNG: [
+    { feld: "versicherer", stichwort: /^versicherer\s*:/i, wert: "zeile" },
+    { feld: "versicherungsnehmer", stichwort: /^versicherungsnehmer\s*:/i, wert: "zeile" },
+    { feld: "risiken", stichwort: /^versicherte gefahren|^versicherte risiken/i, wert: "zeile" },
+    { feld: "policennummer", stichwort: /versicherungsschein-nr|policennummer|police nr|versicherungsnummer/i, wert: "zeile" },
+    { feld: "versicherungsbeginn", stichwort: /versicherungsbeginn|beginn der versicherung/i, wert: "datum" },
+    { feld: "versicherungsablauf", stichwort: /ablauf|versicherungsende|endet am/i, wert: "datum" },
+    { feld: "kuendigungsfristMonate", stichwort: /kündigungsfrist/i, wert: "zahl" },
+    { feld: "verlaengerung", stichwort: /verlängert sich/i, wert: "zeile" },
+    { feld: "versicherungssumme", stichwort: /versicherungssumme/i, wert: "zahl" },
+    { feld: "wert1914", stichwort: /wert 1914|versicherungswert 1914/i, wert: "zahl" },
+    { feld: "anpassungsfaktor", stichwort: /anpassungsfaktor|neuwertfaktor/i, wert: "zahl" },
+    { feld: "selbstbehalt", stichwort: /selbstbehalt|selbstbeteiligung/i, wert: "zahl" },
+    { feld: "jahrespraemie", stichwort: /jahresbeitrag|jahresprämie|beitrag jährlich/i, wert: "zahl" },
+    { feld: "mietausfallMonate", stichwort: /mietausfall/i, wert: "zahl" },
+  ],
 };
 
 /** Findet einfache Muster zeilenweise; dieselbe Prüfung wie bei der KI folgt danach. */
@@ -366,6 +401,7 @@ export function demoAuslese(art: VertragsArt, seiten: string[]): unknown {
           const m = DATUM.exec(nach);
           if (m) wert = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
         } else if (r.wert === "zahl") wert = zahlIn(nach);
+        else if (art === "VERSICHERUNG" && /:\s*\S{3,}/.test(zeile)) wert = zeile.slice(zeile.indexOf(":") + 1).trim().slice(0, MAX_TEXTWERT);
         else if (zeile.length >= 30) wert = zeile.slice(0, MAX_TEXTWERT);
         if (wert) vorschlaege.push({ feld: r.feld, wert, seite: i + 1, zitat: zeile.slice(0, MAX_ZITAT), hinweis: "" });
       }
@@ -387,6 +423,6 @@ export function demoAuslese(art: VertragsArt, seiten: string[]): unknown {
 /** Wert für die Spalte: Datum als ISO-Text, Zahl als Decimal, Text unverändert. */
 export function spaltenWert(typ: FeldTyp, wert: string): IsoDatum | Decimal | string {
   if (typ === "datum") return wert as IsoDatum;
-  if (typ === "betrag" || typ === "prozent") return dezimal(wert);
+  if (typ === "betrag" || typ === "prozent" || typ === "zahl") return dezimal(wert);
   return wert;
 }

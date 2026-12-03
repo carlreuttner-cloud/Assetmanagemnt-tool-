@@ -1,5 +1,6 @@
 import "server-only";
 import { ladeNotizFristen } from "./notizen";
+import { ladeVersicherungen, versicherungsFristen } from "./versicherungen";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
 import { ansichtStichtag } from "@/lib/stand";
@@ -200,7 +201,10 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
       if (e && m) r.entwicklung = entwicklungText(e, isoDatum(m.beginn)!, t, f);
     }
   }
+  // Versicherungen: Ablauf, letzter Kündigungstermin, Nachweise an die Bank (Ansicht „Versicherungen“)
+  const versicherung = mitHaeusern ? versicherungsFristen(await ladeVersicherungen(kontext, { bereich: true, stichtag }), t, f) : {};
   return {
+    ...versicherung,
     notizen: await ladeNotizFristen(kontext),
     rueckstaende,
     // In der Stichtags-Ansicht kann die mitgeladene Liste leer sein (Ausweis erst später ausgestellt).

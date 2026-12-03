@@ -21,6 +21,8 @@ export const DOKUMENT_KATEGORIEN = [
   { name: "Darlehensvertrag", bezug: "kredit", jahrbezogen: false, woerter: ["darlehensvertrag", "kreditvertrag", "darlehensnehmer"] },
   { name: "Saldenbestätigung", bezug: "kredit", jahrbezogen: true, woerter: ["saldenbestätigung", "saldenbestaetigung", "saldo zum", "kontostand zum"] },
   { name: "Kontoauszug", bezug: "kredit", jahrbezogen: false, woerter: ["kontoauszug", "buchungstag", "wertstellung"] },
+  { name: "Versicherungsnachtrag", bezug: "haus", jahrbezogen: false, woerter: ["versicherungsnachtrag", "nachtrag zum versicherungsschein", "nachtrag zur police"] },
+  { name: "Sicherungsschein", bezug: "haus", jahrbezogen: false, woerter: ["sicherungsschein", "sicherungsbestätigung", "sicherungsgläubiger"] },
 ] as const;
 
 export type Kategorie = (typeof DOKUMENT_KATEGORIEN)[number]["name"];
