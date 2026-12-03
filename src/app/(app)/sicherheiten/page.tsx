@@ -49,7 +49,7 @@ export default async function SicherheitenSeite() {
       {s.dokument && (
         <>
           {" · "}
-          <Link href={`/import/dokumente/${s.dokument.id}`} className="text-sky-700 hover:underline">
+          <Link href={`/import/dokumente/${s.dokument.id}`} className="text-teal-700 hover:underline">
             {s.dokument.titel}
           </Link>
         </>

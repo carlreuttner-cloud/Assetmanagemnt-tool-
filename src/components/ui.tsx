@@ -33,7 +33,7 @@ export function Seitenkopf({
     </Link>
   );
   return (
-    <div className="mb-6">
+    <div className="mb-8">
       {/* Brotkrumen (Seitenleiste: immer; Reiter: auf Detailseiten), sonst der Zurück-Link */}
       <SeitenBrotkrumen titel={krume ?? (typeof titel === "string" ? titel : undefined)} zurueck={zurueck} sonst={zurueckLink} />
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -41,7 +41,7 @@ export function Seitenkopf({
           <h1 className="text-2xl font-semibold" data-seitentitel>
             {titel}
           </h1>
-          {beschreibung && <p className="mt-1 text-slate-600">{beschreibung}</p>}
+          {beschreibung && <p className="mt-2 max-w-prose text-slate-600">{beschreibung}</p>}
         </div>
         {aktionen && (
           <div className="flex flex-wrap gap-2" data-nicht-drucken data-aktionen>
@@ -93,8 +93,9 @@ export function Karte({
 }
 
 /**
- * Kennzahl-Kachel. `vergleich` steht klein direkt unter dem Wert (Vorjahreswert, Covenant-Grenze),
- * `verlauf` ist die Mini-Verlaufslinie (nur im Design „Modern“ sichtbar). Aussehen je Design über CSS.
+ * Kennzahl-Kachel: genau eine große Zahl (`wert`) und höchstens eine Nebenzeile (`unter`). Alles Weitere
+ * (Vorjahr und Covenant-Grenze aus `vergleich`, zusätzliche Werte aus `mehr`) steht aufklappbar unter
+ * „Weitere Werte“, damit nichts wegfällt. `verlauf` ist die Mini-Verlaufslinie (nur im Design „Modern“).
  */
 export function Kachel({
   titel,
@@ -103,29 +104,48 @@ export function Kachel({
   ton,
   vergleich,
   verlauf,
+  mehr,
+  gross,
 }: {
+  /** Kernkennzahl (größere Zahl, z. B. die erste Reihe der Übersicht) */
+  gross?: boolean;
   titel: ReactNode;
   wert: ReactNode;
   unter?: ReactNode;
   ton?: Ton;
   vergleich?: ReactNode;
   verlauf?: ReactNode;
+  mehr?: ReactNode;
 }) {
+  const weitere = (vergleich || mehr) && (
+    <details className="group/mehr mt-2 text-xs text-slate-500" data-kachel-mehr>
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-slate-500 hover:text-slate-800 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="inline-block transition-transform duration-150 group-open/mehr:rotate-90 motion-reduce:transition-none">
+          ›
+        </span>
+        {texte().kachel.mehr}
+      </summary>
+      <div className="mt-1 space-y-1 [&_summary]:whitespace-normal">
+        {vergleich && <div data-kachel-vergleich>{vergleich}</div>}
+        {mehr}
+      </div>
+    </details>
+  );
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 break-words" data-kachel>
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500 hyphens-auto" data-kachel-titel>
+    <div className={`min-w-0 rounded-xl border border-slate-200 bg-white break-words ${gross ? "p-5" : "p-4"}`} data-kachel>
+      <div className="text-sm text-slate-500 hyphens-auto" data-kachel-titel>
         {titel}
       </div>
-      <div className={`mt-1 flex flex-wrap items-baseline text-xl font-semibold tabular-nums ${ton ? TON_TEXT[ton] : ""}`} data-kachel-wert>
+      <div className={`mt-1 flex flex-wrap items-baseline ${gross ? "text-3xl" : "text-2xl"} font-semibold leading-tight tabular-nums ${ton ? TON_TEXT[ton] : "text-slate-900"}`} data-kachel-wert>
         {wert}
       </div>
-      {vergleich && <div data-kachel-vergleich>{vergleich}</div>}
       {verlauf && <div data-kachel-verlauf>{verlauf}</div>}
       {unter && (
-        <div className="mt-1 text-xs text-slate-500 [&_summary]:whitespace-normal" data-kachel-unter>
+        <div className="mt-1 text-xs text-slate-500 tabular-nums [&_summary]:whitespace-normal" data-kachel-unter>
           {unter}
         </div>
       )}
+      {weitere}
     </div>
   );
 }
@@ -222,8 +242,23 @@ export function KnopfLink({ href, art = "sekundaer", children }: { href: string;
   );
 }
 
-export function Leer({ children }: { children: ReactNode }) {
-  return <p className="py-4 text-sm text-slate-500">{children}</p>;
+/**
+ * Leere Liste: sagt, was fehlt, und verlinkt auf Wunsch zum Anlegen oder Importieren (`aktionen`).
+ */
+export function Leer({ children, aktionen }: { children: ReactNode; aktionen?: Array<{ href: string; text: string }> }) {
+  if (!aktionen?.length) return <p className="py-4 text-sm text-slate-500">{children}</p>;
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-sm text-slate-600" data-leer>
+      <p className="max-w-prose">{children}</p>
+      <div className="flex flex-wrap gap-2">
+        {aktionen.map((a, i) => (
+          <Link key={a.href} href={a.href} className={knopfKlasse(i === 0 ? "primaer" : "sekundaer")}>
+            {a.text}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Beschriftete Werte in zwei Spalten (Stammdaten). */
@@ -245,8 +280,8 @@ export function Angaben({ eintraege }: { eintraege: Array<[ReactNode, ReactNode]
 // ---------------------------------------------------------------------------
 
 /** Grundklasse für Eingabefelder (auch für eigene Felder auf Seiten ohne `Feld`). */
-export const EINGABE_KLASSE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm";
-const EINGABE = `${EINGABE_KLASSE} focus:border-slate-500 focus:outline-none`;
+export const EINGABE_KLASSE = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base shadow-sm disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
+const EINGABE = `${EINGABE_KLASSE} focus:border-akzent focus:outline-none focus-visible:ring-2 focus-visible:ring-akzent/30`;
 
 export function Feld({
   name,

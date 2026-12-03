@@ -87,13 +87,13 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
       <ul className="list-disc pl-4">
         {g.haeuser.map((h) => (
           <li key={h.id}>
-            <Link href={`/haeuser/${h.id}`} className="text-sky-700 hover:underline">
+            <Link href={`/haeuser/${h.id}`} className="text-teal-700 hover:underline">
               {h.bezeichnung}
             </Link>
           </li>
         ))}
         <li>
-          <a href="#kredite" className="text-sky-700 hover:underline">
+          <a href="#kredite" className="text-teal-700 hover:underline">
             {t.gesellschaften.kredite}
           </a>
         </li>

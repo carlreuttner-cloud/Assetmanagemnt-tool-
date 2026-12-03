@@ -66,7 +66,7 @@ export function NotizZelle({
           <span className="block truncate text-slate-800">{neueste.text}</span>
           <span className="text-slate-500">{neueste.von}</span>
           {weitere > 0 && (
-            <Link href={`/notizen?o=einheit:${einheitId}`} onClick={(e) => e.stopPropagation()} className="ml-1.5 text-sky-700 hover:underline" title={tx.alle}>
+            <Link href={`/notizen?o=einheit:${einheitId}`} onClick={(e) => e.stopPropagation()} className="ml-1.5 text-teal-700 hover:underline" title={tx.alle}>
               {tx.weitere.replace("{anzahl}", String(weitere))}
             </Link>
           )}

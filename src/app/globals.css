@@ -5,11 +5,57 @@
   /* Serifenschrift für Seitentitel im Design „Warm“ (Systemschriften, keine fremden Schriftdateien) */
   --font-titel: Georgia, Cambria, "Times New Roman", Times, serif;
   /* Design-Flächen; die Werte je Design kommen aus src/lib/farben.ts (designCss) */
-  --color-seite: #f7f8fa;
+  --color-seite: #f9fafb;
   --color-leiste: #14213a;
   --color-knopf: #1d3a6a;
   --color-knopf-hover: #24467d;
+  /* Die eine Akzentfarbe je Design (Links, aktive Reiter, Hauptknöpfe, Fokus) = DESIGN_PALETTE[d].knopf */
+  --color-akzent: #1d3a6a;
   --color-linie: #e3e7ee;
+}
+
+/*
+ * Grundlagen: Abstandsskala 4/8/12/16/24/32/48/64 px (Tailwind 1/2/3/4/6/8/12/16), Fließtext 16 px mit
+ * Zeilenhöhe 1,5, Überschriften 1,2, Tabellen 14 px. Zustände: sichtbarer Fokusring, Übergänge 150–200 ms,
+ * bei „Bewegung reduzieren“ ohne Animation.
+ */
+@layer base {
+  body {
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.2;
+  }
+  :where(a, button, summary, [role="button"], [role="tab"], [role="radio"], [role="treeitem"], input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-akzent);
+    outline-offset: 2px;
+  }
+  :where(a, button, summary) {
+    transition-property: color, background-color, border-color, opacity, box-shadow;
+    transition-duration: 150ms;
+  }
+  :where(button, [role="button"]):disabled {
+    cursor: not-allowed;
+  }
+  :where(main a:not([class])) {
+    color: var(--color-akzent);
+  }
+  :where(main a:not([class])):hover {
+    text-decoration: underline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 
@@ -23,7 +69,19 @@
     border-collapse: collapse;
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
+    font-variant-numeric: tabular-nums;
   }
+  /*
+   * Breite Tabellen scrollen waagerecht in ihrem Kasten (TabellenRahmen); die erste Spalte (Name,
+   * Bezeichnung) bleibt dabei stehen. Hintergrund deckt die darunter scrollenden Zellen ab.
+   */
+  .tabelle :where(thead th:first-child, tbody td:first-child, tfoot td:first-child) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-white);
+  }
+
   .tabelle :where(th, td) {
     padding: 0.5rem 0.75rem;
     text-align: left;

@@ -94,18 +94,18 @@ export function BerichtAnsicht({ inhalt, t, f, mitPruefstellen }: { inhalt: Beri
         <ol className="list-decimal space-y-0.5 pl-5 text-sm">
           {inhalt.abschnitte.map((a) => (
             <li key={a.id}>
-              <a href={`#${a.id}`} className="text-sky-700 hover:underline">
+              <a href={`#${a.id}`} className="text-teal-700 hover:underline">
                 {a.titel}
               </a>
             </li>
           ))}
           <li>
-            <a href="#luecken" className="text-sky-700 hover:underline">
+            <a href="#luecken" className="text-teal-700 hover:underline">
               {tw.datenluecken} ({inhalt.luecken.length})
             </a>
           </li>
           <li>
-            <a href="#quellen" className="text-sky-700 hover:underline">
+            <a href="#quellen" className="text-teal-700 hover:underline">
               {tw.quellen}
             </a>
           </li>

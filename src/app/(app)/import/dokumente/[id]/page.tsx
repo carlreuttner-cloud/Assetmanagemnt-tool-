@@ -207,12 +207,12 @@ export default async function DokumentSeite({ params, searchParams }: PageProps<
                   {hatFundstelleAufSeite ? `${aktuell + 1} / ${fundstellen.length}` : fundstellen.length} · {fuelle(td.fundstelleSeite, { nummer: seite })}
                 </span>
                 {vorher && (
-                  <Link href={link(vorher)} scroll={false} className="text-sky-700 hover:underline">
+                  <Link href={link(vorher)} scroll={false} className="text-teal-700 hover:underline">
                     {td.vorherige}
                   </Link>
                 )}
                 {danach && (
-                  <Link href={link(danach)} scroll={false} className="text-sky-700 hover:underline">
+                  <Link href={link(danach)} scroll={false} className="text-teal-700 hover:underline">
                     {td.naechste}
                   </Link>
                 )}

@@ -86,7 +86,7 @@ export default async function VorlageSeite({ params }: PageProps<"/berichte/vorl
         beschreibung={`${t.berichtswesen.arten[v.berichtArt]} · ${v.gesellschaft?.name ?? tv.alleGesellschaften} · ${v.format} · ${v.dateiname}`}
         aktionen={
           <div className="flex items-center gap-3">
-            <Link href="/berichte/vorlagen" className="text-sm text-sky-700 hover:underline">
+            <Link href="/berichte/vorlagen" className="text-sm text-teal-700 hover:underline">
               {tv.titel}
             </Link>
             <KnopfLink href={`/api/berichtsvorlagen/${v.id}`}>{tv.herunterladen}</KnopfLink>

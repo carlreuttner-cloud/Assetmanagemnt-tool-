@@ -581,7 +581,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
             </ul>
           )}
           <p className="mt-3 text-sm">
-            <Link href="/sicherheiten" className="text-sky-700 hover:underline">
+            <Link href="/sicherheiten" className="text-teal-700 hover:underline">
               {t.navigation.sicherheiten} →
             </Link>
           </p>
@@ -747,7 +747,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                         {n.erstelltVon && ` · ${n.erstelltVon}`}
                       </td>
                       <td className="text-right">
-                        <a href={`/api/covenant-nachweis/${n.id}`} target="_blank" rel="noopener" className="text-sky-700 hover:underline">
+                        <a href={`/api/covenant-nachweis/${n.id}`} target="_blank" rel="noopener" className="text-teal-700 hover:underline">
                           {t.covenantNachweis.oeffnen}
                         </a>
                       </td>
@@ -894,7 +894,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                     <span className="text-slate-500">{tk.planStartsaldoBerechnet}: </span>
                     <RestschuldWert nachweis={nachweis} t={t} f={f} ausrichtung="links" />
                     {!nachweis && (
-                      <a href="#salden" className="ml-2 text-xs text-sky-700 hover:underline">
+                      <a href="#salden" className="ml-2 text-xs text-teal-700 hover:underline">
                         {tk.planStartsaldoNachtragen}
                       </a>
                     )}

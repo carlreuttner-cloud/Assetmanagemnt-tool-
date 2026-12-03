@@ -1,5 +1,6 @@
 "use client";
 
+import { WERKZEUG_KNOPF } from "@/components/klassen";
 import { useEffect, useState } from "react";
 import { PRAESENTATION_COOKIE, PRAESENTATION_RAHMEN } from "@/lib/praesentation";
 
@@ -32,10 +33,10 @@ export function PraesentationSchalter({ an: anfangs, texte }: { an: boolean; tex
       data-praesentation-starten
       title={texte.starten}
       onClick={() => setze(true)}
-      className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
+      className={WERKZEUG_KNOPF}
     >
       <span aria-hidden="true">▶</span>
-      {texte.schalter}
+      <span className="sr-only sm:not-sr-only">{texte.schalter}</span>
     </button>
   );
 }

@@ -8,7 +8,9 @@ import { aktiveEbene, type NavEbene, type NavEbenenReiter, type NavZiel, type Na
 /** Ebene der Navigation mit Texten (aus `src/lib/navigation.ts`, gefiltert nach Rechten). */
 export type NavEbeneMitText = Omit<NavEbene, "reiter"> & { text: string; reiter: Array<Omit<NavEbenenReiter, "ziele"> & { text: string; ziele: Array<NavZiel & { text: string }> }> };
 
-type Wert = { art: Navigationsart; ebenen: NavEbeneMitText[]; texte: { brotkrumen: string } };
+/** Texte für den Fehlerzustand (error.tsx ist eine Client-Komponente und bekommt sie über diesen Kontext). */
+export type FehlerTexte = { fehlerTitel: string; fehlerText: string; fehlerNummer: string; erneut: string; zurStart: string };
+type Wert = { art: Navigationsart; ebenen: NavEbeneMitText[]; texte: { brotkrumen: string; fehler: FehlerTexte } };
 const NavigationKontext = createContext<Wert | null>(null);
 
 /** Stellt die Navigation (Darstellung und erlaubte Ebenen) für Brotkrumen und Befehlspalette bereit. */

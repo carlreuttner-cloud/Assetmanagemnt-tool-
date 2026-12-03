@@ -132,7 +132,7 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
 
       {schreiben && (
         <p className="text-sm">
-          <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-sky-700 hover:underline">
+          <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-teal-700 hover:underline">
             ✉ {t.fristen.anfrageHvAlle}
           </Link>
           <span className="ml-2 text-xs text-slate-500">{t.fristen.anfrageHvHinweis}</span>
@@ -143,7 +143,7 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
         <Reiter eintraege={RUECKSTAND_FILTER.map((x) => ({ href: link({ filter: x, seite: undefined }), text: `${tr.filter[x]} (${anzahlFilter(x)})`, aktiv: filter === x }))} />
         <form className="mb-4 flex flex-wrap items-end gap-2 text-sm" action="/rueckstaende">
           {filter !== "alle" && <input type="hidden" name="filter" value={filter} />}
-          <select name="haus" defaultValue={hausFilter ?? ""} aria-label={tr.alleHaeuser} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+          <select name="haus" defaultValue={hausFilter ?? ""} aria-label={tr.alleHaeuser} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
             <option value="">{tr.alleHaeuser}</option>
             {haeuser.map((h) => (
               <option key={h.id} value={h.id}>
@@ -153,7 +153,7 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
           </select>
           <label className="flex items-center gap-1.5">
             <span className="text-slate-600">{tr.vergleichMit}</span>
-            <select name="vergleich" defaultValue={String(zurueck)} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5" data-vergleich>
+            <select name="vergleich" defaultValue={String(zurueck)} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5" data-vergleich>
               {VERGLEICH_ZURUECK.map((z) => (
                 <option key={z} value={z}>
                   {tr.vergleichZurueck[z]}
@@ -165,7 +165,7 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
             <span className="text-slate-600">{tr.vergleichMonat}</span>
             <input type="month" name="monat" defaultValue={monat ? monatEingabe : ""} className="rounded-md border border-slate-300 bg-white px-2.5 py-1" />
           </label>
-          <input name="q" defaultValue={suche} placeholder={tr.suche} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5" />
+          <input name="q" defaultValue={suche} placeholder={tr.suche} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5" />
           <button className={knopfKlasse("sekundaer")}>{tr.anzeigen}</button>
         </form>
 

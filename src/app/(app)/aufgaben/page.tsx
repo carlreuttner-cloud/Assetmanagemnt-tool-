@@ -74,7 +74,7 @@ export default async function AufgabenSeite({ searchParams }: PageProps<"/aufgab
                           {a.mails.map((m) => (
                             <li key={m.id}>
                               ✉{" "}
-                              <Link href={`/mailversand/${m.id}`} className="text-sky-700 hover:underline">
+                              <Link href={`/mailversand/${m.id}`} className="text-teal-700 hover:underline">
                                 {m.betreff}
                               </Link>{" "}
                               <span className="text-slate-500">({t.mailversand.stati[m.status]})</span>

@@ -161,11 +161,11 @@ export default async function GesellschaftskontenSeite({ searchParams }: PagePro
       <Karte titel={tg.bewegungen}>
         <p className="mb-2 text-xs text-slate-500">
           {tg.bewegungHinweis}{" "}
-          <Link href={`/liquiditaet?g=${g.id}`} className="text-sky-700 hover:underline">
+          <Link href={`/liquiditaet?g=${g.id}`} className="text-teal-700 hover:underline">
             {tg.links.liquiditaet}
           </Link>
           {" · "}
-          <Link href={`/kapitalkonten?g=${g.id}`} className="text-sky-700 hover:underline">
+          <Link href={`/kapitalkonten?g=${g.id}`} className="text-teal-700 hover:underline">
             {tg.links.kapital}
           </Link>
           {g.ohneDatum > 0 && <> · {fuelle(tg.ohneDatum, { anzahl: g.ohneDatum })}</>}
@@ -202,7 +202,7 @@ export default async function GesellschaftskontenSeite({ searchParams }: PagePro
                       <td className="max-w-xs whitespace-normal text-xs text-slate-600">{b.quelle}</td>
                       <td className="text-xs">
                         {link ? (
-                          <Link href={link} className="text-sky-700 hover:underline">
+                          <Link href={link} className="text-teal-700 hover:underline">
                             {tm.herkunft[b.herkunft]}
                           </Link>
                         ) : (

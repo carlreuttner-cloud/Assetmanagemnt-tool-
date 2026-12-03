@@ -120,8 +120,19 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
 
       <div className="rounded-xl border border-slate-200 bg-white">
         {zeilen.length === 0 ? (
-          <div className="px-5">
-            <Leer>{t.allgemein.keineDaten}</Leer>
+          <div className="p-5">
+            {filter || art || hv ? (
+              <Leer aktionen={[{ href: "/haeuser", text: t.leerZustand.filterZuruecksetzen }]}>{t.leerZustand.filter}</Leer>
+            ) : (
+              <Leer
+                aktionen={[
+                  ...(darf(kontext.rechte, "haeuser", "schreiben") ? [{ href: "/haeuser/neu", text: t.leerZustand.hausAnlegen }] : []),
+                  ...(darf(kontext.rechte, "import", "schreiben") ? [{ href: "/import", text: t.leerZustand.importieren }] : []),
+                ]}
+              >
+                {t.leerZustand.haeuser}
+              </Leer>
+            )}
           </div>
         ) : (
           <Tabelle>

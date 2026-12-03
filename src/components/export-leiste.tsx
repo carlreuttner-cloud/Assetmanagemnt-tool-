@@ -1,7 +1,10 @@
 "use client";
 
 import Decimal from "decimal.js";
+import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Ausklappmenue, MENUE_EINTRAG } from "@/components/ausklappmenue";
+import { WERKZEUG_KNOPF } from "@/components/klassen";
 import { exportAuswahlPruefen, type KiPruefErgebnis } from "@/app/(app)/export/aktionen";
 import { blattName, dateiName, zellwert } from "@/lib/export";
 import { abkuerzungenIn, alleAn, auswahlBeschreibung, pruefeAuswahl, type AuswahlTexte, type ExportAuswahl, type ExportTabelleInfo } from "@/lib/export-auswahl";
@@ -15,6 +18,7 @@ function exportFarben(attribut: string | null | undefined) {
 }
 
 type Texte = {
+  exportieren: string;
   excel: string;
   pdf: string;
   excelTitel: string;
@@ -367,16 +371,31 @@ export function ExportLeiste({ texte, ki }: { texte: Texte; ki: { erlaubt: boole
   const setzeTabelle = (id: string, aenderung: (x: { an: boolean; spalten: boolean[] }) => { an: boolean; spalten: boolean[] }) =>
     setAuswahl((a) => (a ? { ...a, tabellen: { ...a.tabellen, [id]: aenderung(a.tabellen[id]) } } : a));
 
-  const knopf = "rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+  const knopf = "rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60";
   const hinweisFarbe = (art: "warnung" | "hinweis") => (art === "warnung" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-700");
   return (
-    <div className="flex gap-2" data-nicht-drucken>
-      <button type="button" className={knopf} onClick={oeffnen} disabled={laeuft} title={texte.excelTitel}>
-        {laeuft ? texte.laeuft : texte.excel}
-      </button>
-      <button type="button" className={knopf} onClick={() => window.print()} title={texte.pdfTitel}>
-        {texte.pdf}
-      </button>
+    <div data-nicht-drucken>
+      <Ausklappmenue
+        rechts
+        klasse={WERKZEUG_KNOPF}
+        titel={texte.exportieren}
+        knopf={
+          <>
+            <Download aria-hidden className="size-4" />
+            {laeuft ? texte.laeuft : texte.exportieren}
+          </>
+        }
+        data-export-menue
+      >
+        <button type="button" role="menuitem" className={MENUE_EINTRAG} onClick={oeffnen} disabled={laeuft} title={texte.excelTitel} data-export="excel">
+          <FileSpreadsheet aria-hidden className="size-4 text-slate-500" />
+          {texte.excel}
+        </button>
+        <button type="button" role="menuitem" className={MENUE_EINTRAG} onClick={() => window.print()} title={texte.pdfTitel} data-export="pdf">
+          <Printer aria-hidden className="size-4 text-slate-500" />
+          {texte.pdf}
+        </button>
+      </Ausklappmenue>
 
       {modell && auswahl && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-10" role="presentation" onClick={schliessen}>

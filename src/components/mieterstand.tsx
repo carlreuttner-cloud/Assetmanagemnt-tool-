@@ -306,9 +306,9 @@ export function StandVergleich({
     <Karte titel={tm.titel}>
       <form method="get" action={pfad} className="flex flex-wrap items-end gap-3 text-sm" data-stand-auswahl>
         {Object.entries(erhalten).map(([k, w]) => (w ? <input key={k} type="hidden" name={k} value={w} /> : null))}
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 max-w-full flex-col gap-1">
           <span className="text-xs font-medium text-slate-600">{tm.standVom}</span>
-          <select name="stand" defaultValue={ansicht.stichtag ?? ""} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+          <select name="stand" defaultValue={ansicht.stichtag ?? ""} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
             {ansicht.stichtage.map((s) => (
               <option key={s} value={s}>
                 {f.datum(s)}
@@ -316,9 +316,9 @@ export function StandVergleich({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 max-w-full flex-col gap-1">
           <span className="text-xs font-medium text-slate-600">{tm.vergleichenMit}</span>
-          <select name="vergleich" defaultValue={ansicht.vergleichStichtag ?? "keiner"} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+          <select name="vergleich" defaultValue={ansicht.vergleichStichtag ?? "keiner"} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
             <option value="keiner">{tm.keinVergleich}</option>
             {ansicht.stichtage.map((s) => (
               <option key={s} value={s}>
@@ -361,7 +361,7 @@ export function StandVergleich({
 
       {aufWunsch ? (
         <p className="mt-4 text-sm" data-stand-tabelle>
-          <Link href={tabelleLink()} className="text-sky-700 hover:underline">
+          <Link href={tabelleLink()} className="text-teal-700 hover:underline">
             {fuelle(tm.tabelleLaden, { anzahl: f.zahl(anzahlZeilen, 0), haeuser: ansicht.haeuser.length })}
           </Link>
         </p>

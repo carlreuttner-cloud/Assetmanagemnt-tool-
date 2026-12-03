@@ -115,7 +115,7 @@ export default async function BeleihungsreserveSeite({ searchParams }: PageProps
         <p className="mt-3 text-sm text-slate-600">{tb.hinweis}</p>
         <p className="mt-1 text-sm text-slate-600">
           {tb.sicherheitenHinweis}{" "}
-          <Link href="/sicherheiten" className="text-sky-700 hover:underline">
+          <Link href="/sicherheiten" className="text-teal-700 hover:underline">
             {t.navigation.sicherheiten} →
           </Link>
         </p>

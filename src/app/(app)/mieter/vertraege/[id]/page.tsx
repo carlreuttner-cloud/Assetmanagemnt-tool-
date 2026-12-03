@@ -170,7 +170,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
                     <RueckstandVerlauf verlauf={entw.verlauf} entwicklung={entw.entwicklung} t={t} f={f} />
                   </div>
                   <div>{entwicklungText(entw, beginn!, t, f)}</div>
-                  <Link href={`/rueckstaende?q=${encodeURIComponent(mv.mieter.name)}`} className="text-sky-700 hover:underline">
+                  <Link href={`/rueckstaende?q=${encodeURIComponent(mv.mieter.name)}`} className="text-teal-700 hover:underline">
                     {tm.zurRueckstandsliste}
                   </Link>
                 </div>
@@ -284,11 +284,11 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
       {mailDetails && (
         <Karte titel={t.mailversand.verlaufMieter}>
           <div className="mb-3 flex flex-wrap gap-3 text-sm">
-            <Link href={`/mailversand/neu?anlass=MIETERHOEHUNG&mv=${id}`} className="text-sky-700 hover:underline">
+            <Link href={`/mailversand/neu?anlass=MIETERHOEHUNG&mv=${id}`} className="text-teal-700 hover:underline">
               ✉ {t.mailversand.anlaesse.MIETERHOEHUNG}
             </Link>
             {rueckstand.greaterThan(0) && (
-              <Link href={`/mailversand/neu?anlass=RUECKSTAND&mv=${id}`} className="text-sky-700 hover:underline">
+              <Link href={`/mailversand/neu?anlass=RUECKSTAND&mv=${id}`} className="text-teal-700 hover:underline">
                 ✉ {t.mailversand.anlaesse.RUECKSTAND}
               </Link>
             )}

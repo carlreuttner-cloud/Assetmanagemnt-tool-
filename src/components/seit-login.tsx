@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Unbekannt } from "@/components/herleitung";
 import { Karte, Marke } from "@/components/ui";
 import { fuelle, type Texte } from "@/i18n";
@@ -20,22 +21,10 @@ import { ermittleWarnungen, type CovenantDaten, type Warnung } from "@/lib/warnu
 const ERSATZ_TAGE = 7;
 const FRIST_TAGE = 30;
 
-/**
- * „Seit deinem letzten Login“ auf der Startseite: neue Importe, geänderte Kennzahlen, neue Warnungen
- * und fällige Fristen. Bezug ist die letzte erfolgreiche Anmeldung an einem früheren Tag (so bleibt
- * die Karte auch nach mehreren Anmeldungen am selben Tag gefüllt). Kennzahlen werden aus den
- * heutigen Ausgangsdaten zu beiden Tagen gerechnet; nichts wird gespeichert.
- */
-export async function SeitLogin({
-  kontext,
-  t,
-  f,
-  stichtag,
-  grundlage,
-  covenants,
-  warnungen,
-  link,
-}: {
+/** Je Spalte gezeigte Einträge; der Rest über „alle anzeigen“. */
+const MAX_JE_SPALTE = 3;
+
+type Eingabe = {
   kontext: Kontext;
   t: Texte;
   f: Formatierer;
@@ -43,8 +32,16 @@ export async function SeitLogin({
   grundlage: { haeuser: HausDaten[]; kredite: KreditDaten[]; referenzwerte: ReferenzWert[] };
   covenants: CovenantDaten[];
   warnungen: Warnung[];
-  link: (w: Warnung) => { href: string | null; name: string };
-}) {
+};
+export type SeitLoginDaten = Awaited<ReturnType<typeof ladeSeitLogin>>;
+
+/**
+ * Daten für „Seit deinem letzten Login“: neue Importe, geänderte Kennzahlen, neue Warnungen und fällige
+ * Fristen. Bezug ist die letzte erfolgreiche Anmeldung an einem früheren Tag (so bleibt die Karte auch
+ * nach mehreren Anmeldungen am selben Tag gefüllt). Kennzahlen werden aus den heutigen Ausgangsdaten zu
+ * beiden Tagen gerechnet; nichts wird gespeichert. Einmal laden, dann für Zusammenfassung und Karte nutzen.
+ */
+export async function ladeSeitLogin({ kontext, t, f, stichtag, grundlage, covenants, warnungen }: Eingabe) {
   const ts = t.seitLogin;
   const tagesbeginn = alsDbDatum(stichtag);
   const vorher = await basisDb.anmeldeversuch.findFirst({ where: { email: kontext.benutzer.email.toLowerCase(), erfolg: true, zeit: { lt: tagesbeginn } }, orderBy: { zeit: "desc" }, select: { zeit: true } });
@@ -86,11 +83,80 @@ export async function SeitLogin({
   const faellig = nachWichtigkeit(fristen.filter((x) => x.art !== "mietrueckstand" && x.art !== "mieterhoehung" && x.art !== "indexanpassung"));
   const ueberfaellig = faellig.filter((x) => x.datum < stichtag).length;
 
+  return { vorher: vorher?.zeit ?? null, seit, mitImport, importe, zeilen, geaendert, neueWarnungen, faellig, ueberfaellig };
+}
+
+/**
+ * Schlanke Zeile unter dem Seitentitel, z. B. „2 neue Warnungen · 3 Fristen in 30 Tagen“, mit Sprunglinks.
+ * Zeigt nur Teile mit Einträgen; ohne Neuigkeiten erscheint „Nichts Neues seit …“.
+ */
+export function SeitLoginZeile({ d, t, f }: { d: SeitLoginDaten; t: Texte; f: Formatierer }) {
+  const ts = t.seitLogin;
+  const teile: Array<{ href: string; text: string; ton: "schlecht" | "warnung" | "neutral" }> = [];
+  if (d.neueWarnungen.length > 0) teile.push({ href: "/#warnungen", text: fuelle(d.neueWarnungen.length === 1 ? ts.zeile.warnung : ts.zeile.warnungen, { anzahl: d.neueWarnungen.length }), ton: "schlecht" });
+  if (d.faellig.length > 0)
+    teile.push({ href: "/fristen", text: fuelle(d.faellig.length === 1 ? ts.zeile.frist : ts.zeile.fristen, { anzahl: d.faellig.length, tage: FRIST_TAGE }), ton: d.ueberfaellig > 0 ? "schlecht" : "warnung" });
+  if (d.geaendert.length > 0) teile.push({ href: "#seit-login", text: fuelle(d.geaendert.length === 1 ? ts.zeile.kennzahl : ts.zeile.kennzahlen, { anzahl: d.geaendert.length }), ton: "neutral" });
+  if (d.importe.length > 0) teile.push({ href: "/import", text: fuelle(d.importe.length === 1 ? ts.zeile.import : ts.zeile.importe, { anzahl: d.importe.length }), ton: "neutral" });
+  const punkt = { schlecht: "bg-red-600", warnung: "bg-amber-500", neutral: "bg-slate-400" };
+  return (
+    <p className="-mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600" data-seit-login data-seit-login-zeile>
+      <span className="text-slate-500">{ts.zeile.titel}</span>
+      {teile.length === 0 ? (
+        <span>{fuelle(ts.keineAenderung, { datum: f.datum(d.seit) })}</span>
+      ) : (
+        teile.map((x) => (
+          <Link key={x.href} href={x.href} className="inline-flex items-center gap-1.5 rounded text-slate-800 hover:text-teal-700 hover:underline">
+            <span aria-hidden className={`size-2 rounded-full ${punkt[x.ton]}`} />
+            {x.text}
+          </Link>
+        ))
+      )}
+    </p>
+  );
+}
+
+/** Weitere Einträge einer Spalte ohne eigene Ansicht (geänderte Kennzahlen) über „alle anzeigen“ zum Aufklappen. */
+function Rest({ anzahl, children, t }: { anzahl: number; children: ReactNode; t: Texte }) {
+  if (anzahl <= MAX_JE_SPALTE) return null;
+  const text = fuelle(t.seitLogin.alleAnzeigen, { anzahl });
+  return (
+    <details className="mt-1 text-sm">
+      <summary className="cursor-pointer text-teal-700 hover:underline">{text}</summary>
+      <ul className="mt-1 space-y-1">{children}</ul>
+    </details>
+  );
+}
+
+/**
+ * Karte „Seit deinem letzten Login“ (kompakt, einklappbar, Zustand gemerkt): je Spalte die Anzahl,
+ * höchstens drei Einträge und „alle anzeigen“.
+ */
+export function SeitLogin({ d, t, f, stichtag, link }: { d: SeitLoginDaten; t: Texte; f: Formatierer; stichtag: IsoDatum; link: (w: Warnung) => { href: string | null; name: string } }) {
+  const ts = t.seitLogin;
+  const { vorher, seit, mitImport, importe, geaendert, neueWarnungen, faellig, ueberfaellig } = d;
+  const kennzahlZeile = (z: (typeof geaendert)[number]) => {
+    const diff = z.alt && z.neu ? z.neu.minus(z.alt) : null;
+    const schlechter = diff && z.hoeherSchlechter !== null ? diff.isPositive() === z.hoeherSchlechter : false;
+    return (
+      <li key={z.name} className="tabular-nums">
+        <span className="text-slate-600">{z.name}:</span> {z.alt ? z.text(z.alt) : <Unbekannt t={t} />} → <span className="font-medium">{z.neu ? z.text(z.neu) : <Unbekannt t={t} />}</span>
+        {diff && (
+          <span className={`ml-1 text-xs ${schlechter ? "text-red-700" : "text-emerald-700"}`}>
+            ({diff.isPositive() ? "+" : ""}
+            {z.differenz(diff)})
+          </span>
+        )}
+      </li>
+    );
+  };
+  // Mehr als drei Einträge: der Link zur Ansicht heißt „alle anzeigen (n)“
+  const mehrText = (anzahl: number, sonst: string) => (anzahl > MAX_JE_SPALTE ? fuelle(ts.alleAnzeigen, { anzahl }) : sonst);
   const abschnitt = "min-w-0";
   const titel = "mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800";
   return (
-    <Karte titel={ts.titel} aktionen={<span className="text-sm text-slate-500">{vorher ? fuelle(ts.seit, { datum: f.datumZeit(vorher.zeit) }) : fuelle(ts.ersteAnmeldung, { tage: ERSATZ_TAGE })}</span>}>
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4" data-seit-login>
+    <Karte titel={ts.titel} aktionen={<span className="text-sm text-slate-500">{vorher ? fuelle(ts.seit, { datum: f.datumZeit(vorher) }) : fuelle(ts.ersteAnmeldung, { tage: ERSATZ_TAGE })}</span>}>
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4" data-seit-login id="seit-login">
         <div className={abschnitt}>
           <div className={titel}>
             {ts.importe} <Marke ton={importe.length > 0 ? "gut" : "neutral"}>{importe.length}</Marke>
@@ -101,7 +167,7 @@ export async function SeitLogin({
             <p className="text-sm text-slate-500">{ts.keineImporte}</p>
           ) : (
             <ul className="space-y-1 text-sm">
-              {importe.slice(0, 4).map((i) => (
+              {importe.slice(0, MAX_JE_SPALTE).map((i) => (
                 <li key={i.id} className="truncate" title={i.dateiname}>
                   <span className="text-slate-500">{f.datum(i.erstelltAm)}</span> {i.haus?.bezeichnung ?? i.kredit?.bezeichnung ?? ""}: {i.dateiname}
                 </li>
@@ -110,7 +176,7 @@ export async function SeitLogin({
           )}
           {mitImport && (
             <Link href="/import" className="mt-2 inline-block text-sm text-teal-700 hover:underline">
-              {ts.zuImporten} →
+              {mehrText(importe.length, ts.zuImporten)} →
             </Link>
           )}
         </div>
@@ -122,18 +188,12 @@ export async function SeitLogin({
             <p className="text-sm text-slate-500">{fuelle(ts.keineAenderung, { datum: f.datum(seit) })}</p>
           ) : (
             <ul className="space-y-1 text-sm">
-              {geaendert.map((z) => {
-                const d = z.alt && z.neu ? z.neu.minus(z.alt) : null;
-                const schlechter = d && z.hoeherSchlechter !== null ? d.isPositive() === z.hoeherSchlechter : false;
-                return (
-                  <li key={z.name}>
-                    <span className="text-slate-600">{z.name}:</span> {z.alt ? z.text(z.alt) : <Unbekannt t={t} />} → <span className="font-medium">{z.neu ? z.text(z.neu) : <Unbekannt t={t} />}</span>
-                    {d && <span className={`ml-1 text-xs ${schlechter ? "text-red-700" : "text-emerald-700"}`}>({d.isPositive() ? "+" : ""}{z.differenz(d)})</span>}
-                  </li>
-                );
-              })}
+              {geaendert.slice(0, MAX_JE_SPALTE).map(kennzahlZeile)}
             </ul>
           )}
+          <Rest anzahl={geaendert.length} t={t}>
+            {geaendert.slice(MAX_JE_SPALTE).map(kennzahlZeile)}
+          </Rest>
           <p className="mt-2 text-xs text-slate-500">{fuelle(ts.kennzahlenHinweis, { von: f.datum(seit), bis: f.datum(stichtag) })}</p>
         </div>
         <div className={abschnitt}>
@@ -144,10 +204,10 @@ export async function SeitLogin({
             <p className="text-sm text-slate-500">{ts.keineWarnungen}</p>
           ) : (
             <ul className="space-y-1 text-sm">
-              {neueWarnungen.slice(0, 4).map((w) => {
+              {neueWarnungen.slice(0, MAX_JE_SPALTE).map((w) => {
                 const l = link(w);
                 return (
-                  <li key={warnungSchluessel(w)}>
+                  <li key={warnungSchluessel(w)} className="line-clamp-2">
                     {l.href ? <Link href={l.href} className="font-medium text-teal-700 hover:underline">{l.name}</Link> : <span className="font-medium">{l.name}</span>}
                     <span className="text-slate-600">: {warnungText(w, t, f, stichtag)}</span>
                   </li>
@@ -156,7 +216,7 @@ export async function SeitLogin({
             </ul>
           )}
           <Link href="/#warnungen" className="mt-2 inline-block text-sm text-teal-700 hover:underline">
-            {ts.zuWarnungen} →
+            {mehrText(neueWarnungen.length, ts.zuWarnungen)} →
           </Link>
         </div>
         <div className={abschnitt}>
@@ -167,7 +227,7 @@ export async function SeitLogin({
             <p className="text-sm text-slate-500">{ts.keineFristen}</p>
           ) : (
             <ul className="space-y-1 text-sm">
-              {faellig.slice(0, 4).map((x, i) => (
+              {faellig.slice(0, MAX_JE_SPALTE).map((x, i) => (
                 <li key={i}>
                   <span className={x.datum < stichtag ? "text-red-700" : "text-slate-500"}>{f.datum(x.datum)}</span>{" "}
                   <Link href={x.href} className="font-medium text-teal-700 hover:underline">{x.titel}</Link> <span className="text-slate-600">({t.fristen.arten[x.art]})</span>
@@ -176,7 +236,7 @@ export async function SeitLogin({
             </ul>
           )}
           <Link href="/fristen" className="mt-2 inline-block text-sm text-teal-700 hover:underline">
-            {ts.zuFristen} →
+            {mehrText(faellig.length, ts.zuFristen)} →
           </Link>
         </div>
       </div>

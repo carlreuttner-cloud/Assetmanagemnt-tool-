@@ -61,7 +61,7 @@ export default async function ObjektChecklisteSeite({ params }: PageProps<"/doku
                     <div className="font-medium">{vorgabe.name}</div>
                     {vorgabe.beschreibung && <div className="text-xs text-slate-500">{vorgabe.beschreibung}</div>}
                     {vorgabe.automatik === "VERSICHERUNG" && (
-                      <Link href={`/versicherungen?h=${id}`} className="text-xs text-sky-700 hover:underline">
+                      <Link href={`/versicherungen?h=${id}`} className="text-xs text-teal-700 hover:underline">
                         {td.zuVersicherungen}
                       </Link>
                     )}

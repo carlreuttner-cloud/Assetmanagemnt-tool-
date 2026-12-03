@@ -117,7 +117,7 @@ export function HvKontenKarte({
                   </div>
                 )}
                 <details className="mt-3">
-                  <summary className="cursor-pointer text-sm text-sky-700 hover:underline">
+                  <summary className="cursor-pointer text-sm text-teal-700 hover:underline">
                     {fuelle(th.entwicklung, { anzahl: k.staende.length, ueberweisungen: k.ueberweisungen.length })}
                   </summary>
                   <div className="mt-3 space-y-4">
@@ -221,7 +221,7 @@ export function HvKontenKarte({
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {darfDokumente && (
             <details>
-              <summary className="cursor-pointer text-sm text-sky-700 hover:underline">{th.berichtHochladen}</summary>
+              <summary className="cursor-pointer text-sm text-teal-700 hover:underline">{th.berichtHochladen}</summary>
               <div className="mt-2">
                 <Formular aktion={hvBerichtAuslesen.bind(null, hausId)} absenden={th.auslesen} laeuftText={th.liestAus}>
                   <p className="text-xs text-slate-500">{th.berichtHinweis}</p>
@@ -232,7 +232,7 @@ export function HvKontenKarte({
             </details>
           )}
           <details>
-            <summary className="cursor-pointer text-sm text-sky-700 hover:underline">{th.kontoAnlegen}</summary>
+            <summary className="cursor-pointer text-sm text-teal-700 hover:underline">{th.kontoAnlegen}</summary>
             <div className="mt-2">
               <Formular aktion={hvKontoAnlegen.bind(null, hausId)} absenden={th.kontoAnlegen} zuruecksetzen>
                 <Felder>

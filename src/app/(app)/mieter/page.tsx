@@ -238,14 +238,14 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
 
       {status === "rueckstand" && (
         <p className="text-sm">
-          <Link href="/rueckstaende" className="font-medium text-sky-700 hover:underline">
+          <Link href="/rueckstaende" className="font-medium text-teal-700 hover:underline">
             → {tm.zurRueckstandsliste}
           </Link>
         </p>
       )}
       {schreiben && kontext.rechte.hausverwaltungsdetails && status === "rueckstand" && summeRueckstand.greaterThan(0) && (
         <p className="text-sm">
-          <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-sky-700 hover:underline">
+          <Link href="/mailversand/neu?anlass=RUECKSTAND" className="font-medium text-teal-700 hover:underline">
             ✉ {t.fristen.anfrageHvAlle}
           </Link>
           <span className="ml-2 text-xs text-slate-500">{t.fristen.anfrageHvHinweis}</span>
@@ -278,7 +278,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         <form className="mb-4 flex flex-wrap items-end gap-2 text-sm" action="/mieter">
           <input type="hidden" name="status" value={status} />
           {art && <input type="hidden" name="art" value={art} />}
-          <select name="haus" defaultValue={hausFilter ?? ""} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+          <select name="haus" defaultValue={hausFilter ?? ""} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
             <option value="">{tm.alleHaeuser}</option>
             {haeuser.map((h) => (
               <option key={h.id} value={h.id}>
@@ -288,7 +288,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
           </select>
           {verwaltungen.length > 0 && (
             <>
-              <select name="hv" defaultValue={hv ?? ""} aria-label={t.hausverwaltungen.filter} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+              <select name="hv" defaultValue={hv ?? ""} aria-label={t.hausverwaltungen.filter} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
                 <option value="">{t.hausverwaltungen.alle}</option>
                 {verwaltungen.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -297,19 +297,19 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
                 ))}
                 <option value="ohne">{t.hausverwaltungen.ohne}</option>
               </select>
-              <select name="sort" defaultValue={sort ?? ""} aria-label={t.hausverwaltungen.sortierung} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+              <select name="sort" defaultValue={sort ?? ""} aria-label={t.hausverwaltungen.sortierung} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
                 <option value="">{t.hausverwaltungen.sortStandardMieter}</option>
                 <option value="hv">{t.hausverwaltungen.sortHv}</option>
               </select>
             </>
           )}
-          <select name="notiz" defaultValue={notizFilter ?? ""} aria-label={t.notizSpalte.filter} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
+          <select name="notiz" defaultValue={notizFilter ?? ""} aria-label={t.notizSpalte.filter} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
             <option value="">{t.notizSpalte.filterAlle}</option>
             <option value="mit">{t.notizSpalte.filterMit}</option>
             <option value="ohne">{t.notizSpalte.filterOhne}</option>
           </select>
           {status !== "leerstand" && (
-            <input name="q" defaultValue={suche} placeholder={tm.suche} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5" />
+            <input name="q" defaultValue={suche} placeholder={tm.suche} className="max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5" />
           )}
           <button className={knopfKlasse("sekundaer")}>{tm.filtern}</button>
         </form>

@@ -110,7 +110,7 @@ export default async function EingangSeite({ params }: PageProps<"/posteingang/[
             {e.dokument && (
               <>
                 {" · "}
-                <Link href={`/import/dokumente/${e.dokument.id}`} className="font-medium text-sky-700 hover:underline">
+                <Link href={`/import/dokumente/${e.dokument.id}`} className="font-medium text-teal-700 hover:underline">
                   {td.zumDokument}: {e.dokument.titel}
                 </Link>
               </>

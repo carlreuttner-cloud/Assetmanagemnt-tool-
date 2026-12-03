@@ -59,7 +59,7 @@ export default async function AngebotSeite({ params }: PageProps<"/kredite/angeb
         {a.dokument && (
           <p className="mt-2 text-sm">
             {tb.termSheet}:{" "}
-            <Link href={`/import/dokumente/${a.dokument.id}`} className="font-medium text-sky-700 hover:underline">
+            <Link href={`/import/dokumente/${a.dokument.id}`} className="font-medium text-teal-700 hover:underline">
               {a.dokument.titel}
             </Link>
           </p>

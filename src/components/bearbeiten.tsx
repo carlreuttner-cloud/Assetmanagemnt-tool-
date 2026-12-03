@@ -1,5 +1,6 @@
 "use client";
 
+import { WERKZEUG_KNOPF } from "@/components/klassen";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { speichereFeld, type SpeicherErgebnis } from "@/app/(app)/bearbeiten-aktion";
 import { BEARBEITEN_COOKIE, aenderungsSchluessel, type Aenderung, type FeldTyp } from "@/lib/bearbeiten";
@@ -132,7 +133,7 @@ export function BearbeitenModus({ an: anfangs, darf, stand, texte, children }: {
         >
           <span>{meldung.fehler ? "⚠" : "✓"} {meldung.text}</span>
           {meldung.rueckgaengig && (
-            <button type="button" onClick={meldung.rueckgaengig} className="font-medium text-sky-700 hover:underline" data-bearbeiten-rueckgaengig>
+            <button type="button" onClick={meldung.rueckgaengig} className="font-medium text-teal-700 hover:underline" data-bearbeiten-rueckgaengig>
               ↶ {texte.rueckgaengig}
             </button>
           )}
@@ -155,12 +156,15 @@ export function BearbeitenSchalter() {
       title={texte.hinweis}
       onClick={umschalten}
       data-bearbeiten-schalter
-      className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
+      className={WERKZEUG_KNOPF}
     >
       <span className={`relative inline-block h-4 w-7 rounded-full transition ${an ? "bg-amber-500" : "bg-slate-300"}`}>
         <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition ${an ? "left-3.5" : "left-0.5"}`} />
       </span>
-      {texte.schalter}: {an ? texte.an : texte.aus}
+      <span>
+        {texte.schalter}
+        <span className="hidden xl:inline">: {an ? texte.an : texte.aus}</span>
+      </span>
     </button>
   );
 }
@@ -427,7 +431,7 @@ export function UeberschreibbarWert({
       {anzeigeNormal}
       <span className="inline-flex gap-2 text-xs">
         {angaben && (
-          <button type="button" onClick={() => setOffen(offen === "angaben" ? null : "angaben")} className="text-sky-700 hover:underline" aria-expanded={offen === "angaben"}>
+          <button type="button" onClick={() => setOffen(offen === "angaben" ? null : "angaben")} className="text-teal-700 hover:underline" aria-expanded={offen === "angaben"}>
             {tx.angaben}
           </button>
         )}

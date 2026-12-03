@@ -11,7 +11,7 @@ export type { NavEbeneMitText } from "./navigation-kontext";
 
 const LEISTE_AKTIV = "bg-slate-800 font-medium text-white";
 const LEISTE_RUHE = "text-slate-300 hover:bg-slate-800 hover:text-white";
-const REITER_AKTIV = "border-slate-900 font-medium text-slate-900";
+const REITER_AKTIV = "border-akzent font-medium text-akzent";
 const REITER_RUHE = "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800";
 /** Fokusring in der dunklen Seitenleiste */
 const FOKUS_LEISTE = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80";

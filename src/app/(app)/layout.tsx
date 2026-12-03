@@ -5,7 +5,6 @@ import { DesignSchalter } from "@/components/design-schalter";
 import { DESIGN_STANDARD, designAttribut } from "@/lib/farben";
 import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
-import Link from "next/link";
 import { Layers } from "lucide-react";
 import { ansichtBeenden } from "./rechte/aktionen";
 import { BearbeitenModus, BearbeitenSchalter } from "@/components/bearbeiten";
@@ -178,7 +177,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   );
 
   return (
-    <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen }}>
+    <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen, fehler: t.zustand }}>
     <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} data-navigationsart={navigationsart} className="flex min-h-screen flex-col lg:flex-row">
       <a href="#inhalt" className="sr-only z-[60] rounded-md bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow focus:not-sr-only focus:fixed focus:left-4 focus:top-4" data-nicht-drucken>
         {tn.zumInhalt}
@@ -197,21 +196,60 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
       <main id="inhalt" tabIndex={-1} data-quellen={quellenAn ? "an" : "aus"} data-bearbeiten={bearbeitenAn ? "an" : "aus"} className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:p-8">
         <BearbeitenModus an={bearbeitenAn} darf={bearbeitenErlaubt} stand={!!kontext.standZum} texte={bearbeitenTexte(t)}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3" data-nicht-drucken>
+        {/* Werkzeugleiste: links der Stichtag, rechts die Aktionen */}
+        <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3" data-nicht-drucken data-kopfleiste>
           <StandAuswahl
             aktion={standWaehlen}
             wert={stand}
             heute={heuteIso}
             aktiv={!!kontext.standZum}
             schnell={standSchnellwahl(heuteIso).map((x) => ({ datum: x.datum, text: formatDatum(x.datum, kontext.mandant.sprache), titel: t.stand.schnell[x.art] }))}
-            texte={{ label: t.stand.label, heute: t.stand.heute, hinweis: t.stand.hinweis }}
+            vergleich={darf(kontext.rechte, "uebersicht") ? "/stichtagsvergleich" : undefined}
+            texte={{
+              label: t.stand.label,
+              heute: t.stand.heute,
+              hinweis: t.stand.hinweis,
+              menue: t.stand.menue,
+              datum: t.stand.datum,
+              vergleich: t.stand.vergleichLink,
+              gewaehlt: kontext.standZum ? formatDatum(kontext.standZum, kontext.mandant.sprache) : undefined,
+            }}
           />
-          <div className="ml-auto flex flex-wrap items-center gap-4">
-            {darf(kontext.rechte, "uebersicht") && (
-              <Link href="/stichtagsvergleich" className="text-xs text-slate-600 hover:underline">
-                {t.stand.vergleichLink}
-              </Link>
-            )}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" data-werkzeugleiste>
+              <ExportLeiste
+                texte={{
+                  exportieren: t.export.exportieren,
+                  excel: t.export.excel,
+                  pdf: t.export.pdf,
+                  excelTitel: t.export.excelTitel,
+                  pdfTitel: t.export.pdfTitel,
+                  laeuft: t.export.laeuft,
+                  info: t.export.info,
+                  ansicht: t.export.ansicht,
+                  adresse: t.export.adresse,
+                  exportiertAm: t.export.exportiertAm,
+                  hinweis: t.export.hinweis,
+                  kennzahlen: t.export.kennzahlen,
+                  titel: t.export.titel,
+                  wert: t.export.wert,
+                  zusatz: t.export.zusatz,
+                  quellen: t.export.quellen,
+                  monat: t.allgemein.monat,
+                  jahr: t.allgemein.jahr,
+                  glossar: Object.fromEntries(
+                    Object.entries(t.glossar)
+                      .filter(([k]) => k !== "titel")
+                      .map(([, v]) => [(v as { kurz: string }).kurz, (v as { lang: string }).lang]),
+                  ),
+                  auswahl: { ...t.exportAuswahl, regeln: { ...t.exportAuswahl.regeln } },
+                }}
+                ki={{ erlaubt: darf(kontext.rechte, "kiAssistent") }}
+              />
+              <QuellenSchalter an={quellenAn} texte={{ schalter: t.quellen.schalter, an: t.quellen.an, aus: t.quellen.aus, hinweis: t.quellen.hinweis }} />
+              {bearbeitenErlaubt && <BearbeitenSchalter />}
+            </div>
+            <PraesentationSchalter an={praesentationAn} texte={{ schalter: t.praesentation.schalter, starten: t.praesentation.starten, beenden: t.praesentation.beenden }} />
             <DesignSchalter
               design={design}
               aktion={designWaehlen}
@@ -246,46 +284,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {kontext.umfang.hinweise.map((h) => fuelle(t.rechte.ausschnitt.hinweisTeil, { bereich: t.rechte.bereiche[h.bereich], ziele: h.ziele.join(", ") })).join("; ")}. {t.rechte.ausschnitt.hinweisSummen}
           </div>
         )}
-        <div className="flex flex-wrap items-start gap-x-4">
-          <div className="min-w-0 flex-1">
-            {neu && <EbenenReiterzeile ebenen={ebenen} unterseitenText={tn.unterseiten} />}
+        {neu && (
+          <div className="mb-6">
+            <EbenenReiterzeile ebenen={ebenen} unterseitenText={tn.unterseiten} />
           </div>
-          <div className="mb-4 ml-auto flex flex-wrap items-center gap-2" data-nicht-drucken data-werkzeugleiste>
-            <ExportLeiste
-              texte={{
-                excel: t.export.excel,
-                pdf: t.export.pdf,
-                excelTitel: t.export.excelTitel,
-                pdfTitel: t.export.pdfTitel,
-                laeuft: t.export.laeuft,
-                info: t.export.info,
-                ansicht: t.export.ansicht,
-                adresse: t.export.adresse,
-                exportiertAm: t.export.exportiertAm,
-                hinweis: t.export.hinweis,
-                kennzahlen: t.export.kennzahlen,
-                titel: t.export.titel,
-                wert: t.export.wert,
-                zusatz: t.export.zusatz,
-                quellen: t.export.quellen,
-                monat: t.allgemein.monat,
-                jahr: t.allgemein.jahr,
-                glossar: Object.fromEntries(
-                  Object.entries(t.glossar)
-                    .filter(([k]) => k !== "titel")
-                    .map(([, v]) => [(v as { kurz: string }).kurz, (v as { lang: string }).lang]),
-                ),
-                auswahl: { ...t.exportAuswahl, regeln: { ...t.exportAuswahl.regeln } },
-              }}
-              ki={{ erlaubt: darf(kontext.rechte, "kiAssistent") }}
-            />
-            <QuellenSchalter an={quellenAn} texte={{ schalter: t.quellen.schalter, an: t.quellen.an, aus: t.quellen.aus, hinweis: t.quellen.hinweis }} />
-            {bearbeitenErlaubt && <BearbeitenSchalter />}
-          </div>
-          <div className="mb-4" data-nicht-drucken>
-            <PraesentationSchalter an={praesentationAn} texte={{ schalter: t.praesentation.schalter, starten: t.praesentation.starten, beenden: t.praesentation.beenden }} />
-          </div>
-        </div>
+        )}
         {/* Zurück zum Herkunftsort und Pfad der letzten Stationen (nur im Browser-Tab gemerkt) */}
         <Suspense>
           <Herkunft

@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
+import { SEGMENT_RAHMEN, segmentKlasse } from "@/components/klassen";
 import { DESIGNS, designAttribut, type Design } from "@/lib/farben";
 
 /**
@@ -28,9 +29,9 @@ export function DesignSchalter({
     });
   };
   return (
-    <div role="radiogroup" aria-label={texte.schalter} title={texte.hinweis} data-design-schalter aria-busy={laeuft} className="flex items-center gap-2 text-xs text-slate-600">
-      <span>{texte.schalter}:</span>
-      <span className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-inset ring-slate-300">
+    <div role="radiogroup" aria-label={texte.schalter} title={texte.hinweis} data-design-schalter aria-busy={laeuft} className="flex items-center gap-2">
+      <span className="hidden text-sm text-slate-500 sm:inline">{texte.schalter}</span>
+      <span className={SEGMENT_RAHMEN}>
         {DESIGNS.map((d) => (
           <button
             key={d}
@@ -39,7 +40,7 @@ export function DesignSchalter({
             aria-checked={gezeigt === d}
             data-design-wert={d}
             onClick={() => waehle(d)}
-            className={`rounded-full px-2.5 py-0.5 ${gezeigt === d ? "bg-knopf font-medium text-white" : "text-slate-600 hover:text-slate-900"}`}
+            className={segmentKlasse(gezeigt === d)}
           >
             {texte[d]}
           </button>
