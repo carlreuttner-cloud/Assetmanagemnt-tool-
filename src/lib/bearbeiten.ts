@@ -28,6 +28,8 @@ export const BEARBEITBAR = {
       stadtteil: { typ: "text", label: (t) => t.haeuser.stadtteil },
       kaufpreis: { typ: "betrag", label: (t) => t.haeuser.kaufpreis },
       kaufdatum: { typ: "datum", label: (t) => t.haeuser.kaufdatum },
+      kaufnebenkosten: { typ: "betrag", label: (t) => t.kennzahlen.kaufnebenkosten },
+      kaufnebenkostenQuelle: { typ: "text", label: (t) => t.ertrag.kaufnebenkostenQuelle },
       wiederaufbauwert: { typ: "betrag", label: (t) => t.versicherungen.wiederaufbauwert },
       notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
     },
@@ -64,6 +66,7 @@ export const BEARBEITBAR = {
       sollMiete: { typ: "betrag", pflicht: true, label: (t) => t.mieter.sollMiete },
       beginn: { typ: "datum", pflicht: true, label: (t) => t.mieter.beginn },
       ende: { typ: "datum", label: (t) => t.mieter.ende },
+      optionEnde: { typ: "datum", label: (t) => t.mieter.optionEnde },
       kaution: { typ: "betrag", label: (t) => t.mieter.kaution },
     },
   },
@@ -177,6 +180,14 @@ export const BEARBEITBAR = {
       stichtag: { typ: "datum", label: (t) => t.bearbeiten.felder.stichtag },
       betrag: { typ: "betrag", pflicht: true, label: (t) => t.bearbeiten.felder.saldo },
       notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },
+    },
+  },
+  Bewirtschaftungskosten: {
+    bereich: "haeuser",
+    felder: {
+      betrag: { typ: "betrag", pflicht: true, label: (t) => t.ertrag.betrag },
+      quelle: { typ: "text", label: (t) => t.ertrag.quelle },
+      stichtag: { typ: "datum", label: (t) => t.ertrag.stichtag },
     },
   },
   Bankkontostand: {

@@ -124,6 +124,8 @@ export function objektKennzahlen(e: AnkaufEingabe): ObjektKennzahlen {
 }
 
 const bekannt = (stichtag: IsoDatum): Vollstaendigkeit => ({ bekannt: 1, fehlend: 0, von: stichtag, bis: stichtag, geschaetzt: 0 });
+/** Bewirtschaftungskosten und Kaufnebenkosten des neuen Objekts sind im Bestand nicht erfasst (NOI des Bestands danach unvollständig). */
+const unbekannt: Vollstaendigkeit = { bekannt: 0, fehlend: 1, von: null, bis: null, geschaetzt: 0 };
 
 /** Summen des neuen Objekts im Format des Bestands (voll vermietet zur eingegebenen Miete, Kapitaldienst des ersten Jahres). */
 export function ankaufSummen(e: AnkaufEingabe, stichtag: IsoDatum): Summen {
@@ -137,7 +139,7 @@ export function ankaufSummen(e: AnkaufEingabe, stichtag: IsoDatum): Summen {
   s.restschuld = e.darlehen;
   s.zinsenJahr = o.zinsenJahr;
   s.tilgungJahr = o.tilgungJahr;
-  s.luecken = { verkehrswert: bekannt(stichtag), kaufpreis: bekannt(stichtag), restschuld: bekannt(stichtag), kapitaldienst: bekannt(stichtag), erwarteteMiete: { ...bekannt(stichtag), bekannt: 0 }, miete: bekannt(stichtag) };
+  s.luecken = { verkehrswert: bekannt(stichtag), kaufpreis: bekannt(stichtag), restschuld: bekannt(stichtag), kapitaldienst: bekannt(stichtag), erwarteteMiete: { ...bekannt(stichtag), bekannt: 0 }, miete: bekannt(stichtag), bewirtschaftung: unbekannt, kaufnebenkosten: unbekannt };
   return s;
 }
 

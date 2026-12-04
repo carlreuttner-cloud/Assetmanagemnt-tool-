@@ -8,7 +8,7 @@ import { covenantPuffer } from "./covenant";
 import { monatsende, monatsNummer, plusMonate, type IsoDatum } from "./datum";
 import { dezimal, type Decimal } from "./geld";
 import { covenantKennzahlen, hausSummen, type HausDaten } from "./kennzahlen";
-import { kapitaldienstJahr, pruefeCovenant, restschuldNachweis, type KreditDaten, type ReferenzWert } from "./kredit";
+import { kapitaldienstJahr, pruefeCovenant, restschuldNachweis, type KreditDaten, type ReferenzWert, covenantWerte } from "./kredit";
 
 export const TEST_INTERVALLE = [1, 3, 6, 12] as const;
 
@@ -127,7 +127,7 @@ export function erstelleNachweis(e: NachweisEingabe): NachweisInhalt {
   });
 
   const covenants = e.covenants.map((c) => {
-    const p = pruefeCovenant(c, { LTV: kz.ltv, DSCR: kz.dscr, ICR: kz.icr });
+    const p = pruefeCovenant(c, covenantWerte(kz));
     const puffer = covenantPuffer(c, kz);
     return {
       kennzahl: c.kennzahl,

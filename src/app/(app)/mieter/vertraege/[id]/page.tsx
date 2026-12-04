@@ -210,6 +210,7 @@ export default async function MietverhaeltnisSeite({ params }: PageProps<"/miete
             eintraege={[
               [tm.beginn, <Bearbeitbar key="b" {...mb} feld="beginn" wert={mv.beginn} />],
               [tm.ende, <Bearbeitbar key="e" {...mb} feld="ende" wert={mv.ende} />],
+              [tm.optionEnde, <Bearbeitbar key="oe" {...mb} feld="optionEnde" wert={mv.optionEnde} />],
               [tm.sollMiete, <Bearbeitbar key="s" {...mb} feld="sollMiete" wert={soll} anzeige={`${f.betrag(soll)} (${t.allgemein.jahr} ${f.jahresmiete(soll)})`} />],
               [tm.istMiete, <Bearbeitbar key="i" {...mb} feld="istMiete" wert={ist} anzeige={`${f.betrag(ist)} (${t.allgemein.jahr} ${f.jahresmiete(ist)})`} />],
               [tm.letzteMieterhoehung, f.datum(mv.letzteMieterhoehung)],

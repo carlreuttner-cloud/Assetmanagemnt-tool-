@@ -7,6 +7,7 @@
 import { hilfeEintrag, wichtigkeit, type HilfeBezug, type HilfeFeld } from "./datenhilfe";
 import type { IsoDatum } from "./datum";
 import { istAktiv, type HausDaten } from "./kennzahlen";
+import { kostenJahr } from "./bewirtschaftung";
 import { kapitaldienstJahr, restschuldNachweis, type KreditDaten, type ReferenzWert } from "./kredit";
 
 export interface LueckenHaus extends HausDaten {
@@ -45,6 +46,9 @@ export function ermittleFehlendeDaten(haeuser: LueckenHaus[], kredite: LueckenKr
     if (h.kaufpreis === null) neu("kaufpreis", h.id, h.name, h.gesellschaftId, h.id);
     if (h.kaufdatum === null) neu("kaufdatum", h.id, h.name, h.gesellschaftId, h.id);
     if (!h.bodenwertBekannt) neu("bodenwert", h.id, h.name, h.gesellschaftId, h.id);
+    // NOI: alle vier Kostenarten eines Kalenderjahres bis zum Stichtag; NIY: Kaufnebenkosten
+    if (h.bewirtschaftung && !kostenJahr(h.bewirtschaftung, stichtag).vollstaendig) neu("bewirtschaftung", h.id, h.name, h.gesellschaftId, h.id);
+    if (h.kaufnebenkosten === null) neu("kaufnebenkosten", h.id, h.name, h.gesellschaftId, h.id);
     for (const e of h.einheiten) {
       const name = `${h.name} · ${h.einheitNamen[e.id] ?? e.id}`;
       if (e.art !== "STELLPLATZ" && !e.flaeche.greaterThan(0)) neu("flaeche", e.id, name, h.gesellschaftId, h.id);

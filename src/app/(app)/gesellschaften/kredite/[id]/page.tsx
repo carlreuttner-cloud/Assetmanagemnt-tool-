@@ -43,6 +43,8 @@ import {
   zinssatz,
   rateAbweichung,
   vertragsrate,
+  covenantWerte,
+  istProzentKennzahl,
 } from "@/lib/kredit";
 import {
   buchungHinzufuegen,
@@ -64,7 +66,7 @@ const SICHTBARE_BUCHUNGEN = 24;
 /** Covenant-Kennzahl, für die es einen Glossareintrag gibt. */
 function glossarBegriff(kennzahl: string): GlossarBegriff | null {
   const k = kennzahl.trim().toUpperCase();
-  return k === "LTV" || k === "DSCR" || k === "ICR" ? k : null;
+  return k === "LTV" || k === "DSCR" || k === "ICR" ? k : k === "DEBT_YIELD_NOI" ? "DebtYieldNoi" : null;
 }
 
 export default async function KreditSeite({ params, searchParams }: PageProps<"/gesellschaften/kredite/[id]">) {
@@ -610,9 +612,9 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
             <tbody>
               {kredit.covenants.map((c) => {
                 const schwelle = c.schwellenwert ? dezimal(c.schwellenwert) : null;
-                const p = pruefeCovenant({ kennzahl: c.kennzahl, vergleich: c.vergleich, schwellenwert: schwelle }, { LTV: werte.ltv, DSCR: werte.dscr, ICR: werte.icr });
+                const p = pruefeCovenant({ kennzahl: c.kennzahl, vergleich: c.vergleich, schwellenwert: schwelle }, covenantWerte(werte));
                 const puffer = covenantPuffer({ kennzahl: c.kennzahl, vergleich: c.vergleich, schwellenwert: schwelle }, werte);
-                const istProzent = c.kennzahl.toUpperCase() === "LTV";
+                const istProzent = istProzentKennzahl(c.kennzahl);
                 const zeige = (w: typeof schwelle) => (istProzent ? f.prozent(w, 1) : f.faktor(w));
                 const sperre = c.folge === "AUSSCHUETTUNGSSPERRE";
                 return (
@@ -694,7 +696,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
               <Formular aktion={covenantHinzufuegen.bind(null, id)} absenden={t.allgemein.hinzufuegen} zuruecksetzen>
                 <Felder>
                   <Auswahl name="folge" label={tk.folge} wert="COVENANT" optionen={Object.entries(tk.folgen).map(([wert, text]) => ({ wert, text }))} pflicht />
-                  <Feld name="kennzahl" label={tk.kennzahl} platzhalter="LTV, DSCR, ICR" pflicht />
+                  <Feld name="kennzahl" label={tk.kennzahl} platzhalter="LTV, DSCR, ICR, DEBT_YIELD_NOI" pflicht />
                   <Auswahl name="vergleich" label={tk.vergleich} optionen={Object.entries(t.vergleiche).map(([wert, text]) => ({ wert, text }))} leerText="–" />
                   <Feld name="schwellenwert" label={tk.schwellenwert} inputMode="decimal" />
                   <Feld name="pruefrhythmus" label={tk.pruefrhythmus} />

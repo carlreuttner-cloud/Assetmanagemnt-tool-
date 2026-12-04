@@ -151,6 +151,7 @@ model Mandant {
   gruppenmitglieder         Gruppenmitglied[]
   einzelrechte              Einzelrecht[]
   versicherungen            Versicherung[]
+  bewirtschaftungskosten    Bewirtschaftungskosten[]
   versicherungKredite       VersicherungKredit[]
   versicherungsauflagen     Versicherungsauflage[]
   datenfreigaben            Datenfreigabe[]
@@ -378,26 +379,30 @@ model Gesellschaft {
 }
 
 model Haus {
-  id               String    @id @default(cuid())
-  mandantId        String
-  gesellschaftId   String
-  bezeichnung      String
-  strasse          String?
-  plz              String?
-  ort              String?
+  id                    String    @id @default(cuid())
+  mandantId             String
+  gesellschaftId        String
+  bezeichnung           String
+  strasse               String?
+  plz                   String?
+  ort                   String?
   /// Stadtteil bzw. Bezirk (für die Ansicht „Märkte“); null = unbekannt
-  stadtteil        String?
+  stadtteil             String?
   /// Lage für die Karte (WGS84); null = unbekannt, wird nie geschätzt
-  breitengrad      Decimal?  @db.Decimal(9, 6)
-  laengengrad      Decimal?  @db.Decimal(9, 6)
-  land             String    @default("DE")
-  kaufpreis        Decimal?  @db.Decimal(14, 2)
-  kaufdatum        DateTime? @db.Date
+  breitengrad           Decimal?  @db.Decimal(9, 6)
+  laengengrad           Decimal?  @db.Decimal(9, 6)
+  land                  String    @default("DE")
+  kaufpreis             Decimal?  @db.Decimal(14, 2)
+  kaufdatum             DateTime? @db.Date
   /// Wiederaufbauwert (Neubaukosten) laut Versicherer, Makler oder Gutachten; Vergleichswert für die Unterversicherung. null = unbekannt
-  wiederaufbauwert Decimal?  @db.Decimal(14, 2)
-  notiz            String?
-  erstelltAm       DateTime  @default(now())
-  geaendertAm      DateTime  @updatedAt
+  wiederaufbauwert      Decimal?  @db.Decimal(14, 2)
+  /// Kaufnebenkosten (Grunderwerbsteuer, Notar, Grundbuch, Makler) laut Beleg; null = unbekannt. Grundlage der Nettoanfangsrendite (NIY)
+  kaufnebenkosten       Decimal?  @db.Decimal(14, 2)
+  /// Beleg der Kaufnebenkosten, z. B. „Notarrechnung vom 12.03.2021, Grunderwerbsteuerbescheid“
+  kaufnebenkostenQuelle String?
+  notiz                 String?
+  erstelltAm            DateTime  @default(now())
+  geaendertAm           DateTime  @updatedAt
 
   mandant            Mandant                   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   gesellschaft       Gesellschaft              @relation(fields: [gesellschaftId], references: [id], onDelete: Restrict)
@@ -432,9 +437,10 @@ model Haus {
 
   notizen Notiz[]
 
-  hvKonten          HvKonto[]
-  hvBerichtAuslesen HvBerichtAuslese[]
-  versicherungen    Versicherung[]
+  hvKonten               HvKonto[]
+  hvBerichtAuslesen      HvBerichtAuslese[]
+  versicherungen         Versicherung[]
+  bewirtschaftungskosten Bewirtschaftungskosten[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -636,6 +642,8 @@ model Mietverhaeltnis {
   /// Vertraglich geschuldete Nettokaltmiete pro Monat
   sollMiete                 Decimal           @db.Decimal(14, 2)
   letzteMieterhoehung       DateTime?         @db.Date
+  /// Mietende bei Ausübung aller Verlängerungsoptionen laut Mietvertrag; null = keine Option erfasst (WALT inkl. Optionen)
+  optionEnde                DateTime?         @db.Date
   /// Offener Mietrückstand zum Stichtag
   rueckstand                Decimal           @default(0) @db.Decimal(14, 2)
   rueckstandStichtag        DateTime?         @db.Date
@@ -3928,4 +3936,39 @@ model Versicherungsauflage {
 
   @@unique([kreditId, art])
   @@index([mandantId])
+}
+
+/// Art der nicht umlagefähigen Bewirtschaftungskosten (Eigentümerkosten, Grundlage des NOI).
+enum BewirtschaftungArt {
+  /// Hausverwaltung, WEG-Verwaltung
+  VERWALTUNG
+  /// laufende Instandhaltung (ohne aktivierte Investitionen)
+  INSTANDHALTUNG
+  /// nicht umlagefähige Betriebskosten
+  BETRIEBSKOSTEN
+  SONSTIGES
+}
+
+/// Nicht umlagefähige Bewirtschaftungskosten je Haus, Kalenderjahr und Kostenart (Ausgangsdatum mit Quelle,
+/// z. B. „HV-Jahresabrechnung 2025“). NOI = Ist-Jahresnettokaltmiete − Summe der vier Arten (src/lib/ertrag.ts).
+model Bewirtschaftungskosten {
+  id          String             @id @default(cuid())
+  mandantId   String
+  hausId      String
+  jahr        Int
+  art         BewirtschaftungArt
+  /// Jahresbetrag in Euro (0 erlaubt, wenn belegt keine Kosten dieser Art anfallen)
+  betrag      Decimal            @db.Decimal(14, 2)
+  quelle      String?
+  /// Stichtag bzw. Datum des Belegs (z. B. Datum der Abrechnung)
+  stichtag    DateTime?          @db.Date
+  erstelltAm  DateTime           @default(now())
+  geaendertAm DateTime           @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  haus    Haus    @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@unique([hausId, jahr, art])
+  @@index([mandantId])
+  @@index([hausId])
 }

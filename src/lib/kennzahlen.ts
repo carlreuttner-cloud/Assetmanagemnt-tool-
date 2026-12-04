@@ -12,6 +12,9 @@
  *   Einheitenzahlen umfassen alle Nutzungsarten.
  * - DSCR: Ist-Jahresnettokaltmiete / Kapitaldienst (ohne Bewirtschaftungskosten); von Carl am
  *   30.11.2026 so bestätigt („rechnen mit Nettokaltmiete“).
+ * - NOI (Reinertrag) = Ist-Jahresnettokaltmiete − nicht umlagefähige Bewirtschaftungskosten des
+ *   letzten vollständig erfassten Kalenderjahres (alle vier Kostenarten, src/lib/ertrag.ts). Kein
+ *   pauschales Mietausfallwagnis: Leerstand und Ausfall stecken schon in der Ist-Miete.
  * - Fehlende Werte (Verkehrswert, Kaufpreis, belegte Restschuld, Kapitaldienst, erwartete Miete)
  *   werden nie als 0 gezählt: `luecken` hält je Größe fest, wie viele Teile bekannt sind und
  *   fehlen und von welchen Stichtagen die bekannten stammen. Quoten mit unvollständigen
@@ -22,6 +25,7 @@ import type { IsoDatum } from "./datum";
 import { kapitaldienstJahr, restschuld, restschuldNachweis, type KreditDaten, type ReferenzWert } from "./kredit";
 import { jahresNettokaltmiete } from "./miete";
 import { inFlaeche, NUTZUNGSARTEN, type Nutzungsart } from "./nutzungsart";
+import { BEWIRTSCHAFTUNG_ARTEN, kostenJahr, type BewirtschaftungArt, type BewirtschaftungEintrag } from "./bewirtschaftung";
 
 export interface MietverhaeltnisDaten {
   beginn: IsoDatum;
@@ -36,6 +40,8 @@ export interface MietverhaeltnisDaten {
   mieteUnbekannt?: boolean;
   /** Stichtag der Mieterliste, aus der die Miete stammt (nur in der Stichtags-Ansicht) */
   mieteStand?: IsoDatum;
+  /** Mietende bei Ausübung aller Verlängerungsoptionen; null/fehlt = keine Option erfasst */
+  optionEnde?: IsoDatum | null;
 }
 
 export interface EinheitDaten {
@@ -55,6 +61,10 @@ export interface HausDaten {
   kaufdatum?: IsoDatum | null;
   verkehrswerte: { stichtag: IsoDatum; wert: Decimal }[];
   einheiten: EinheitDaten[];
+  /** Kaufnebenkosten laut Beleg; null/fehlt = unbekannt */
+  kaufnebenkosten?: Decimal | null;
+  /** Nicht umlagefähige Bewirtschaftungskosten je Kalenderjahr und Art; fehlt = nicht erfasst */
+  bewirtschaftung?: BewirtschaftungEintrag[];
 }
 
 /** Wie vollständig eine Summe ist: Anzahl bekannter und fehlender Teile, Spanne der Stichtage. */
@@ -67,7 +77,7 @@ export interface Vollstaendigkeit {
   geschaetzt: number;
 }
 
-export type LueckenArt = "verkehrswert" | "kaufpreis" | "restschuld" | "kapitaldienst" | "erwarteteMiete" | "miete";
+export type LueckenArt = "verkehrswert" | "kaufpreis" | "restschuld" | "kapitaldienst" | "erwarteteMiete" | "miete" | "bewirtschaftung" | "kaufnebenkosten";
 export type Luecken = Record<LueckenArt, Vollstaendigkeit>;
 
 const leer = (): Vollstaendigkeit => ({ bekannt: 0, fehlend: 0, von: null, bis: null, geschaetzt: 0 });
@@ -122,6 +132,16 @@ export interface Summen {
   restschuld: Decimal;
   zinsenJahr: Decimal;
   tilgungJahr: Decimal;
+  /** Kaufnebenkosten der Häuser, für die sie bekannt sind */
+  kaufnebenkosten: Decimal;
+  /** Bewirtschaftungskosten (Jahr) der Häuser mit vollständig erfassten Kosten */
+  bewirtschaftungJahr: Decimal;
+  /** NOI (Jahr) der Häuser mit vollständig erfassten Kosten: Ist-JNKM − Kosten */
+  noiTeilJahr: Decimal;
+  /** Kosten je Art (nur Häuser mit vollständig erfassten Kosten) */
+  kostenNachArt: Record<BewirtschaftungArt, Decimal>;
+  /** Anzahl Häuser, denen die Kostenart im maßgeblichen Jahr fehlt */
+  kostenFehlend: Record<BewirtschaftungArt, number>;
   luecken: Luecken;
 }
 
@@ -149,12 +169,29 @@ export interface Kennzahlen extends Summen {
   sollProM2: Decimal | null;
   /** Leerstand je Nutzungsart in Prozent: Wohnen/Gewerbe nach Fläche, Stellplätze nach Stück */
   leerstandQuoteNachArt: Record<Nutzungsart, Decimal | null>;
+  /** NOI (Reinertrag, Jahr): Ist-JNKM − Bewirtschaftungskosten; null, solange Kosten oder Mieten fehlen */
+  noi: Decimal | null;
+  /** Nettoanfangsrendite: NOI / (Kaufpreis + Kaufnebenkosten) in Prozent */
+  niy: Decimal | null;
+  /** NOI-Rendite auf den Verkehrswert in Prozent */
+  noiRendite: Decimal | null;
+  /** Debt Yield auf NOI-Basis: NOI / Restschuld in Prozent */
+  debtYieldNoi: Decimal | null;
+  /** Debt Yield auf Ist-Miete: Ist-JNKM / Restschuld in Prozent (Wert des Bankberichts) */
+  debtYieldIst: Decimal | null;
+  /** Cashflow nach Kapitaldienst (Jahr): NOI − Zinsen − Tilgung */
+  cashflow: Decimal | null;
+  /** Cashflow vor Bewirtschaftungskosten (Jahr): Ist-JNKM − Kapitaldienst */
+  cashflowVorKosten: Decimal | null;
+  /** DSCR auf NOI-Basis (nur Zusatzangabe; der DSCR selbst rechnet mit Ist-Miete) */
+  dscrNoi: Decimal | null;
 }
 
 const NULL = dezimal(0);
 
 const leereArt = (): ArtSummen => ({ einheiten: 0, leereEinheiten: 0, flaeche: NULL, leerFlaeche: NULL, sollMonat: NULL, istMonat: NULL, erwartetLeerMonat: NULL });
 const leereArten = () => Object.fromEntries(NUTZUNGSARTEN.map((a) => [a, leereArt()])) as Record<Nutzungsart, ArtSummen>;
+const jeKostenart = <T,>(w: (a: BewirtschaftungArt) => T) => Object.fromEntries(BEWIRTSCHAFTUNG_ARTEN.map((a) => [a, w(a)])) as Record<BewirtschaftungArt, T>;
 
 function addiereArt(a: ArtSummen, b: ArtSummen): ArtSummen {
   return {
@@ -172,7 +209,8 @@ export function leereSummen(): Summen {
   return {
     haeuser: 0, einheiten: 0, leereEinheiten: 0, flaeche: NULL, leerFlaeche: NULL, nachArt: leereArten(), verkehrswert: NULL, kaufpreis: NULL,
     sollMonat: NULL, istMonat: NULL, erwartetLeerMonat: NULL, rueckstand: NULL, restschuld: NULL, zinsenJahr: NULL, tilgungJahr: NULL,
-    luecken: { verkehrswert: leer(), kaufpreis: leer(), restschuld: leer(), kapitaldienst: leer(), erwarteteMiete: leer(), miete: leer() },
+    kaufnebenkosten: NULL, bewirtschaftungJahr: NULL, noiTeilJahr: NULL, kostenNachArt: jeKostenart(() => NULL), kostenFehlend: jeKostenart(() => 0),
+    luecken: { verkehrswert: leer(), kaufpreis: leer(), restschuld: leer(), kapitaldienst: leer(), erwarteteMiete: leer(), miete: leer(), bewirtschaftung: leer(), kaufnebenkosten: leer() },
   };
 }
 
@@ -193,6 +231,11 @@ export function addiere(a: Summen, b: Summen): Summen {
     restschuld: a.restschuld.plus(b.restschuld),
     zinsenJahr: a.zinsenJahr.plus(b.zinsenJahr),
     tilgungJahr: a.tilgungJahr.plus(b.tilgungJahr),
+    kaufnebenkosten: a.kaufnebenkosten.plus(b.kaufnebenkosten),
+    bewirtschaftungJahr: a.bewirtschaftungJahr.plus(b.bewirtschaftungJahr),
+    noiTeilJahr: a.noiTeilJahr.plus(b.noiTeilJahr),
+    kostenNachArt: jeKostenart((x) => a.kostenNachArt[x].plus(b.kostenNachArt[x])),
+    kostenFehlend: jeKostenart((x) => a.kostenFehlend[x] + b.kostenFehlend[x]),
     luecken: {
       verkehrswert: verbinde(a.luecken.verkehrswert, b.luecken.verkehrswert),
       kaufpreis: verbinde(a.luecken.kaufpreis, b.luecken.kaufpreis),
@@ -200,6 +243,8 @@ export function addiere(a: Summen, b: Summen): Summen {
       kapitaldienst: verbinde(a.luecken.kapitaldienst, b.luecken.kapitaldienst),
       erwarteteMiete: verbinde(a.luecken.erwarteteMiete, b.luecken.erwarteteMiete),
       miete: verbinde(a.luecken.miete, b.luecken.miete),
+      bewirtschaftung: verbinde(a.luecken.bewirtschaftung, b.luecken.bewirtschaftung),
+      kaufnebenkosten: verbinde(a.luecken.kaufnebenkosten, b.luecken.kaufnebenkosten),
     },
   };
 }
@@ -259,6 +304,17 @@ export function hausSummen(h: HausDaten, stichtag: IsoDatum): Summen {
     // Rückstände auch aus beendeten Mietverhältnissen zählen, solange sie offen sind.
     for (const m of e.mietverhaeltnisse) s.rueckstand = s.rueckstand.plus(m.rueckstand);
   }
+  const knk = h.kaufnebenkosten ?? null;
+  s.kaufnebenkosten = knk ?? NULL;
+  s.luecken.kaufnebenkosten = teil(knk !== null);
+  // NOI: Kosten des letzten vollständig erfassten Kalenderjahres bis zum Stichtag (alle vier Arten)
+  const kosten = kostenJahr(h.bewirtschaftung ?? [], stichtag);
+  s.luecken.bewirtschaftung = teil(kosten.vollstaendig, kosten.vollstaendig ? `${kosten.jahr}-12-31` : null);
+  if (kosten.vollstaendig) {
+    s.bewirtschaftungJahr = kosten.summe;
+    s.noiTeilJahr = jahresNettokaltmiete(s.istMonat).minus(kosten.summe);
+    s.kostenNachArt = jeKostenart((a) => kosten.jeArt[a] ?? NULL);
+  } else s.kostenFehlend = jeKostenart((a) => (kosten.fehlend.includes(a) ? 1 : 0));
   return s;
 }
 
@@ -284,6 +340,11 @@ export function kennzahlenAus(s: Summen): Kennzahlen {
   const istJahr = jahresNettokaltmiete(s.istMonat);
   const kapitaldienst = s.zinsenJahr.plus(s.tilgungJahr);
   const vermieteteFlaeche = s.flaeche.minus(s.leerFlaeche);
+  const kdBekannt = vollstaendig(s.luecken.kapitaldienst) && vollstaendig(s.luecken.miete);
+  const noiBekannt = s.haeuser > 0 && vollstaendig(s.luecken.bewirtschaftung) && vollstaendig(s.luecken.miete);
+  const noi = noiBekannt ? s.noiTeilJahr : null;
+  const ausNoi = (nenner: Decimal, ...grundlagen: LueckenArt[]) => (noi === null ? null : quote(noi, nenner, 100, ...grundlagen));
+  const restschuldPositiv = vollstaendig(s.luecken.restschuld) && s.restschuld.greaterThan(0);
   return {
     ...s,
     vermieteteFlaeche,
@@ -300,6 +361,14 @@ export function kennzahlenAus(s: Summen): Kennzahlen {
     mietrendite: quote(sollJahr, s.verkehrswert, 100, "verkehrswert", "miete"),
     sollProM2: quote(s.nachArt.WOHNUNG.sollMonat.plus(s.nachArt.GEWERBE.sollMonat), vermieteteFlaeche, 1, "miete"),
     leerstandQuoteNachArt: Object.fromEntries(NUTZUNGSARTEN.map((a) => [a, leerstandQuoteArt(a, s.nachArt[a])])) as Record<Nutzungsart, Decimal | null>,
+    noi,
+    niy: ausNoi(s.kaufpreis.plus(s.kaufnebenkosten), "kaufpreis", "kaufnebenkosten"),
+    noiRendite: ausNoi(s.verkehrswert, "verkehrswert"),
+    debtYieldNoi: restschuldPositiv ? ausNoi(s.restschuld, "restschuld") : null,
+    debtYieldIst: restschuldPositiv && vollstaendig(s.luecken.miete) ? istJahr.times(100).dividedBy(s.restschuld) : null,
+    cashflow: noi !== null && kdBekannt ? noi.minus(kapitaldienst) : null,
+    cashflowVorKosten: kdBekannt ? istJahr.minus(kapitaldienst) : null,
+    dscrNoi: noi === null ? null : quote(noi, kapitaldienst, 1, "kapitaldienst"),
   };
 }
 

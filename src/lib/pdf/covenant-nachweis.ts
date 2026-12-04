@@ -1,6 +1,7 @@
 /**
  * PDF des Covenant-Nachweises aus dem eingefrorenen Inhalt (`NachweisInhalt`).
  */
+import { istProzentKennzahl } from "@/lib/kredit";
 import "server-only";
 import type { Marke } from "@/lib/daten/branding";
 import { DUNKEL, GRUEN, ROT, GRAU, fusszeilen, markenKopf, neuesPdf } from "./schreiber";
@@ -15,7 +16,7 @@ export async function covenantNachweisPdf(inhalt: NachweisInhalt, t: Texte, f: F
   await markenKopf(doc, s, marke);
   const unbekannt = tp.unbekannt;
   const betrag = (x: string | null) => (x === null ? unbekannt : f.betrag(dezimal(x)));
-  const istProzent = (k: string) => k.trim().toUpperCase() === "LTV";
+  const istProzent = istProzentKennzahl;
   const kennzahl = (k: string, x: string | null) => (x === null ? unbekannt : istProzent(k) ? f.prozent(alsDezimal(x), 2) : f.faktor(alsDezimal(x), 2));
 
   s.text(inhalt.mandant, { groesse: 9, farbe: GRAU });

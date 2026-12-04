@@ -18,6 +18,7 @@ import { ergaenzeCrAuswertung } from "./cr-demo-auswertung";
 import { ergaenzeCrHvKonten } from "./cr-demo-hvkonten";
 import { ergaenzeCrKonten } from "./cr-demo-konten";
 import { ergaenzeCrVersicherungen } from "./cr-demo-versicherungen";
+import { demoKaufnebenkosten, ergaenzeErtrag } from "./ertrag";
 import { demoPdf } from "./demo-pdf";
 import { TEST_VORGABEN } from "./dokumente";
 import { euribor, monatsanfang, monatsNummer } from "./hilfen";
@@ -82,8 +83,10 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
       portfolioId: portfolio.get(g.portfolio)!, notiz: g.notiz, mindestliquiditaet: geldOder(h.mindestliquiditaet.get(g.schluessel) ?? null),
     })),
   });
+  const nebenkosten = demoKaufnebenkosten(d.haeuser);
   await db.haus.createMany({
     data: d.haeuser.map((x) => ({
+      ...nebenkosten.get(x.bezeichnung),
       id: haus.get(x.schluessel)!, mandantId, gesellschaftId: gesellschaft.get(x.gesellschaft)!, bezeichnung: x.bezeichnung,
       strasse: x.strasse, plz: x.plz, ort: x.ort, kaufpreis: geld(x.kaufpreis), kaufdatum: tag(x.kaufdatum),
       notiz: x.neu ? "Demo: in den letzten 2 Jahren gekauft (kürzere Historie)" : null,
@@ -315,6 +318,9 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
   await ergaenzeCrKonten(db, mandantId, { name: admin.name });
   // Versicherungen: Policen je Haus, Haftpflicht je Gesellschaft, Sicherungsscheine, Auflagen der Kredite
   await ergaenzeCrVersicherungen(db, mandantId, { id: admin.id, name: admin.name });
+  // NOI, NIY, WALT: Bewirtschaftungskosten, Kaufnebenkosten, gestaffelte Gewerbe-Mietenden
+  const ertrag = await ergaenzeErtrag(db, mandantId, CR_HEUTE);
+  console.log(`CR Demo Ertrag: Bewirtschaftungskosten für ${ertrag.kosten} Häuser, Kaufnebenkosten für ${nebenkosten.size}, ${ertrag.befristet} befristete Gewerbemietverträge.`);
 
   const summe = (p: "P1" | "P2") => d.haeuser.filter((x) => x.portfolio === p).reduce((s, x) => s.plus(x.marktwert), dezimal(0));
   const nachArt = (a: string) => einheiten.filter((e) => e.art === a).length;

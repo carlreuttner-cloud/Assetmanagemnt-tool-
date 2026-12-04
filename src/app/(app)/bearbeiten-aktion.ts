@@ -110,6 +110,7 @@ const BEZUG: Record<BearbeitbareTabelle, Record<string, unknown>> = {
   Kredit: { gesellschaftId: true },
   Gesellschaft: { id: true },
   HvKonto: { hausId: true },
+  Bewirtschaftungskosten: { hausId: true },
   Versicherung: { hausId: true, gesellschaftId: true },
   Portfolio: { id: true },
   Gesellschafter: { gesellschaftId: true },
@@ -137,6 +138,7 @@ async function sichtbarerDatensatz(kontext: Kontext, sicht: Sichtbarkeit, tabell
       break;
     case "Einheit":
     case "HvKonto":
+    case "Bewirtschaftungskosten":
     case "Gutachten":
       sichtbar = darfSehen(sicht.hausIds, d.hausId as string);
       break;

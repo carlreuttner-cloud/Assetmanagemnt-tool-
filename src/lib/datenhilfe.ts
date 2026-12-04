@@ -27,7 +27,13 @@ export type HilfeDokument =
   | "grundriss"
   | "mietvertrag"
   | "bodenrichtwert"
-  | "vermietungsangebot";
+  | "vermietungsangebot"
+  | "hvAbrechnung"
+  | "wegAbrechnung"
+  | "hausbudget"
+  | "notarrechnung"
+  | "grunderwerbsteuerbescheid"
+  | "maklerrechnung";
 
 /** Objekt, an dem der Wert hängt. */
 export type HilfeBezug = "haus" | "kredit" | "einheit";
@@ -61,7 +67,13 @@ export type HilfeKennzahl =
   | "mieteJeQm"
   | "vollvermietung"
   | "gebaeudewert"
-  | "afa";
+  | "afa"
+  | "noi"
+  | "niy"
+  | "noiRendite"
+  | "debtYieldNoi"
+  | "cashflow"
+  | "leverageSpread";
 
 export interface HilfeEintrag {
   bezug: HilfeBezug;
@@ -217,6 +229,31 @@ export const DATENHILFE = {
     blockiert: ["leerstand", "mieteJeQm"],
     gewicht: 3,
   },
+  bewirtschaftung: {
+    bezug: "haus",
+    typ: "betrag",
+    mitStichtag: false,
+    // Je Kalenderjahr und Kostenart (Verwaltung, Instandhaltung, nicht umlagefähige Betriebskosten, Sonstiges)
+    dokumente: ["hvAbrechnung", "wegAbrechnung", "hausbudget"],
+    inhaber: ["HAUSVERWALTUNG", "STEUERBERATER"],
+    kategorie: "Mietvertrag",
+    ziel: { art: "erfassung", pfad: (id) => `/haeuser/${id}#bewirtschaftung` },
+    bereich: "haeuser",
+    blockiert: ["noi", "niy", "noiRendite", "debtYieldNoi", "cashflow", "leverageSpread"],
+    gewicht: 3,
+  },
+  kaufnebenkosten: {
+    bezug: "haus",
+    typ: "betrag",
+    mitStichtag: false,
+    dokumente: ["notarrechnung", "grunderwerbsteuerbescheid", "maklerrechnung", "anlagenverzeichnis"],
+    inhaber: ["NOTAR", "BEHOERDE", "STEUERBERATER"],
+    kategorie: "Kaufvertrag",
+    ziel: { art: "feld", tabelle: "Haus", feld: "kaufnebenkosten" },
+    bereich: "haeuser",
+    blockiert: ["niy"],
+    gewicht: 1,
+  },
 } as const satisfies Record<string, HilfeEintrag>;
 
 export type HilfeFeld = keyof typeof DATENHILFE;
@@ -238,6 +275,8 @@ export const LUECKE_ZU_FELD: Partial<Record<LueckenArt, HilfeFeld>> = {
   restschuld: "restschuld",
   kapitaldienst: "kapitaldienst",
   erwarteteMiete: "erwarteteMiete",
+  bewirtschaftung: "bewirtschaftung",
+  kaufnebenkosten: "kaufnebenkosten",
 };
 
 /** Verweis auf die Stelle, an der ein bestimmter Wert nachgetragen wird. */

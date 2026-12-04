@@ -15,7 +15,7 @@
  */
 import { aufCent, type Decimal } from "./geld";
 import type { Kennzahlen } from "./kennzahlen";
-import { pruefeCovenant } from "./kredit";
+import { pruefeCovenant, covenantWerte } from "./kredit";
 
 export type Folge = "COVENANT" | "AUSSCHUETTUNGSSPERRE";
 
@@ -46,7 +46,7 @@ type Bedingung = { kennzahl: string; vergleich: "HOECHSTENS" | "MINDESTENS" | nu
 
 /** Puffer einer Bedingung oder null, wenn sie nicht automatisch prüfbar ist oder Grundlagen fehlen. */
 export function covenantPuffer(c: Bedingung, kz: Kennzahlen): CovenantPuffer | null {
-  const p = pruefeCovenant(c, { LTV: kz.ltv, DSCR: kz.dscr, ICR: kz.icr });
+  const p = pruefeCovenant(c, covenantWerte(kz));
   if (p.eingehalten === null || !p.wert || !c.vergleich || c.schwellenwert === null) return null;
   const x = c.schwellenwert;
   const abstand = c.vergleich === "HOECHSTENS" ? x.minus(p.wert) : p.wert.minus(x);

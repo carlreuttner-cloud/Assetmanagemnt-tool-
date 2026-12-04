@@ -25,6 +25,7 @@ const BEZUGSFELDER = {
   gutachten: ["hausId"],
   foto: ["hausId"],
   investition: ["hausId"],
+  bewirtschaftungskosten: ["hausId"],
   massnahme: ["hausId"],
   bauteil: ["hausId"],
   energieausweis: ["hausId"],

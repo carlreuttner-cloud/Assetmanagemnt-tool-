@@ -528,7 +528,14 @@ export function berechneTilgungsplan(v: PlanVorgabe): PlanZeileDaten[] {
 // Covenants
 // ---------------------------------------------------------------------------
 
-export type CovenantWerte = Partial<Record<"LTV" | "DSCR" | "ICR", Decimal | null>>;
+export type CovenantWerte = Partial<Record<"LTV" | "DSCR" | "ICR" | "DEBT_YIELD_NOI", Decimal | null>>;
+
+/** Covenant-Kennzahlen, die in Prozent geführt werden (LTV, Debt Yield auf NOI-Basis); DSCR und ICR sind Faktoren. */
+export const PROZENT_KENNZAHLEN = ["LTV", "DEBT_YIELD_NOI"] as const;
+export const istProzentKennzahl = (kennzahl: string) => (PROZENT_KENNZAHLEN as readonly string[]).includes(kennzahl.trim().toUpperCase());
+
+/** Werte für die Covenant-Prüfung aus den Kennzahlen. */
+export const covenantWerte = (kz: { ltv: Decimal | null; dscr: Decimal | null; icr: Decimal | null; debtYieldNoi: Decimal | null }): CovenantWerte => ({ LTV: kz.ltv, DSCR: kz.dscr, ICR: kz.icr, DEBT_YIELD_NOI: kz.debtYieldNoi });
 
 /**
  * Prüft einen Covenant gegen die berechneten Kennzahlen.

@@ -21,11 +21,13 @@ import { dezimal, type Decimal } from "@/lib/geld";
 import { formatierer } from "@/lib/format";
 import { DokumenteKarte } from "@/components/dokumente";
 import { ladeCheckliste } from "@/lib/daten/dokumente";
+import { ErtragKacheln, MietauslaufKarte } from "@/components/ertrag";
+import { durchschnittszins, waleNachArt } from "@/lib/ertrag";
 import { covenantKennzahlen, gruppenKennzahlen, hausKennzahlen } from "@/lib/kennzahlen";
 import { designZusatz } from "@/components/kennzahl-verlauf";
 import { ladeGeschaeftsjahre } from "@/lib/daten/finanzen";
 import { FinanzKarte } from "./finanzen/finanz-karte";
-import { kapitaldienstJahr, pruefeCovenant, restschuldNachweis, zinsbindung } from "@/lib/kredit";
+import { kapitaldienstJahr, pruefeCovenant, restschuldNachweis, zinsbindung, istProzentKennzahl } from "@/lib/kredit";
 import { LeerstandZelle } from "@/components/nutzungsart";
 
 export default async function GesellschaftSeite({ params }: PageProps<"/gesellschaften/[id]">) {
@@ -50,6 +52,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
   const eigeneHaeuser = haeuser.filter((h) => h.gesellschaftId === id);
   const eigeneKredite = kredite.filter((k) => k.gesellschaftId === id);
   const k = gruppenKennzahlen(eigeneHaeuser, eigeneKredite, referenzwerte, stichtag);
+  const wale = waleNachArt(eigeneHaeuser, stichtag);
   const notizListe = await ladeNotizen(kontext, { bezug: { art: "gesellschaft", id } });
   const notizen = { art: "gesellschaft" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   const schreiben = darf(kontext.rechte, "gesellschaften", "schreiben");
@@ -152,6 +155,21 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
           covenants: g.kredite.flatMap((kr) => kr.covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null }))),
         }}
         ueberschreiben={{ bezug: "Gesellschaft", bezugId: id, ueberschreibungen: ueber, darf: rb.gesellschaften, angaben }} />
+
+      <Karte titel={<span id="ertrag">{t.ertrag.titel}</span>}>
+        <p className="mb-3 text-sm text-slate-600">{t.ertrag.beschreibung}</p>
+        <ErtragKacheln
+          k={k}
+          t={t}
+          f={f}
+          stichtag={stichtag}
+          nachtragen={{ bewirtschaftung: `/fehlende-daten?g=${id}`, kaufnebenkosten: `/fehlende-daten?g=${id}` }}
+          zins={durchschnittszins(eigeneKredite, referenzwerte, stichtag)}
+          wale={wale}
+          mitKrediten={eigeneKredite.length > 0}
+        />
+      </Karte>
+      <MietauslaufKarte wale={wale} t={t} f={f} stichtag={stichtag} />
 
       <Karte titel={<span id="kredite">{t.gesellschaften.kredite}</span>}>
         {g.kredite.length === 0 ? (
@@ -258,7 +276,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
             </thead>
             <tbody>
               {sperren.map(({ c, kredit, puffer, werte }) => {
-                const ltv = c.kennzahl.toUpperCase() === "LTV";
+                const ltv = istProzentKennzahl(c.kennzahl);
                 const zeige = (w: Decimal | null) => (ltv ? f.prozent(w, 1) : f.faktor(w));
                 return (
                   <tr key={c.id}>
@@ -344,7 +362,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
         )}
       </Karte>
 
-      <Glossar begriffe={["LTV", "DSCR", "JNKM", "Kapitaldienst", "Restschuld", "Covenant", "Ausschuettungssperre", "Headroom", "Zinsbindung", "BAR", "Kaufpreisfaktor", "Leerstand", "EBITDA", "Eigenkapitalquote"]} t={t} />
+      <Glossar begriffe={["LTV", "DSCR", "JNKM", "Kapitaldienst", "Restschuld", "Covenant", "Ausschuettungssperre", "Headroom", "Zinsbindung", "BAR", "Kaufpreisfaktor", "Leerstand", "EBITDA", "Eigenkapitalquote", "NOI", "NIY", "NOIRendite", "DebtYieldNoi", "CashflowNachKapitaldienst", "LeverageSpread", "WALT", "Mietauslaufprofil"]} t={t} />
 
       <Karte titel={t.gesellschaften.stammdaten}>
         <Angaben

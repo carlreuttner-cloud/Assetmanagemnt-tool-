@@ -10,7 +10,7 @@ import { covenantPuffer, sperrenStatus } from "./covenant";
 import { monatsende, plusMonate, type IsoDatum } from "./datum";
 import { dezimal, type Decimal } from "./geld";
 import { covenantKennzahlen, gruppenKennzahlen, hausKennzahlen, summeOderUnbekannt, verkehrswertEintragAm, type HausDaten, type Kennzahlen, type Vollstaendigkeit } from "./kennzahlen";
-import { restschuldNachweis, zinsbindung, zinssatz, type KreditDaten, type ReferenzWert } from "./kredit";
+import { restschuldNachweis, zinsbindung, zinssatz, type KreditDaten, type ReferenzWert, covenantWerte } from "./kredit";
 import { aktuelleKontostaende, type KontostandDaten } from "./liquiditaet";
 
 export type Quartal = 1 | 2 | 3 | 4;
@@ -145,7 +145,7 @@ export function erstelleQuartalsbericht(e: QuartalsberichtEingabe): Quartalsberi
     if (!k) return [];
     const kz = covenantKennzahlen(k, e.haeuser, e.kredite, e.referenzwerte, stichtag);
     const puffer = covenantPuffer(c, kz);
-    const wert = c.kennzahl.trim().toUpperCase() === "LTV" ? kz.ltv : c.kennzahl.trim().toUpperCase() === "DSCR" ? kz.dscr : c.kennzahl.trim().toUpperCase() === "ICR" ? kz.icr : null;
+    const wert = covenantWerte(kz)[c.kennzahl.trim().toUpperCase() as keyof ReturnType<typeof covenantWerte>] ?? null;
     return [{ kredit: kreditName(k.id), kennzahl: c.kennzahl, folge: c.folge, vergleich: c.vergleich, schwellenwert: z(c.schwellenwert), wert: z(wert), status: sperrenStatus(puffer) }];
   });
 

@@ -141,7 +141,7 @@ export function Kachel({
           </span>
         )}
       </div>
-      <div className={`mt-1 flex flex-wrap items-baseline ${gross ? "text-3xl" : "text-2xl"} font-semibold leading-tight tabular-nums ${ton ? TON_TEXT[ton] : "text-slate-900"}`} data-kachel-wert>
+      <div className={`mt-1 flex flex-wrap items-baseline ${gross ? "text-3xl" : "text-2xl"} font-semibold leading-tight tabular-nums [&_summary]:whitespace-normal ${ton ? TON_TEXT[ton] : "text-slate-900"}`} data-kachel-wert>
         {wert}
       </div>
       {verlauf && <div data-kachel-verlauf>{verlauf}</div>}

@@ -1,3 +1,4 @@
+import { istProzentKennzahl } from "@/lib/kredit";
 import "server-only";
 import { ladeNotizFristen } from "./notizen";
 import { ladeVersicherungen, versicherungsFristen } from "./versicherungen";
@@ -244,7 +245,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
         kennzahl: c.kennzahl,
         bedingung:
           c.vergleich && c.schwellenwert !== null
-            ? `${t.vergleiche[c.vergleich]} ${c.kennzahl.toUpperCase() === "LTV" ? f.prozent(dezimal(c.schwellenwert), 1) : f.faktor(dezimal(c.schwellenwert))}`
+            ? `${t.vergleiche[c.vergleich]} ${istProzentKennzahl(c.kennzahl) ? f.prozent(dezimal(c.schwellenwert), 1) : f.faktor(dezimal(c.schwellenwert))}`
             : "",
         ersterTest: isoDatum(c.ersterTest),
         intervallMonate: c.testIntervallMonate,

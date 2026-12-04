@@ -326,7 +326,20 @@ export type WasserfallSchritt = {
   wert: Decimal | null;
   /** start: Balken ab 0; abzug/verteilung: hängt am laufenden Stand; summe: Zwischensumme ab 0 */
   art: "start" | "abzug" | "summe" | "verteilung";
+  /** Unbekannter Schritt, der den laufenden Stand nicht unterbricht (z. B. fehlende Bewirtschaftungskosten in der Mietbrücke) */
+  ohneWirkung?: boolean;
 };
+
+/** Beschriftung unter schmalen Balken: bei Platzmangel an Leerzeichen auf höchstens zwei Zeilen umbrechen. */
+function zeilen(text: string, breite: number): string[] {
+  const max = Math.max(6, Math.floor(breite / 5.5));
+  if (text.length <= max || !text.includes(" ")) return [text];
+  const woerter = text.split(" ");
+  let erste = woerter[0];
+  let k = 1;
+  while (k < woerter.length - 1 && `${erste} ${woerter[k]}`.length <= max) erste = `${erste} ${woerter[k++]}`;
+  return [erste, woerter.slice(k).join(" ")];
+}
 
 /**
  * Waterfall-Diagramm: Abzüge hängen am laufenden Stand. Ist ein Schritt unbekannt, sind auch alle
@@ -337,6 +350,10 @@ export function Wasserfall({ schritte, format, formatKurz, unbekannt }: { schrit
   const balken: Array<{ s: WasserfallSchritt; von: Decimal; bis: Decimal } | { s: WasserfallSchritt; von: null; bis: null }> = [];
   let stand: Decimal | null = null;
   for (const s of schritte) {
+    if (s.wert === null && s.ohneWirkung) {
+      balken.push({ s, von: null, bis: null });
+      continue;
+    }
     if (s.wert === null || (s.art !== "start" && stand === null)) {
       balken.push({ s, von: null, bis: null });
       stand = null;
@@ -408,7 +425,11 @@ export function Wasserfall({ schritte, format, formatKurz, unbekannt }: { schrit
                 />
               )}
               <text x={x0 + bb / 2} y={H - 8} textAnchor="middle" fontSize="10" fill={ACHSE_FARBE.text}>
-                {b.s.name}
+                {zeilen(b.s.name, breite).map((z, j, alle) => (
+                  <tspan key={j} x={x0 + bb / 2} y={H - 8 - (alle.length - 1 - j) * 11}>
+                    {z}
+                  </tspan>
+                ))}
               </text>
             </g>
           );

@@ -2,6 +2,7 @@
  * Aufbereitung eines eingefrorenen Quartalsberichts in Abschnitte mit Tabellen. Dieselbe Aufbereitung
  * dient der Ansicht im Browser und dem PDF, damit beide genau dieselben Zahlen zeigen.
  */
+import { istProzentKennzahl } from "./kredit";
 import { fuelle, type Texte } from "@/i18n";
 import type { Formatierer } from "./format";
 import { dezimal } from "./geld";
@@ -52,7 +53,7 @@ export function berichtAbschnitte(b: QuartalsberichtInhalt, t: Texte, f: Formati
   if (a.luecken.kapitaldienst.geschaetzt > 0) luecken.push({ text: fuelle(tq.geschaetzt, { anzahl: a.luecken.kapitaldienst.geschaetzt }), ton: "warnung" });
 
   const covenantTon = (s: "frei" | "aktiv" | "manuell"): Ton => (s === "frei" ? "gut" : s === "aktiv" ? "schlecht" : "warnung");
-  const istLtv = (k: string) => k.trim().toUpperCase() === "LTV";
+  const istLtv = istProzentKennzahl;
 
   return [
     {

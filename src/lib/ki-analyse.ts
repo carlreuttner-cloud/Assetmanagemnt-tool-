@@ -17,7 +17,7 @@ import type { Formatierer } from "./format";
 import type { Decimal } from "./geld";
 import { covenantPuffer, type Folge } from "./covenant";
 import { covenantKennzahlen, gruppenKennzahlen, hausKennzahlen, type HausDaten, type Vollstaendigkeit } from "./kennzahlen";
-import { kapitaldienstJahr, restschuldNachweis, zinsbindung, zinssatz, type KreditDaten, type ReferenzWert } from "./kredit";
+import { kapitaldienstJahr, restschuldNachweis, zinsbindung, zinssatz, type KreditDaten, type ReferenzWert, istProzentKennzahl } from "./kredit";
 
 export const DATENPAKET_VERSION = 1;
 
@@ -224,7 +224,7 @@ export function baueDatenpaket(e: AnalyseEingabe, t: Texte, f: Formatierer): Dat
           luecke({ thema: "COVENANTS", objekt, text: fuelle(tf.covenantNichtPruefbar, { name }), href });
           continue;
         }
-        const einheit = c.kennzahl.trim().toUpperCase() === "LTV" ? " %" : "";
+        const einheit = istProzentKennzahl(c.kennzahl) ? " %" : "";
         fakt({
           thema: "COVENANTS", objekt, name,
           wert: fuelle(p.eingehalten ? tf.covenantEingehalten : tf.covenantVerletzt, {

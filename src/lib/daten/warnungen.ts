@@ -1,3 +1,4 @@
+import { istProzentKennzahl } from "@/lib/kredit";
 import "server-only";
 import type { Texte } from "@/i18n";
 import { fuelle } from "@/i18n";
@@ -16,7 +17,7 @@ import { ladeVersicherungen, versicherungsWarnungen } from "./versicherungen";
 import { quartalImJahr, quartalJahr } from "@/lib/quartalszahlungen";
 import { AMPEL_GRUEN, ampelJeGesellschaft, ermittleWarnungen, statusWerte, type AmpelStand, type Warnung } from "@/lib/warnungen";
 
-export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet", "kreditspiegel", "zinsanpassung", "reichweite", "versicherung", "versicherungsluecke", "versicherungsauflage"] as const;
+export const WARNUNG_ARTEN = ["zinsbindung", "covenant", "sperre", "rueckstand", "leerstand", "liquiditaet", "kreditspiegel", "zinsanpassung", "reichweite", "versicherung", "versicherungsluecke", "versicherungsauflage", "mietauslauf", "leverage"] as const;
 
 type Grundlage = Awaited<ReturnType<typeof ladeRechengrundlage>>;
 
@@ -86,6 +87,8 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
   const link = (w: Warnung): { href: string | null; name: string } => {
     if (w.art === "liquiditaet") return { href: `/liquiditaet?g=${w.gesellschaftId}`, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
     if (w.art === "reichweite") return { href: `/monatsende?g=${w.gesellschaftId}#g-${w.gesellschaftId}`, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
+    if (w.art === "leverage") return { href: darfGesellschaften ? `/gesellschaften/${w.gesellschaftId}#ertrag` : null, name: gesellschaftName.get(w.gesellschaftId) ?? "" };
+    if (w.art === "mietauslauf") return { href: darfHaeuser ? `/haeuser/${w.hausId}#ertrag` : null, name: hausName.get(w.hausId) ?? "" };
     if (w.art === "kreditspiegel") return { href: darfGesellschaften ? `/kreditspiegel?m=${w.monat.slice(0, 7)}#kredit-${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
     if (w.art === "zinsanpassung") return { href: darfGesellschaften ? `/zinsanpassungen#kredit-${w.kreditId}` : null, name: kreditName.get(w.kreditId) ?? "" };
     if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre") {
@@ -102,7 +105,7 @@ export async function ladeWarnungen(kontext: Kontext, stichtag: IsoDatum, grundl
   };
   /** Zuordnung für Aufgaben (Sichtbarkeit): Gesellschaft und ggf. Haus */
   const zuordnung = (w: Warnung): { gesellschaftId: string | null; hausId: string | null } => {
-    if (w.art === "liquiditaet" || w.art === "reichweite") return { gesellschaftId: w.gesellschaftId, hausId: null };
+    if (w.art === "liquiditaet" || w.art === "reichweite" || w.art === "leverage") return { gesellschaftId: w.gesellschaftId, hausId: null };
     if (w.art === "zinsbindung" || w.art === "covenant" || w.art === "sperre" || w.art === "kreditspiegel" || w.art === "zinsanpassung") return { gesellschaftId: kreditGesellschaft.get(w.kreditId) ?? null, hausId: null };
     if (w.art === "versicherung") return { gesellschaftId: w.gesellschaftId, hausId: w.hausId };
     if (w.art === "versicherungsauflage") return { gesellschaftId: kreditGesellschaft.get(w.kreditId) ?? null, hausId: w.hausId };
@@ -134,7 +137,10 @@ export function warnungSchluessel(w: Warnung): string {
       return `warnung|${w.art}|${w.kreditId}|${w.kennzahl}`;
     case "rueckstand":
     case "leerstand":
+    case "mietauslauf":
       return `warnung|${w.art}|${w.hausId}`;
+    case "leverage":
+      return `warnung|leverage|${w.gesellschaftId}`;
     case "liquiditaet":
       return `warnung|liquiditaet|${w.gesellschaftId}|${w.monat}`;
     case "kreditspiegel":
@@ -166,7 +172,7 @@ export function warnungText(w: Warnung, t: Texte, f: Formatierer, stichtag: IsoD
           });
     case "covenant":
     case "sperre": {
-      const prozent = w.kennzahl === "LTV";
+      const prozent = istProzentKennzahl(w.kennzahl);
       const werte = {
         kennzahl: w.kennzahl,
         wert: prozent ? f.prozent(w.wert, 1) : f.faktor(w.wert),
@@ -229,6 +235,10 @@ export function warnungText(w: Warnung, t: Texte, f: Formatierer, stichtag: IsoD
         .join(" ");
     case "versicherungsauflage":
       return fuelle(t.versicherungen.warnung.auflage, { art: t.versicherungen.arten[w.versicherungsart], maengel: w.mangel.map((m) => t.versicherungen.maengel[m]).join(", ") });
+    case "mietauslauf":
+      return fuelle(t.ertrag.warnungMietauslauf, { anteil: f.prozent(w.anteil, 1), betrag: f.betragGanz(w.betrag) });
+    case "leverage":
+      return fuelle(t.ertrag.warnungLeverage, { spread: fuelle(t.kennzahlen.prozentpunkte, { wert: f.zahl(w.spread, 2) }), rendite: f.prozent(w.rendite, 2), zins: f.prozent(w.zins, 2) });
     case "leerstand":
       return fuelle(tu.leerstandText, {
         quote: f.prozent(w.quote, 1),
