@@ -16,7 +16,7 @@ const REITER_RUHE = "border-transparent text-slate-500 hover:border-slate-300 ho
 /** Fokusring in der dunklen Seitenleiste */
 const FOKUS_LEISTE = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80";
 
-/** Symbol je Ebene (Symbolleiste und Baum). */
+/** Symbol je Ebene (Symbolleiste, Baum und breite Ebenenliste). */
 export const EBENEN_SYMBOL: Record<EbenenSchluessel, LucideIcon> = {
   ueberblick: LayoutDashboard,
   portfolios: Briefcase,
@@ -34,16 +34,20 @@ export function EbenenNavigation({ ebenen }: { ebenen: NavEbeneMitText[] }) {
   const aktiv = aktiveEbene(ebenen, usePathname())?.ebene.schluessel;
   return (
     <nav className="flex flex-col gap-1" data-navigation="NEU">
-      {ebenen.map((e) => (
-        <Link
-          key={e.schluessel}
-          href={e.reiter[0].ziele[0].pfad}
-          aria-current={aktiv === e.schluessel ? "page" : undefined}
-          className={`rounded-md px-3 py-2 text-sm ${FOKUS_LEISTE} ${aktiv === e.schluessel ? LEISTE_AKTIV : LEISTE_RUHE}`}
-        >
-          {e.text}
-        </Link>
-      ))}
+      {ebenen.map((e) => {
+        const Symbol = EBENEN_SYMBOL[e.schluessel];
+        return (
+          <Link
+            key={e.schluessel}
+            href={e.reiter[0].ziele[0].pfad}
+            aria-current={aktiv === e.schluessel ? "page" : undefined}
+            className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm ${FOKUS_LEISTE} ${aktiv === e.schluessel ? LEISTE_AKTIV : LEISTE_RUHE}`}
+          >
+            <Symbol aria-hidden className="h-4 w-4 shrink-0" />
+            <span className="truncate">{e.text}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }
