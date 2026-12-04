@@ -96,6 +96,8 @@ const STICHWORTE: Record<HilfeFeld, RegExp> = {
   bodenwert: /bodenwert/i,
   erwarteteMiete: /angebotsmiete|zielmiete|erwartete miete/i,
   flaeche: /wohnfläche|nutzfläche|fläche/i,
+  bewirtschaftung: /nicht umlagefähig|verwaltervergütung|instandhaltung/i,
+  kaufnebenkosten: /grunderwerbsteuer|notarkosten|erwerbsnebenkosten|kaufnebenkosten/i,
 };
 const DATUM = /(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})/;
 const ZAHL = /-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?/g;

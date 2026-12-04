@@ -2,6 +2,7 @@
  * Testdaten für die lokale Entwicklung. Löscht ALLE Daten und legt sie neu an.
  * Start: `npm run db:seed`
  */
+import { demoKaufnebenkosten, ergaenzeErtrag } from "./testdaten/ertrag";
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "@node-rs/argon2";
@@ -127,6 +128,8 @@ async function main() {
   await baueSerienbriefe(db, mandantId);
   await baueMieterstaende(db, mandantId);
   await baueHausverwaltungen(db, mandantId);
+  const ertrag = await ergaenzeErtrag(db, mandantId, new Date().toISOString().slice(0, 10));
+  console.log(`Ertrag: Bewirtschaftungskosten für ${ertrag.kosten} Häuser, ${ertrag.befristet} befristete Gewerbemietverträge.`);
 
   // E-Mail-Eingang: feste Import-Adresse für Testmails und eine bekannte Bank (Domain)
   await db.mailPostfach.create({ data: { mandantId, kennung: "demo-eingang" } });
@@ -165,8 +168,10 @@ async function legePortfolioAn(mandantId: string, p: TestPortfolio) {
       portfolioId: g.portfolio ? portfolio.get(g.portfolio)! : null,
     })),
   });
+  const nebenkosten = demoKaufnebenkosten(p.haeuser);
   await db.haus.createMany({
     data: p.haeuser.map((h) => ({
+      ...nebenkosten.get(h.bezeichnung),
       id: haus.get(h.schluessel)!, mandantId, gesellschaftId: gesellschaft.get(h.gesellschaft)!,
       bezeichnung: h.bezeichnung, strasse: h.strasse, plz: h.plz, ort: h.ort, stadtteil: STADTTEIL_JE_PLZ[h.plz] ?? null,
       kaufpreis: geld(h.kaufpreis), kaufdatum: tag(h.kaufdatum),

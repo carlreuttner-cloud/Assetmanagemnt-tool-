@@ -32,6 +32,7 @@ export const FELDER: Record<VertragsArt, ReadonlyArray<{ feld: string; typ: Feld
     { feld: "indexierung", typ: "text" },
     { feld: "staffel", typ: "text" },
     { feld: "optionen", typ: "text" },
+    { feld: "optionEnde", typ: "datum", spalte: "optionEnde" },
     { feld: "kuendigungsfrist", typ: "text" },
   ],
   KREDITVERTRAG: [

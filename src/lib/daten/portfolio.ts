@@ -28,6 +28,8 @@ export async function ladeRechengrundlage(
         gesellschaftId: true,
         kaufpreis: true,
         kaufdatum: true,
+        kaufnebenkosten: true,
+        bewirtschaftungskosten: { select: { jahr: true, art: true, betrag: true, quelle: true, stichtag: true } },
         verkehrswerte: { select: { stichtag: true, wert: true } },
         einheiten: {
           select: {
@@ -35,7 +37,7 @@ export async function ladeRechengrundlage(
             art: true,
             flaeche: true,
             erwarteteMiete: true,
-            mietverhaeltnisse: { select: { beginn: true, ende: true, istMiete: true, sollMiete: true, rueckstand: true } },
+            mietverhaeltnisse: { select: { beginn: true, ende: true, optionEnde: true, istMiete: true, sollMiete: true, rueckstand: true } },
           },
         },
       },
@@ -78,6 +80,8 @@ export async function ladeRechengrundlage(
         gesellschaftId: h.gesellschaftId,
         kaufpreis: h.kaufpreis ? dezimal(h.kaufpreis) : null,
         kaufdatum: h.kaufdatum ? isoDatum(h.kaufdatum) : null,
+        kaufnebenkosten: h.kaufnebenkosten ? dezimal(h.kaufnebenkosten) : null,
+        bewirtschaftung: h.bewirtschaftungskosten.map((b) => ({ jahr: b.jahr, art: b.art, betrag: dezimal(b.betrag), quelle: b.quelle, stichtag: isoDatum(b.stichtag) })),
         verkehrswerte: h.verkehrswerte.map((v) => ({ stichtag: isoDatum(v.stichtag), wert: dezimal(v.wert) })),
         einheiten: h.einheiten.map((e) => ({
           id: e.id,
@@ -89,7 +93,7 @@ export async function ladeRechengrundlage(
               zumStand(
                 h.id,
                 e.id,
-                { beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), istMiete: dezimal(m.istMiete), sollMiete: dezimal(m.sollMiete), rueckstand: dezimal(m.rueckstand) },
+                { beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), optionEnde: isoDatum(m.optionEnde), istMiete: dezimal(m.istMiete), sollMiete: dezimal(m.sollMiete), rueckstand: dezimal(m.rueckstand) },
                 null,
               ).m,
           ),

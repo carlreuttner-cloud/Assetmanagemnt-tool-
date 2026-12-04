@@ -6,6 +6,8 @@ import { einParam } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { gruppenKennzahlen, hausKennzahlen } from "@/lib/kennzahlen";
+import { MietauslaufKarte } from "@/components/ertrag";
+import { waleNachArt } from "@/lib/ertrag";
 import { AmpelTeil, BrueckenTeil, FinanzierungTeil, KartenTeil, VergleichTabelle, VerlaufTeil, VerteilungTeil, type VergleichSeite } from "./teile";
 
 const ANSICHTEN = ["verlauf", "karte", "ampel", "bruecken", "finanzierung", "verteilung", "vergleich"] as const;
@@ -150,7 +152,10 @@ export default async function AuswertungenSeite({ searchParams }: PageProps<"/au
           ) : ansicht === "finanzierung" ? (
             <FinanzierungTeil a={a} t={t} f={f} />
           ) : (
-            <VerteilungTeil a={a} t={t} f={f} mieter={mieter} />
+            <>
+              <MietauslaufKarte wale={waleNachArt(a.haeuser, stichtag)} t={t} f={f} stichtag={stichtag} id="mietauslauf" />
+              <VerteilungTeil a={a} t={t} f={f} mieter={mieter} />
+            </>
           )}
         </>
       )}

@@ -47,6 +47,9 @@ import { MitHerleitung } from "@/components/herleitung";
 import { HvKontenKarte } from "./hv-konten-karte";
 import { ladeHvKonten, ladeOffeneAuslesen } from "@/lib/daten/hv-konten";
 import { HV_BERICHT_KATEGORIE } from "@/lib/hv-bericht";
+import { ErtragKacheln, MietauslaufKarte } from "@/components/ertrag";
+import { anteilAmHaus, durchschnittszins, waleNachArt } from "@/lib/ertrag";
+import { BewirtschaftungKarte } from "./bewirtschaftung-karte";
 
 export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) {
   const { id } = await params;
@@ -80,6 +83,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   const daten = grundlage.haeuser.find((h) => h.id === id)!;
   const { kredite, referenzwerte } = grundlage;
   const k = hausKennzahlen(daten, kredite, referenzwerte, stichtag);
+  const wale = waleNachArt([daten], stichtag);
   // Vorjahr und (Design „Modern“) Verlauf je Haus: Verkehrswert und Soll-Miete; Restschuld je Haus nur über die Kreditseiten.
   // Covenant-Grenzen aus den Kreditverträgen der Kredite, die das Haus belasten.
   const z = designZusatz([daten], [], stichtag, { mitVerlauf: kontext.design?.art === "MODERN" });
@@ -107,10 +111,12 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
     nachtragen: {
       verkehrswert: `/haeuser/${id}#wertentwicklung`,
       kaufpreis: `/haeuser/${id}/bearbeiten`,
+      kaufnebenkosten: `/haeuser/${id}#stammdaten`,
+      bewirtschaftung: `/haeuser/${id}#bewirtschaftung`,
       erwarteteMiete: `/haeuser/${id}#einheiten`,
       ...(ersterKredit ? { restschuld: `/gesellschaften/kredite/${ersterKredit}#salden`, kapitaldienst: `/gesellschaften/kredite/${ersterKredit}` } : {}),
     },
-    hilfeIds: { verkehrswert: id, kaufpreis: id, ...(ersterKredit ? { restschuld: ersterKredit, kapitaldienst: ersterKredit } : {}) },
+    hilfeIds: { verkehrswert: id, kaufpreis: id, kaufnebenkosten: id, bewirtschaftung: id, ...(ersterKredit ? { restschuld: ersterKredit, kapitaldienst: ersterKredit } : {}) },
   };
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const darfGesellschaften = darf(kontext.rechte, "gesellschaften");
@@ -335,6 +341,13 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
           <Kachel titel={t.nutzung.flaecheJeArt} wert={<FlaechenJeArt nachArt={k.nachArt} t={t} f={f} />} />
         )}
       </Kacheln>
+
+      <Karte titel={<span id="ertrag">{t.ertrag.titel}</span>}>
+        <p className="mb-3 text-sm text-slate-600">{t.ertrag.beschreibung}</p>
+        <ErtragKacheln {...p} zins={durchschnittszins(kredite, referenzwerte, stichtag, anteilAmHaus(id))} wale={wale} mitKrediten={haus.kredite.length > 0} />
+      </Karte>
+      <MietauslaufKarte wale={wale} t={t} f={f} stichtag={stichtag} />
+      <BewirtschaftungKarte kontext={kontext} hausId={id} t={t} f={f} stichtag={stichtag} darf={rb.haeuser} />
 
       <Karte titel={th.fotos}>
         {haus.fotos.length === 0 ? (
@@ -743,7 +756,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         )}
       </Karte>
 
-      <Karte titel={th.stammdaten}>
+      <Karte titel={<span id="stammdaten">{th.stammdaten}</span>}>
         <Angaben
           eintraege={[
             [th.strasse, <Bearbeitbar key="st" {...hb} feld="strasse" wert={haus.strasse} />],
@@ -757,6 +770,8 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
             ],
             [th.kaufpreis, <Bearbeitbar key="kp" {...hb} feld="kaufpreis" wert={haus.kaufpreis} anzeige={f.betrag(haus.kaufpreis)} />],
             [th.kaufdatum, <Bearbeitbar key="kd" {...hb} feld="kaufdatum" wert={haus.kaufdatum} anzeige={f.datum(haus.kaufdatum)} />],
+            [tk.kaufnebenkosten, <Bearbeitbar key="kn" {...hb} feld="kaufnebenkosten" wert={haus.kaufnebenkosten} anzeige={haus.kaufnebenkosten === null ? <Unbekannt t={t} hilfe={{ feld: "kaufnebenkosten", id }} /> : f.betrag(haus.kaufnebenkosten)} />],
+            [t.ertrag.kaufnebenkostenQuelle, <Bearbeitbar key="knq" {...hb} feld="kaufnebenkostenQuelle" wert={haus.kaufnebenkostenQuelle} anzeige={haus.kaufnebenkostenQuelle ?? ""} />],
             [t.allgemein.notiz, <Bearbeitbar key="nz" {...hb} feld="notiz" wert={haus.notiz} />],
           ]}
         />
@@ -779,7 +794,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         </div>
       </Karte>
 
-      <Glossar begriffe={["Restschuld", "LTV", "DSCR", "JNKM", "NKM", "Leerstand", "BAR", "Kaufpreisfaktor", "Zinsbindung"]} t={t} />
+      <Glossar begriffe={["Restschuld", "LTV", "DSCR", "JNKM", "NKM", "Leerstand", "BAR", "Kaufpreisfaktor", "Zinsbindung", "NOI", "NIY", "NOIRendite", "DebtYieldNoi", "CashflowNachKapitaldienst", "LeverageSpread", "WALT", "Mietauslaufprofil"]} t={t} />
       <NotizenKarte kontext={kontext} t={t} f={f} art="haus" id={id} vorgeladen={notizListe} gesellschaftId={haus.gesellschaftId} />
     </div>
   );

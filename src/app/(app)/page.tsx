@@ -19,6 +19,8 @@ import { SeitLogin, SeitLoginZeile, ladeSeitLogin } from "@/components/seit-logi
 import { CovenantZeile, Verlaufslinie, Vorjahr, covenantGrenzen, designZusatz } from "@/components/kennzahl-verlauf";
 
 import { BEDEUTUNG_FARBE } from "@/lib/farben";
+import { ErtragKacheln } from "@/components/ertrag";
+import { durchschnittszins, waleNachArt } from "@/lib/ertrag";
 const MAX_WARNUNGEN = 12;
 
 export default async function UebersichtSeite({ searchParams }: PageProps<"/">) {
@@ -205,6 +207,20 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
         />
       </Kacheln>
 
+      <section aria-labelledby="ertrag">
+        <h2 id="ertrag" className="mb-2 text-sm font-semibold text-slate-700">{t.ertrag.titel}</h2>
+        <ErtragKacheln
+          k={gesamt}
+          t={t}
+          f={f}
+          stichtag={stichtag}
+          nachtragen={{ bewirtschaftung: "/fehlende-daten", kaufnebenkosten: "/fehlende-daten" }}
+          zins={durchschnittszins(kredite, referenzwerte, stichtag)}
+          wale={waleNachArt(haeuser, stichtag)}
+          mitKrediten={kredite.length > 0}
+        />
+      </section>
+
       <SeitLogin d={seitLogin} t={t} f={f} stichtag={stichtag} link={link} />
 
       <div id="warnungen">
@@ -351,7 +367,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
           </Tabelle>
         </Karte>
 
-      <Glossar begriffe={["Restschuld", "LTV", "DSCR", "ICR", "JNKM", "Kapitaldienst", "Leerstand", "BAR", "Kaufpreisfaktor", "Zinsbindung", "Covenant"]} t={t} />
+      <Glossar begriffe={["Restschuld", "LTV", "DSCR", "ICR", "JNKM", "Kapitaldienst", "Leerstand", "BAR", "Kaufpreisfaktor", "Zinsbindung", "Covenant", "NOI", "NIY", "NOIRendite", "DebtYieldNoi", "CashflowNachKapitaldienst", "LeverageSpread", "WALT"]} t={t} />
     </div>
   );
 }

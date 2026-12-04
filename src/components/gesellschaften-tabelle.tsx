@@ -1,3 +1,4 @@
+import { istProzentKennzahl } from "@/lib/kredit";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Begriff, Kennzahl } from "@/components/herleitung";
@@ -190,7 +191,7 @@ function AmpelZelle({ stand, t, f, stichtag }: { stand: AmpelStand; t: Texte; f:
   const ta = t.gesellschaften.ampel;
   const tw = ta.werte;
   const w = stand.werte;
-  const prozent = (k: string, x: Parameters<Formatierer["prozent"]>[0]) => (k === "LTV" ? f.prozent(x, 1) : f.faktor(x, 2));
+  const prozent = (k: string, x: Parameters<Formatierer["prozent"]>[0]) => (istProzentKennzahl(k) ? f.prozent(x, 1) : f.faktor(x, 2));
   return (
     <td data-sortwert={String(stand.punkte)} title={ta.erklaerung}>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">

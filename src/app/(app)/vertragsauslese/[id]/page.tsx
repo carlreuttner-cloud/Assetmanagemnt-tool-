@@ -1,3 +1,4 @@
+import { istProzentKennzahl } from "@/lib/kredit";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
@@ -145,7 +146,7 @@ export default async function VertragsauslesePage({ params }: PageProps<"/vertra
                           </td>
                           <td className="font-medium">{c.kennzahl}</td>
                           <td>
-                            {t.vergleiche[c.vergleich]} {c.kennzahl === "LTV" ? f.prozent(c.schwellenwert, 2) : f.zahl(c.schwellenwert, 2)}
+                            {t.vergleiche[c.vergleich]} {istProzentKennzahl(c.kennzahl) ? f.prozent(c.schwellenwert, 2) : f.zahl(c.schwellenwert, 2)}
                             <div className="text-xs text-slate-500">{vorhanden ? tv.covenantVorhanden : tv.covenantNeu}</div>
                           </td>
                           <td className="max-w-md text-xs text-slate-600">

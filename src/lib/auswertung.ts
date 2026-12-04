@@ -98,32 +98,38 @@ export function strengsteGrenzen(covenants: Array<{ kennzahl: string; vergleich:
 // 4. Brücke von der Soll-Miete zum Cashflow nach Kapitaldienst
 // ---------------------------------------------------------------------------
 
-export type BrueckeSchluessel = "potenzial" | "leerstand" | "soll" | "minderung" | "ist" | "zinsen" | "tilgung" | "cashflow";
+export type BrueckeSchluessel = "potenzial" | "leerstand" | "soll" | "minderung" | "ist" | "bewirtschaftung" | "noi" | "zinsen" | "tilgung" | "cashflow";
 
 export interface BrueckeSchritt {
   schluessel: BrueckeSchluessel;
   wert: Decimal | null;
   art: "start" | "abzug" | "summe";
+  /** Cashflow ohne Abzug der Bewirtschaftungskosten (solange der NOI unbekannt ist) */
+  vorKosten?: boolean;
 }
 
 /**
  * Mietbrücke je Jahr: mögliche Miete bei Vollvermietung → Leerstand → Soll-JNKM → Abweichung Ist
- * → Ist-JNKM → Zinsen → Tilgung → Cashflow nach Kapitaldienst. Bewirtschaftungskosten sind nicht
- * erfasst und deshalb nicht enthalten. Unbekannt: erwartete Miete leerer Einheiten fehlt (Leerstand),
- * Kapitaldienst nicht für alle Kredite bekannt (Zinsen, Tilgung, Cashflow).
+ * → Ist-JNKM → Bewirtschaftungskosten → NOI → Zinsen → Tilgung → Cashflow nach Kapitaldienst.
+ * Unbekannt: erwartete Miete leerer Einheiten fehlt (Leerstand), Bewirtschaftungskosten nicht für alle
+ * Häuser vollständig (Bewirtschaftung, NOI; der Cashflow ist dann „vor Bewirtschaftungskosten“ wie
+ * bisher), Kapitaldienst nicht für alle Kredite bekannt (Zinsen, Tilgung, Cashflow).
  */
 export function mietbruecke(k: Kennzahlen): BrueckeSchritt[] {
   const leerBekannt = vollstaendig(k.luecken.erwarteteMiete);
   const kdBekannt = vollstaendig(k.luecken.kapitaldienst);
+  const noi = k.noi;
   return [
     { schluessel: "potenzial", wert: leerBekannt ? k.sollJahr.plus(k.erwartetLeerJahr) : null, art: "start" },
     { schluessel: "leerstand", wert: leerBekannt ? k.erwartetLeerJahr : null, art: "abzug" },
     { schluessel: "soll", wert: k.sollJahr, art: "summe" },
     { schluessel: "minderung", wert: k.sollJahr.minus(k.istJahr), art: "abzug" },
     { schluessel: "ist", wert: k.istJahr, art: "summe" },
+    { schluessel: "bewirtschaftung", wert: noi === null ? null : k.bewirtschaftungJahr, art: "abzug" },
+    { schluessel: "noi", wert: noi, art: "summe" },
     { schluessel: "zinsen", wert: kdBekannt ? k.zinsenJahr : null, art: "abzug" },
     { schluessel: "tilgung", wert: kdBekannt ? k.tilgungJahr : null, art: "abzug" },
-    { schluessel: "cashflow", wert: kdBekannt ? k.istJahr.minus(k.kapitaldienstJahr) : null, art: "summe" },
+    { schluessel: "cashflow", wert: kdBekannt ? (noi ?? k.istJahr).minus(k.kapitaldienstJahr) : null, art: "summe", vorKosten: noi === null },
   ];
 }
 
@@ -357,7 +363,8 @@ export function hausStatus(
 ): { ampel: Ampel; warnungen: Warnung[] } {
   const kreditIds = new Set(kredite.filter((k) => k.haeuser.some((x) => x.hausId === haus.id)).map((k) => k.id));
   const eigene = warnungen.filter((w) =>
-    istVersicherungshinweis(w) ? false : w.art === "leerstand" || w.art === "rueckstand" ? w.hausId === haus.id : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === haus.gesellschaftId : kreditIds.has(w.kreditId),
+    // Mietauslauf und Leverage-Spread sind (vorerst) Hinweise ohne Einfluss auf die Ampel
+    istVersicherungshinweis(w) || w.art === "mietauslauf" || w.art === "leverage" ? false : w.art === "leerstand" || w.art === "rueckstand" ? w.hausId === haus.id : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === haus.gesellschaftId : kreditIds.has(w.kreditId),
   );
   const ampel: Ampel = eigene.some((w) => w.stufe === "hoch") ? "rot" : eigene.length > 0 ? "gelb" : "gruen";
   return { ampel, warnungen: eigene };

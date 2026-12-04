@@ -1,3 +1,4 @@
+import { istProzentKennzahl } from "@/lib/kredit";
 import type { ReactNode } from "react";
 import { fuelle, type Texte } from "@/i18n";
 import type { CovenantPuffer, SperrenStatus } from "@/lib/covenant";
@@ -60,7 +61,7 @@ export function PufferWert({
 }) {
   const tc = t.kredite;
   if (!puffer) return <MitHerleitung wert={<Unbekannt t={t} />} herleitung={{ berechnung: tc.pufferUnbekannt }} t={t} ausrichtung="rechts" />;
-  const ltv = kennzahl.trim().toUpperCase() === "LTV";
+  const ltv = istProzentKennzahl(kennzahl);
   const abstand = ltv ? `${f.zahl(puffer.abstand, 1)} ${tc.prozentpunkte}` : f.faktor(puffer.abstand);
   const relativ = puffer.abstandRelativ ? ` (${f.prozent(puffer.abstandRelativ, 1)})` : "";
   const wert = (

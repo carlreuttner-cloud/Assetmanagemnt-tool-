@@ -362,12 +362,14 @@ export function AmpelTeil({ a, t, f }: Basis) {
 export function BrueckenTeil({ a, t, f }: Basis) {
   const tb = t.auswertungen.bruecken;
   const schritte = mietbruecke(ausschnittKennzahlen(a));
+  // Ohne vollständige Bewirtschaftungskosten ist der Endwert der Cashflow vor Bewirtschaftungskosten (deutlich beschriftet)
+  const name = (s: (typeof schritte)[number]) => (s.schluessel === "cashflow" && s.vorKosten ? tb.cashflowVorKosten : tb.schritte[s.schluessel]);
   return (
     <>
       <Karte titel={tb.mieteTitel}>
         <div className="max-w-3xl">
           <Wasserfall
-            schritte={schritte.map((s) => ({ name: tb.schritte[s.schluessel], titel: tb.lang[s.schluessel], wert: s.wert, art: s.art }))}
+            schritte={schritte.map((s) => ({ name: s.schluessel === "cashflow" && s.vorKosten ? tb.cashflowVorKostenKurz : tb.schritte[s.schluessel], titel: tb.lang[s.schluessel], wert: s.wert, art: s.art, ohneWirkung: s.schluessel === "bewirtschaftung" || s.schluessel === "noi" }))}
             format={(w) => f.betragGanz(w)}
             formatKurz={(w) => f.betragKurz(w)}
             unbekannt={t.allgemein.unbekannt}
@@ -387,7 +389,7 @@ export function BrueckenTeil({ a, t, f }: Basis) {
             <tbody>
               {schritte.map((s) => (
                 <tr key={s.schluessel} className={s.art === "summe" || s.art === "start" ? "font-medium" : undefined}>
-                  <td>{tb.schritte[s.schluessel]}</td>
+                  <td>{name(s)}</td>
                   <td className="text-sm text-slate-600">{tb.lang[s.schluessel]}</td>
                   <td className={rechts}>{s.wert === null ? <Unbekannt t={t} ausrichtung="rechts" /> : `${s.art === "abzug" ? "− " : ""}${f.betragGanz(s.wert)}`}</td>
                 </tr>

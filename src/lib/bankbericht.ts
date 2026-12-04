@@ -13,7 +13,7 @@ import type { IsoDatum } from "./datum";
 import type { Formatierer } from "./format";
 import { dezimal, type Decimal } from "./geld";
 import { covenantKennzahlen, gruppenKennzahlen, istAktiv, verkehrswertEintragAm, vollstaendig, type HausDaten, type Kennzahlen, type Vollstaendigkeit } from "./kennzahlen";
-import { aktiveSicherungen, kapitaldienstJahr, pruefeCovenant, restschuldNachweis, zinssatz, type KreditDaten, type ReferenzWert } from "./kredit";
+import { aktiveSicherungen, kapitaldienstJahr, pruefeCovenant, restschuldNachweis, zinssatz, type KreditDaten, type ReferenzWert, istProzentKennzahl } from "./kredit";
 import { aktuelleKontostaende } from "./liquiditaet";
 import { jahresNettokaltmiete } from "./miete";
 import { NUTZUNGSARTEN, inFlaeche, type Nutzungsart } from "./nutzungsart";
@@ -376,6 +376,8 @@ export function erstelleBankbericht(e: BankberichtEingabe, t: Texte, f: Formatie
           { label: "DSCR", wert: z.faktor(kz.dscr, { hinweis: kz.dscr ? tb.formeln.dscr : tb.fehlt.kapitaldienst }) },
           { label: "ICR", wert: z.faktor(kz.icr, { hinweis: kz.icr ? tb.formeln.icr : tb.fehlt.kapitaldienst }) },
           { label: tb.angaben.debtYield, wert: z.prozent(debtYield, 2, { hinweis: debtYield ? tb.formeln.debtYield : tb.fehlt.restschuld }) },
+          { label: tb.angaben.noi, wert: z.betrag(kz.noi, { hinweis: kz.noi ? tb.formeln.noi : tb.fehlt.bewirtschaftung }) },
+          { label: tb.angaben.debtYieldNoi, wert: z.prozent(kz.debtYieldNoi, 2, { hinweis: kz.debtYieldNoi ? tb.formeln.debtYieldNoi : kz.noi === null ? tb.fehlt.bewirtschaftung : tb.fehlt.restschuld }) },
         ],
       },
     ],
@@ -389,7 +391,7 @@ export function erstelleBankbericht(e: BankberichtEingabe, t: Texte, f: Formatie
     for (const c of k.covenants) {
       const p = pruefeCovenant(c, { LTV: ckz.ltv, DSCR: ckz.dscr, ICR: ckz.icr });
       const puffer = covenantPuffer(c, ckz);
-      const ltv = c.kennzahl.trim().toUpperCase() === "LTV";
+      const ltv = istProzentKennzahl(c.kennzahl);
       const wert = (x: Decimal | null) => (ltv ? z.prozent(x, 2) : z.faktor(x));
       const status = p.eingehalten === null ? "offen" : p.eingehalten ? "eingehalten" : "verletzt";
       covZeilen.push([

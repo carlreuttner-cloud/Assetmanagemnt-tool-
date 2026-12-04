@@ -12,6 +12,7 @@ import { BILD_TYPEN, bildTypAusInhalt, entferne, MAX_BILD_MB, speichere } from "
 import { zuText } from "@/lib/geld";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 import { NUTZUNGSARTEN } from "@/lib/nutzungsart";
+import { BEWIRTSCHAFTUNG_ARTEN } from "@/lib/bewirtschaftung";
 
 const EINHEIT_ARTEN = NUTZUNGSARTEN;
 const VERFAHREN = ["ERTRAGSWERT", "SACHWERT", "VERGLEICHSWERT", "SONSTIGES"] as const;
@@ -313,4 +314,40 @@ export async function gutachtenLoeschen(id: string, hausId: string): Promise<Akt
   });
   if (ergebnis.fehler) return ergebnis;
   redirect(`/haeuser/${hausId}/gutachten`);
+}
+
+// ---------------------------------------------------------------------------
+// Bewirtschaftungskosten (Ausgangsdaten des NOI)
+// ---------------------------------------------------------------------------
+
+/** Erfasst die Kosten eines Kalenderjahres und einer Art; ein vorhandener Eintrag wird ersetzt. */
+export async function bewirtschaftungSpeichern(hausId: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", hausId);
+    const f = formularLeser(fd, sprache);
+    const te = t.ertrag;
+    const maxJahr = new Date().getUTCFullYear() + 1;
+    const jahr = Number(f.pflicht("jahr", te.jahr));
+    if (!Number.isInteger(jahr) || jahr < 1990 || jahr > maxJahr) throw new EingabeFehler(fuelle(te.jahrUngueltig, { max: maxJahr }));
+    const art = f.auswahl("art", te.art, BEWIRTSCHAFTUNG_ARTEN);
+    const betrag = f.betrag("betrag", te.betrag);
+    if (betrag.isNegative()) throw new EingabeFehler(fuelle(t.bearbeiten.negativ, { feld: te.betrag }));
+    const stichtag = f.datumOptional("stichtag", te.stichtag);
+    const daten = { betrag: zuText(betrag), quelle: f.text("quelle"), stichtag: stichtag ? alsDbDatum(stichtag) : null };
+    const vorhanden = await db.bewirtschaftungskosten.findFirst({ where: { hausId, jahr, art }, select: { id: true } });
+    if (vorhanden) await db.bewirtschaftungskosten.update({ where: { id: vorhanden.id }, data: daten as never });
+    else await db.bewirtschaftungskosten.create({ data: { hausId, jahr, art, ...daten } as never });
+    refresh();
+    return { ok: te.gespeichert };
+  });
+}
+
+export async function bewirtschaftungLoeschen(id: string): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { kontext, db } = await schreibKontext();
+    await pruefeSichtbar(kontext, "bewirtschaftungskosten", id);
+    await db.bewirtschaftungskosten.delete({ where: { id } });
+    refresh();
+  });
 }

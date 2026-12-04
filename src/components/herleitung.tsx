@@ -12,6 +12,7 @@ import { summeOderUnbekannt, vollstaendig, type Kennzahlen, type LueckenArt, typ
 import { aktiveSicherungen, gesicherterSatz, referenzzinsAm, restschuld, zinssatz, type Kapitaldienst, type KreditDaten, type ReferenzWert, type RestschuldNachweis } from "@/lib/kredit";
 import { LUECKE_ZU_FELD, type HilfeVerweis } from "@/lib/datenhilfe";
 import { NUTZUNGSARTEN } from "@/lib/nutzungsart";
+import { BEWIRTSCHAFTUNG_ARTEN } from "@/lib/bewirtschaftung";
 import { HilfeBlock } from "./datenhilfe";
 import { leerText } from "./nutzungsart";
 
@@ -181,7 +182,14 @@ export type KennzahlArt =
   | "zinsen"
   | "bruttoanfangsrendite"
   | "kaufpreisfaktor"
-  | "mietrendite";
+  | "mietrendite"
+  | "noi"
+  | "bewirtschaftung"
+  | "niy"
+  | "noiRendite"
+  | "debtYieldNoi"
+  | "debtYieldIst"
+  | "cashflow";
 
 const GRUNDLAGEN: Record<KennzahlArt, LueckenArt[]> = {
   verkehrswert: ["verkehrswert"],
@@ -202,6 +210,14 @@ const GRUNDLAGEN: Record<KennzahlArt, LueckenArt[]> = {
   bruttoanfangsrendite: ["kaufpreis", "miete"],
   kaufpreisfaktor: ["kaufpreis", "miete"],
   mietrendite: ["verkehrswert", "miete"],
+  noi: ["bewirtschaftung", "miete"],
+  bewirtschaftung: ["bewirtschaftung"],
+  niy: ["bewirtschaftung", "miete", "kaufpreis", "kaufnebenkosten"],
+  noiRendite: ["bewirtschaftung", "miete", "verkehrswert"],
+  debtYieldNoi: ["bewirtschaftung", "miete", "restschuld"],
+  debtYieldIst: ["miete", "restschuld"],
+  // Cashflow: ohne Bewirtschaftungskosten als „vor Bewirtschaftungskosten“ (eigene Behandlung unten)
+  cashflow: ["kapitaldienst", "miete"],
 };
 
 /**
@@ -252,6 +268,12 @@ export function Kennzahl({
   const geschaetzt = k.luecken.kapitaldienst.geschaetzt > 0 ? fuelle(th.geschaetzt, { anzahl: k.luecken.kapitaldienst.geschaetzt }) : undefined;
   const stichtageVw = spanne(k.luecken.verkehrswert);
   const stichtageRest = spanne(k.luecken.restschuld);
+  const kb = k.luecken.bewirtschaftung;
+  const kostenJahre = kb.von && kb.bis ? (kb.von === kb.bis ? fuelle(th.kostenJahr, { jahr: kb.von.slice(0, 4) }) : fuelle(th.kostenJahre, { von: kb.von.slice(0, 4), bis: kb.bis.slice(0, 4) })) : null;
+  const fehlendeArten = BEWIRTSCHAFTUNG_ARTEN.filter((a) => k.kostenFehlend[a] > 0);
+  const kostenArtenFehlen = fehlendeArten.length
+    ? fuelle(th.kostenFehlenArten, { arten: fehlendeArten.map((a) => (k.haeuser > 1 ? `${t.ertrag.arten[a]} (${k.kostenFehlend[a]})` : t.ertrag.arten[a])).join(", ") })
+    : undefined;
 
   switch (art) {
     case "verkehrswert":
@@ -305,7 +327,7 @@ export function Kennzahl({
             : [t.kennzahlen.zinsenJahr, f.betrag(k.zinsenJahr)],
         ],
         quelle: `${th.quellen.miete}; ${th.quellen.kapitaldienst}`,
-        hinweis: [t.kennzahlen.hinweisDscr, geschaetzt].filter(Boolean).join(" "),
+        hinweis: [t.kennzahlen.hinweisDscr, art === "dscr" && k.dscrNoi !== null ? fuelle(t.kennzahlen.dscrNoi, { wert: f.faktor(k.dscrNoi) }) : null, geschaetzt].filter(Boolean).join(" "),
       });
       break;
     case "sollMonat":
@@ -381,13 +403,75 @@ export function Kennzahl({
         quelle: `${th.quellen.miete}; ${th.quellen.verkehrswert}`,
       });
       break;
+    case "noi":
+    case "bewirtschaftung": {
+      const teilweise = k.luecken.bewirtschaftung.bekannt > 0 && k.luecken.bewirtschaftung.fehlend > 0;
+      const betrag = art === "noi" ? k.noiTeilJahr : k.bewirtschaftungJahr;
+      wert = k.luecken.bewirtschaftung.bekannt === 0 ? null : b(betrag);
+      Object.assign(h, {
+        berechnung: art === "noi" ? th.formeln.noi : th.formeln.bewirtschaftung,
+        werte: [
+          ...(art === "noi" && !teilweise ? [[t.kennzahlen.istMieteJahr, `${f.betrag(k.istMonat)} × 12 = ${f.betrag(k.istJahr)}`] as [string, string]] : []),
+          ...BEWIRTSCHAFTUNG_ARTEN.map((a) => [t.ertrag.arten[a], f.betrag(k.kostenNachArt[a])] as [string, string]),
+          [t.kennzahlen.bewirtschaftungskosten, f.betrag(k.bewirtschaftungJahr)],
+          ...(kostenJahre ? [[th.stichtage, kostenJahre] as [string, string]] : []),
+        ],
+        quelle: `${th.quellen.bewirtschaftung}${art === "noi" ? `; ${th.quellen.miete}` : ""}`,
+        hinweis: [teilweise ? th.noiTeil : null, kostenArtenFehlen].filter(Boolean).join(" ") || undefined,
+      });
+      break;
+    }
+    case "niy":
+    case "noiRendite":
+    case "debtYieldNoi":
+    case "debtYieldIst": {
+      const quote = { niy: k.niy, noiRendite: k.noiRendite, debtYieldNoi: k.debtYieldNoi, debtYieldIst: k.debtYieldIst }[art];
+      wert = quote === null ? null : f.prozent(quote, 2);
+      const ertrag: [string, string] =
+        art === "debtYieldIst"
+          ? [t.kennzahlen.istMieteJahr, `${f.betrag(k.istMonat)} × 12 = ${f.betrag(k.istJahr)}`]
+          : [t.kennzahlen.noi, k.noi === null ? t.allgemein.unbekannt : f.betrag(k.noi)];
+      const nenner: [string, string] =
+        art === "niy"
+          ? [`${t.kennzahlen.kaufpreis} + ${t.kennzahlen.kaufnebenkosten}`, `${f.betrag(k.kaufpreis)} + ${f.betrag(k.kaufnebenkosten)} = ${f.betrag(k.kaufpreis.plus(k.kaufnebenkosten))}`]
+          : art === "noiRendite"
+            ? [t.kennzahlen.verkehrswert, `${b(vw)}${stichtageVw ? ` (${stichtageVw})` : ""}`]
+            : [t.kennzahlen.restschuld, `${b(rest)}${stichtageRest ? ` (${stichtageRest})` : ""}`];
+      Object.assign(h, {
+        berechnung: th.formeln[art],
+        werte: [ertrag, nenner, ...(art !== "debtYieldIst" && kostenJahre ? [[th.stichtage, kostenJahre] as [string, string]] : [])],
+        quelle: [
+          art === "debtYieldIst" ? th.quellen.miete : th.quellen.bewirtschaftung,
+          art === "niy" ? `${th.quellen.kaufpreis}; ${th.quellen.kaufnebenkosten}` : art === "noiRendite" ? th.quellen.verkehrswert : th.quellen.restschuld,
+        ].join("; "),
+        hinweis: art === "debtYieldIst" ? undefined : kostenArtenFehlen,
+      });
+      break;
+    }
+    case "cashflow": {
+      const vorKosten = k.cashflow === null;
+      const cf = vorKosten ? k.cashflowVorKosten : k.cashflow;
+      wert = cf === null ? null : b(cf);
+      Object.assign(h, {
+        berechnung: vorKosten ? th.formeln.cashflowVorKosten : th.formeln.cashflow,
+        werte: [
+          vorKosten ? [t.kennzahlen.istMieteJahr, f.betrag(k.istJahr)] : [t.kennzahlen.noi, f.betrag(k.noi)],
+          [t.kennzahlen.zinsenJahr, f.betrag(k.zinsenJahr)],
+          [t.kennzahlen.tilgungJahr, f.betrag(k.tilgungJahr)],
+        ],
+        quelle: `${vorKosten ? th.quellen.miete : th.quellen.bewirtschaftung}; ${th.quellen.kapitaldienst}`,
+        hinweis: [vorKosten ? kostenArtenFehlen : null, geschaetzt].filter(Boolean).join(" ") || undefined,
+      });
+      break;
+    }
   }
+
 
   // Stichtags-Ansicht: Ist zu keinem Mietverhältnis die Miete bekannt, ist der Wert unbekannt (nicht 0).
   if (grundlagen.includes("miete") && k.luecken.miete.bekannt === 0 && k.luecken.miete.fehlend > 0) wert = null;
 
   // Grundregel 1: fehlt eine Ausgangszahl, nennt die Kennzahl die fehlende Angabe und verlinkt zum Nachtragen.
-  const fehlend = grundlagen.filter((g) => k.luecken[g].fehlend > 0);
+  const fehlend = [...grundlagen, ...(art === "cashflow" ? (["bewirtschaftung"] as const) : [])].filter((g) => k.luecken[g].fehlend > 0);
   const links = fehlend.flatMap((g) => (nachtragen?.[g] ? [{ href: nachtragen[g]!, text: th.fehltKurz[g] }] : []));
   if (links.length) h.nachtragen = links;
   // Teil 3: je fehlender Grundlage „So bekommst du diese Zahl“ aus der zentralen Tabelle.

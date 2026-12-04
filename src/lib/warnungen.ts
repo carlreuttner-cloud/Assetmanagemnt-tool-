@@ -15,6 +15,10 @@
  *   oder fehlender Buchung = mittel (nur Hinweis, zählt nicht für die Ampel).
  * - Zinsanpassung: variabler Kredit mit Anpassungstermin in den nächsten 90 Tagen = mittel
  *   (Prognose zum heutigen Referenzzins; nur Hinweis, zählt nicht für die Ampel).
+ * - Mietauslauf Gewerbe: je Haus mehr als 20 % der Gewerbe-JNKM laufen in 12 Monaten aus = mittel,
+ *   mehr als 40 % = hoch (Schwellen in src/lib/schwellen.ts; zählt vorerst nicht für die Ampel).
+ * - Leverage-Spread: je Gesellschaft NOI-Rendite auf Verkehrswert unter dem Ø-Zins = mittel
+ *   (zählt vorerst nicht für die Ampel).
  */
 import { dezimal, type Decimal } from "./geld";
 import { monatsende, plusTage, type IsoDatum } from "./datum";
@@ -26,6 +30,9 @@ import type { Liquiditaetsplan } from "./liquiditaet";
 import type { AuflageMangel, VersicherungArt } from "./versicherung";
 import { handlungsbedarf, letzterVollstaendigerMonat, spiegelMonat, type Markierung } from "./kreditspiegel";
 import { mitZinsanpassung, zinsanpassungPrognose, ZINSANPASSUNG_HINWEIS_TAGE } from "./zinsanpassung";
+import { durchschnittszins, leverageSpread, wale } from "./ertrag";
+import { gruppenKennzahlen } from "./kennzahlen";
+import { SCHWELLEN_KENNZAHLEN } from "./schwellen";
 
 export type WarnStufe = "hoch" | "mittel";
 
@@ -56,11 +63,16 @@ export type Warnung =
   /** Pflichtdeckung eines Hauses unvollständig (fehlt) oder unklar (Ablauf unbekannt) */
   | { art: "versicherungsluecke"; stufe: WarnStufe; hausId: string; fehlt: VersicherungArt[]; unklar: VersicherungArt[] }
   /** Versicherungsauflage eines Kredits für ein belastetes Haus nicht erfüllt */
-  | { art: "versicherungsauflage"; stufe: WarnStufe; kreditId: string; hausId: string; versicherungsart: VersicherungArt; mangel: AuflageMangel[] };
+  | { art: "versicherungsauflage"; stufe: WarnStufe; kreditId: string; hausId: string; versicherungsart: VersicherungArt; mangel: AuflageMangel[] }
+  /** Anteil der Gewerbe-JNKM eines Hauses, der in den nächsten 12 Monaten ausläuft */
+  | { art: "mietauslauf"; stufe: WarnStufe; hausId: string; anteil: Decimal; betrag: Decimal }
+  /** NOI-Rendite auf Verkehrswert einer Gesellschaft unter dem Ø-Zins ihrer Kredite */
+  | { art: "leverage"; stufe: WarnStufe; gesellschaftId: string; spread: Decimal; rendite: Decimal; zins: Decimal };
 
 /** Hinweise ohne Einfluss auf die Ampel je Gesellschaft (Datenpflege bzw. Termine, kein Risiko an sich). */
 /** Versicherungshinweise ändern die Ampel (noch) nicht: Deckung ist kein Kennzahlenrisiko und die Ampel-Regeln bleiben vergleichbar. */
-export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung", "reichweite", "versicherung", "versicherungsluecke", "versicherungsauflage"];
+/** Mietauslauf und Leverage-Spread (neu seit Dezember 2026) ändern die Ampel vorerst nicht, damit die Ampeln vergleichbar bleiben. */
+export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung", "reichweite", "versicherung", "versicherungsluecke", "versicherungsauflage", "mietauslauf", "leverage"];
 
 /** Versicherungshinweise (Ansicht „Versicherungen“): fließen nicht in Ampeln von Auswertungen und One-Pager ein. */
 export function istVersicherungshinweis(w: Warnung): w is Extract<Warnung, { art: "versicherung" | "versicherungsluecke" | "versicherungsauflage" }> {
@@ -211,7 +223,26 @@ export function ermittleWarnungen(
     }
   }
 
-  const rang = (w: Warnung) => (w.stufe === "hoch" ? 0 : 1);
+  // Mietauslauf Gewerbe je Haus (Anteil der Gewerbe-JNKM, der in 12 Monaten ausläuft)
+  const SA = SCHWELLEN_KENNZAHLEN.mietauslaufGewerbe12;
+  for (const h of haeuser) {
+    const g = wale([h], stichtag, "GEWERBE");
+    const anteil = g.profilProzent.bis12;
+    if (anteil && anteil.greaterThan(SA.gelb)) warnungen.push({ art: "mietauslauf", stufe: anteil.greaterThan(SA.rot) ? "hoch" : "mittel", hausId: h.id, anteil, betrag: g.profil.bis12 });
+  }
+
+  // Leverage-Spread je Gesellschaft: NOI-Rendite auf Verkehrswert unter dem Ø-Zins
+  for (const gesellschaftId of [...new Set(haeuser.map((h) => h.gesellschaftId))]) {
+    const ks = kredite.filter((k) => k.gesellschaftId === gesellschaftId);
+    if (ks.length === 0) continue;
+    const rendite = gruppenKennzahlen(haeuser.filter((h) => h.gesellschaftId === gesellschaftId), ks, referenzwerte, stichtag).noiRendite;
+    const zins = durchschnittszins(ks, referenzwerte, stichtag).wert;
+    const spread = leverageSpread(rendite, zins);
+    if (spread !== null && spread.lessThan(SCHWELLEN_KENNZAHLEN.leverageSpread.rot)) warnungen.push({ art: "leverage", stufe: "mittel", gesellschaftId, spread, rendite: rendite!, zins: zins! });
+  }
+
+  // Ertragshinweise (Mietauslauf, Leverage-Spread) nach den übrigen Warnungen, damit die bisherige Reihenfolge bleibt
+  const rang = (w: Warnung) => (w.art === "mietauslauf" || w.art === "leverage" ? 2 : 0) + (w.stufe === "hoch" ? 0 : 1);
   return warnungen.sort((a, b) => rang(a) - rang(b));
 }
 

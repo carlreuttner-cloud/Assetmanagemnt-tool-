@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Formular } from "@/components/formular";
 import { GesellschaftenTabelle } from "@/components/gesellschaften-tabelle";
 import { KennzahlKacheln } from "@/components/kennzahl-kacheln";
+import { ErtragKacheln, MietauslaufKarte } from "@/components/ertrag";
+import { durchschnittszins, waleNachArt } from "@/lib/ertrag";
 import { Feld, Felder, Karte, Leer, Seitenkopf } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
@@ -31,6 +33,12 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
   const bp = await bearbeitenFuer(kontext, "Portfolio", [id]);
   const bg = await bearbeitenFuer(kontext, "Gesellschaft", gruppe.zeilen.map((z) => z.id));
 
+  // Ertrag und Mietauslauf über die Gesellschaften des Portfolios
+  const gIds = new Set(gruppe.zeilen.map((z) => z.id));
+  const pHaeuser = grundlage.haeuser.filter((h) => gIds.has(h.gesellschaftId));
+  const pKredite = grundlage.kredite.filter((k) => gIds.has(k.gesellschaftId));
+  const wale = waleNachArt(pHaeuser, stichtag);
+
   const alle = schreiben
     ? await kontext.db.gesellschaft.findMany({
         where: { id: idFilter((await sichtbarkeit(kontext)).gesellschaftIds) },
@@ -50,6 +58,21 @@ export default async function PortfolioSeite({ params }: PageProps<"/portfolios/
       />
 
       <KennzahlKacheln k={gruppe.summe} t={t} f={f} stichtag={stichtag} />
+
+      <Karte titel={<span id="ertrag">{t.ertrag.titel}</span>}>
+        <p className="mb-3 text-sm text-slate-600">{t.ertrag.beschreibung}</p>
+        <ErtragKacheln
+          k={gruppe.summe}
+          t={t}
+          f={f}
+          stichtag={stichtag}
+          nachtragen={{ bewirtschaftung: "/fehlende-daten", kaufnebenkosten: "/fehlende-daten" }}
+          zins={durchschnittszins(pKredite, grundlage.referenzwerte, stichtag)}
+          wale={wale}
+          mitKrediten={pKredite.length > 0}
+        />
+      </Karte>
+      <MietauslaufKarte wale={wale} t={t} f={f} stichtag={stichtag} />
 
       <Karte titel={tp.gesellschaften}>
         {gruppe.zeilen.length === 0 ? (
