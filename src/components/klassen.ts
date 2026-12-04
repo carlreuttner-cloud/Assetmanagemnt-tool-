@@ -6,7 +6,7 @@ export const rechts = "text-right tabular-nums";
 export const zahl = rechts;
 
 const KNOPF = {
-  primaer: "bg-knopf text-white hover:bg-knopf-hover active:bg-akzent",
+  primaer: "bg-knopf text-knopf-text hover:bg-knopf-hover active:bg-akzent",
   sekundaer: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 active:bg-slate-100",
   gefahr: "bg-white text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-50 active:bg-red-100",
 };
@@ -21,4 +21,4 @@ export const WERKZEUG_KNOPF =
 /** Segment-Schalter (z. B. Stichtag-Schnellwahl, Design): Rahmen und Segment je nach Zustand. */
 export const SEGMENT_RAHMEN = "inline-flex shrink-0 rounded-md bg-white p-0.5 ring-1 ring-inset ring-slate-200";
 export const segmentKlasse = (an: boolean) =>
-  `rounded px-2.5 py-1 text-sm whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none ${an ? "bg-knopf font-medium text-white" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100"}`;
+  `rounded px-2.5 py-1 text-sm whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none ${an ? "bg-knopf font-medium text-knopf-text" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100"}`;

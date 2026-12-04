@@ -16,6 +16,10 @@
   --color-linie: #e2e6ed;
   /* weitere Design-Flächen (Werte je Design aus designCss) */
   --color-kachel: #ffffff;
+  /* Menüs, Tooltips, Dialoge (im Dunkeln etwas heller als die Karte) */
+  --color-erhoben: #ffffff;
+  /* Abdunkelung hinter Dialogen (Werte je Design und Farbschema aus designCss) */
+  --color-schleier: #111a2b;
   --color-knopf-text: #ffffff;
   --color-fokus: #1d3a6a;
   /* Nebentext auf der dunklen Seitenleiste (= slate-400 des Designs; slate-400 ist sonst nie Textfarbe) */

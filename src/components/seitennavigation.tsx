@@ -31,7 +31,7 @@ export function Seitennavigation({ seite, pfad, sp, t, f }: { seite: Seite<unkno
           n === null ? (
             <span key={`luecke-${i}`} className="px-1 text-slate-500">…</span>
           ) : n === seite.seite ? (
-            <span key={n} aria-current="page" className={`${klasse} bg-knopf font-medium text-white ring-knopf`}>{n}</span>
+            <span key={n} aria-current="page" className={`${klasse} bg-knopf font-medium text-knopf-text ring-knopf`}>{n}</span>
           ) : (
             <Link key={n} href={link(n)} aria-label={fuelle(tb.seite, { seite: n })} className={`${klasse} bg-white text-slate-700 ring-slate-300 hover:bg-slate-50`}>
               {n}

@@ -290,6 +290,7 @@ function Flyout({
       aria-label={titel}
       data-flyout={rolle}
       data-nicht-drucken
+      data-leiste
       onKeyDown={taste}
       style={lage ?? { top: 0, left: 0, visibility: "hidden" }}
       className="fixed z-[55] max-h-[calc(100vh-16px)] w-72 overflow-y-auto rounded-lg bg-leiste p-2 text-white shadow-2xl ring-1 ring-white/15 transition-[opacity,translate] duration-150 starting:-translate-x-1 starting:opacity-0 motion-reduce:transition-none"

@@ -191,7 +191,7 @@ export function Befehlspalette({ texte, ebenen, datensaetze }: { texte: Texte; e
       aria-label={texte.palette}
       onClose={() => setzeOffen(false)}
       onClick={(e) => e.target === dialog.current && schliessen()}
-      className="m-0 mx-auto mt-[10vh] w-[min(40rem,calc(100vw-2rem))] max-w-none rounded-xl bg-white p-0 text-slate-800 shadow-2xl ring-1 ring-slate-900/10 backdrop:bg-slate-900/40"
+      className="m-0 mx-auto mt-[10vh] w-[min(40rem,calc(100vw-2rem))] max-w-none rounded-xl bg-white p-0 text-slate-800 shadow-2xl ring-1 ring-slate-900/10 backdrop:bg-schleier/40"
       data-befehlspalette
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-4">

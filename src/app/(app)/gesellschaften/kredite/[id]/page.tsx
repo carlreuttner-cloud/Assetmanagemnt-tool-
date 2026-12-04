@@ -835,7 +835,7 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
                 <Link
                   key={p.id}
                   href={`/gesellschaften/kredite/${id}?plan=${p.version}#tilgungsplaene`}
-                  className={`rounded-md px-3 py-1.5 text-sm ring-1 ring-inset ${p.id === plan?.id ? "bg-knopf text-white ring-knopf" : "ring-slate-300 hover:bg-slate-50"}`}
+                  className={`rounded-md px-3 py-1.5 text-sm ring-1 ring-inset ${p.id === plan?.id ? "bg-knopf text-knopf-text ring-knopf" : "ring-slate-300 hover:bg-slate-50"}`}
                 >
                   {tk.version} {p.version} · {tk.gueltigAb} {f.datum(p.gueltigAb)}
                   {p.bezeichnung && <span className="opacity-70"> · {p.bezeichnung}</span>}

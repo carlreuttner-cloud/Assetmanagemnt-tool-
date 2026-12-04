@@ -392,7 +392,7 @@ export function Reiter({ eintraege }: { eintraege: Array<{ href: string; text: R
           key={e.href}
           href={e.href}
           aria-current={e.aktiv ? "true" : undefined}
-          className={`rounded-full px-3 py-1 ring-1 ring-inset ${e.aktiv ? "bg-knopf text-white ring-knopf" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"}`}
+          className={`rounded-full px-3 py-1 ring-1 ring-inset ${e.aktiv ? "bg-knopf text-knopf-text ring-knopf" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"}`}
         >
           {e.text}
         </Link>

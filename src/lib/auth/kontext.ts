@@ -7,7 +7,7 @@ import { basisDb } from "@/lib/db/client";
 import { ausblendenAus, ausschnittAus, mandantDb, notizLeserAus } from "@/lib/db/mandant";
 import type { Rolle } from "@/generated/prisma/enums";
 import { reiterErlaubt, wirksameNavigation, type Navigationsart } from "@/lib/navigation";
-import { alsDesign, wirksamesDesign, type Design } from "@/lib/farben";
+import { alsDesign, alsFarbschema, wirksamesDesign, wirksamesFarbschema, type Design, type Farbschema } from "@/lib/farben";
 import { ladeRechte, type Umfaenge } from "./lade-rechte";
 import { darf, nurLesend, startseite, type Aktion, type Bereich, type Rechte } from "./rechte";
 import type { Freigabe } from "./umfang";
@@ -52,6 +52,8 @@ export type Kontext = {
   navigation?: { art: Navigationsart; eigene: Navigationsart | null; voreinstellung: Navigationsart };
   /** Design der Oberfläche (nur Aussehen): wirksames Design, eigene Wahl (null = Voreinstellung) und Voreinstellung des Mandanten. Fehlt außerhalb der Oberfläche = „klassisch“. */
   design?: { art: Design; eigene: Design | null; voreinstellung: Design };
+  /** Farbschema (hell, dunkel, automatisch; unabhängig vom Design): wirksam, eigene Wahl (null = Voreinstellung), Voreinstellung des Mandanten. Fehlt außerhalb der Oberfläche = „hell“. */
+  farbschema?: { art: Farbschema; eigene: Farbschema | null; voreinstellung: Farbschema };
   /** Alle Mandanten des Benutzers, für den Mandantenwechsel. */
   mandanten: Array<{ id: string; name: string; rolle: Rolle }>;
   /** Datenbankzugriff, fest auf den aktiven Mandanten beschränkt (blendet gesperrte Details aus). */
@@ -135,6 +137,7 @@ export const getKontext = cache(async (): Promise<Kontext> => {
     ansichtAls,
     navigation: { art: wirksameNavigation(mitgliedschaft.navigation, mandant.navigation), eigene: mitgliedschaft.navigation, voreinstellung: mandant.navigation },
     design: { art: wirksamesDesign(mitgliedschaft.design, mandant.design), eigene: alsDesign(mitgliedschaft.design), voreinstellung: wirksamesDesign(null, mandant.design) },
+    farbschema: { art: wirksamesFarbschema(mitgliedschaft.farbschema, mandant.farbschema), eigene: alsFarbschema(mitgliedschaft.farbschema), voreinstellung: wirksamesFarbschema(null, mandant.farbschema) },
     mandanten: benutzer.mitgliedschaften.map((m) => ({
       id: m.mandantId,
       name: m.mandant.name,

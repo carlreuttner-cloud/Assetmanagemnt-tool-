@@ -90,7 +90,7 @@ export function EbenenReiterzeile({ ebenen, unterseitenText }: { ebenen: NavEben
                 key={z.pfad}
                 href={z.pfad}
                 aria-current={aktiv ? "page" : undefined}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${aktiv ? "bg-knopf font-medium text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"}`}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${aktiv ? "bg-knopf font-medium text-knopf-text" : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"}`}
               >
                 {z.text}
               </Link>
@@ -412,7 +412,7 @@ export function Leiste({
   return (
     <>
       {/* Kopfzeile unter 1024 px: Menü-Knopf öffnet die Seitenleiste als Schublade */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 bg-leiste px-4 py-2 text-white lg:hidden" data-nicht-drucken data-kopfzeile-mobil>
+      <div className="sticky top-0 z-30 flex items-center gap-3 bg-leiste px-4 py-2 text-white lg:hidden" data-nicht-drucken data-kopfzeile-mobil data-leiste>
         <button
           ref={menueKnopf}
           type="button"
@@ -426,9 +426,10 @@ export function Leiste({
         </button>
         <div className="min-w-0 truncate text-sm font-semibold">{titel}</div>
       </div>
-      {schubladeOffen && <div className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden" aria-hidden onClick={() => setzeOffen(null)} />}
+      {schubladeOffen && <div className="fixed inset-0 z-40 bg-schleier/50 lg:hidden" aria-hidden onClick={() => setzeOffen(null)} />}
       <aside
         id="seitenleiste"
+        data-leiste
         data-schmal={zeigeSchmal ? "an" : "aus"}
         data-nicht-drucken
         className={`fixed inset-y-0 left-0 z-50 flex h-screen w-72 max-w-[85vw] shrink-0 flex-col bg-leiste text-white transition-transform duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:z-auto lg:max-w-none lg:translate-x-0 ${

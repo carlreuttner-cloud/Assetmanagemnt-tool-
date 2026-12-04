@@ -45,7 +45,7 @@ export function StandAuswahl({
   const schnellAktiv = aktiv && schnell.some((s) => s.datum === wert);
   const segment = (an: boolean, warnung: boolean) =>
     `rounded px-2.5 py-1 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 motion-reduce:transition-none ${
-      an ? (warnung ? "bg-amber-100 font-medium text-amber-900" : "bg-knopf font-medium text-white") : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100"
+      an ? (warnung ? "bg-amber-100 font-medium text-amber-900" : "bg-knopf font-medium text-knopf-text") : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100"
     }`;
   const gesehen = new Set<string>();
   const eindeutig = schnell.filter((s) => (gesehen.has(s.datum) ? false : (gesehen.add(s.datum), true)));

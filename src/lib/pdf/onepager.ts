@@ -8,7 +8,7 @@ import { StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { einpassen, farbeAlsRgb } from "@/lib/branding";
 import type { Marke } from "@/lib/daten/branding";
 import type { IsoDatum } from "@/lib/datum";
-import { BEDEUTUNG_FARBE, DESIGN_STANDARD, achseFarbeFuer, linienStil, type LinienSymbol } from "@/lib/farben";
+import { BEDEUTUNG_FARBE_FEST as BEDEUTUNG_FARBE, DESIGN_STANDARD, achseFarbeFuer, linienStil, type LinienSymbol } from "@/lib/farben";
 import { beschriftungenVerteilen, symbolPfad } from "@/lib/diagramm-linien";
 import type { Decimal } from "@/lib/geld";
 import { A4, DUNKEL, GRAU, RAND, fusszeilen, markenKopf, neuesPdf, pdfText } from "./schreiber";

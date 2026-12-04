@@ -88,7 +88,7 @@ export function LoginFormular({ texte: t }: { texte: Texte }) {
         type="submit"
         disabled={laeuft}
         aria-busy={laeuft}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-knopf px-4 py-2.5 text-base font-medium text-white hover:bg-knopf-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-knopf disabled:cursor-wait disabled:opacity-70"
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-knopf px-4 py-2.5 text-base font-medium text-knopf-text hover:bg-knopf-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-knopf disabled:cursor-wait disabled:opacity-70"
       >
         {laeuft && <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
         {laeuft ? t.laeuft : t.absenden}

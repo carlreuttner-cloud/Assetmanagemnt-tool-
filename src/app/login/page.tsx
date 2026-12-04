@@ -7,7 +7,7 @@ import { basisDb } from "@/lib/db/client";
 import { fuelle, texte } from "@/i18n";
 import { ssoAnmelden } from "@/app/aktionen";
 import { konfigurierteAnbieter } from "@/lib/auth/sso";
-import { designAttribut, wirksamesDesign, type Design } from "@/lib/farben";
+import { alsFarbschema, designAttribut, FARBSCHEMA_COOKIE, farbschemaAttribut, wirksamesDesign, type Design } from "@/lib/farben";
 import { markenAkzente, markenCss } from "@/lib/design-marke";
 import { lese } from "@/lib/dateispeicher";
 import { LoginFormular } from "./login-formular";
@@ -60,13 +60,15 @@ export default async function LoginSeite({ searchParams }: PageProps<"/login">) 
   const anbieter = konfigurierteAnbieter();
   const { design, mandantId } = await anmeldeDesign();
   const marke = await anmeldeMarke(mandantId);
-  const markenStil = markenCss(markenAkzente(marke.farbe), "[data-anmeldeseite]");
+  const markenStil = markenCss(markenAkzente(marke.farbe), "[data-anmeldeseite]", markenAkzente(marke.farbe, "dunkel"));
+  // Farbschema: zuletzt gewähltes (Cookie), sonst wie das Betriebssystem
+  const farbschema = alsFarbschema((await cookies()).get(FARBSCHEMA_COOKIE)?.value) ?? "AUTOMATISCH";
 
   return (
-    <main data-design={designAttribut(design)} className="flex min-h-screen flex-col bg-seite lg:flex-row" data-anmeldeseite>
+    <main data-design={designAttribut(design)} data-farbschema={farbschemaAttribut(farbschema)} className="flex min-h-screen flex-col bg-seite lg:flex-row" data-anmeldeseite>
       {markenStil && <style>{markenStil}</style>}
       {/* Markenfläche: unter 1024 px ein schmales Band über dem Formular, darüber links ca. 55 % */}
-      <section className="relative overflow-hidden bg-leiste text-white lg:flex lg:w-[55%] lg:flex-col" aria-label={t.app.titel} data-marke>
+      <section className="relative overflow-hidden bg-leiste text-white lg:flex lg:w-[55%] lg:flex-col" aria-label={t.app.titel} data-marke data-leiste>
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: "radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--color-knopf) 45%, transparent), transparent 60%)" }} />
         <MarkenBild />
         {/* feines Raster über die ganze Fläche */}

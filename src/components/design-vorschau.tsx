@@ -8,9 +8,22 @@ import { designAttribut, type Design } from "@/lib/farben";
 
 export type DesignVorschauTexte = { name: string; untertitel: string; zielgruppe: string; kachel: string; tabelle: string; diagramm: string; aktiv?: string };
 
-export function DesignVorschau({ design, texte, aktiv, kompakt }: { design: Design; texte: DesignVorschauTexte; aktiv?: boolean; kompakt?: boolean }) {
+export function DesignVorschau({
+  design,
+  texte,
+  aktiv,
+  kompakt,
+  farbschema,
+}: {
+  design: Design;
+  texte: DesignVorschauTexte;
+  aktiv?: boolean;
+  kompakt?: boolean;
+  /** Farbschema der Vorschau (Attribut `data-farbschema`: hell, dunkel, automatisch); ohne = hell */
+  farbschema?: string;
+}) {
   return (
-    <div data-design={designAttribut(design)} data-design-vorschau className="overflow-hidden rounded-lg border border-slate-200 text-slate-900" aria-hidden={kompakt ? true : undefined}>
+    <div data-design={designAttribut(design)} data-farbschema={farbschema} data-design-vorschau className="overflow-hidden rounded-lg border border-slate-200 text-slate-900" aria-hidden={kompakt ? true : undefined}>
       <div className="flex gap-3 p-3">
         {/* Seitenleiste angedeutet */}
         <div className="w-3 shrink-0 rounded-sm bg-leiste" />

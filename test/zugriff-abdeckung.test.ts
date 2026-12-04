@@ -24,6 +24,7 @@ const AUSNAHMEN: Record<string, string> = {
   "src/app/aktionen.ts:standWaehlen": "eigene Ansicht, über getKontext",
   "src/app/aktionen.ts:navigationWaehlen": "eigene Einstellung, über getKontext",
   "src/app/aktionen.ts:designWaehlen": "eigene Einstellung, über getKontext",
+  "src/app/aktionen.ts:farbschemaWaehlen": "eigene Einstellung (Farbschema), über getKontext",
   "src/app/(app)/rechte/aktionen.ts:ansichtBeenden": "löscht nur das eigene Cookie „Ansicht als …“",
   "src/app/hochladen/[schluessel]/aktionen.ts:linkHochladen": "öffentlicher Upload-Link, prüft den Schlüssel",
   "src/app/transaktion/[schluessel]/aktionen.ts:frageStellen": "externer Datenraum, prüft den Schlüssel",

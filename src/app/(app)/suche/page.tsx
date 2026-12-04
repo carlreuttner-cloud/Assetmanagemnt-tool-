@@ -26,7 +26,7 @@ export default async function SuchSeite({ searchParams }: PageProps<"/suche">) {
           placeholder={ts.platzhalter}
           className="block w-full max-w-md rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-slate-500 focus:outline-none"
         />
-        <button className="rounded-md bg-knopf px-3 py-1.5 text-sm font-medium text-white hover:bg-knopf-hover">{ts.titel}</button>
+        <button className="rounded-md bg-knopf px-3 py-1.5 text-sm font-medium text-knopf-text hover:bg-knopf-hover">{ts.titel}</button>
       </form>
       <p className="text-xs text-slate-500">{ts.ohneAuswahl}</p>
       {!s ? (

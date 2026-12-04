@@ -7,22 +7,27 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { zaehleNavigationswahl } from "@/lib/daten/navigationswahl";
 import { NAVIGATIONSARTEN, NAVIGATION_STANDARD } from "@/lib/navigation";
-import { zaehleDesignwahl } from "@/lib/daten/designwahl";
-import { DESIGNS, DESIGN_STANDARD } from "@/lib/farben";
+import { zaehleDesignwahl, zaehleFarbschemawahl } from "@/lib/daten/designwahl";
+import { DESIGNS, DESIGN_STANDARD, FARBSCHEMATA, FARBSCHEMA_STANDARD, farbschemaAttribut } from "@/lib/farben";
 import { DesignVorschau } from "@/components/design-vorschau";
 import { designVorschauTexte } from "@/components/design-vorschau-texte";
-import { designVoreinstellungSpeichern, navigationVoreinstellungSpeichern } from "./aktionen";
+import { designVoreinstellungSpeichern, farbschemaVoreinstellungSpeichern, navigationVoreinstellungSpeichern } from "./aktionen";
 
 export default async function EinstellungenSeite() {
   const kontext = await pruefeZugriff("benutzerverwaltung");
   const t = texte(kontext.mandant.sprache);
   const tn = t.navigationsart;
   const schreiben = darf(kontext.rechte, "benutzerverwaltung", "schreiben");
-  const [wahl, designWahl, vorlauf] = await Promise.all([zaehleNavigationswahl(kontext), zaehleDesignwahl(kontext), ladeVorlauf(kontext)]);
+  const [wahl, designWahl, farbschemaWahl, vorlauf] = await Promise.all([zaehleNavigationswahl(kontext), zaehleDesignwahl(kontext), zaehleFarbschemawahl(kontext), ladeVorlauf(kontext)]);
   const td = t.design;
   const designVoreinstellung = kontext.design?.voreinstellung ?? DESIGN_STANDARD;
   const designOptionen = DESIGNS.map((d) => ({ wert: d, text: `${td[d]} (${td.untertitel[d]})` }));
   const vorschauTexte = designVorschauTexte(t);
+  // Vorschauen im Farbschema des Benutzers; die Farbschema-Karte zeigt jedes Design dunkel
+  const eigenesSchema = farbschemaAttribut(kontext.farbschema?.art ?? FARBSCHEMA_STANDARD);
+  const tf = t.farbschema;
+  const farbschemaVoreinstellung = kontext.farbschema?.voreinstellung ?? FARBSCHEMA_STANDARD;
+  const farbschemaOptionen = FARBSCHEMATA.map((f) => ({ wert: f, text: tf[f] }));
   const voreinstellung = kontext.navigation?.voreinstellung ?? NAVIGATION_STANDARD;
   const optionen = NAVIGATIONSARTEN.map((a) => ({ wert: a, text: tn[a] }));
 
@@ -55,7 +60,7 @@ export default async function EinstellungenSeite() {
         <div className="-mt-2 mb-4 grid gap-4 sm:grid-cols-3" data-design-vorschauen>
           {DESIGNS.map((d) => (
             <div key={d} className="space-y-2">
-              <DesignVorschau design={d} texte={vorschauTexte[d]} aktiv={d === designVoreinstellung} />
+              <DesignVorschau design={d} texte={vorschauTexte[d]} aktiv={d === designVoreinstellung} farbschema={eigenesSchema} />
               <p className="text-xs text-slate-600">{td[`beschreibung${d}`]}</p>
             </div>
           ))}
@@ -73,6 +78,29 @@ export default async function EinstellungenSeite() {
           </p>
         )}
         <p className="mt-3 text-xs text-slate-500">{fuelle(td.eigeneWahl, designWahl)}</p>
+      </Karte>
+
+      <Karte titel={tf.karte} einklappbar={false}>
+        {/* Jedes Design in seiner dunklen Fassung (data-farbschema="dunkel" an der Vorschau) */}
+        <div className="-mt-2 mb-4 grid gap-4 sm:grid-cols-3" data-farbschema-vorschauen>
+          {DESIGNS.map((d) => (
+            <DesignVorschau key={d} design={d} texte={{ ...vorschauTexte[d], aktiv: undefined }} farbschema="dunkel" />
+          ))}
+        </div>
+        <p className="mb-2 text-sm text-slate-600">{tf.beschreibung}</p>
+        <p className="mb-4 text-sm text-slate-600">{tf.gleich}</p>
+        {schreiben ? (
+          <Formular aktion={farbschemaVoreinstellungSpeichern} absenden={t.allgemein.speichern}>
+            <Felder>
+              <Auswahl name="farbschema" label={tf.voreinstellung} optionen={farbschemaOptionen} wert={farbschemaVoreinstellung} pflicht hinweis={tf.voreinstellungHinweis} />
+            </Felder>
+          </Formular>
+        ) : (
+          <p className="text-sm text-slate-700" data-farbschema-voreinstellung>
+            {tf.voreinstellung}: <span className="font-medium">{tf[farbschemaVoreinstellung]}</span>
+          </p>
+        )}
+        <p className="mt-3 text-xs text-slate-500">{fuelle(tf.eigeneWahl, farbschemaWahl)}</p>
       </Karte>
 
       <Karte titel={<span id="versicherungen">{t.versicherungen.vorlauf.titel}</span>} einklappbar={false}>

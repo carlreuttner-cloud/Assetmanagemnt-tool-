@@ -15,8 +15,11 @@ export function DesignSchalter({
   design,
   aktion,
   texte,
+  farbschema,
 }: {
   design: Design;
+  /** aktuelles Farbschema (Attribut), damit die Vorschau hell bzw. dunkel zeigt */
+  farbschema?: string;
   aktion: (design: string) => Promise<void>;
   texte: { schalter: string; hinweis: string; vorschau: Record<Design, DesignVorschauTexte> } & Record<Design, string>;
 }) {
@@ -66,7 +69,7 @@ export function DesignSchalter({
       {vorschau && (
         <div className="absolute right-0 top-full z-50 w-72 pt-2" data-design-schalter-vorschau data-nicht-drucken>
           <div className="rounded-lg bg-white p-1.5 shadow-lg ring-1 ring-slate-200">
-            <DesignVorschau design={vorschau} texte={texte.vorschau[vorschau]} aktiv={vorschau === gezeigt} kompakt />
+            <DesignVorschau design={vorschau} texte={texte.vorschau[vorschau]} aktiv={vorschau === gezeigt} kompakt farbschema={farbschema} />
           </div>
         </div>
       )}
