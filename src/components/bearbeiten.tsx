@@ -1,6 +1,8 @@
 "use client";
 
 import { WERKZEUG_KNOPF } from "@/components/klassen";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { speichereFeld, type SpeicherErgebnis } from "@/app/(app)/bearbeiten-aktion";
 import { BEARBEITEN_COOKIE, aenderungsSchluessel, type Aenderung, type FeldTyp } from "@/lib/bearbeiten";
@@ -24,6 +26,11 @@ export type BearbeitenTexte = {
   hinweis: string;
   balken: string;
   balkenHinweis: string;
+  balkenAnzahl: string;
+  balkenEinWert: string;
+  balkenKeine: string;
+  balkenNurGesperrt: string;
+  balkenStand: string;
   ausschalten: string;
   anklicken: string;
   feldGespeichert: string;
@@ -52,6 +59,43 @@ type Kontext = {
 
 const BearbeitenKontext = createContext<Kontext | null>(null);
 
+/** Seiten, auf denen Ausgangswerte änderbar sind (nur Bereiche mit Schreibrecht); Ziel im Balken, wenn die aktuelle Seite nichts Änderbares hat. */
+export type BearbeitenZiel = { href: string; text: string };
+
+/** Was die aktuelle Seite im Bearbeiten-Modus bietet: änderbare Werte, nur gesperrte oder gar keine. */
+type Seitenstand = { aenderbar: number; gesperrt: number } | null;
+
+/**
+ * Zählt die änderbaren und gesperrten Werte im Inhaltsbereich und hält die Zahl aktuell, wenn die Seite
+ * wechselt oder nachlädt. So kann der Balken sagen, ob auf dieser Seite überhaupt etwas änderbar ist.
+ */
+function useSeitenstand(an: boolean): Seitenstand {
+  const pfad = usePathname();
+  const [stand, setStand] = useState<Seitenstand>(null);
+  useEffect(() => {
+    if (!an) return;
+    const inhalt = document.getElementById("inhalt");
+    if (!inhalt) return;
+    let rahmen = 0;
+    const zaehlen = () => {
+      cancelAnimationFrame(rahmen);
+      rahmen = requestAnimationFrame(() => {
+        const aenderbar = inhalt.querySelectorAll("[data-bearbeitbar], [data-ueberschreibbar], [data-bearbeiten-offen]").length;
+        const gesperrt = inhalt.querySelectorAll("[data-bearbeiten-gesperrt]").length;
+        setStand((alt) => (alt && alt.aenderbar === aenderbar && alt.gesperrt === gesperrt ? alt : { aenderbar, gesperrt }));
+      });
+    };
+    zaehlen();
+    const beobachter = new MutationObserver(zaehlen);
+    beobachter.observe(inhalt, { childList: true, subtree: true });
+    return () => {
+      beobachter.disconnect();
+      cancelAnimationFrame(rahmen);
+    };
+  }, [an, pfad]);
+  return an ? stand : null;
+}
+
 function useBearbeiten(): Kontext | null {
   return useContext(BearbeitenKontext);
 }
@@ -61,9 +105,25 @@ let meldungen = 0;
 const neueMeldungsId = () => ++meldungen;
 
 /** Umschließt den Inhaltsbereich: Zustand des Modus, Balken oben und die kurze Bestätigung „gespeichert“. */
-export function BearbeitenModus({ an: anfangs, darf, stand, texte, children }: { an: boolean; darf: boolean; stand: boolean; texte: BearbeitenTexte; children: ReactNode }) {
+export function BearbeitenModus({
+  an: anfangs,
+  darf,
+  stand,
+  texte,
+  ziele,
+  children,
+}: {
+  an: boolean;
+  darf: boolean;
+  stand: boolean;
+  texte: BearbeitenTexte;
+  /** Seiten mit änderbaren Ausgangswerten, für den Hinweis auf Seiten ohne änderbare Werte */
+  ziele: BearbeitenZiel[];
+  children: ReactNode;
+}) {
   const [an, setAn] = useState(anfangs && darf);
   const [meldung, setMeldung] = useState<Meldung | null>(null);
+  const seite = useSeitenstand(an && darf);
 
   useEffect(() => {
     document.getElementById("inhalt")?.setAttribute("data-bearbeiten", an ? "an" : "aus");
@@ -117,7 +177,7 @@ export function BearbeitenModus({ an: anfangs, darf, stand, texte, children }: {
           data-nicht-drucken
         >
           <span className="font-semibold">✎ {texte.balken}</span>
-          <span className="text-amber-800">{texte.balkenHinweis}</span>
+          <BalkenHinweis seite={seite} stand={stand} texte={texte} ziele={ziele} />
           <button type="button" onClick={umschalten} className="ml-auto rounded bg-white px-2 py-0.5 font-medium ring-1 ring-amber-300 ring-inset hover:bg-amber-50">
             {texte.ausschalten}
           </button>
@@ -140,6 +200,35 @@ export function BearbeitenModus({ an: anfangs, darf, stand, texte, children }: {
         </div>
       )}
     </BearbeitenKontext.Provider>
+  );
+}
+
+/**
+ * Hinweis im Balken je Seite: wie viele Werte hier änderbar sind, oder, wenn keine, dass die Zahlen dieser
+ * Seite berechnet sind, mit Links zu den Seiten, auf denen die Ausgangswerte änderbar sind.
+ */
+function BalkenHinweis({ seite, stand, texte, ziele }: { seite: Seitenstand; stand: boolean; texte: BearbeitenTexte; ziele: BearbeitenZiel[] }) {
+  if (stand) return <span className="text-amber-800" data-bearbeiten-seite="stand">{texte.balkenStand}</span>;
+  if (!seite || seite.aenderbar > 0)
+    return (
+      <span className="text-amber-800" data-bearbeiten-seite={seite ? "aenderbar" : undefined}>
+        {seite && <span className="font-medium">{seite.aenderbar === 1 ? texte.balkenEinWert : texte.balkenAnzahl.replace("{anzahl}", String(seite.aenderbar))} </span>}
+        {texte.balkenHinweis}
+      </span>
+    );
+  if (seite.gesperrt > 0) return <span className="text-amber-800" data-bearbeiten-seite="gesperrt">{texte.balkenNurGesperrt}</span>;
+  return (
+    <span className="text-amber-800" data-bearbeiten-seite="keine">
+      {texte.balkenKeine}{" "}
+      {ziele.map((z, i) => (
+        <span key={z.href}>
+          {i > 0 && " · "}
+          <Link href={z.href} className="font-medium text-amber-950 underline hover:no-underline">
+            {z.text}
+          </Link>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -262,7 +351,7 @@ function Klickwert({ label, rechts, oeffnen, children }: { label: string; rechts
         }
       }}
       data-bearbeitbar
-      className={`-mx-0.5 inline-block cursor-text rounded px-0.5 underline decoration-amber-500 decoration-dashed underline-offset-4 hover:bg-amber-50 focus:outline-2 focus:outline-amber-400 ${rechts ? "text-right" : ""}`}
+      className={`-mx-0.5 inline-block cursor-text rounded bg-amber-50 px-0.5 underline decoration-amber-500 decoration-dashed underline-offset-4 ring-1 ring-amber-200 ring-inset hover:bg-amber-100 focus:outline-2 focus:outline-amber-400 ${rechts ? "text-right" : ""}`}
     >
       {children}
     </span>

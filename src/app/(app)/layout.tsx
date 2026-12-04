@@ -14,7 +14,7 @@ import { Layers } from "lucide-react";
 import { ansichtBeenden } from "./rechte/aktionen";
 import { BearbeitenModus, BearbeitenSchalter } from "@/components/bearbeiten";
 import { BEARBEITEN_COOKIE } from "@/lib/bearbeiten";
-import { darfBearbeiten } from "@/lib/daten/bearbeiten";
+import { bearbeitenRechte, darfBearbeiten } from "@/lib/daten/bearbeiten";
 import { bearbeitenTexte } from "@/components/bearbeitbar";
 import { ExportLeiste } from "@/components/export-leiste";
 import { Befehlspalette, SucheKnopf } from "@/components/globale-suche";
@@ -107,6 +107,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // Globaler Bearbeiten-Schalter: nur mit Schreibrecht in mindestens einem Bereich (nie in „Ansicht als …“)
   const bearbeitenErlaubt = darfBearbeiten(kontext) && !kontext.ansichtAls;
   const bearbeitenAn = bearbeitenErlaubt && (await cookies()).get(BEARBEITEN_COOKIE)?.value === "an";
+  // Seiten mit änderbaren Ausgangswerten (nur Bereiche mit Schreibrecht): Ziel im Balken auf Seiten ohne änderbare Werte
+  const rb = bearbeitenRechte(kontext);
+  const bearbeitenZiele = [
+    rb.haeuser && { href: "/haeuser", text: t.navigation.haeuser },
+    rb.haeuser && { href: "/einheiten", text: t.navigation.einheiten },
+    rb.mieter && { href: "/mieter", text: t.navigation.mieter },
+    rb.gesellschaften && { href: "/gesellschaften", text: t.navigation.gesellschaften },
+    rb.gesellschaften && { href: "/kredite", text: t.navigation.kredite },
+    rb.investoren && { href: "/investoren", text: t.navigation.investoren },
+  ].filter((z): z is { href: string; text: string } => !!z);
   const auswahlWert = auswahl?.art === "portfolio" ? auswahl.id : auswahl?.art === "ohne" ? AUSWAHL_OHNE : "";
   const auswahlName = auswahl?.art === "portfolio" ? auswahl.name : auswahl?.art === "ohne" ? t.auswahl.ohne : null;
 
@@ -262,7 +272,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <Befehlspalette texte={suchTexte} ebenen={ebenen} datensaetze={darfSuchen} />
 
       <main id="inhalt" tabIndex={-1} data-quellen={quellenAn ? "an" : "aus"} data-bearbeiten={bearbeitenAn ? "an" : "aus"} className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:p-8">
-        <BearbeitenModus an={bearbeitenAn} darf={bearbeitenErlaubt} stand={!!kontext.standZum} texte={bearbeitenTexte(t)}>
+        <BearbeitenModus an={bearbeitenAn} darf={bearbeitenErlaubt} stand={!!kontext.standZum} texte={bearbeitenTexte(t)} ziele={bearbeitenZiele}>
         {/* Werkzeugleiste: links der Stichtag, rechts die Aktionen */}
         <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3" data-nicht-drucken data-kopfleiste>
           <StandAuswahl
