@@ -309,7 +309,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
 
       {dokumente && <DokumenteKarte checkliste={dokumente} bezug="GESELLSCHAFT" id={id} t={t} />}
 
-      <Karte titel={t.gesellschaften.haeuser}>
+      <Karte titel={<span id="haeuser">{t.gesellschaften.haeuser}</span>}>
         {g.haeuser.length === 0 ? (
           <Leer>{t.gesellschaften.keineHaeuser}</Leer>
         ) : (

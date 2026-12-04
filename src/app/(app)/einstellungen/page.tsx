@@ -39,6 +39,7 @@ export default async function EinstellungenSeite() {
         <ul className="-mt-2 mb-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
           <li>{tn.beschreibungNEU}</li>
           <li>{tn.beschreibungSEITENLEISTE}</li>
+          <li>{tn.beschreibungARBEITSBEREICHE}</li>
         </ul>
         <p className="mb-4 text-sm text-slate-600">{tn.gleich}</p>
         {schreiben ? (

@@ -18,13 +18,18 @@ export type NavReiter = {
 
 export type EbenenSchluessel = keyof Texte["navigationEbenen"];
 export type SammelSchluessel = keyof Texte["navigationSammel"];
+export type ArbeitsbereichSchluessel = keyof Texte["navigationArbeitsbereiche"];
+/** Schlüssel der obersten Ebene: Ebene (Reiter, Seitenleiste) oder Arbeitsbereich (Arbeitsbereiche). */
+export type NavEbenenSchluessel = EbenenSchluessel | ArbeitsbereichSchluessel;
 
 /**
- * Die zwei Darstellungen derselben Navigation; gespeichert je Benutzer und als Voreinstellung je Mandant:
+ * Die drei Darstellungen derselben Seiten; gespeichert je Benutzer und als Voreinstellung je Mandant:
  * - NEU („Reiter“): links die Ebenen, oben die Reiter der Ebene, darunter die Unterseiten,
- * - SEITENLEISTE: links ein aufklappbarer Baum Ebene → Reiter → Unterseiten, oben Brotkrumen.
+ * - SEITENLEISTE: links ein aufklappbarer Baum Ebene → Reiter → Unterseiten, oben Brotkrumen,
+ * - ARBEITSBEREICHE: dieselben Seiten nach der Arbeit geordnet (`ARBEITSBEREICHE`), links „Im Blick“ und
+ *   die Bereiche als Akkordeon, oben die Reiter des Bereichs; Haus, Gesellschaft und Kredit als Drehscheiben.
  */
-export const NAVIGATIONSARTEN = ["NEU", "SEITENLEISTE"] as const;
+export const NAVIGATIONSARTEN = ["NEU", "SEITENLEISTE", "ARBEITSBEREICHE"] as const;
 export type Navigationsart = (typeof NAVIGATIONSARTEN)[number];
 export const NAVIGATION_STANDARD: Navigationsart = "NEU";
 
@@ -32,12 +37,19 @@ export const NAVIGATION_STANDARD: Navigationsart = "NEU";
 export const LEISTE_SCHMAL_COOKIE = "leiste_schmal";
 /** Cookie für die Leiste in der Navigation „Reiter“: „an“ oder fehlend = schmale Symbolleiste (Standard), „aus“ = breite Ebenenliste. */
 export const REITER_LEISTE_COOKIE = "reiter_leiste_schmal";
+/** Cookie für die Leiste in „Arbeitsbereiche“: „an“ = auf Symbole eingeklappt, sonst (Standard) ausgeklappt. */
+export const ARBEITSBEREICHE_LEISTE_COOKIE = "arbeitsbereiche_leiste_schmal";
 
 /**
  * Eine Seite der App mit ihrem Platz in der Navigation: `ebene` (Seitenleiste); `sammel` fasst mehrere
  * Seiten zu einem Reiter mit Unterseiten zusammen. Die Reihenfolge ist die Reihenfolge dieser Liste.
  */
 export type NavSeite = NavReiter & { ebene: EbenenSchluessel; sammel?: SammelSchluessel };
+
+/** Name einer Ebene oder eines Arbeitsbereichs. */
+export function ebenenName(t: Pick<Texte, "navigationEbenen" | "navigationArbeitsbereiche">, schluessel: NavEbenenSchluessel): string {
+  return schluessel in t.navigationEbenen ? t.navigationEbenen[schluessel as EbenenSchluessel] : t.navigationArbeitsbereiche[schluessel as ArbeitsbereichSchluessel];
+}
 
 /** Reihenfolge der Ebenen in der Seitenleiste. */
 export const EBENEN: EbenenSchluessel[] = ["ueberblick", "portfolios", "gesellschaften", "haeuser", "mieter", "finanzierung", "analyse", "dokumente", "verwaltung"];
@@ -153,25 +165,134 @@ export const SEITEN: NavSeite[] = [
   },
 ];
 
+/**
+ * Zweite Einteilung derselben Seiten für die Navigation „Arbeitsbereiche“: nach der Arbeit, die man tut,
+ * nicht nach der Tabelle, in der die Daten liegen. Zuordnung nur über den Pfad; Rechte, `auch`, Unterseiten
+ * und `aktion` kommen weiter aus dem Eintrag in `SEITEN`. Jede Seite steht genau einmal hier (Test).
+ * Ein Reiter mit `sammel` hat mehrere Seiten (zweite Zeile); die erste Seite ist sein Ziel.
+ */
+export type Einteilung = Array<{ schluessel: NavEbenenSchluessel; reiter: Array<{ sammel?: SammelSchluessel; pfade: string[] }> }>;
+
+export const ARBEITSBEREICHE: Einteilung = [
+  // Was muss ich jetzt tun?
+  {
+    schluessel: "heute",
+    reiter: [{ pfade: ["/"] }, { pfade: ["/fristen"] }, { pfade: ["/aufgaben"] }, { pfade: ["/posteingang"] }, { pfade: ["/fehlende-daten"] }, { pfade: ["/notizen"] }],
+  },
+  // Was besitze ich, wie hängt es zusammen?
+  {
+    schluessel: "bestand",
+    reiter: [
+      { pfade: ["/portfolios"] },
+      { pfade: ["/gesellschaften"] },
+      { pfade: ["/haeuser"] },
+      { sammel: "flaechen", pfade: ["/einheiten", "/gewerbe", "/stellplaetze"] },
+      { pfade: ["/mieter"] },
+      { sammel: "partner", pfade: ["/beteiligte", "/hausverwaltungen"] },
+    ],
+  },
+  // Läuft der Betrieb? (Property Management)
+  {
+    schluessel: "betrieb",
+    reiter: [
+      { pfade: ["/leerstaende"] },
+      { pfade: ["/rueckstaende"] },
+      { sammel: "mieterhoehungen", pfade: ["/indexmieten", "/serienbriefe", "/mailversand"] },
+      { sammel: "objektpflege", pfade: ["/instandhaltung", "/energie", "/versicherungen"] },
+      { sammel: "bewirtschaftung", pfade: ["/budget", "/plan-ist"] },
+    ],
+  },
+  // Wie steht das Geld, was wird fällig?
+  {
+    schluessel: "finanzen",
+    reiter: [
+      { pfade: ["/kreditspiegel"] },
+      { pfade: ["/kredite"] },
+      { sammel: "zahlungen", pfade: ["/tilgungsplaene", "/quartalszahlungen", "/monatsende", "/sondertilgungen"] },
+      { sammel: "liquiditaet", pfade: ["/liquiditaet", "/gesellschaftskonten"] },
+      { sammel: "zinsrisiko", pfade: ["/zinsrisiko", "/zinsanpassungen", "/gesellschaften/referenzzinsen"] },
+      { sammel: "refinanzierung", pfade: ["/refinanzierung", "/kredite/angebote"] },
+      { sammel: "sicherheiten", pfade: ["/sicherheiten", "/beleihungsreserve"] },
+    ],
+  },
+  // Halten, sanieren, verkaufen, kaufen? (Asset Management)
+  {
+    schluessel: "entscheidungen",
+    reiter: [
+      { sammel: "bewertung", pfade: ["/bewertung", "/dcf", "/marktvergleich"] },
+      { pfade: ["/maerkte"] },
+      { pfade: ["/investitionen"] },
+      { sammel: "szenarien", pfade: ["/szenarien", "/ki-vorschlag"] },
+      { sammel: "ankaufExit", pfade: ["/ankauf", "/exit"] },
+      { sammel: "renditen", pfade: ["/renditen", "/auswertungen", "/stichtagsvergleich"] },
+    ],
+  },
+  // Was sage ich Investoren und Banken?
+  {
+    schluessel: "investoren",
+    reiter: [
+      { pfade: ["/investoren"] },
+      { sammel: "kapital", pfade: ["/kapitalkonten", "/kapitalabrufe", "/ausschuettungen"] },
+      { pfade: ["/berichte"] },
+      { pfade: ["/portal"] },
+      { sammel: "datenraum", pfade: ["/datenraum", "/transaktionen"] },
+    ],
+  },
+  // Werkzeuge
+  {
+    schluessel: "daten",
+    reiter: [
+      { sammel: "dokumente", pfade: ["/dokumente", "/archiv"] },
+      { pfade: ["/import"] },
+      { sammel: "ki", pfade: ["/ki-assistent", "/ki-fragen"] },
+      { sammel: "hilfe", pfade: ["/hilfe", "/glossar"] },
+      { pfade: ["/rechte"] },
+      { pfade: ["/aenderungen"] },
+      { pfade: ["/einstellungen"] },
+    ],
+  },
+];
+
 /** Unterseite eines Reiters: eine Seite der Liste oder eine feste Unterseite davon. */
 export type NavZiel = { pfad: string; textSchluessel: keyof Texte["navigation"]; auch?: string[] };
 /** Reiter der Navigation: eine Seite oder mehrere als Sammelreiter; `ziele` ist die zweite Reiterzeile (ab zwei Zielen). */
 export type NavEbenenReiter = { schluessel: string; sammel?: SammelSchluessel; textSchluessel: keyof Texte["navigation"]; ziele: NavZiel[] };
-export type NavEbene = { schluessel: EbenenSchluessel; reiter: NavEbenenReiter[] };
+export type NavEbene = { schluessel: NavEbenenSchluessel; reiter: NavEbenenReiter[] };
+
+/** Ziele einer Seite: ihr eigener Pfad und die festen Unterseiten, soweit erlaubt. */
+function zieleDer(s: NavSeite, sichtbar: (seite: NavReiter, aktion?: "schreiben") => boolean): NavZiel[] {
+  return [
+    { pfad: s.pfad, textSchluessel: s.textSchluessel, auch: s.auch },
+    ...(s.unterseiten ?? []).filter((u) => sichtbar(s, u.aktion ?? s.aktion)).map((u) => ({ pfad: u.pfad, textSchluessel: u.textSchluessel })),
+  ];
+}
 
 /**
  * Navigation nach Ebenen, aus der Liste der Seiten. `sichtbar` filtert nach Rechten
  * (Seiten und Unterseiten ohne Recht entfallen, leere Reiter und Ebenen ebenso).
+ * Ohne `einteilung` gilt die Einteilung aus `SEITEN` (`ebene`, `sammel`); mit `einteilung` (z. B.
+ * `ARBEITSBEREICHE`) werden dieselben Seiten anders angeordnet, Rechte und Ziele bleiben gleich.
  */
-export function ebenenNavigation(sichtbar: (seite: NavReiter, aktion?: "schreiben") => boolean = () => true): NavEbene[] {
+export function ebenenNavigation(sichtbar: (seite: NavReiter, aktion?: "schreiben") => boolean = () => true, einteilung?: Einteilung): NavEbene[] {
+  if (einteilung) {
+    const jePfad = new Map(SEITEN.map((s) => [s.pfad, s]));
+    return einteilung
+      .map(({ schluessel, reiter }) => ({
+        schluessel,
+        reiter: reiter.flatMap((r): NavEbenenReiter[] => {
+          const seiten = r.pfade.map((p) => jePfad.get(p)).filter((s): s is NavSeite => !!s && sichtbar(s, s.aktion));
+          if (seiten.length === 0) return [];
+          const ziele = seiten.flatMap((s) => zieleDer(s, sichtbar));
+          return [{ schluessel: r.sammel ?? r.pfade[0], sammel: r.sammel, textSchluessel: seiten[0].textSchluessel, ziele }];
+        }),
+      }))
+      .filter((e) => e.reiter.length > 0);
+  }
   return EBENEN.map((schluessel) => {
     const reiter: NavEbenenReiter[] = [];
     for (const s of SEITEN) {
       if (s.ebene !== schluessel || !sichtbar(s, s.aktion)) continue;
-      const ziele: NavZiel[] = [
-        { pfad: s.pfad, textSchluessel: s.textSchluessel, auch: s.auch },
-        ...(s.unterseiten ?? []).filter((u) => sichtbar(s, u.aktion ?? s.aktion)).map((u) => ({ pfad: u.pfad, textSchluessel: u.textSchluessel })),
-      ];
+      const ziele = zieleDer(s, sichtbar);
       const vorhanden = s.sammel && reiter.find((r) => r.sammel === s.sammel);
       if (vorhanden) vorhanden.ziele.push(...ziele);
       else reiter.push({ schluessel: s.sammel ?? s.pfad, sammel: s.sammel, textSchluessel: s.textSchluessel, ziele });
@@ -180,9 +301,17 @@ export function ebenenNavigation(sichtbar: (seite: NavReiter, aktion?: "schreibe
   }).filter((e) => e.reiter.length > 0);
 }
 
-/** Navigation mit den Reitern, die der Benutzer sehen darf (Bereichsrechte und ausgeblendete Reiter). */
-export function erlaubteEbenen(darf: (bereich: NavReiter["bereich"], aktion?: "schreiben") => boolean, rechte?: Rechte): NavEbene[] {
-  return ebenenNavigation((s, aktion) => darf(s.bereich, aktion) && (!rechte || reiterSichtbar(rechte, s.pfad)));
+/** Ob eine Seite der Liste nach Bereichsrechten und ausgeblendeten Reitern sichtbar ist. */
+export function seiteSichtbar(darf: (bereich: NavReiter["bereich"], aktion?: "schreiben") => boolean, rechte: Rechte | undefined, seite: NavReiter, aktion?: "schreiben"): boolean {
+  return darf(seite.bereich, aktion) && (!rechte || reiterSichtbar(rechte, seite.pfad));
+}
+
+/**
+ * Navigation mit den Reitern, die der Benutzer sehen darf (Bereichsrechte und ausgeblendete Reiter), in der
+ * Einteilung der Navigationsart: „Arbeitsbereiche“ ordnet nach `ARBEITSBEREICHE`, die beiden anderen nach `SEITEN`.
+ */
+export function erlaubteEbenen(darf: (bereich: NavReiter["bereich"], aktion?: "schreiben") => boolean, rechte?: Rechte, art: Navigationsart = NAVIGATION_STANDARD): NavEbene[] {
+  return ebenenNavigation((s, aktion) => seiteSichtbar(darf, rechte, s, aktion), art === "ARBEITSBEREICHE" ? ARBEITSBEREICHE : undefined);
 }
 
 /** Aktive Ebene, aktiver Reiter und aktive Unterseite zu einem Pfad: der längste passende Pfad gewinnt. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { texte } from "@/i18n";
 import { darf, type Rechte } from "@/lib/auth/rechte";
 import { flyoutEintraege, flyoutIndex, flyoutSchritt, monogramm, offenesFlyout, type FlyoutZustand } from "@/lib/flyout";
-import { aktiveEbene, ebenenNavigation, erlaubteEbenen, REITER_LEISTE_COOKIE, LEISTE_SCHMAL_COOKIE } from "@/lib/navigation";
+import { aktiveEbene, ebenenNavigation, erlaubteEbenen, REITER_LEISTE_COOKIE, LEISTE_SCHMAL_COOKIE, ebenenName } from "@/lib/navigation";
 
 const t = texte();
 
@@ -20,7 +20,7 @@ describe("Symbolleiste in der Navigation „Reiter“: aktive Ebene", () => {
   });
 
   it("hat für jede Ebene einen Namen (Tooltip und aria-label)", () => {
-    for (const e of ebenen) expect(t.navigationEbenen[e.schluessel]).toBeTruthy();
+    for (const e of ebenen) expect(ebenenName(t, e.schluessel)).toBeTruthy();
   });
 });
 

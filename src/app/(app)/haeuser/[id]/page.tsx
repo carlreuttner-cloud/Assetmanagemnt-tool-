@@ -647,7 +647,7 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
           f={f}
         />
 
-        <Karte titel={th.kredite}>
+        <Karte titel={<span id="kredite">{th.kredite}</span>}>
           {haus.kredite.length === 0 ? (
             <Leer>{th.keineKredite}</Leer>
           ) : (

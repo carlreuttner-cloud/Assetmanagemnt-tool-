@@ -112,7 +112,7 @@ export async function favoritSetzen(art: string, pfad: string, titel: string, fa
 }
 
 /**
- * Schalter „Navigation: neu / klassisch“: merkt die Wahl je Benutzer und zeigt die Seite sofort neu an.
+ * Schalter „Navigation: Reiter / Seitenleiste / Arbeitsbereiche“: merkt die Wahl je Benutzer und zeigt die Seite sofort neu an.
  * Ändert keine Daten und keine Adressen; jeder angemeldete Benutzer darf für sich umschalten.
  */
 export async function navigationWaehlen(art: string): Promise<void> {

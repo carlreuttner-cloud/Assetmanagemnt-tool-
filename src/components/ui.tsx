@@ -2,13 +2,14 @@
  * Kleine Bausteine für eine einheitliche Oberfläche (Server-Komponenten, ohne Zustand).
  */
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { texte } from "@/i18n";
 import type { SortZustand } from "@/lib/sortierung";
 import type { Parameter } from "@/lib/seiten";
 import { KarteEinklappbar, TabelleEinklappbar } from "./einklappen";
 import { TabellenRahmen } from "./tabellen-sortierung";
 import { SeitenBrotkrumen } from "./navigation-kontext";
+import { ObjektReiterzeile } from "./arbeitsbereiche-leiste";
 import { knopfKlasse, type KnopfArt } from "./klassen";
 
 export { knopfKlasse, rechts, zahl, type KnopfArt } from "./klassen";
@@ -49,6 +50,10 @@ export function Seitenkopf({
           </div>
         )}
       </div>
+      {/* Objektreiter von Haus, Gesellschaft und Kredit (nur in der Navigation „Arbeitsbereiche“) */}
+      <Suspense>
+        <ObjektReiterzeile />
+      </Suspense>
     </div>
   );
 }

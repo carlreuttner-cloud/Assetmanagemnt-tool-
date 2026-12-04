@@ -4,7 +4,7 @@ import type { Kontext } from "@/lib/auth/kontext";
 import { NAVIGATION_STANDARD, type Navigationsart } from "@/lib/navigation";
 
 /**
- * Eigene Wahl der Navigation (neu/klassisch) des angemeldeten Benutzers im aktiven Mandanten.
+ * Eigene Wahl der Navigation (Reiter, Seitenleiste, Arbeitsbereiche) des angemeldeten Benutzers im aktiven Mandanten.
  * Reine Anzeige-Einstellung: ändert keine fachlichen Daten und steht deshalb nicht im Änderungsprotokoll.
  * Bei „Ansicht als …“ wird die Wahl des Admins gespeichert, nicht die des angesehenen Benutzers.
  */
