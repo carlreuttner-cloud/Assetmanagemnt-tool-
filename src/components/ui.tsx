@@ -106,9 +106,21 @@ export function Kachel({
   verlauf,
   mehr,
   gross,
+  frage,
+  href,
+  hrefText,
+  ampel,
 }: {
   /** Kernkennzahl (größere Zahl, z. B. die erste Reihe der Übersicht) */
   gross?: boolean;
+  /** kleiner Fragesatz über dem Fachbegriff („Was ist es wert?“) */
+  frage?: ReactNode;
+  /** ganze Kachel klickbar (auch per Tastatur); Links und ⓘ in der Kachel bleiben bedienbar */
+  href?: string;
+  /** Text des Kachel-Links für Screenreader */
+  hrefText?: string;
+  /** Ampelpunkt neben dem Titel (z. B. `AmpelPunkt`) */
+  ampel?: ReactNode;
   titel: ReactNode;
   wert: ReactNode;
   unter?: ReactNode;
@@ -132,16 +144,30 @@ export function Kachel({
     </details>
   );
   return (
-    <div className={`min-w-0 rounded-xl border border-slate-200 bg-white break-words ${gross ? "p-5" : "p-4"}`} data-kachel data-gross={gross ? "" : undefined} data-ton={ton}>
-      <div className="text-sm text-slate-500 hyphens-auto" data-kachel-titel>
+    <div
+      className={`min-w-0 rounded-xl border border-slate-200 bg-white break-words ${gross ? "p-3 sm:p-5" : "p-4"} ${href ? "relative transition-colors hover:border-slate-400 focus-within:border-slate-400 [&_a:not([data-kachel-link])]:relative [&_a:not([data-kachel-link])]:z-[1] [&_details]:relative [&_details]:z-[1] [&_abbr]:relative [&_abbr]:z-[1]" : ""}`}
+      data-kachel
+      data-gross={gross ? "" : undefined}
+      data-ton={ton}
+    >
+      {href && <Link href={href} aria-label={hrefText} className="absolute inset-0 z-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" data-kachel-link />}
+      {frage && (
+        <div className="text-xs font-medium text-slate-500" data-kachel-frage>
+          {frage}
+        </div>
+      )}
+      <div className={`flex items-start justify-between gap-2 text-slate-500 hyphens-auto ${frage ? "text-base font-medium text-slate-800" : "text-sm"}`} data-kachel-titel>
+        <span>
         {titel}
         {(ton === "warnung" || ton === "schlecht") && (
           <span className={`ml-2 inline-block rounded px-1.5 align-middle text-[11px] font-medium ${TON_TEXT[ton]} ring-1 ring-inset ring-current/30`} data-kachel-ton>
             {texte().kachel.ton[ton]}
           </span>
         )}
+        </span>
+        {ampel}
       </div>
-      <div className={`mt-1 flex flex-wrap items-baseline ${gross ? "text-3xl" : "text-2xl"} font-semibold leading-tight tabular-nums [&_summary]:whitespace-normal ${ton ? TON_TEXT[ton] : "text-slate-900"}`} data-kachel-wert>
+      <div className={`mt-1 flex flex-wrap items-baseline ${gross ? "text-lg sm:text-3xl" : "text-2xl"} font-semibold leading-tight tabular-nums [&_summary]:whitespace-normal ${ton ? TON_TEXT[ton] : "text-slate-900"}`} data-kachel-wert>
         {wert}
       </div>
       {verlauf && <div data-kachel-verlauf>{verlauf}</div>}

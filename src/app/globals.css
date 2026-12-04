@@ -360,6 +360,32 @@
 [data-design] [data-kachel][data-gross] [data-kachel-wert] {
   font-size: var(--groesse-kennzahl-gross);
 }
+/* Handy: große Kacheln stehen 2×2, daher kleinere Kennzahl und Polsterung (kein horizontales Scrollen) */
+@media (max-width: 639px) {
+  [data-design] [data-kachel][data-gross] {
+    padding: 0.75rem;
+  }
+  [data-design] [data-kachel][data-gross] [data-kachel-wert] {
+    font-size: min(var(--groesse-kennzahl-gross), 1rem);
+  }
+  [data-kachel][data-gross] :where([data-kachel-wert], [data-kachel-unter]) summary {
+    flex-wrap: wrap;
+  }
+  [data-kachel][data-gross] [data-kachel-wert] summary > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* Herleitung (ⓘ) auf dem Handy als Leiste am unteren Rand, damit sie nie über den Bildschirmrand ragt */
+  [data-herleitung][open] > [data-herleitung-inhalt].absolute {
+    position: fixed;
+    inset: auto 0.75rem 0.75rem 0.75rem;
+    z-index: 70;
+    width: auto;
+    max-width: none;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+}
 [data-design] .tabelle :where(th, td) {
   padding-top: var(--tabelle-zeile);
   padding-bottom: var(--tabelle-zeile);

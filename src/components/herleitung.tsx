@@ -31,7 +31,7 @@ export interface HerleitungDaten {
 }
 
 /** Wert mit aufklappbarer Herleitung. */
-export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { wert: ReactNode; herleitung: HerleitungDaten; t: Texte; ausrichtung?: "links" | "rechts" }) {
+export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { wert: ReactNode; herleitung: HerleitungDaten; t: Texte; ausrichtung?: "links" | "rechts" | "ecke" }) {
   const th = t.herleitung;
   const zeilen: Array<[ReactNode, ReactNode]> = [];
   if (herleitung.berechnung) zeilen.push([th.berechnung, herleitung.berechnung]);
@@ -58,7 +58,7 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
         {/* In Tabellen (rechts ausgerichtet) im Fluss, damit Tabellen mit Scrollbereich nichts abschneiden. */}
         <div
           className={`z-20 mt-1 w-72 max-w-[85vw] rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case tracking-normal whitespace-normal text-slate-700 shadow-lg ${
-            ausrichtung === "rechts" ? "relative ml-auto" : "absolute left-0"
+            ausrichtung === "rechts" ? "relative ml-auto" : ausrichtung === "ecke" ? "absolute right-0" : "absolute left-0"
           }`}
           data-herleitung-inhalt
         >
@@ -83,7 +83,7 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
           ))}
         </div>
       </details>
-      <QuellenZeile herleitung={herleitung} t={t} ausrichtung={ausrichtung} />
+      <QuellenZeile herleitung={herleitung} t={t} ausrichtung={ausrichtung === "ecke" ? "rechts" : ausrichtung} />
     </>
   );
 }

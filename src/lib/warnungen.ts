@@ -102,7 +102,7 @@ export interface CovenantDaten {
 export const SCHWELLEN = {
   covenantKnappProzent: 5,
   rueckstandMonatsmieten: 2,
-  leerstandHochProzent: 10,
+  leerstandHochProzent: SCHWELLEN_KENNZAHLEN.leerstand.rot,
 } as const;
 
 export function ermittleWarnungen(
