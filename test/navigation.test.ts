@@ -14,6 +14,7 @@ import {
   seiteZuPfad,
   seitenJeEbene,
   wirksameNavigation,
+ ebenenName,
 } from "@/lib/navigation";
 import { seitenTreffer } from "@/lib/suche";
 import { brotkrumen } from "@/components/navigation-kontext";
@@ -25,10 +26,11 @@ describe("Navigation aus einer Liste (Reiter und Seitenleiste)", () => {
   const ebenen = ebenenNavigation();
   const pfadeNeu = (e: ReturnType<typeof ebenenNavigation>) => e.flatMap((x) => x.reiter.flatMap((r) => r.ziele.map((z) => z.pfad)));
 
-  it("kennt nur noch die Darstellungen Reiter (NEU) und Seitenleiste", () => {
-    expect([...NAVIGATIONSARTEN]).toEqual(["NEU", "SEITENLEISTE"]);
+  it("kennt die Darstellungen Reiter (NEU), Seitenleiste und Arbeitsbereiche", () => {
+    expect([...NAVIGATIONSARTEN]).toEqual(["NEU", "SEITENLEISTE", "ARBEITSBEREICHE"]);
     expect(t.navigationsart.NEU).toBe("Reiter");
     expect(t.navigationsart.SEITENLEISTE).toBe("Seitenleiste");
+    expect(t.navigationsart.ARBEITSBEREICHE).toBe("Arbeitsbereiche");
     expect(JSON.stringify(t.navigationsart).toLowerCase()).not.toContain("klassisch");
   });
 
@@ -50,7 +52,7 @@ describe("Navigation aus einer Liste (Reiter und Seitenleiste)", () => {
 
   it("hat je Ebene höchstens 7 Reiter und je Reiter höchstens 7 Unterseiten, alle mit Text", () => {
     for (const e of ebenen) {
-      expect(t.navigationEbenen[e.schluessel]).toBeTruthy();
+      expect(ebenenName(t, e.schluessel)).toBeTruthy();
       expect(e.reiter.length).toBeLessThanOrEqual(7);
       for (const r of e.reiter) {
         expect(r.ziele.length).toBeLessThanOrEqual(7);
@@ -144,7 +146,7 @@ describe("Navigation aus einer Liste (Reiter und Seitenleiste)", () => {
 describe("Brotkrumen", () => {
   const mitText = erlaubteEbenen(() => true).map((e) => ({
     ...e,
-    text: t.navigationEbenen[e.schluessel],
+    text: ebenenName(t, e.schluessel),
     reiter: e.reiter.map((r) => ({ ...r, text: r.sammel ? t.navigationSammel[r.sammel] : t.navigation[r.textSchluessel], ziele: r.ziele.map((z) => ({ ...z, text: t.navigation[z.textSchluessel] })) })),
   }));
   const texte = (p: string, seite: Parameters<typeof brotkrumen>[2] = {}) => brotkrumen(mitText, p, seite)?.krumen.map((k) => k.text);
@@ -173,7 +175,7 @@ describe("Brotkrumen", () => {
 
 describe("Befehlspalette: Seiten finden", () => {
   const mitText = erlaubteEbenen(() => true).map((e) => ({
-    text: t.navigationEbenen[e.schluessel],
+    text: ebenenName(t, e.schluessel),
     reiter: e.reiter.map((r) => ({ text: r.sammel ? t.navigationSammel[r.sammel] : t.navigation[r.textSchluessel], ziele: r.ziele.map((z) => ({ pfad: z.pfad, text: t.navigation[z.textSchluessel] })) })),
   }));
 
@@ -188,7 +190,7 @@ describe("Befehlspalette: Seiten finden", () => {
   it("findet Sammelreiter und zeigt nur erlaubte Seiten", () => {
     expect(seitenTreffer(mitText, "Zahlungen").map((x) => x.pfad)).toContain("/tilgungsplaene");
     const investor = erlaubteEbenen((b, aktion) => darf("INVESTOR", b, aktion)).map((e) => ({
-      text: t.navigationEbenen[e.schluessel],
+      text: ebenenName(t, e.schluessel),
       reiter: e.reiter.map((r) => ({ text: t.navigation[r.textSchluessel], ziele: r.ziele.map((z) => ({ pfad: z.pfad, text: t.navigation[z.textSchluessel] })) })),
     }));
     expect(seitenTreffer(investor, "Import")).toEqual([]);

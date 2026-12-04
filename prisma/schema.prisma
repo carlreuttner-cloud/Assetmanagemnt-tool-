@@ -28,10 +28,11 @@ enum Rolle {
   EXTERN // z. B. Bank: Rechte ausschließlich über Benutzergruppen
 }
 
-/// Darstellung der Navigation; beide kommen aus derselben Liste (src/lib/navigation.ts).
+/// Darstellung der Navigation; alle drei kommen aus derselben Liste (src/lib/navigation.ts), „Arbeitsbereiche“ mit eigener Einteilung.
 enum Navigationsart {
   NEU
   SEITENLEISTE
+  ARBEITSBEREICHE
 }
 
 /// Aussehen der Oberfläche (nur Farben, Schrift, Abstände; Zahlen und Inhalte bleiben gleich). Farben in src/lib/farben.ts.

@@ -10,7 +10,7 @@ import { ladeMarke } from "@/lib/daten/branding";
 import { DESIGN_STANDARD, FARBSCHEMA_STANDARD, designAttribut, farbschemaAttribut } from "@/lib/farben";
 import { StandAuswahl } from "@/components/stand-auswahl";
 import { standSchnellwahl } from "@/lib/stand";
-import { Layers } from "lucide-react";
+import { ChevronUp, CircleUser, Layers } from "lucide-react";
 import { ansichtBeenden } from "./rechte/aktionen";
 import { BearbeitenModus, BearbeitenSchalter } from "@/components/bearbeiten";
 import { BEARBEITEN_COOKIE } from "@/lib/bearbeiten";
@@ -32,7 +32,9 @@ import { ansichtStichtag, getKontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit, sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
 import { formatDatum, heute } from "@/lib/datum";
-import { LEISTE_SCHMAL_COOKIE, NAVIGATION_STANDARD, REITER_LEISTE_COOKIE, erlaubteEbenen } from "@/lib/navigation";
+import { ARBEITSBEREICHE_LEISTE_COOKIE, LEISTE_SCHMAL_COOKIE, NAVIGATION_STANDARD, REITER_LEISTE_COOKIE, ebenenName, erlaubteEbenen, type ArbeitsbereichSchluessel } from "@/lib/navigation";
+import { erlaubteObjektReiter } from "@/lib/objekt-drehscheiben";
+import { ArbeitsbereicheNavigation, ImBlick } from "@/components/arbeitsbereiche-leiste";
 import { monogramm } from "@/lib/flyout";
 import { EbenenSymbolleiste } from "@/components/symbolleiste";
 import { PRAESENTATION_COOKIE, PRAESENTATION_RAHMEN } from "@/lib/praesentation";
@@ -41,12 +43,16 @@ import { QUELLEN_COOKIE } from "@/lib/quellen";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const kontext = await getKontext();
   const t = texte(kontext.mandant.sprache);
-  // Navigation nach Ebenen (eine Liste, dieselben Rechte); „Reiter“ (NEU) oder „Seitenleiste“ stellen sie nur anders dar
+  // Navigation nach Ebenen (eine Liste, dieselben Rechte); „Reiter“ (NEU) oder „Seitenleiste“ stellen sie nur anders dar,
+  // „Arbeitsbereiche“ ordnet dieselben Seiten nach der Arbeit (zweite Einteilung in src/lib/navigation.ts)
   const navigationsart = kontext.navigation?.art ?? NAVIGATION_STANDARD;
   const neu = navigationsart === "NEU";
-  const ebenen: NavEbeneMitText[] = erlaubteEbenen((b, aktion) => darf(kontext.rechte, b, aktion), kontext.rechte).map((e) => ({
+  const arbeitsbereiche = navigationsart === "ARBEITSBEREICHE";
+  const pruefeRecht = (b: Parameters<typeof darf>[1], aktion?: "schreiben") => darf(kontext.rechte, b, aktion);
+  const ebenen: NavEbeneMitText[] = erlaubteEbenen(pruefeRecht, kontext.rechte, navigationsart).map((e) => ({
     ...e,
-    text: t.navigationEbenen[e.schluessel],
+    text: ebenenName(t, e.schluessel),
+    frage: arbeitsbereiche ? t.navigationArbeitsbereicheFrage[e.schluessel as ArbeitsbereichSchluessel] : undefined,
     reiter: e.reiter.map((r) => ({
       ...r,
       text: r.sammel ? t.navigationSammel[r.sammel] : t.navigation[r.textSchluessel],
@@ -87,6 +93,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const leisteSchmal = (await cookies()).get(LEISTE_SCHMAL_COOKIE)?.value === "an";
   // In „Reiter“ ist die schmale Symbolleiste der Standard; „aus“ = breite Ebenenliste
   const reiterSchmal = (await cookies()).get(REITER_LEISTE_COOKIE)?.value !== "aus";
+  // In „Arbeitsbereiche“ ist die ausgeklappte Leiste der Standard; „an“ = auf Symbole eingeklappt
+  const bereicheSchmal = (await cookies()).get(ARBEITSBEREICHE_LEISTE_COOKIE)?.value === "an";
+  const { label: objektLabel, ...objektTexte } = t.objektReiter;
+  const objekte = arbeitsbereiche ? { erlaubt: erlaubteObjektReiter(pruefeRecht, kontext.rechte), texte: objektTexte, label: objektLabel } : undefined;
   const tn = t.navigationsart;
   const suchTexte = {
     platzhalter: t.suche.platzhalter,
@@ -159,7 +169,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <NavigationSchalter
       art={navigationsart}
       aktion={navigationWaehlen}
-      texte={{ schalter: tn.schalter, hinweis: tn.hinweis, NEU: tn.NEU, SEITENLEISTE: tn.SEITENLEISTE }}
+      texte={{ schalter: tn.schalter, hinweis: tn.hinweis, NEU: tn.NEU, SEITENLEISTE: tn.SEITENLEISTE, ARBEITSBEREICHE: tn.ARBEITSBEREICHE }}
     />
   );
   const benutzer = (
@@ -189,6 +199,35 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {navigationSchalter}
         {benutzer}
         {abmeldenForm}
+      </div>
+    </>
+  );
+  // Navigation „Arbeitsbereiche“: oben „Im Blick“, darunter die Bereiche als Akkordeon, unten Suche und Konto-Menü
+  const bereicheVoll = (
+    <>
+      {kopf}
+      <div data-seitenleiste-mitte className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {darfSuchen && <ImBlick texte={{ imBlick: tn.imBlick, leer: tn.imBlickLeer, favoriten: t.lesezeichen.favoriten }} />}
+        <h2 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-leiste-neben">{tn.bereiche}</h2>
+        <ArbeitsbereicheNavigation ebenen={ebenen} label={tn.bereiche} />
+      </div>
+      <div data-seitenleiste-unten className="shrink-0 space-y-3 border-t border-slate-800 px-7 pb-3 pt-3 text-xs text-leiste-neben">
+        <SucheKnopf texte={suchTexte} />
+        <details data-konto-menue className="group">
+          <summary title={tn.konto} className="flex cursor-pointer list-none items-center gap-2 rounded-md py-1 text-sm text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
+            <CircleUser aria-hidden className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{kontext.benutzer.name}</span>
+            <span className="sr-only">{tn.konto}</span>
+            <ChevronUp aria-hidden className="h-4 w-4 shrink-0 text-leiste-neben transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <div className="mt-3 space-y-4">
+            {benutzer}
+            {portfolioAuswahl}
+            {mandantWahl}
+            {navigationSchalter}
+            {abmeldenForm}
+          </div>
+        </details>
       </div>
     </>
   );
@@ -235,7 +274,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   );
 
   return (
-    <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen, fehler: t.zustand }}>
+    <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen, fehler: t.zustand }} objekte={objekte}>
     <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} data-farbschema={farbschemaAttribut(farbschema)} data-navigationsart={navigationsart} className="flex min-h-screen flex-col lg:flex-row">
       {markenStil && <style data-marke>{markenStil}</style>}
       <HerleitungSteuerung />
@@ -245,15 +284,15 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       {/* Ab 1024 px fest links mit voller Fensterhöhe (nur der mittlere Teil scrollt), darunter Schublade mit Menü-Knopf. */}
       <Leiste
         key={navigationsart}
-        voll={voll}
+        voll={arbeitsbereiche ? bereicheVoll : voll}
         schmal={neu ? symbolleiste : schmal}
         einklappbar
-        schmalStart={neu ? reiterSchmal : leisteSchmal}
-        cookie={neu ? REITER_LEISTE_COOKIE : LEISTE_SCHMAL_COOKIE}
-        schalterUnten={neu}
+        schmalStart={neu ? reiterSchmal : arbeitsbereiche ? bereicheSchmal : leisteSchmal}
+        cookie={neu ? REITER_LEISTE_COOKIE : arbeitsbereiche ? ARBEITSBEREICHE_LEISTE_COOKIE : LEISTE_SCHMAL_COOKIE}
+        schalterUnten={neu || arbeitsbereiche}
         titel={t.app.titel}
         texte={
-          neu
+          neu || arbeitsbereiche
             ? { einklappen: tn.leisteEinklappen, ausklappen: tn.leisteAusklappen, menue: tn.menue, menueSchliessen: tn.menueSchliessen }
             : { einklappen: tn.einklappen, ausklappen: tn.ausklappen, menue: tn.menue, menueSchliessen: tn.menueSchliessen }
         }
@@ -356,7 +395,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {kontext.umfang.hinweise.map((h) => fuelle(t.rechte.ausschnitt.hinweisTeil, { bereich: t.rechte.bereiche[h.bereich], ziele: h.ziele.join(", ") })).join("; ")}. {t.rechte.ausschnitt.hinweisSummen}
           </div>
         )}
-        {neu && (
+        {(neu || arbeitsbereiche) && (
           <div className="mb-6">
             <EbenenReiterzeile ebenen={ebenen} unterseitenText={tn.unterseiten} />
           </div>

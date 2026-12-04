@@ -4,13 +4,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, type ReactNode } from "react";
 import { aktiveEbene, type NavEbene, type NavEbenenReiter, type NavZiel, type Navigationsart } from "@/lib/navigation";
+import type { ErlaubteObjektReiter, ObjektArt, ObjektReiterSchluessel } from "@/lib/objekt-drehscheiben";
 
-/** Ebene der Navigation mit Texten (aus `src/lib/navigation.ts`, gefiltert nach Rechten). */
-export type NavEbeneMitText = Omit<NavEbene, "reiter"> & { text: string; reiter: Array<Omit<NavEbenenReiter, "ziele"> & { text: string; ziele: Array<NavZiel & { text: string }> }> };
+/** Ebene der Navigation mit Texten (aus `src/lib/navigation.ts`, gefiltert nach Rechten); `frage` nur bei Arbeitsbereichen. */
+export type NavEbeneMitText = Omit<NavEbene, "reiter"> & {
+  text: string;
+  frage?: string;
+  reiter: Array<Omit<NavEbenenReiter, "ziele"> & { text: string; ziele: Array<NavZiel & { text: string }> }>;
+};
+
+/** Objektreiter der Drehscheiben (nur „Arbeitsbereiche“): erlaubte Reiter je Art und ihre Texte. */
+export type ObjektReiterDaten = {
+  erlaubt: ErlaubteObjektReiter;
+  texte: Record<ObjektReiterSchluessel, string>;
+  label: Record<ObjektArt, string>;
+};
 
 /** Texte für den Fehlerzustand (error.tsx ist eine Client-Komponente und bekommt sie über diesen Kontext). */
 export type FehlerTexte = { fehlerTitel: string; fehlerText: string; fehlerNummer: string; erneut: string; zurStart: string };
-type Wert = { art: Navigationsart; ebenen: NavEbeneMitText[]; texte: { brotkrumen: string; fehler: FehlerTexte } };
+type Wert = { art: Navigationsart; ebenen: NavEbeneMitText[]; texte: { brotkrumen: string; fehler: FehlerTexte }; objekte?: ObjektReiterDaten };
 const NavigationKontext = createContext<Wert | null>(null);
 
 /** Stellt die Navigation (Darstellung und erlaubte Ebenen) für Brotkrumen und Befehlspalette bereit. */
@@ -54,14 +66,14 @@ export function brotkrumen(
 }
 
 /**
- * Brotkrumenzeile über dem Seitentitel. In der Seitenleisten-Navigation auf jeder Seite, in der
- * Reiter-Navigation nur auf Detailseiten. Ohne Brotkrumen erscheint `sonst` (der bisherige Zurück-Link).
+ * Brotkrumenzeile über dem Seitentitel. In der Seitenleisten-Navigation auf jeder Seite, in „Reiter“ und
+ * „Arbeitsbereiche“ (dort steht oben die Reiterzeile) nur auf Detailseiten. Ohne Brotkrumen erscheint `sonst` (der bisherige Zurück-Link).
  */
 export function SeitenBrotkrumen({ titel, zurueck, sonst }: { titel?: ReactNode; zurueck?: { href: string; text: string }; sonst?: ReactNode }) {
   const nav = useNavigation();
   const pfad = usePathname();
   const ergebnis = nav ? brotkrumen(nav.ebenen, pfad, { titel, zurueck }) : null;
-  if (!nav || !ergebnis || (nav.art === "NEU" && !ergebnis.detail)) return <>{sonst}</>;
+  if (!nav || !ergebnis || (nav.art !== "SEITENLEISTE" && !ergebnis.detail)) return <>{sonst}</>;
   const { krumen } = ergebnis;
   return (
     <nav aria-label={nav.texte.brotkrumen} className="mb-2" data-brotkrumen data-nicht-drucken>

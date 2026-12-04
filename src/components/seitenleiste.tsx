@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
-import { Briefcase, Building2, ChartLine, ChevronRight, FileText, House, Landmark, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Settings, Users, X, type LucideIcon } from "lucide-react";
-import { aktiveEbene, LEISTE_SCHMAL_COOKIE, NAVIGATIONSARTEN, type EbenenSchluessel, type Navigationsart } from "@/lib/navigation";
+import { Briefcase, Building2, ChartLine, ChevronRight, FileText, Handshake, House, Landmark, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Scale, Settings, Sun, Users, Wrench, X, type LucideIcon } from "lucide-react";
+import { aktiveEbene, LEISTE_SCHMAL_COOKIE, NAVIGATIONSARTEN, type NavEbenenSchluessel, type Navigationsart } from "@/lib/navigation";
 import type { NavEbeneMitText } from "./navigation-kontext";
 
 export type { NavEbeneMitText } from "./navigation-kontext";
@@ -16,8 +16,8 @@ const REITER_RUHE = "border-transparent text-slate-500 hover:border-slate-300 ho
 /** Fokusring in der dunklen Seitenleiste */
 const FOKUS_LEISTE = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80";
 
-/** Symbol je Ebene (Symbolleiste, Baum und breite Ebenenliste). */
-export const EBENEN_SYMBOL: Record<EbenenSchluessel, LucideIcon> = {
+/** Symbol je Ebene (Symbolleiste, Baum und breite Ebenenliste) und je Arbeitsbereich. */
+export const EBENEN_SYMBOL: Record<NavEbenenSchluessel, LucideIcon> = {
   ueberblick: LayoutDashboard,
   portfolios: Briefcase,
   gesellschaften: Building2,
@@ -27,6 +27,14 @@ export const EBENEN_SYMBOL: Record<EbenenSchluessel, LucideIcon> = {
   analyse: ChartLine,
   dokumente: FileText,
   verwaltung: Settings,
+  // Arbeitsbereiche
+  heute: Sun,
+  bestand: Building2,
+  betrieb: Wrench,
+  finanzen: Landmark,
+  entscheidungen: Scale,
+  investoren: Handshake,
+  daten: Settings,
 };
 
 /** Seitenleiste (Reiter): eine Zeile je Ebene, Klick öffnet den ersten Reiter der Ebene. */
