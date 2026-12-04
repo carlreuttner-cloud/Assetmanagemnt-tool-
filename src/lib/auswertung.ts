@@ -4,6 +4,7 @@
  * den Ausgangsdaten (Grundregel „Berechnen statt eingeben“). Fehlende Werte bleiben null
  * („unbekannt“) und werden nie als 0 gezählt.
  */
+import { SCHWELLEN_KENNZAHLEN } from "./schwellen";
 import type { IsoDatum } from "./datum";
 import { monateZwischen } from "./datum";
 import { dezimal, type Decimal } from "./geld";
@@ -244,15 +245,15 @@ export function klumpen(teile: VerteilungTeil[], schwellen: { gelb: number; rot:
 export const MATRIX_SPALTEN = ["ltv", "dscr", "leerstand", "rueckstand", "zinsbindung", "liquiditaet"] as const;
 export type MatrixSpalte = (typeof MATRIX_SPALTEN)[number];
 
-/** Schwellen der Matrix, wenn kein Covenant die Grenze vorgibt. */
+/** Schwellen der Matrix, wenn kein Covenant die Grenze vorgibt (zentral in src/lib/schwellen.ts). */
 export const MATRIX_SCHWELLEN = {
-  ltv: { gelb: 65, rot: 75 },
-  dscr: { gelb: "1.3", rot: "1.1" },
-  leerstand: { gelb: 5, rot: 10 },
+  ltv: SCHWELLEN_KENNZAHLEN.ltv,
+  dscr: SCHWELLEN_KENNZAHLEN.dscr,
+  leerstand: SCHWELLEN_KENNZAHLEN.leerstand,
   /** Rückstand in Monatsmieten (Soll) */
-  rueckstand: { gelb: "0.25", rot: 1 },
+  rueckstand: SCHWELLEN_KENNZAHLEN.rueckstand,
   /** Monate bis zum nächsten Ende einer Zinsbindung */
-  zinsbindung: { gelb: 24, rot: 12 },
+  zinsbindung: SCHWELLEN_KENNZAHLEN.zinsbindung,
 } as const;
 
 export interface MatrixZelle {
