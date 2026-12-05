@@ -1,7 +1,7 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
 import { alsDbDatum, isoDatum, type IsoDatum } from "@/lib/datum";
-import { dezimal, zuText, type Decimal } from "@/lib/geld";
+import { Decimal, dezimal, zuText, type DezimalEingabe } from "@/lib/geld";
 import type { ListenZeile } from "@/lib/import/mieterliste";
 import {
   addiereSummen,
@@ -23,7 +23,8 @@ import type { HausStandMieten } from "@/lib/hv-mietentwicklung";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 
 type Db = Kontext["db"];
-const zahl = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.toString()));
+// Prisma.Decimal direkt übernehmen (exakt, ohne Umweg über Text): je Seite zehntausende Mieterlisten-Zeilen.
+const zahl = (w: { toString(): string } | null) => (w === null ? null : Decimal.isDecimal(w) ? dezimal(w as DezimalEingabe) : dezimal(w.toString()));
 
 export interface GespeicherterStand extends Stand {
   erstelltAm: string;

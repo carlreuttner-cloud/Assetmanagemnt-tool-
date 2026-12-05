@@ -57,14 +57,14 @@ export async function ladeInstandhaltung(kontext: Kontext, filter: { hausId?: st
       gesellschaftId: h.gesellschaftId,
       gesellschaft: h.gesellschaft.name,
       bauteile: h.bauteile.map((b) => {
-        const positionen = b.planpositionen.map((p) => ({ id: p.id, monat: isoDatum(p.monat)!, betrag: dezimal(p.betrag.toString()) }));
+        const positionen = b.planpositionen.map((p) => ({ id: p.id, monat: isoDatum(p.monat)!, betrag: dezimal(p.betrag) }));
         return {
           id: b.id,
           art: b.art,
           bezeichnung: b.bezeichnung,
           zyklusJahre: b.zyklusJahre,
           letzteErneuerung: b.letzteErneuerung,
-          geplanteKosten: b.geplanteKosten === null ? null : dezimal(b.geplanteKosten.toString()),
+          geplanteKosten: b.geplanteKosten === null ? null : dezimal(b.geplanteKosten),
           kostenQuelle: b.kostenQuelle,
           kostenStand: isoDatum(b.kostenStand),
           notiz: b.notiz,

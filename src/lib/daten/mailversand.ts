@@ -64,7 +64,7 @@ export async function ladeAnfragePosten(kontext: Kontext, anlass: "MIETERHOEHUNG
   return mvs.map((m) => {
     let detail = details.get(m.id) ?? "";
     if (anlass === "MIETERHOEHUNG") {
-      const soll = dezimal(m.sollMiete.toString());
+      const soll = dezimal(m.sollMiete);
       const e = naechsteMieterhoehung({ einheitArt: m.einheit.art, beginn: isoDatum(m.beginn)!, letzteMieterhoehung: isoDatum(m.letzteMieterhoehung) });
       detail = tm.detailMieterhoehung
         .replace("{miete}", f.betrag(soll))

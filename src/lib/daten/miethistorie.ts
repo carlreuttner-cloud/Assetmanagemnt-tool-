@@ -21,7 +21,7 @@ export async function ladeMiethistorie(kontext: Kontext, einheitIds: string[]): 
   for (const z of zeilen) {
     if (!z.einheitId || z.sollMiete === null) continue;
     const liste = karte.get(z.einheitId) ?? [];
-    liste.push({ stichtag: isoDatum(z.stand.stichtag)!, miete: dezimal(z.sollMiete.toString()), quelle: z.stand.quelle, beginn: isoDatum(z.beginn) });
+    liste.push({ stichtag: isoDatum(z.stand.stichtag)!, miete: dezimal(z.sollMiete), quelle: z.stand.quelle, beginn: isoDatum(z.beginn) });
     karte.set(z.einheitId, liste);
   }
   return karte;
