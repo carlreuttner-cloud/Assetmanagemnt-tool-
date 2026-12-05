@@ -62,14 +62,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   // Portfolio-Auswahl nur für Rollen, die Gesellschaften sehen; nur Portfolios mit sichtbaren Gesellschaften.
   const mitAuswahl = darf(kontext.rechte, "gesellschaften");
-  const [auswahl, sicht] = mitAuswahl ? await Promise.all([ladeAuswahl(kontext), sichtbarkeit(kontext)]) : [null, null];
-  const portfolios = mitAuswahl
-    ? await kontext.db.portfolio.findMany({
-        where: sicht && sicht.gesellschaftIds !== "alle" ? { gesellschaften: { some: { id: { in: sicht.gesellschaftIds } } } } : undefined,
-        orderBy: { name: "asc" },
-        select: { id: true, name: true },
-      })
-    : [];
+  // Auswahl, Portfolios und Branding hängen nicht voneinander ab: in einem Zug laden (läuft bei jeder Seite).
+  const sicht = mitAuswahl ? await sichtbarkeit(kontext) : null;
+  const [auswahl, portfolios, marke] = await Promise.all([
+    mitAuswahl ? ladeAuswahl(kontext) : null,
+    mitAuswahl
+      ? kontext.db.portfolio.findMany({
+          where: sicht && sicht.gesellschaftIds !== "alle" ? { gesellschaften: { some: { id: { in: sicht.gesellschaftIds } } } } : undefined,
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        })
+      : [],
+    ladeMarke(kontext),
+  ]);
   const heuteIso = heute();
   const stand = ansichtStichtag(kontext);
   // Stichtags-Ansicht: Häuser ohne Mieterliste bis zum Stichtag (ihre Mieten sind unbekannt)
@@ -87,7 +92,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const design = kontext.design?.art ?? DESIGN_STANDARD;
   const farbschema = kontext.farbschema?.art ?? FARBSCHEMA_STANDARD;
   // Branding des Mandanten: eigene Farbe ersetzt in allen Designs den Akzent (dunkler gerechnet, falls nötig), Logo oben in der Seitenleiste
-  const marke = await ladeMarke(kontext);
   const markenStil = markenCss(markenAkzente(marke.farbe), `#${PRAESENTATION_RAHMEN}`, markenAkzente(marke.farbe, "dunkel"));
   const quellenAn = (await cookies()).get(QUELLEN_COOKIE)?.value === "an";
   const leisteSchmal = (await cookies()).get(LEISTE_SCHMAL_COOKIE)?.value === "an";

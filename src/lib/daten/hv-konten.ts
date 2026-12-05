@@ -8,7 +8,7 @@ import { erkenneText } from "@/lib/dokument-text";
 import { leseExcelVorlage } from "@/lib/excel/vorlage";
 import type { Formatierer } from "@/lib/format";
 import { EingabeFehler } from "@/lib/formular";
-import { dezimal, zuText, type Decimal } from "@/lib/geld";
+import { dezimal, zuText, type Decimal, type DezimalEingabe } from "@/lib/geld";
 import { HV_BERICHT_KATEGORIE, demoHvBericht, istVermutlichHvBericht, ordneEinheitZu, ordneHausZu, pruefeHvBericht, type GeprufterHvBericht } from "@/lib/hv-bericht";
 import { ibanKompakt } from "@/lib/hv-konto";
 import { KI_MODELL, KiFehler, fuehreHvBerichtAusleseDurch, kiModus } from "@/lib/ki-claude";
@@ -38,7 +38,7 @@ export interface HvKontoDaten {
   ueberweisungen: Array<{ id: string; gesellschaftId: string; datum: IsoDatum; betrag: Decimal; verwendungszweck: string | null; quelle: string; dokumentId: string | null; seite: number | null }>;
 }
 
-const zahl = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.toString()));
+const zahl = (w: DezimalEingabe | null) => (w === null ? null : dezimal(w));
 
 /** HV-Konten der Häuser mit allen Ständen und Überweisungen (bis zum Stichtag der Ansicht, siehe Stand-Regeln). */
 export async function ladeHvKonten(kontext: Kontext, hausIds: string[]): Promise<HvKontoDaten[]> {

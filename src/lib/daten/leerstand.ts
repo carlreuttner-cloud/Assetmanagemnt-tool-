@@ -2,7 +2,7 @@ import "server-only";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
 import { isoDatum, type IsoDatum } from "@/lib/datum";
-import { dezimal, type Decimal } from "@/lib/geld";
+import { dezimal, type Decimal, type DezimalEingabe } from "@/lib/geld";
 import type { LeerEinheit, LeerStandZeile, Leerstandsmeldung } from "@/lib/leerstand";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 import { erlaubt } from "./portfolio";
@@ -15,7 +15,7 @@ export interface LeerstandDaten {
 }
 
 /** Einheiten der sichtbaren Häuser mit Mietverhältnissen, Mieterlisten-Zeilen und Investitionen. */
-const zahl = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.toString()));
+const zahl = (w: DezimalEingabe | null) => (w === null ? null : dezimal(w));
 
 export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string; h?: string; art?: Nutzungsart }): Promise<LeerstandDaten> {
   const sicht = await bereichsSicht(kontext);

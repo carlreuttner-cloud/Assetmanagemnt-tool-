@@ -96,7 +96,7 @@ export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Fo
     const beginn = isoDatum(m.beginn)!;
     const liste = aenderungen.get(m.id) ?? [];
     const letzte = p.art === "MIETERHOEHUNG" ? wirksameLetzteErhoehung(isoDatum(m.letzteMieterhoehung), beginn, liste).datum : isoDatum(m.letzteMieterhoehung);
-    const miete = dezimal(m.istMiete.toString());
+    const miete = dezimal(m.istMiete);
     let erhoehung: Empfaenger["erhoehung"] = null;
     let ausgeschlossen: EmpfaengerGrund = null;
     const minderung = p.art === "MIETERHOEHUNG" ? laufendeMinderung(liste, stichtag) : null;
@@ -114,7 +114,7 @@ export async function ladeEmpfaenger(kontext: Kontext, p: SerienParameter, f: Fo
       }
     }
     const anschrift = h.strasse && h.plz && h.ort ? [m.mieter.name, `${h.strasse}${e.lage ? `, ${e.lage}` : ""}`, `${h.plz} ${h.ort}`] : null;
-    const flaeche = dezimal(e.flaeche.toString());
+    const flaeche = dezimal(e.flaeche);
     const werte: Empfaenger["werte"] = {
       mieter: m.mieter.name,
       anschrift: anschrift ? anschrift.slice(1).join(", ") : null,

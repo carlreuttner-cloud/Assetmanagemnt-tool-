@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dezimal } from "@/lib/geld";
 import { kostenJahr, type BewirtschaftungEintrag } from "@/lib/bewirtschaftung";
 import { addiere, hausSummen, kennzahlenAus, leereSummen, type HausDaten, type Summen } from "@/lib/kennzahlen";
-import { cashflowNachKapitaldienst, debtYield, leverageSpread, nettoanfangsrendite, noi, noiRendite, wale } from "@/lib/ertrag";
+import { leverageSpread, wale } from "@/lib/ertrag";
 
 const d = (w: number | string) => dezimal(w);
 const STICHTAG = "2026-06-30";
@@ -102,9 +102,6 @@ describe("NOI, NIY, NOI-Rendite, Debt Yield, Cashflow", () => {
     expect(k.noiRendite).toBeNull();
     expect(k.niy).toBeNull();
     expect(k.debtYieldNoi).toBeNull();
-    expect(noiRendite(d(1), d(0))).toBeNull();
-    expect(nettoanfangsrendite(d(1), d(0), d(0))).toBeNull();
-    expect(debtYield(d(1), d(0))).toBeNull();
   });
 
   it("Gruppe: Summe nur vollständig, wenn alle Häuser Kosten haben", () => {
@@ -126,11 +123,6 @@ describe("NOI, NIY, NOI-Rendite, Debt Yield, Cashflow", () => {
   });
 
   it("reine Funktionen", () => {
-    expect(noi(d(120), d(20))?.toFixed()).toBe("100");
-    expect(noi(null, d(20))).toBeNull();
-    expect(noi(d(120), null)).toBeNull();
-    expect(cashflowNachKapitaldienst(d(100), d(30), d(20))?.toFixed()).toBe("50");
-    expect(cashflowNachKapitaldienst(d(100), null, d(20))).toBeNull();
     expect(leverageSpread(d(5), d("3.5"))?.toFixed()).toBe("1.5");
     expect(leverageSpread(d(3), d(4))?.toFixed()).toBe("-1");
     expect(leverageSpread(null, d(4))).toBeNull();

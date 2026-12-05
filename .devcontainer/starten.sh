@@ -42,7 +42,7 @@ starten_und_warten() {
     cd "${LAUF}/aktuell"
     # Eigene Sitzung, kein Terminal an Ein- oder Ausgabe: der Server überlebt das Ende des
     # Startbefehls (postStartCommand) und das Schließen des Terminals.
-    setsid nohup node server.js >> "${PROTOKOLL}" 2>&1 < /dev/null &
+    setsid nohup node --max-semi-space-size=64 server.js >> "${PROTOKOLL}" 2>&1 < /dev/null &
   )
   for _ in $(seq 1 "${WARTEN_SEKUNDEN}"); do
     if curl -fs -o /dev/null --max-time 5 http://127.0.0.1:3000/api/gesund; then

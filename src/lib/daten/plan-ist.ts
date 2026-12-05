@@ -129,7 +129,7 @@ export async function ladePlanjahre(
       erklaerungen: erkl,
       zinsbuchungen: {
         summe: zins.reduce(
-          (s, b) => s.plus(dezimal(b.betrag.toString()).abs()),
+          (s, b) => s.plus(dezimal(b.betrag).abs()),
           dezimal(0),
         ),
         anzahl: zins.length,

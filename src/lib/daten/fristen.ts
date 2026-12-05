@@ -150,7 +150,7 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     if (!b) return undefined;
     const liste = aenderungen.get(m.id) ?? [];
     // Grundlage ist die vertragliche Miete ohne Minderung, auch für die Mieterlisten-Werte im Zeitraum
-    const aktuelleMiete = vertraglicheMiete(dezimal(m.sollMiete.toString()), liste, stichtag).miete;
+    const aktuelleMiete = vertraglicheMiete(dezimal(m.sollMiete), liste, stichtag).miete;
     const k = kappungsgrenze({ aktuelleMiete, ...b, historie: ohneMinderung(historieFuer(historie.get(m.einheit.id), b.beginn), liste, t.kappung.ohneMinderung) });
     return kappungText(k, t.kappung, f);
   };
@@ -164,10 +164,10 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
   // Stichtags-Ansicht: Rückstände kennt die App nur mit ihrem letzten Stand, also nicht zum früheren Stichtag.
   const rueckstaende = kontext.rechte.hausverwaltungsdetails && !kontext.standZum
     ? mvs.flatMap((m) => {
-        const rueck = dezimal(m.rueckstand.toString());
-        const soll = dezimal(m.sollMiete.toString());
+        const rueck = dezimal(m.rueckstand);
+        const soll = dezimal(m.sollMiete);
         // Monatsmieten wie in der Rückstandsliste: ÷ Ist-Miete, bei Ist 0 ÷ Soll-Miete
-        const { miete, basis } = monatsmieteBasis(dezimal(m.istMiete.toString()), soll);
+        const { miete, basis } = monatsmieteBasis(dezimal(m.istMiete), soll);
         if ((m.ende && isoDatum(m.ende)! < stichtag) || !miete || !rueck.greaterThan(miete.times(RUECKSTAND_MONATSMIETEN))) return [];
         return [
           {
@@ -192,8 +192,8 @@ export async function ladeFristEingabe(kontext: Kontext): Promise<FristEingabe &
     const entw = await ladeEntwicklungen(
       kontext,
       basis.map((m) => ({
-        id: m.id, einheitId: m.einheit.id, beginn: isoDatum(m.beginn)!, istMiete: dezimal(m.istMiete.toString()), sollMiete: dezimal(m.sollMiete.toString()),
-        rueckstand: dezimal(m.rueckstand.toString()), rueckstandStichtag: isoDatum(m.rueckstandStichtag),
+        id: m.id, einheitId: m.einheit.id, beginn: isoDatum(m.beginn)!, istMiete: dezimal(m.istMiete), sollMiete: dezimal(m.sollMiete),
+        rueckstand: dezimal(m.rueckstand), rueckstandStichtag: isoDatum(m.rueckstandStichtag),
       })),
     );
     for (const r of rueckstaende) {

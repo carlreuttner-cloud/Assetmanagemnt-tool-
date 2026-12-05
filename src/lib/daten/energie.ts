@@ -5,7 +5,7 @@ import { ansichtStichtag } from "@/lib/stand";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { ausweisStatus, massgeblicherAusweis, type AusweisDaten, type AusweisStatus, type Flaeche, type VerbrauchDaten } from "@/lib/energie";
-import { dezimal } from "@/lib/geld";
+import { dezimal, type DezimalEingabe } from "@/lib/geld";
 
 export interface EnergieHaus {
   id: string;
@@ -18,7 +18,7 @@ export interface EnergieHaus {
   verbraeuche: Array<VerbrauchDaten & { id: string; energietraeger: string | null; notiz: string | null }>;
 }
 
-const d = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.toString()));
+const d = (w: DezimalEingabe | null) => (w === null ? null : dezimal(w));
 
 /** Energieausweise und Verbräuche der sichtbaren Häuser (optional nur eines). */
 export async function ladeEnergie(kontext: Kontext, filter: { hausId?: string } = {}): Promise<{ stichtag: IsoDatum; haeuser: EnergieHaus[] }> {
@@ -58,7 +58,7 @@ export async function ladeEnergie(kontext: Kontext, filter: { hausId?: string } 
         id: h.id,
         bezeichnung: h.bezeichnung,
         gesellschaft: h.gesellschaft.name,
-        flaeche: { summe: h.einheiten.reduce((s, e) => s.plus(dezimal(e.flaeche.toString())), dezimal(0)), fehlend: 0 },
+        flaeche: { summe: h.einheiten.reduce((s, e) => s.plus(dezimal(e.flaeche)), dezimal(0)), fehlend: 0 },
         ausweise,
         massgeblich,
         status: ausweisStatus(massgeblich, stichtag),
@@ -66,7 +66,7 @@ export async function ladeEnergie(kontext: Kontext, filter: { hausId?: string } 
           id: v.id,
           jahr: v.jahr,
           medium: v.medium,
-          menge: dezimal(v.menge.toString()),
+          menge: dezimal(v.menge),
           kosten: d(v.kosten),
           co2Kg: d(v.co2Kg),
           quelle: v.quelle,

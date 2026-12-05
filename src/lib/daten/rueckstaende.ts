@@ -2,7 +2,7 @@ import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
 import { ansichtStichtag } from "@/lib/stand";
 import { alsDbDatum, formatMonat, isoDatum, monatsanfang, monatsNummer, type IsoDatum } from "@/lib/datum";
-import { dezimal, type Decimal } from "@/lib/geld";
+import { dezimal, type Decimal, type DezimalEingabe } from "@/lib/geld";
 import { texte, fuelle, type Texte } from "@/i18n";
 import type { Formatierer } from "@/lib/format";
 import {
@@ -13,7 +13,7 @@ import {
   type RueckstandVergleich,
 } from "@/lib/rueckstand";
 
-const zahl = (w: { toString(): string } | null) => (w === null ? null : dezimal(w.toString()));
+const zahl = (w: DezimalEingabe | null) => (w === null ? null : dezimal(w));
 
 /**
  * Rückstände je Mietverhältnis laut gespeicherten Mieterlisten bis `bis`.
@@ -96,10 +96,10 @@ export async function ladeRueckstaende(kontext: Kontext, hausIds: string | { in:
   const zeilen: RueckstandZeile[] = [];
   for (const m of mvs) {
     const beginn = isoDatum(m.beginn)!;
-    const istMiete = dezimal(m.istMiete.toString());
+    const istMiete = dezimal(m.istMiete);
     const p = punkte.get(m.id) ?? [];
-    const aktuell = aktuellerRueckstand({ rueckstand: dezimal(m.rueckstand.toString()), rueckstandStichtag: isoDatum(m.rueckstandStichtag) }, p, standZum, t.rueckstaende.quelleStammdaten);
-    const e = rueckstandEntwicklung({ beginn, istMiete, sollMiete: dezimal(m.sollMiete.toString()), aktuell, punkte: p, vergleich });
+    const aktuell = aktuellerRueckstand({ rueckstand: dezimal(m.rueckstand), rueckstandStichtag: isoDatum(m.rueckstandStichtag) }, p, standZum, t.rueckstaende.quelleStammdaten);
+    const e = rueckstandEntwicklung({ beginn, istMiete, sollMiete: dezimal(m.sollMiete), aktuell, punkte: p, vergleich });
     if (e.entwicklung === "keiner") continue;
     zeilen.push({
       ...e,

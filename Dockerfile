@@ -23,9 +23,13 @@ RUN npx prisma generate && npm run build
 
 # ---- Schlankes Laufzeit-Image ---------------------------------------------------------
 FROM basis AS runner
+# NODE_OPTIONS: größerer Bereich für kurzlebige Objekte. Die Seiten rechnen je Anfrage mit zehntausenden
+# Decimal- und Datumswerten; mit dem Node-Standard (16 MB) ging rund ein Fünftel der Rechenzeit in die
+# Speicherbereinigung. Kostet höchstens etwa 150 MB mehr Arbeitsspeicher, ändert keine Ergebnisse.
 ENV NODE_ENV=production \
     PORT=3000 \
-    HOSTNAME=0.0.0.0
+    HOSTNAME=0.0.0.0 \
+    NODE_OPTIONS=--max-semi-space-size=64
 COPY --from=builder --chown=app:app /app/.next/standalone ./
 COPY --from=builder --chown=app:app /app/.next/static ./.next/static
 COPY --from=builder --chown=app:app /app/public ./public

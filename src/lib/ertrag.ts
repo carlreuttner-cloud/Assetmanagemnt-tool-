@@ -1,6 +1,7 @@
 /**
- * Ertrags- und Finanzierungskennzahlen aus den Immobilien-Kursen (NOI, NIY, NOI-Rendite, Debt Yield,
- * Cashflow nach Kapitaldienst, Leverage-Spread, WALT, Mietauslaufprofil). Reine Funktionen.
+ * Ertrags- und Finanzierungskennzahlen aus den Immobilien-Kursen (Leverage-Spread, Ø-Zins, WALT,
+ * Mietauslaufprofil). Reine Funktionen. NOI, NIY, NOI-Rendite, Debt Yield und Cashflow nach Kapitaldienst
+ * rechnet `kennzahlenAus` in `kennzahlen.ts` (eine Stelle je Formel).
  *
  * Jede Funktion gibt null („unbekannt“) zurück, wenn eine Ausgangszahl fehlt oder der Nenner 0 ist;
  * fehlende Werte werden nie als 0 gezählt und nie geschätzt.
@@ -15,33 +16,6 @@ import type { KreditDaten, ReferenzWert } from "./kredit";
 
 type Wert = Decimal | null;
 const NULL = dezimal(0);
-
-/** NOI (Reinertrag, Jahr) = Ist-Jahresnettokaltmiete − nicht umlagefähige Bewirtschaftungskosten. */
-export function noi(istJahr: Wert, kosten: Wert): Wert {
-  return istJahr === null || kosten === null ? null : istJahr.minus(kosten);
-}
-
-const prozent = (zaehler: Wert, nenner: Wert): Wert => (zaehler === null || nenner === null || nenner.isZero() ? null : zaehler.times(100).dividedBy(nenner));
-
-/** Nettoanfangsrendite (NIY) = NOI ÷ (Kaufpreis + Kaufnebenkosten) × 100. */
-export function nettoanfangsrendite(noiJahr: Wert, kaufpreis: Wert, kaufnebenkosten: Wert): Wert {
-  return kaufpreis === null || kaufnebenkosten === null ? null : prozent(noiJahr, kaufpreis.plus(kaufnebenkosten));
-}
-
-/** NOI-Rendite auf den Verkehrswert = NOI ÷ Verkehrswert × 100. */
-export function noiRendite(noiJahr: Wert, verkehrswert: Wert): Wert {
-  return prozent(noiJahr, verkehrswert);
-}
-
-/** Debt Yield = Ertrag (NOI oder Ist-JNKM) ÷ Restschuld × 100; ohne Restschuld (≤ 0) unbekannt. */
-export function debtYield(ertrag: Wert, restschuld: Wert): Wert {
-  return restschuld === null || restschuld.lessThanOrEqualTo(0) ? null : prozent(ertrag, restschuld);
-}
-
-/** Cashflow nach Kapitaldienst (Jahr) = NOI − Zinsen − Tilgung. */
-export function cashflowNachKapitaldienst(noiJahr: Wert, zinsen: Wert, tilgung: Wert): Wert {
-  return noiJahr === null || zinsen === null || tilgung === null ? null : noiJahr.minus(zinsen).minus(tilgung);
-}
 
 /** Leverage-Spread in Prozentpunkten = NOI-Rendite auf Verkehrswert − gewichteter Ø-Sollzins. */
 export function leverageSpread(noiRenditeProzent: Wert, durchschnittszins: Wert): Wert {
