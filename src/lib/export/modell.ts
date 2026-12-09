@@ -42,7 +42,12 @@ export type Formel =
   | { art: "max"; teile: ZellRef[] }
   /** Σ (wert × gewicht) ÷ Σ gewicht, z. B. Ø Zinssatz nach Restschuld oder WALT nach JNKM */
   | { art: "gewichtet"; werte: ZellRef[]; gewichte: ZellRef[] }
-  | { art: "ref"; ref: ZellRef };
+  | { art: "ref"; ref: ZellRef }
+  /**
+   * Summe einer Spalte über die Zeilen `von` bis `bis` (Zeilen-IDs, einschließlich), nur wo alle Kriterien
+   * passen (Text der Kriterium-Spalte gleich), z. B. JNKM der aktiven Wohnungen. Excel: SUMIFS.
+   */
+  | { art: "summeWenn"; von: string; bis: string; spalte: string; kriterien: Array<{ spalte: string; gleich: string }> };
 
 export type ExportWert = {
   /** Dezimal-Text, ISO-Datum oder Text; `null` = unbekannt (wird nie zu 0) */
@@ -237,8 +242,13 @@ export function formelRefs(f: Formel): ZellRef[] {
       return [...f.werte, ...f.gewichte];
     case "ref":
       return [f.ref];
+    case "summeWenn":
+      return [`${f.von}@${f.spalte}`, `${f.bis}@${f.spalte}`, ...f.kriterien.flatMap((k) => [`${f.von}@${k.spalte}`, `${f.bis}@${k.spalte}`])];
   }
 }
+
+/** Text einer Zelle für Kriterien (fester Text oder Textwert). */
+export const zellText = (w: ExportWert | undefined) => (w ? (w.text ?? w.w ?? "") : "");
 
 /** Ort einer Zelle im Modell (Zeile + Spalten-ID; Kennzahl-Zeilen haben die Spalte „“). */
 export type ZellOrt = { zeile: ExportZeile; spalte: string };
@@ -319,6 +329,20 @@ export function rechneFormel(m: ExportModell, f: Formel, von: ZellOrt, tiefe = 0
     }
     case "ref":
       return wert(f.ref);
+    case "summeWenn": {
+      const zeilen = m.abschnitte.flatMap((a) => a.zeilen);
+      const von = zeilen.findIndex((z) => zeilenId(z) === f.von);
+      const bis = zeilen.findIndex((z) => zeilenId(z) === f.bis);
+      if (von < 0 || bis < von) return null;
+      let s = new Decimal(0);
+      for (const z of zeilen.slice(von, bis + 1)) {
+        if (z.art === "kennzahl" || !f.kriterien.every((k) => zellText(z.werte?.[k.spalte]) === k.gleich)) continue;
+        const x = z.werte?.[f.spalte];
+        const n = x?.formel && x.w != null ? rechneFormel(m, x.formel, { zeile: z, spalte: f.spalte }, tiefe + 1) : zahl(x);
+        if (n) s = s.plus(n);
+      }
+      return s;
+    }
   }
 }
 

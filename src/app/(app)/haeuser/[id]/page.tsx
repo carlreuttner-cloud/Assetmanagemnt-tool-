@@ -1,3 +1,6 @@
+import { ExportDaten } from "@/components/export-daten";
+import { exportHaus } from "@/lib/export/seiten/haus";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { NotizenKarte, zaehleJeZahl } from "@/components/notizen";
 import { ladeNotizen } from "@/lib/daten/notizen";
 import { istIntern } from "@/lib/notizen";
@@ -194,6 +197,14 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
 
   return (
     <div className="space-y-6">
+      <ExportDaten
+        modell={exportHaus(
+          { name: haus.bezeichnung, gesellschaft: haus.gesellschaft.name, k, kaufpreis: daten.kaufpreis, kaufnebenkosten: daten.kaufnebenkosten ?? null, verlauf: mietPunkte, stichtag },
+          exportKopf(kontext),
+          t,
+          f,
+        )}
+      />
       {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}
       <span hidden data-herkunft-bezug={`gesellschaft:${haus.gesellschaft.id}`} />
       <Seitenkopf

@@ -26,6 +26,9 @@ import { ladeEinheitNotizen } from "@/lib/daten/notizen";
 import { MietaenderungHinweis } from "@/components/mietaenderungen";
 import { ladeMietaenderungen } from "@/lib/daten/mietaenderungen";
 import { wirksameLetzteErhoehung } from "@/lib/mietaenderung";
+import { ExportDaten } from "@/components/export-daten";
+import { exportMieterliste } from "@/lib/export/seiten/mieterliste";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 
 const FILTER = ["aktiv", "rueckstand", "abweichung", "beendet", "alle", "leerstand"] as const;
 type Filter = (typeof FILTER)[number];
@@ -92,6 +95,7 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
         monate: monateSeitErhoehung({ beginn, letzteMieterhoehung: isoDatum(m.letzteMieterhoehung) }, stichtag),
         letzteMieterhoehung: isoDatum(m.letzteMieterhoehung),
         indexmiete: m.indexmiete,
+        kaution: m.kaution === null ? null : dezimal(m.kaution),
         notiz: m.notiz,
       };
     }),
@@ -194,8 +198,34 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
   );
   const eb = (id: string) => ({ tabelle: "Einheit" as const, id, darf: rb.haeuser, quellen: qEinheit, t, f });
 
+  // Excel-Export (Layout „Klassisch“): alle Zeilen der Ansicht (nicht nur diese Seite), je Haus, mit leeren Einheiten
+  const mitLeeren = status === "aktiv" || status === "alle" || status === "leerstand";
+  const exportModell = exportMieterliste(
+    {
+      vertraege: (status === "leerstand" ? [] : auswahl).flatMap((v) =>
+        v.beginn
+          ? [{ hausId: v.einheit.hausId, haus: v.einheit.haus.bezeichnung, einheit: v.einheit.bezeichnung, art: v.einheit.art, flaeche: dezimal(v.einheit.flaeche), mieter: v.mieter.name, beginn: v.beginn, ende: v.ende, soll: v.soll, rueckstand: v.rueckstand, rueckstandStichtag: v.rueckstandStichtag, kaution: v.kaution, indexmiete: v.indexmiete, status: v.status }]
+          : [],
+      ),
+      leere: mitLeeren ? leere.map(({ e, leerSeit }) => ({ hausId: e.hausId, haus: e.haus.bezeichnung, einheit: e.bezeichnung, art: e.art, flaeche: dezimal(e.flaeche), erwarteteMiete: e.erwarteteMiete === null ? null : dezimal(e.erwarteteMiete), leerSeit })) : [],
+      stichtag,
+      filter: [
+        status !== "aktiv" ? (status === "leerstand" ? tm.leerstand : tm.filter[status]) : "",
+        hausFilter ? (haeuser.find((h) => h.id === hausFilter)?.bezeichnung ?? "") : "",
+        art ? t.nutzungsarten[art] : "",
+        hv ? (hv === "ohne" ? t.hausverwaltungen.ohne : (verwaltungen.find((x) => x.id === hv)?.name ?? "")) : "",
+        suche ? `„${suche}“` : "",
+        notizFilter === "mit" ? t.notizSpalte.filterMit : notizFilter === "ohne" ? t.notizSpalte.filterOhne : "",
+      ].filter(Boolean),
+    },
+    exportKopf(kontext),
+    t,
+    f,
+  );
+
   return (
     <div className="space-y-6">
+      <ExportDaten modell={exportModell} />
       <Seitenkopf
         titel={tm.titel}
         beschreibung={t.seiten.mieter}
