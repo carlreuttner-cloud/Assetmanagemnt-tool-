@@ -1,3 +1,6 @@
+import { ExportDaten } from "@/components/export-daten";
+import { exportKreditblatt } from "@/lib/export/seiten/kreditblatt";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { NotizSymbol, NotizenKarte, zaehleJeZahl } from "@/components/notizen";
 import { ladeNotizen } from "@/lib/daten/notizen";
 import { istIntern } from "@/lib/notizen";
@@ -135,6 +138,9 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   const notizen = { art: "kredit" as const, id, anzahl: zaehleJeZahl(notizListe), schreiben: istIntern(kontext.rolle) && !kontext.rechte.nurLesen };
   return (
     <div className="space-y-6">
+      <ExportDaten
+        modell={exportKreditblatt({ kredit: daten, gesellschaft: kredit.gesellschaft.name, bank: kredit.bank, kreditnummer: kredit.kreditnummer, referenzwerte, stichtag, werte }, exportKopf(kontext), t, f)}
+      />
       {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}
       <span hidden data-herkunft-bezug={`gesellschaft:${kredit.gesellschaft.id}`} />
       <Seitenkopf

@@ -14,6 +14,9 @@ import { formatierer } from "@/lib/format";
 import { restschuldNachweis, zinsbindung } from "@/lib/kredit";
 import { ibanLesbar } from "@/lib/suche";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKredite, exportKreditEntwicklung, type KrediteGrundlage } from "@/lib/export/seiten/kredite";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 
 const ZINSARTEN = ["FEST", "VARIABEL"] as const;
 
@@ -28,7 +31,8 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
   const zinsArt = ZINSARTEN.find((z) => z === sp.zins);
   const filter = { g: einParam(sp.g), zins: zinsArt };
 
-  const { kredite: daten, referenzwerte, sicht } = await ladeRechengrundlage(kontext, { bereich: true });
+  const grundlage = await ladeRechengrundlage(kontext, { bereich: true });
+  const { kredite: daten, referenzwerte, sicht } = grundlage;
   const [gesellschaften, kredite] = await Promise.all([
     kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     kontext.db.kredit.findMany({
@@ -55,8 +59,20 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
   const qKredit = await ladeWertquellen(kontext, "Kredit", kredite.map((k) => k.id));
   const kb = (id: string) => ({ tabelle: "Kredit" as const, id, darf: bearbeitenRechte(kontext).gesellschaften, quellen: qKredit, t, f });
 
+  // Excel-Export (Layout „Klassisch“): Übersicht und Entwicklung aus denselben Daten wie die Tabelle
+  const exportGrundlage: KrediteGrundlage = {
+    kredite: kredite.map((k) => ({ ...k, daten: nachId.get(k.id) })),
+    haeuser: grundlage.haeuser,
+    referenzwerte,
+    stichtag,
+    filter: [filter.g ? gesellschaften.find((g) => g.id === filter.g)?.name ?? "" : "", filter.zins ? t.zinsArten[filter.zins] : ""].filter(Boolean),
+  };
+  const kopf = exportKopf(kontext);
+
   return (
     <div>
+      <ExportDaten modell={exportKredite(exportGrundlage, kopf, t, f)} name={t.export.seiten.uebersicht} />
+      <ExportDaten modell={exportKreditEntwicklung(exportGrundlage, kopf, t, f)} name={t.export.seiten.entwicklung} />
       <Seitenkopf
         titel={t.navigation.kredite}
         beschreibung={t.seiten.kredite}

@@ -36,6 +36,8 @@ export type DiagrammTeil = {
   reihen: DiagrammReihe[];
   /** Zahlenformat der Werteachse */
   achsenFormat: string;
+  /** Werteachse beginnt bei 0 (Säulen/Balken mit nur positiven Werten; Säulen nie abgeschnitten) */
+  abNull?: boolean;
   /** Anker: linke obere Zelle (0-basiert) und Größe in EMU */
   anker: { spalte: number; zeile: number; breite: number; hoehe: number };
 };
@@ -94,7 +96,7 @@ export function diagrammXml(d: DiagrammTeil): string {
     : "";
   const waagerecht = d.richtung === "bar" && saeulen.length > 0;
   const katAchse = `<c:catAx><c:axId val="${KAT}"/><c:scaling><c:orientation val="${waagerecht ? "maxMin" : "minMax"}"/></c:scaling><c:delete val="0"/><c:axPos val="${waagerecht ? "l" : "b"}"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr>${linie("94A3B8")}</c:spPr>${textEigenschaften(8)}<c:crossAx val="${WERT}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`;
-  const wertAchse = `<c:valAx><c:axId val="${WERT}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="${waagerecht ? "b" : "l"}"/><c:majorGridlines><c:spPr>${linie("E2E8F0")}</c:spPr></c:majorGridlines><c:numFmt formatCode="${xml(d.achsenFormat)}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${textEigenschaften(8)}<c:crossAx val="${KAT}"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>`;
+  const wertAchse = `<c:valAx><c:axId val="${WERT}"/><c:scaling><c:orientation val="minMax"/>${d.abNull ? '<c:min val="0"/>' : ""}</c:scaling><c:delete val="0"/><c:axPos val="${waagerecht ? "b" : "l"}"/><c:majorGridlines><c:spPr>${linie("E2E8F0")}</c:spPr></c:majorGridlines><c:numFmt formatCode="${xml(d.achsenFormat)}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${textEigenschaften(8)}<c:crossAx val="${KAT}"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>`;
   // Unsichtbare Reihen (Wasserfall-Basis) nicht in der Legende
   const versteckt = d.reihen.map((r, i) => (r.unsichtbar ? `<c:legendEntry><c:idx val="${i}"/><c:delete val="1"/></c:legendEntry>` : "")).join("");
   const titel = `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr>${schrift(11, true, "1D3A6A")}</a:pPr><a:r><a:rPr lang="de-DE" sz="1100" b="1"><a:solidFill><a:srgbClr val="1D3A6A"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${xml(d.titel)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`;

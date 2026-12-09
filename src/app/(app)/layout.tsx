@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { glossarKurz } from "@/lib/export/seiten/rahmen";
 import { Suspense } from "react";
 import { abmelden, designWaehlen, farbschemaWaehlen, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
 import { DesignSchalter } from "@/components/design-schalter";
@@ -338,11 +339,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   klassisch: { ...t.export.klassisch },
                   monat: t.allgemein.monat,
                   jahr: t.allgemein.jahr,
-                  glossar: Object.fromEntries(
-                    Object.entries(t.glossar)
-                      .filter(([k]) => k !== "titel")
-                      .map(([, v]) => [(v as { kurz: string }).kurz, (v as { lang: string }).lang]),
-                  ),
+                  glossar: glossarKurz(t),
                   auswahl: { ...t.exportAuswahl, regeln: { ...t.exportAuswahl.regeln } },
                 }}
                 kopf={{ mandant: kontext.mandant.name, benutzer: kontext.benutzer.name, sprache: kontext.mandant.sprache, standZum: kontext.standZum ?? null }}
