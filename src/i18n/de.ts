@@ -1247,6 +1247,11 @@ export const de = {
       anzahl: "= {anzahl} Einträge",
       summeZeilen: "Summe {von} bis {bis}",
       luecken: "Unvollständig: {anzahl} Werte in „{abschnitt}“ sind unbekannt und fehlen in den Summen.",
+      diagrammdaten: "Diagrammdaten",
+      basis: "Basis (unsichtbar)",
+      veraenderung: "Veränderung",
+      luecke: "Leere Zelle = unbekannt; im Diagramm eine Lücke, nie 0.",
+      ersatzDiagramm: "Diagramm als Bild aus der Ansicht (Farben wie im gewählten Design).",
       ersatz: "Allgemeiner Export aus der Ansicht: Werte wie angezeigt, Summen wie in der Ansicht; die vollständige Herleitung zeigt die Ansicht (ⓘ).",
       /** Kopf Zeile 2 */
       wer: "Mandant {mandant}",

@@ -9,7 +9,7 @@ import { exportAuswahlPruefen, type KiPruefErgebnis } from "@/app/(app)/export/a
 import { fuelle } from "@/i18n/fuelle";
 import { blattName, dateiName } from "@/lib/export";
 import { ansichtZuModell, type AnsichtTexte } from "@/lib/export/ansicht";
-import { filterInWorten, leseAnsicht } from "@/lib/export/ansicht-lesen";
+import { filterInWorten, leseAnsicht, leseDiagramme } from "@/lib/export/ansicht-lesen";
 import type { ExportModell } from "@/lib/export/modell";
 import { alleAn, auswahlBeschreibung, auswahlInfo, pruefeAuswahl, wendeAuswahlAn, type AuswahlTexte, type ExportAuswahl } from "@/lib/export-auswahl";
 import { datumFormat } from "@/lib/intl";
@@ -72,8 +72,8 @@ export function ExportLeiste({ texte, kopf, ki }: { texte: Texte; kopf: Kopf; ki
   const tk = texte.klassisch;
 
   /** Ersatz-Export: Modell aus der sichtbaren Ansicht. */
-  function ausAnsicht(inhalt: HTMLElement): ExportModell {
-    const gelesen = leseAnsicht(inhalt, texte.monat, texte.jahr);
+  async function ausAnsicht(inhalt: HTMLElement): Promise<ExportModell> {
+    const gelesen = { ...leseAnsicht(inhalt, texte.monat, texte.jahr), diagramme: await leseDiagramme(inhalt) };
     const filter = filterInWorten(inhalt);
     const ansicht = document.querySelector("[data-ansicht]")?.textContent?.trim() ?? "";
     const stichtag = kopf.standZum ? new Date(`${kopf.standZum}T00:00:00Z`) : new Date();
@@ -88,10 +88,10 @@ export function ExportLeiste({ texte, kopf, ki }: { texte: Texte; kopf: Kopf; ki
     return ansichtZuModell(gelesen, { titel: gelesen.seitenTitel, wer, wann }, { ...tk, glossar: texte.glossar });
   }
 
-  function oeffnen(eigenes?: ExportModell) {
+  async function oeffnen(eigenes?: ExportModell) {
     const inhalt = document.getElementById("inhalt");
     if (!inhalt) return;
-    const m = eigenes ?? ausAnsicht(inhalt);
+    const m = eigenes ?? (await ausAnsicht(inhalt));
     const info = auswahlInfo(m);
     setModell(m);
     setAuswahl(alleAn(info.gruppen, info.abschnitte, m.aufEinenBlick.length > 0));

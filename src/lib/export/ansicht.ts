@@ -25,7 +25,13 @@ export type GeleseneTabelle = {
   kopfZeilen: number;
 };
 export type GeleseneKachel = { titel: string; wert: string; unter: string; quelle: string };
-export type GeleseneAnsicht = { seitenTitel: string; kacheln: GeleseneKachel[]; tabellen: GeleseneTabelle[] };
+export type GeleseneAnsicht = {
+  seitenTitel: string;
+  kacheln: GeleseneKachel[];
+  tabellen: GeleseneTabelle[];
+  /** Diagramme der Seite als Bild (PNG, Base64-Data-URL) */
+  diagramme?: Array<{ titel: string; png: string; breite: number; hoehe: number }>;
+};
 
 export type AnsichtTexte = {
   nr: string;
@@ -44,6 +50,12 @@ export type AnsichtTexte = {
   luecken: string;
   /** Hinweis, dass dies der allgemeine Export aus der Ansicht ist */
   ersatz: string;
+  /** Hinweis bei Diagrammen als Bild */
+  ersatzDiagramm: string;
+  diagrammdaten: string;
+  basis: string;
+  veraenderung: string;
+  luecke: string;
   /** Abkürzung → Erklärung (Glossar) */
   glossar: Record<string, string>;
 };
@@ -258,6 +270,8 @@ export function ansichtZuModell(a: GeleseneAnsicht, kopf: { titel: string; wer: 
   const begriffe = Object.keys(t.glossar);
   const abkuerzungen = abkuerzungenIn(alleTexte, begriffe).map((kurz) => ({ kurz, lang: t.glossar[kurz] }));
   hinweise.push({ text: t.ersatz });
+  const diagramme = (a.diagramme ?? []).map((d) => ({ titel: d.titel, einheit: "", art: "linie" as const, x: [], reihen: [], bild: { png: d.png, breite: d.breite, hoehe: d.hoehe } }));
+  if (diagramme.length) hinweise.push({ text: t.ersatzDiagramm });
 
   return {
     blatt: a.seitenTitel,
@@ -269,10 +283,10 @@ export function ansichtZuModell(a: GeleseneAnsicht, kopf: { titel: string; wer: 
     kopf: { nr: t.nr, bezeichnung, herleitung: t.herleitung },
     spalten,
     abschnitte,
-    diagramme: [],
+    diagramme,
     hinweise,
     abkuerzungen,
     quellen: [...new Set(quellen)],
-    fuss: { hinweise: t.hinweise, abkuerzungen: t.abkuerzungen, quellen: t.quellen, unbekannt: t.unbekannt },
+    fuss: { hinweise: t.hinweise, abkuerzungen: t.abkuerzungen, quellen: t.quellen, unbekannt: t.unbekannt, diagrammdaten: t.diagrammdaten, basis: t.basis, veraenderung: t.veraenderung, luecke: t.luecke },
   };
 }

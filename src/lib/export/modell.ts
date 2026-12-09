@@ -95,12 +95,39 @@ export type ExportKennzahl = {
   zusatz?: string;
 };
 
+export type DiagrammArt = "linie" | "saeulen" | "balken" | "wasserfall";
+
+/**
+ * Diagramm unter „Auf einen Blick“ (ca. 16 × 8 cm). Native Excel-Diagramme verweisen auf Zellen des
+ * Blatts: mit `bezug` auf Zeilen/Spalten der Tabelle (Zeitreihe, Art 3), sonst schreibt der Renderer
+ * einen Abschnitt „Diagrammdaten“. Mit `bild` (PNG, Ersatz-Export aus dem SVG der Seite) wird statt
+ * eines nativen Diagramms das Bild eingefügt.
+ */
 export type ExportDiagramm = {
+  /** Titel wie auf der Seite, ohne Einheit („Restschuld je Jahr“) */
   titel: string;
+  /** Einheit („€“, „%“), wird an den Titel angehängt: „Restschuld je Jahr in €“ */
   einheit: string;
-  art: "linie" | "saeulen" | "balken" | "wasserfall";
+  art: DiagrammArt;
+  /** Zahlentyp der Werte (Achsenformat); Standard Betrag */
+  typ?: SpaltenTyp;
+  /** Beschriftungen der x-Achse (Jahre, Monate, Kategorien) */
   x: string[];
-  reihen: Array<{ name: string; werte: Array<string | null>; gestrichelt?: boolean }>;
+  reihen: Array<{
+    name: string;
+    /** Dezimal-Text oder null (= unbekannt, im Diagramm eine Lücke) */
+    werte: Array<string | null>;
+    /** Plan/Entwurf gestrichelt wie auf der Seite */
+    gestrichelt?: boolean;
+    /** Abweichende Art dieser Reihe (z. B. Säulen „belegt“ + Linie „Plan“) */
+    art?: "linie" | "saeulen";
+  }>;
+  /** Wasserfall: Indizes der Summen-Säulen (stehen auf 0, z. B. Anfang und Ende) */
+  summen?: number[];
+  /** Zeitreihe in der Tabelle: Reihen = Zeilen-IDs, x = Spalten-IDs (gemeinsame Spalten des Modells) */
+  bezug?: { zeilen: string[]; spalten: string[] };
+  /** Ersatz-Export: Bild des Diagramms (PNG, Base64) mit Seitenverhältnis */
+  bild?: { png: string; breite: number; hoehe: number };
 };
 
 export type ExportHinweis = { text: string; luecke?: boolean };
@@ -126,7 +153,17 @@ export type ExportModell = {
   abkuerzungen: Array<{ kurz: string; lang: string }>;
   quellen: string[];
   /** Überschriften im Fuß */
-  fuss: { hinweise: string; abkuerzungen: string; quellen: string; unbekannt: string };
+  fuss: {
+    hinweise: string;
+    abkuerzungen: string;
+    quellen: string;
+    unbekannt: string;
+    /** Überschrift der Diagrammdaten („Diagrammdaten“), Spalten des Wasserfalls und Hinweis zu Lücken */
+    diagrammdaten?: string;
+    basis?: string;
+    veraenderung?: string;
+    luecke?: string;
+  };
 };
 
 /** Standard-Nachkommastellen je Typ. */
