@@ -380,6 +380,7 @@ export function LinienDiagramm({
         className="h-auto w-full touch-pan-y rounded outline-none focus-visible:ring-2 focus-visible:ring-akzent/40"
         role="img"
         aria-label={ariaLabel ? `${ariaLabel}. ${tx.tastatur}` : tx.tastatur}
+        data-diagramm-titel={ariaLabel || undefined}
         tabIndex={0}
         onKeyDown={tastatur}
         onMouseMove={bewegen}

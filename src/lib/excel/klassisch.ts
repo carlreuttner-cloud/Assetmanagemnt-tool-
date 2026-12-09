@@ -10,6 +10,7 @@
 import ExcelJS from "exceljs";
 import Decimal from "decimal.js";
 import { EXCEL_KLASSISCH as F } from "@/lib/farben";
+import { EMU_CM, fuegeDiagrammeEin, type DiagrammTeil } from "./diagramm";
 import {
   abschnittSpalten,
   blickWert,
@@ -141,7 +142,9 @@ export type KlassischOptionen = {
  */
 export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blattName: string, optionen: KlassischOptionen = {}) {
   const unbekanntText = optionen.unbekannt ?? UNBEKANNT_STANDARD;
-  const datenBreite = Math.max(m.spalten.length, ...m.abschnitte.map((a) => abschnittSpalten(m, a).length), 1);
+  // Diagrammdaten brauchen je Reihe eine Spalte (Wasserfall: Basis und Veränderung)
+  const diagrammSpalten = m.diagramme.filter((d) => !d.bild).map((d) => (d.art === "wasserfall" ? 2 : d.reihen.length));
+  const datenBreite = Math.max(m.spalten.length, ...m.abschnitte.map((a) => abschnittSpalten(m, a).length), ...diagrammSpalten, 1);
   const letzteDaten = 2 + datenBreite;
   const herleitungSpalte = letzteDaten + 1;
   const quer = datenBreite > 5;
@@ -377,6 +380,118 @@ export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blat
     }
     zeile++;
   }
+  // ---- Diagramme: Bilder (Ersatz-Export) sofort, native Diagramme mit ihren Daten im Blatt ----
+  const diagrammTeile: DiagrammTeil[] = [];
+  const blattRef = `'${blattName.replace(/'/g, "''")}'`;
+  const bereich = (spalte: number, von: number, bis: number) => `${blattRef}!$${spaltenBuchstabe(spalte)}$${von}:$${spaltenBuchstabe(spalte)}$${bis}`;
+  const zelleRef = (spalte: number, z: number) => `${blattRef}!$${spaltenBuchstabe(spalte)}$${z}`;
+  m.diagramme.forEach((d, i) => {
+    const oben = diagrammStart + i * (DIAGRAMM_ZEILEN + 1) - 1; // 0-basiert für den Anker
+    const titel = d.einheit ? `${d.titel} in ${d.einheit}` : d.titel;
+    if (d.bild) {
+      // Bild auf höchstens 16 × 8 cm einpassen (96 dpi: 1 cm ≈ 37,8 px)
+      const faktor = Math.min((16 * 37.8) / d.bild.breite, (8 * 37.8) / d.bild.hoehe);
+      const bild = mappe.addImage({ base64: d.bild.png.startsWith("data:") ? d.bild.png : `data:image/png;base64,${d.bild.png}`, extension: "png" });
+      // Bilder tragen keinen eigenen Titel: Titel fett in die Zeile darüber, Bild darunter
+      const titelZelle = blatt.getCell(oben + 1, 2);
+      titelZelle.value = titel;
+      schrift(titelZelle, { size: 11, bold: true, color: { argb: argb(F.akzent) } });
+      blatt.addImage(bild, { tl: { col: 1, row: oben + 1 }, ext: { width: Math.round(d.bild.breite * faktor), height: Math.round(d.bild.hoehe * faktor) } });
+      return;
+    }
+    const farbe = (k: number) => F.diagramm[k % F.diagramm.length].slice(1).toUpperCase();
+    const anker = { spalte: 1, zeile: oben, breite: 16 * EMU_CM, hoehe: 8 * EMU_CM };
+    const achsenFormat = d.typ === "prozent" || d.typ === "zins" ? "0%" : d.typ === "faktor" ? '0.0 "x"' : d.typ === "jahre" ? '0.0 "J."' : "#,##0";
+    const richtung = d.art === "balken" ? "bar" : "col";
+    const grundArt = d.art === "linie" ? "linie" : "saeulen";
+
+    // Zeitreihe aus der Tabelle (ohne Lücken, Spalten nebeneinander): direkt auf die Zellen verweisen
+    if (d.bezug && globalerKopf && d.art !== "wasserfall") {
+      const spalten = d.bezug.spalten.map((sid) => globaleSpalten.get(sid));
+      const zeilen = d.bezug.zeilen.map((zid) => idZuZeile.get(zid));
+      const lueckenlos = zeilen.every((r) => r && d.bezug!.spalten.every((sid) => r.werte?.[sid]?.w != null && r.werte[sid].text == null));
+      const nebeneinander = spalten.length > 0 && spalten.every((x, k) => x != null && (k === 0 || x === spalten[k - 1]! + 1));
+      if (lueckenlos && nebeneinander) {
+        const von = spaltenBuchstabe(spalten[0]!);
+        const bis = spaltenBuchstabe(spalten.at(-1)!);
+        diagrammTeile.push({
+          titel,
+          richtung,
+          gestapelt: false,
+          kategorien: `${blattRef}!$${von}$${kopfZeile}:$${bis}$${kopfZeile}`,
+          reihen: zeilen.map((r, k) => {
+            const z = zeileVon.get(r!)!;
+            return { name: r!.bezeichnung, nameRef: zelleRef(2, z), werte: `${blattRef}!$${von}$${z}:$${bis}$${z}`, farbe: farbe(k), art: d.reihen[k]?.art ?? grundArt, gestrichelt: d.reihen[k]?.gestrichelt };
+          }),
+          achsenFormat,
+          anker,
+        });
+        return;
+      }
+    }
+
+    // Abschnitt „Diagrammdaten“: x in Spalte B, je Reihe eine Spalte; unbekannt = leere Zelle (Lücke, nie 0)
+    let reihen: Array<{ name: string; werte: Array<string | null> }> = d.reihen;
+    if (d.art === "wasserfall") {
+      const w = wasserfall(d.reihen[0]?.werte ?? [], d.summen ?? []);
+      reihen = [
+        { name: m.fuss.basis ?? "Basis", werte: w.basis },
+        { name: m.fuss.veraenderung ?? d.reihen[0]?.name ?? "", werte: w.hoehe },
+      ];
+    }
+    {
+      const r = blatt.getRow(zeile);
+      r.getCell(2).value = `${m.fuss.diagrammdaten ?? "Diagrammdaten"}: ${titel}`;
+      for (let sp = 1; sp <= herleitungSpalte; sp++) {
+        schrift(r.getCell(sp), { size: 11, bold: true, color: { argb: argb(F.akzent) } });
+        r.getCell(sp).fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(F.band) } };
+      }
+      zeile++;
+    }
+    const kopf = zeile;
+    schreibeKopf(kopf, reihen.map((r, k) => ({ id: `r${k}`, titel: r.name, typ: d.typ ?? "betrag" })), "");
+    zeile++;
+    const erste = zeile;
+    d.x.forEach((x, k) => {
+      const r = blatt.getRow(zeile);
+      r.getCell(2).value = x;
+      schrift(r.getCell(2));
+      r.getCell(2).alignment = { indent: 1 };
+      reihen.forEach((reihe, j) => {
+        const w = reihe.werte[k];
+        const zelle = r.getCell(3 + j);
+        schrift(zelle);
+        zelle.alignment = { horizontal: "right" };
+        zelle.numFmt = zahlenFormat(d.typ ?? "betrag");
+        if (w != null) zelle.value = alsZahl(w);
+      });
+      zeile++;
+    });
+    const letzte = zeile - 1;
+    if (reihen.some((r) => r.werte.some((w) => w == null)) && m.fuss.luecke) {
+      blatt.getCell(zeile, 2).value = m.fuss.luecke;
+      schrift(blatt.getCell(zeile, 2), { size: 9, italic: true, ...grau });
+      zeile++;
+    }
+    zeile++;
+    diagrammTeile.push({
+      titel,
+      richtung,
+      gestapelt: d.art === "wasserfall",
+      kategorien: bereich(2, erste, letzte),
+      reihen: reihen.map((r, k) => ({
+        name: r.name,
+        nameRef: zelleRef(3 + k, kopf),
+        werte: bereich(3 + k, erste, letzte),
+        farbe: farbe(d.art === "wasserfall" ? 0 : k),
+        art: d.art === "wasserfall" ? "saeulen" : (d.reihen[k]?.art ?? grundArt),
+        gestrichelt: d.art === "wasserfall" ? false : d.reihen[k]?.gestrichelt,
+        unsichtbar: d.art === "wasserfall" && k === 0,
+      })),
+      achsenFormat,
+      anker,
+    });
+  });
   const letzteTabellenZeile = zeile - 1;
 
   // ---- Fuß: Hinweise (Lücken rot), Abkürzungen, Quellen ----
@@ -422,9 +537,7 @@ export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blat
   }
   if (zeile <= (quer ? 45 : 70)) blatt.pageSetup.fitToHeight = 1;
 
-  // Plätze der Diagramme (Spalte A bis zur Herleitung, je DIAGRAMM_ZEILEN Zeilen)
-  const diagrammPlaetze = m.diagramme.map((_, i) => ({ vonZeile: diagrammStart + i * (DIAGRAMM_ZEILEN + 1), bisZeile: diagrammStart + i * (DIAGRAMM_ZEILEN + 1) + DIAGRAMM_ZEILEN }));
-  return { blatt, kopfZeile, letzteZeile: zeile, herleitungSpalte, diagrammPlaetze };
+  return { blatt, kopfZeile, letzteZeile: zeile, herleitungSpalte, diagrammTeile };
 }
 
 /** Ganze Datei (ein Blatt) als ArrayBuffer. */
@@ -432,6 +545,43 @@ export async function klassischXlsx(m: ExportModell, blattName: string, optionen
   const mappe = new ExcelJS.Workbook();
   mappe.created = new Date();
   mappe.calcProperties.fullCalcOnLoad = true;
-  schreibeKlassisch(mappe, m, blattName, optionen);
-  return (await mappe.xlsx.writeBuffer()) as ArrayBuffer;
+  const { diagrammTeile } = schreibeKlassisch(mappe, m, blattName, optionen);
+  const puffer = (await mappe.xlsx.writeBuffer()) as ArrayBuffer;
+  // Native Diagramme kann exceljs nicht schreiben: nachträglich in die Datei einhängen
+  return diagrammTeile.length ? fuegeDiagrammeEin(puffer, diagrammTeile) : puffer;
+}
+
+/**
+ * Wasserfall als gestapelte Säulen: je Schritt eine unsichtbare Basis und die sichtbare Höhe |Δ|.
+ * Summen-Säulen (Indizes in `summen`) stehen auf 0. Nach einem unbekannten Schritt bleibt alles
+ * bis zur nächsten Summe unbekannt (Lücke), statt mit 0 weiterzurechnen.
+ */
+export function wasserfall(deltas: Array<string | null>, summen: number[]): { basis: Array<string | null>; hoehe: Array<string | null> } {
+  const basis: Array<string | null> = [];
+  const hoehe: Array<string | null> = [];
+  let lauf: Decimal | null = new Decimal(0);
+  deltas.forEach((w, k) => {
+    const summe = summen.includes(k);
+    if (w == null) {
+      basis.push(null);
+      hoehe.push(null);
+      lauf = null;
+      return;
+    }
+    const x = new Decimal(w);
+    if (summe) {
+      basis.push("0");
+      hoehe.push(x.toString());
+      lauf = x;
+    } else if (lauf == null) {
+      basis.push(null);
+      hoehe.push(null);
+    } else {
+      const nach: Decimal = lauf.plus(x);
+      basis.push(Decimal.min(lauf, nach).toString());
+      hoehe.push(x.abs().toString());
+      lauf = nach;
+    }
+  });
+  return { basis, hoehe };
 }

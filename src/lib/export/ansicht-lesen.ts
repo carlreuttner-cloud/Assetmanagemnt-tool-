@@ -126,3 +126,72 @@ export function filterInWorten(inhalt: HTMLElement): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** Darstellungs-Eigenschaften, die beim Umwandeln ins Bild fest ins SVG geschrieben werden (CSS-Variablen, Klassen). */
+const SVG_STIL = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "fill-opacity", "stroke-opacity", "font-size", "font-family", "font-weight", "text-anchor", "dominant-baseline", "visibility", "display"];
+
+/** SVG-Diagramm als PNG in doppelter Auflösung (für Seiten ohne eigenes Exportmodell). */
+async function svgAlsPng(svg: SVGSVGElement): Promise<{ png: string; breite: number; hoehe: number } | null> {
+  const r = svg.getBoundingClientRect();
+  const klon = svg.cloneNode(true) as SVGSVGElement;
+  const quellen = [svg, ...Array.from(svg.querySelectorAll("*"))];
+  const ziele = [klon, ...Array.from(klon.querySelectorAll("*"))];
+  quellen.forEach((q, i) => {
+    const stil = getComputedStyle(q);
+    const ziel = ziele[i] as SVGElement;
+    ziel.setAttribute("style", SVG_STIL.map((e) => `${e}:${stil.getPropertyValue(e)}`).join(";"));
+    ziel.removeAttribute("class");
+  });
+  klon.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  klon.setAttribute("width", String(r.width));
+  klon.setAttribute("height", String(r.height));
+  const bild = new Image();
+  try {
+    await new Promise<void>((fertig, fehler) => {
+      bild.onload = () => fertig();
+      bild.onerror = () => fehler(new Error("SVG nicht lesbar"));
+      bild.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(klon))}`;
+    });
+    const leinwand = document.createElement("canvas");
+    leinwand.width = Math.round(r.width * 2);
+    leinwand.height = Math.round(r.height * 2);
+    const ctx = leinwand.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, leinwand.width, leinwand.height);
+    ctx.scale(2, 2);
+    ctx.drawImage(bild, 0, 0, r.width, r.height);
+    return { png: leinwand.toDataURL("image/png"), breite: r.width, hoehe: r.height };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Diagramme der Ansicht als Bilder: große SVG-Grafiken (role="img", mindestens 240 × 100 px) außerhalb
+ * der Kacheln, höchstens vier. Titel aus der Überschrift des Abschnitts bzw. der Beschriftung.
+ */
+/** Nächste Überschrift über dem Diagramm: in der kleinsten umgebenden Karte die letzte Überschrift vor dem Diagramm. */
+function naechsteUeberschrift(svg: Element, grenze: HTMLElement): string {
+  for (let e = svg.parentElement; e && e !== grenze; e = e.parentElement) {
+    const vorher = Array.from(e.querySelectorAll("h2, h3, h4")).filter((h) => h.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const h = vorher.at(-1);
+    if (h) return sichtbarerText(h as HTMLElement).split("\n")[0].trim();
+  }
+  return "";
+}
+
+export async function leseDiagramme(inhalt: HTMLElement): Promise<Array<{ titel: string; png: string; breite: number; hoehe: number }>> {
+  const kandidaten = Array.from(inhalt.querySelectorAll<SVGSVGElement>('svg[role="img"]')).filter((s) => {
+    const r = s.getBoundingClientRect();
+    return r.width >= 240 && r.height >= 100 && !s.closest("[data-kachel], [data-nicht-drucken]");
+  });
+  const ergebnis: Array<{ titel: string; png: string; breite: number; hoehe: number }> = [];
+  for (const svg of kandidaten.slice(0, 4)) {
+    const bild = await svgAlsPng(svg);
+    if (!bild) continue;
+    const titel = svg.getAttribute("data-diagramm-titel")?.trim() || svg.closest("figure")?.querySelector("figcaption")?.textContent?.trim() || naechsteUeberschrift(svg, inhalt) || "";
+    ergebnis.push({ titel, ...bild });
+  }
+  return ergebnis;
+}
