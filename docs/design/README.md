@@ -11,6 +11,7 @@ Dieser Ordner sammelt alles, was im Claude-Projekt „website design“ zum Auss
 | [prompts/3-reihenfolge-und-dark-mode.md](prompts/3-reihenfolge-und-dark-mode.md) | Reihenfolge Klassisch, Modern, Warm; Farbschema hell/dunkel/automatisch für alle drei Designs | umgesetzt in PR #135 (Reihenfolge) und PR #137 (Dunkelmodus) |
 | [prompts/4-reiter-mit-symbolleiste.md](prompts/4-reiter-mit-symbolleiste.md) | Navigation „Reiter“ mit Symbolleiste links, Aufklapp-Menü je Ebene, Reiter oben | umgesetzt in PR #136 |
 | [prompts/6-navigation-arbeitsbereiche.md](prompts/6-navigation-arbeitsbereiche.md) | Dritte Navigation „Arbeitsbereiche“: dieselben 70 Seiten nach der Arbeit geordnet (Heute, Bestand, Betrieb, Finanzierung, Entscheidungen, Investoren, Daten), „Im Blick“ und Objekt-Drehscheiben für Haus, Gesellschaft und Kredit | umgesetzt in PR #143 |
+| [prompts/7-deckung-zins-tilgung.md](prompts/7-deckung-zins-tilgung.md) | Monatsübersicht als Deckungsliste: reicht das Gesellschaftskonto für die nächste Zins- und Tilgungszahlung (Monat oder Quartal je Kredit), reicht ein Übertrag vom HV-Konto, oder ist eine Einzahlung nötig; neuer Mindestbestand je HV-Konto | offen |
 
 Einen Prompt verwendet man so: den ganzen Inhalt der Datei an Claude Code geben. Jeder Prompt verweist auf die Regeln in `CLAUDE.md`. Vor allem gilt dort: Design-Änderungen ändern keine Zahlen.
 
