@@ -93,3 +93,66 @@ describe("Export Beteiligte", () => {
   });
   it.skipIf(!hatLibreOffice())("LibreOffice rechnet dieselben Werte", () => nachrechnen(m));
 });
+
+describe("Export Ausschüttungen", async () => {
+  const { exportAusschuettungen } = await import("@/lib/export/seiten/ausschuettungen");
+  const m = exportAusschuettungen(
+    {
+      zeilen: [
+        { monat: "2027-03-01", gesellschaft: "A GmbH", bezeichnung: "Ausschüttung", betrag: dezimal("50000"), tiefster: { bestand: dezimal("80000"), monat: "2027-06-01" }, untergrenze: dezimal("20000"), hoechstens: dezimal("110000"), liquiditaet: "reicht", sperren: "keine", covenants: "keine", ergebnis: "möglich", ergebnisArt: "moeglich", verteilung: [{ name: "Anna", beteiligung: dezimal("60") }, { name: "Ben", beteiligung: null }], verteilungHinweis: "unvollständig" },
+        { monat: "2027-03-01", gesellschaft: "B GmbH", bezeichnung: "Ausschüttung", betrag: dezimal("30000"), tiefster: { bestand: dezimal("-5000"), monat: "2027-04-01" }, untergrenze: dezimal("0"), hoechstens: dezimal("25000"), liquiditaet: "Engpass", sperren: "keine", covenants: "keine", ergebnis: "blockiert", ergebnisArt: "blockiert", verteilung: [], verteilungHinweis: null },
+        { monat: "2027-06-01", gesellschaft: "B GmbH", bezeichnung: "Ausschüttung", betrag: dezimal("10000"), tiefster: { bestand: dezimal("-40000"), monat: "2027-07-01" }, untergrenze: dezimal("0"), hoechstens: dezimal("-30000"), liquiditaet: "Engpass", sperren: "keine", covenants: "keine", ergebnis: "blockiert", ergebnisArt: "blockiert", verteilung: [], verteilungHinweis: null },
+      ],
+      spielraum: [{ gesellschaft: "A GmbH", ab: "2027-01-01", mindest: dezimal("20000"), untergrenze: dezimal("20000"), tiefster: { bestand: dezimal("80000"), monat: "2027-06-01" }, spielraum: dezimal("60000"), bedingungen: "keine", gesperrt: false }],
+      stand: "Stand",
+    },
+    kopf,
+    t,
+    f,
+  );
+  it("höchstens als Formel wie die Seite (nicht unter 0), Verteilung und Spielraum als Formel", () => {
+    expect(pruefeFormeln(m)).toEqual([]);
+    expect(zeile(m, "1.1").werte!.hoechstens.w).toBe("110000");
+    expect(zeile(m, "2.1").werte!.hoechstens.w).toBe("0");
+    expect(zeile(m, "G").werte!.betrag.w).toBe("90000");
+    expect(zeile(m, "4.1").werte!.anteil.w).toBe("30000");
+    expect(zeile(m, "4.2").werte!.anteil.w).toBeNull();
+    expect(zeile(m, "5.1").werte!.spielraum.w).toBe("60000");
+  });
+  it.skipIf(!hatLibreOffice())("LibreOffice rechnet dieselben Werte", () => nachrechnen(m));
+});
+
+describe("Export Quartalszahlungen", async () => {
+  const { exportQuartalszahlungen } = await import("@/lib/export/seiten/quartalszahlungen");
+  const { summiereQuartal } = await import("@/lib/quartalszahlungen");
+  type QK = import("@/lib/quartalszahlungen").QuartalKredit;
+  const qk = (kreditId: string, quartal: number, zins: string | null, tilgung: string | null, sonder = "0"): QK => ({
+    kreditId,
+    quartal,
+    art: "ist",
+    zins: zins === null ? null : dezimal(zins),
+    tilgung: tilgung === null ? null : dezimal(tilgung),
+    summe: zins === null || tilgung === null ? null : dezimal(zins).plus(tilgung),
+    sondertilgung: dezimal(sonder),
+    schlusszahlung: dezimal(0),
+    monate: [],
+    fehlendeIst: zins === null ? ["2026-03-31"] : [],
+    fehlendePlan: [],
+    planLuecke: null,
+    unvollstaendig: zins === null,
+  });
+  const q1 = [qk("k1", 8104, "1000.5", "2000"), qk("k2", 8104, null, null, "5000")];
+  const q2 = [qk("k1", 8105, "990", "2010"), qk("k2", 8105, "300", "700")];
+  const quartal = (name: string, zeilen: QK[]) => ({ name, ende: "2026-03-31", summe: summiereQuartal(zeilen[0].quartal, zeilen), kredite: zeilen.map((z) => ({ kredit: z.kreditId, gesellschaft: "A GmbH", bank: null, z })) });
+  const m = exportQuartalszahlungen({ quartale: [quartal("Q1 2026", q1), quartal("Q2 2026", q2)], kacheln: [{ titel: "Laufend", quartal: "Q2 2026" }], mitLuecken: 1, filter: [] }, kopf, t, f);
+  it("Summe je Quartal wie summiereQuartal, Lücken unvollständig, Kennzahl als Verweis", () => {
+    expect(pruefeFormeln(m)).toEqual([]);
+    expect(zeile(m, "1.S").werte!.summe.w).toBe("3000.5");
+    expect(zeile(m, "1.S").werte!.sondertilgung.w).toBe("5000");
+    expect(zeile(m, "1.S").bezeichnung).toContain(t.export.seiten.unvollstaendig);
+    expect(zeile(m, "2.S").werte!.summe.w).toBe("4000");
+    expect(zeile(m, "2.S").werte!.sondertilgung.text).toBe("–");
+    expect(m.abschnitte.at(-1)!.zeilen[0].wert!.w).toBe("4000");
+  });
+  it.skipIf(!hatLibreOffice())("LibreOffice rechnet dieselben Werte", () => nachrechnen(m));
+});
