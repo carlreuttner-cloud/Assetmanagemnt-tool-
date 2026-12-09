@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportRenditen, type RenditeExportZeile } from "@/lib/export/seiten/renditen";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import type { ReactNode } from "react";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Seitennavigation } from "@/components/seitennavigation";
@@ -257,8 +260,38 @@ export default async function RenditenSeite({ searchParams }: PageProps<"/rendit
   const seiteGes = seitenweiseGruppen(gesellschaftZeilen, sp, spalten, (z) => 1 + z.kinder.length);
   const seiteInv = seitenweise(investorZeilen, sp, spalten, undefined, "inv");
 
+  const exportZeile = (name: string, { r, n }: Zeile, unter?: string): RenditeExportZeile => ({
+    name,
+    unter,
+    r,
+    nav: n.wert,
+    fehlen: n.fehlen.length,
+    gruende: n.fehlen.map((a) => `${a.name}: ${a.grund ?? t.allgemein.unbekannt}`).join("; "),
+    coc: cocQuote(r),
+  });
+
   return (
     <div className="max-w-7xl space-y-6">
+      {gesellschaften.length > 0 && (
+        <ExportDaten
+          modell={exportRenditen(
+            {
+              gesellschaften: gesellschaftZeilen.map((z) => ({
+                gesamt: exportZeile(z.name, z),
+                kinder: z.kinder.map((k) => exportZeile(k.name, k)),
+                vollstaendig: z.kinder.length === z.g.gesellschafter.length,
+              })),
+              investoren: investorZeilen.map((z) => exportZeile(z.name, z, z.i.gesellschaften.join(", "))),
+              portfolio: exportZeile(t.export.seiten.renditenExport.portfolio, { name: "", r: portfolio, n: portfolioNav }),
+              vorjahr,
+              suche,
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.renditen} beschreibung={t.seiten.renditen} />
       <p className="text-sm text-slate-600">{tr.hinweis}</p>
       {gesellschaften.length === 0 ? (
