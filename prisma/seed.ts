@@ -36,6 +36,7 @@ import { baueInstandhaltung } from "./testdaten/instandhaltung";
 import { baueSerienbriefe } from "./testdaten/serienbriefe";
 import { baueMieterstaende } from "./testdaten/mieterstaende";
 import { baueHausverwaltungen } from "./testdaten/hausverwaltungen";
+import { baueHvKonten } from "./testdaten/hvkonten";
 import { baueMassnahmen } from "./testdaten/massnahmen";
 import { baueLiquiditaet } from "./testdaten/liquiditaet";
 import { baueZinssicherungen } from "./testdaten/zinssicherungen";
@@ -128,6 +129,7 @@ async function main() {
   await baueSerienbriefe(db, mandantId);
   await baueMieterstaende(db, mandantId);
   await baueHausverwaltungen(db, mandantId);
+  await baueHvKonten(db, mandantId);
   const ertrag = await ergaenzeErtrag(db, mandantId, new Date().toISOString().slice(0, 10));
   console.log(`Ertrag: Bewirtschaftungskosten für ${ertrag.kosten} Häuser, ${ertrag.befristet} befristete Gewerbemietverträge.`);
 

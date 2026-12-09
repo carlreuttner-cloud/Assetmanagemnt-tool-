@@ -22,39 +22,41 @@ const InEinklappbar = createContext(false);
 
 export type EinklappTexte = { einklappen: string; aufklappen: string; eingeklappt: string; tabelle: string };
 
-function leseGemerkt(schluessel: string): boolean {
+function leseGemerkt(schluessel: string, standardZu: boolean): boolean {
   try {
-    return window.localStorage.getItem(schluessel) === "1";
+    const w = window.localStorage.getItem(schluessel);
+    return w === "1" ? true : w === "0" ? false : standardZu;
   } catch {
-    return false;
+    return standardZu;
   }
 }
 
-function merke(schluessel: string, zu: boolean) {
+/** Gemerkt wird nur die Abweichung vom Standard: „1“ = eingeklappt, „0“ = aufgeklappt (bei standardmäßig zugeklappt). */
+function merke(schluessel: string, zu: boolean, standardZu: boolean) {
   try {
-    if (zu) window.localStorage.setItem(schluessel, "1");
-    else window.localStorage.removeItem(schluessel);
+    if (zu === standardZu) window.localStorage.removeItem(schluessel);
+    else window.localStorage.setItem(schluessel, zu ? "1" : "0");
   } catch {
     // Speicher gesperrt: Zustand gilt nur bis zum Neuladen
   }
 }
 
 /** Zustand eines Abschnitts; der Schlüssel wird erst im Browser aus Pfad und Kennung gebildet. */
-function useEingeklappt(kennung: string | null) {
+function useEingeklappt(kennung: string | null, standardZu = false) {
   const pfad = usePathname();
-  const [zu, setzeZu] = useState(false);
+  const [zu, setzeZu] = useState(standardZu);
   const schluessel = kennung ? `${SPEICHER}${pfad}|${kennung}` : null;
   useEffect(() => {
     // Gemerkten Zustand nach dem ersten Zeichnen übernehmen (der Server kennt den Browserspeicher nicht)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (schluessel) setzeZu(leseGemerkt(schluessel));
-  }, [schluessel]);
+    if (schluessel) setzeZu(leseGemerkt(schluessel, standardZu));
+  }, [schluessel, standardZu]);
   const umschalten = useCallback(() => {
     setzeZu((alt) => {
-      if (schluessel) merke(schluessel, !alt);
+      if (schluessel) merke(schluessel, !alt, standardZu);
       return !alt;
     });
-  }, [schluessel]);
+  }, [schluessel, standardZu]);
   return { zu, umschalten };
 }
 
@@ -83,19 +85,22 @@ export function KarteEinklappbar({
   children,
   className,
   texte,
+  anfangsZu = false,
 }: {
   titel: ReactNode;
   aktionen?: ReactNode;
   children: ReactNode;
   className: string;
   texte: EinklappTexte;
+  /** standardmäßig eingeklappt (der Benutzer kann aufklappen; gemerkt je Ansicht) */
+  anfangsZu?: boolean;
 }) {
   const kopf = useRef<HTMLHeadingElement>(null);
   const [kennung, setzeKennung] = useState<string | null>(null);
   useEffect(() => {
     setzeKennung(kopf.current?.textContent?.trim() || null);
   }, [titel]);
-  const { zu, umschalten } = useEingeklappt(kennung);
+  const { zu, umschalten } = useEingeklappt(kennung, anfangsZu);
   const id = `karte-${useId()}`;
   return (
     <section className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`} data-karte data-eingeklappt={zu ? "" : undefined}>

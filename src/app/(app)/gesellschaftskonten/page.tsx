@@ -13,7 +13,8 @@ import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { formatMonat, monatsende, monatsNummer } from "@/lib/datum";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
-import { ladeGesellschaftsKonten, letzterMonat } from "@/lib/daten/monatsende";
+import { deckungAus, ladeGesellschaftsKonten, letzterMonat, rechneMonatsende } from "@/lib/daten/monatsende";
+import { DeckungKurz } from "@/components/deckung";
 import { DIAGRAMM_FARBEN } from "@/lib/farben";
 import { auswahlOptionen, einParam } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
@@ -80,6 +81,10 @@ export default async function GesellschaftskontenSeite({ searchParams }: PagePro
         <Kachel titel={<Begriff k="Kontoabgleich" t={t}>{tg.kacheln.abweichungen}</Begriff>} wert={mitAbweichung.length} ton={mitAbweichung.length > 0 ? "warnung" : undefined} />
         <Kachel titel={tg.kacheln.bewegungen} wert={bewegungen.length} />
       </Kacheln>
+
+      <Karte titel={tm.deckung.gesellschaftsTitel}>
+        <DeckungKurz d={deckungAus(rechneMonatsende(g, bis, referenzwerte), referenzwerte)} gesellschaftId={g.id} t={t} f={f} />
+      </Karte>
 
       {verlauf.length === 0 ? (
         <Leer>{tg.keinStand}</Leer>

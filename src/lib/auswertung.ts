@@ -365,7 +365,7 @@ export function hausStatus(
   const kreditIds = new Set(kredite.filter((k) => k.haeuser.some((x) => x.hausId === haus.id)).map((k) => k.id));
   const eigene = warnungen.filter((w) =>
     // Mietauslauf und Leverage-Spread sind (vorerst) Hinweise ohne Einfluss auf die Ampel
-    istVersicherungshinweis(w) || w.art === "mietauslauf" || w.art === "leverage" ? false : w.art === "leerstand" || w.art === "rueckstand" ? w.hausId === haus.id : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === haus.gesellschaftId : kreditIds.has(w.kreditId),
+    istVersicherungshinweis(w) || w.art === "mietauslauf" || w.art === "leverage" || w.art === "einzahlung" ? false : w.art === "leerstand" || w.art === "rueckstand" ? w.hausId === haus.id : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === haus.gesellschaftId : kreditIds.has(w.kreditId),
   );
   const ampel: Ampel = eigene.some((w) => w.stufe === "hoch") ? "rot" : eigene.length > 0 ? "gelb" : "gruen";
   return { ampel, warnungen: eigene };

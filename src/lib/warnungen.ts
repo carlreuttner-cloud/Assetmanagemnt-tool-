@@ -19,6 +19,10 @@
  *   mehr als 40 % = hoch (Schwellen in src/lib/schwellen.ts; zählt vorerst nicht für die Ampel).
  * - Leverage-Spread: je Gesellschaft NOI-Rendite auf Verkehrswert unter dem Ø-Zins = mittel
  *   (zählt vorerst nicht für die Ampel).
+ * - Einzahlung nötig (Deckung Zins & Tilgung, src/lib/deckung.ts): Gesellschaftskonto und verfügbare
+ *   HV-Guthaben reichen nicht für die Raten bis zum Ende der Zahlperiode = hoch; Übertrag nötig mit
+ *   weniger als `SCHWELLEN_DECKUNG.uebertragTage` Tagen bis zum Zahltermin = mittel (nur Hinweis,
+ *   zählt nicht für die Ampel).
  */
 import { dezimal, type Decimal } from "./geld";
 import { monatsende, plusTage, type IsoDatum } from "./datum";
@@ -58,6 +62,8 @@ export type Warnung =
   | { art: "zinsanpassung"; stufe: WarnStufe; kreditId: string; datum: IsoDatum; satzAktuell: Decimal | null; satzNeu: Decimal | null; veraenderungZinsJahr: Decimal | null }
   /** Guthaben des Gesellschaftskontos reicht weniger als 4 Quartale (Reichweite; Quartalsnummern) */
   | { art: "reichweite"; stufe: WarnStufe; gesellschaftId: string; bis: number | null; ersteLuecke: number; fehlbetrag: Decimal | null }
+  /** Deckung Zins & Tilgung (src/lib/deckung.ts): Einzahlung nötig = hoch; Übertrag nötig kurz vor dem Zahltermin = mittel */
+  | { art: "einzahlung"; stufe: WarnStufe; gesellschaftId: string; zahltermin: IsoDatum; betrag: Decimal; deckung: "einzahlung" | "uebertrag" }
   /** Police abgelaufen ohne Nachfolger, Kündigung verpasst oder bald fällig (Ansicht „Versicherungen“) */
   | { art: "versicherung"; stufe: WarnStufe; policeId: string; gesellschaftId: string; hausId: string | null; grund: "ohneNachfolger" | "verpasst" | "laeuftBald" | "kuendigungBald"; datum: IsoDatum; versicherer: string; versicherungsart: VersicherungArt }
   /** Pflichtdeckung eines Hauses unvollständig (fehlt) oder unklar (Ablauf unbekannt) */
@@ -72,7 +78,7 @@ export type Warnung =
 /** Hinweise ohne Einfluss auf die Ampel je Gesellschaft (Datenpflege bzw. Termine, kein Risiko an sich). */
 /** Versicherungshinweise ändern die Ampel (noch) nicht: Deckung ist kein Kennzahlenrisiko und die Ampel-Regeln bleiben vergleichbar. */
 /** Mietauslauf und Leverage-Spread (neu seit Dezember 2026) ändern die Ampel vorerst nicht, damit die Ampeln vergleichbar bleiben. */
-export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung", "reichweite", "versicherung", "versicherungsluecke", "versicherungsauflage", "mietauslauf", "leverage"];
+export const NUR_HINWEIS: ReadonlyArray<Warnung["art"]> = ["kreditspiegel", "zinsanpassung", "reichweite", "einzahlung", "versicherung", "versicherungsluecke", "versicherungsauflage", "mietauslauf", "leverage"];
 
 /** Versicherungshinweise (Ansicht „Versicherungen“): fließen nicht in Ampeln von Auswertungen und One-Pager ein. */
 export function istVersicherungshinweis(w: Warnung): w is Extract<Warnung, { art: "versicherung" | "versicherungsluecke" | "versicherungsauflage" }> {

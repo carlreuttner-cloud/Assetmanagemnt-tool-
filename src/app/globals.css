@@ -93,6 +93,10 @@
     z-index: 1;
     background: var(--color-white);
   }
+  /* farbig markierte Zeilen (AufklappZeilen mit `ton`): stehende erste Spalte in der Zeilenfarbe */
+  .tabelle :where(tbody tr[data-ton] > td:first-child) {
+    background: inherit;
+  }
 
   .tabelle :where(th, td) {
     padding: 0.5rem 0.75rem;

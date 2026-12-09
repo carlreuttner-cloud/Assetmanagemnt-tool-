@@ -3692,6 +3692,11 @@ model HvKonto {
   hausverwaltungId String?
   /// Konto aufgelöst (z. B. Verwalterwechsel); null = aktiv
   aufgeloestAm     DateTime? @db.Date
+  /// Betrag, den die Hausverwaltung für laufende Kosten, Nebenkosten und Rücklage auf dem Konto behält
+  /// (Absprache mit der HV). null = nicht festgelegt: dann zählt der ganze Stand als verfügbar (Deckung Zins & Tilgung).
+  mindestbestand        Decimal? @db.Decimal(14, 2)
+  /// Quelle des Mindestbestands, z. B. „Absprache mit HV, Mail vom 02.12.2026“
+  mindestbestandQuelle  String?
   notiz            String?
   erstelltAm       DateTime  @default(now())
   geaendertAm      DateTime  @updatedAt

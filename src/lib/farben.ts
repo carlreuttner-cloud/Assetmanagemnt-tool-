@@ -54,6 +54,8 @@ const FEST_HELL = {
   karten: { land: "#f8fafc", schrift: "#ffffff" },
   /** Zahlungen in Diagrammen: Ist (gebucht) kräftig, Plan hell */
   zahlung: { ist: "#0f766e", plan: "#99d5cf" },
+  /** Markierte Tabellenzeilen (z. B. Deckung Zins & Tilgung: Übertrag nötig = warnung, Einzahlung nötig = schlecht) */
+  zeile: { warnung: "#fdf6e7", schlecht: "#fbeceb" },
 };
 
 /** Dieselben Bedeutungen im Dunkeln: aufgehellt und etwas weniger gesättigt, Flächen als dunkle Tönung. */
@@ -85,6 +87,7 @@ const FEST_DUNKEL: typeof FEST_HELL = {
   sprungziel: "#4a4114",
   karten: { land: "#1c232d", schrift: "#0f141c" },
   zahlung: { ist: "#4fc7b5", plan: "#285e58" },
+  zeile: { warnung: "#2a2212", schlecht: "#2e1718" },
 };
 
 /** Feste Werte (#rrggbb) beider Fassungen: `hell` für PDF und Excel, beide für Tests. */
@@ -175,6 +178,9 @@ export const KARTEN_FARBE = V.karten;
 
 /** Zahlungen in Diagrammen: Ist (gebucht) kräftig, Plan hell. */
 export const ZAHLUNG_FARBE = V.zahlung;
+
+/** Hintergrund markierter Tabellenzeilen (Text daneben nennt immer die Bedeutung). */
+export const ZEILEN_FARBE = V.zeile;
 
 /**
  * Tailwind-Reihen für Bedeutung (rot, ocker, grün, violett …) im Dunkeln: helle Stufen werden zu dunklen,

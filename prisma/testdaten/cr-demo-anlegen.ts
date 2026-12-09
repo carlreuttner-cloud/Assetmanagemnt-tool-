@@ -16,6 +16,7 @@ import { baueCrBerichte } from "./cr-demo-berichte";
 import { ergaenzeCrMinderungen } from "./cr-demo-minderungen";
 import { ergaenzeCrAuswertung } from "./cr-demo-auswertung";
 import { ergaenzeCrHvKonten } from "./cr-demo-hvkonten";
+import { ergaenzeCrDeckung } from "./cr-demo-deckung";
 import { ergaenzeCrKonten } from "./cr-demo-konten";
 import { ergaenzeCrVersicherungen } from "./cr-demo-versicherungen";
 import { demoKaufnebenkosten, ergaenzeErtrag } from "./ertrag";
@@ -314,6 +315,8 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
   await ergaenzeCrMinderungen(db, mandantId, { id: admin.id, name: admin.name });
   // HV-Konten, Überweisungen der Hausverwaltungen, Leerstandsmeldungen, HV-Berichte
   await ergaenzeCrHvKonten(db, mandantId, { id: admin.id, name: admin.name });
+  // Mindestbestand je HV-Konto (Deckung Zins & Tilgung)
+  await ergaenzeCrDeckung(db, mandantId);
   // Gesellschaftskonten: Bewegungen und Kontostände je Monatsende über 24 Monate
   await ergaenzeCrKonten(db, mandantId, { name: admin.name });
   // Versicherungen: Policen je Haus, Haftpflicht je Gesellschaft, Sicherungsscheine, Auflagen der Kredite

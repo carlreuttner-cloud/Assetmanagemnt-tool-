@@ -24,6 +24,9 @@ export interface HvKontoDaten {
   iban: string | null;
   hausverwaltung: { id: string; name: string } | null;
   aufgeloestAm: IsoDatum | null;
+  /** Mindestbestand laut Absprache mit der HV; null = nicht festgelegt */
+  mindestbestand: Decimal | null;
+  mindestbestandQuelle: string | null;
   staende: Array<{
     id: string;
     stichtag: IsoDatum;
@@ -53,6 +56,8 @@ export async function ladeHvKonten(kontext: Kontext, hausIds: string[]): Promise
       bank: true,
       iban: true,
       aufgeloestAm: true,
+      mindestbestand: true,
+      mindestbestandQuelle: true,
       hausverwaltung: { select: { id: true, name: true } },
       staende: { orderBy: [{ stichtag: "asc" }, { erstelltAm: "asc" }] },
       ueberweisungen: { orderBy: [{ datum: "asc" }, { erstelltAm: "asc" }] },
@@ -66,6 +71,8 @@ export async function ladeHvKonten(kontext: Kontext, hausIds: string[]): Promise
     iban: k.iban,
     hausverwaltung: k.hausverwaltung,
     aufgeloestAm: isoDatum(k.aufgeloestAm),
+    mindestbestand: zahl(k.mindestbestand),
+    mindestbestandQuelle: k.mindestbestandQuelle,
     staende: k.staende.map((s) => ({
       id: s.id,
       stichtag: isoDatum(s.stichtag),
