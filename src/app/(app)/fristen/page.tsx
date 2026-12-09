@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { Bearbeitbar } from "@/components/bearbeitbar";
 import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportFristen } from "@/lib/export/seiten/fristen";
 import { Kachel, Kacheln, Karte, Leer, Marke, Reiter, Seitenkopf, Tabelle, type Ton } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
@@ -73,6 +76,24 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
 
   return (
     <div className="space-y-6">
+      <ExportDaten
+        modell={exportFristen(
+          {
+            stichtag,
+            zeitraum: zeitraumText,
+            filter: [art ? tf.arten[art] : "", filter.g ? (eingabe.gesellschaften.find((g) => g.id === filter.g)?.name ?? "") : ""],
+            faellig: faellig.filter((x) => x.art !== "mietrueckstand" || art === "mietrueckstand"),
+            monate,
+            anzahl: Object.fromEntries(FRIST_ARTEN.map((a) => [a, anzahl(a)])) as Record<FristArt, number>,
+            rueckstaende: !art || art === "mietrueckstand" ? rueckstaende.map((r) => ({ mieter: r.mieter, einheit: r.einheit, haus: r.haus, stand: r.stand, betrag: r.betragWert, monatsmieten: r.monatsmieten })) : [],
+            luecken: sichtbareLuecken,
+            monatsName: (m) => monatsName.format(alsDbDatum(`${m}-01`)),
+          },
+          exportKopf(kontext),
+          t,
+          f,
+        )}
+      />
       <Seitenkopf titel={tf.titel} beschreibung={tf.beschreibung} />
 
       <div>

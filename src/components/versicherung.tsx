@@ -10,22 +10,26 @@ import type { PoliceZeile, HausVersicherung } from "@/lib/daten/versicherungen";
 import type { Formatierer } from "@/lib/format";
 import { statusTon, vollstaendig, type Deckung, type Teilsumme } from "@/lib/versicherung";
 
-export function StatusMarken({ p, t, f }: { p: PoliceZeile; t: Texte; f: Formatierer }) {
+/** Text je Status einer Police (wie die Marken; auch für den Excel-Export). */
+export function statusText(p: PoliceZeile, s: PoliceZeile["bewertung"]["status"][number], t: Texte, f: Formatierer): string {
   const tv = t.versicherungen;
+  return s === "abgelaufen"
+    ? p.nachfolger
+      ? fuelle(tv.status.abgelaufenMitNachfolger, { versicherer: p.nachfolger.versicherer })
+      : tv.status.abgelaufenOhneNachfolger
+    : s === "kuendigungVerpasst" && p.bewertung.verpasst
+      ? fuelle(tv.status.kuendigungVerpasstAm, { datum: f.datum(p.bewertung.verpasst) })
+      : s === "zukuenftig" && p.beginn
+        ? fuelle(tv.status.zukuenftigAb, { datum: f.datum(p.beginn) })
+        : tv.status[s];
+}
+
+export function StatusMarken({ p, t, f }: { p: PoliceZeile; t: Texte; f: Formatierer }) {
   return (
     <span className="flex flex-wrap gap-1" data-versicherung-status={p.bewertung.status.join(" ")}>
       {p.bewertung.status.map((s) => {
         const ohneNachfolger = s === "abgelaufen" && !p.nachfolger;
-        const text =
-          s === "abgelaufen"
-            ? p.nachfolger
-              ? fuelle(tv.status.abgelaufenMitNachfolger, { versicherer: p.nachfolger.versicherer })
-              : tv.status.abgelaufenOhneNachfolger
-            : s === "kuendigungVerpasst" && p.bewertung.verpasst
-              ? fuelle(tv.status.kuendigungVerpasstAm, { datum: f.datum(p.bewertung.verpasst) })
-              : s === "zukuenftig" && p.beginn
-                ? fuelle(tv.status.zukuenftigAb, { datum: f.datum(p.beginn) })
-                : tv.status[s];
+        const text = statusText(p, s, t, f);
         return (
           <Marke key={s} ton={s === "abgelaufen" ? (ohneNachfolger ? "schlecht" : "neutral") : statusTon(s)}>
             {text}
