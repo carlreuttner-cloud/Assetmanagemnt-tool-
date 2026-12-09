@@ -677,3 +677,20 @@ export function kontrastFehler(d: Design | FarbSatz, schema: "hell" | "dunkel" =
     .map((x) => ({ ...x, wert: Math.round(kontrast(x.text, x.hintergrund) * 100) / 100 }))
     .filter((x) => x.wert < x.min);
 }
+
+/**
+ * Excel-Exporte im Layout „Klassisch“ (Vorlage docs/design/excel-vorlagen/Vorlage-A-Klassisch.xlsx):
+ * gilt für alle Benutzer, unabhängig vom gewählten Design. Akzent und Band aus dem Design Klassisch,
+ * Rot nur für Lücken („unbekannt“, „Unvollständig: …“), Grau für Nummern, Herleitung und Fuß.
+ */
+export const EXCEL_KLASSISCH = {
+  akzent: DESIGN_PALETTE.KLASSISCH.export.akzent,
+  band: DESIGN_PALETTE.KLASSISCH.export.kopfHintergrund,
+  kopfText: "#ffffff",
+  text: "#000000",
+  grau: "#64748b",
+  hellgrau: "#94a3b8",
+  linie: DESIGN_PALETTE.KLASSISCH.export.akzent,
+  luecke: "#b91c1c",
+  diagramm: DESIGN_PALETTE.KLASSISCH.diagramm,
+} as const;

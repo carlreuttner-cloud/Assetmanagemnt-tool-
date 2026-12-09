@@ -15,6 +15,7 @@ export function Ausklappmenue({
   klasse,
   rolle = "menu",
   rechts = false,
+  beimOeffnen,
   children,
   ...rest
 }: {
@@ -24,6 +25,8 @@ export function Ausklappmenue({
   rolle?: "menu" | "dialog";
   /** Menü am rechten Rand des Knopfs ausrichten (für Knöpfe am rechten Rand) */
   rechts?: boolean;
+  /** Wird beim Öffnen aufgerufen (z. B. um Einträge aus der aktuellen Ansicht zu lesen) */
+  beimOeffnen?: () => void;
   children: ReactNode;
 } & Record<`data-${string}`, string | boolean | undefined>) {
   const [offen, setOffen] = useState(false);
@@ -87,10 +90,14 @@ export function Ausklappmenue({
         aria-haspopup={rolle === "menu" ? "menu" : "dialog"}
         aria-expanded={offen}
         aria-controls={offen ? id : undefined}
-        onClick={() => setOffen((o) => !o)}
+        onClick={() => {
+          if (!offen) beimOeffnen?.();
+          setOffen((o) => !o);
+        }}
         onKeyDown={(e) => {
           if (rolle === "menu" && e.key === "ArrowDown" && !offen) {
             e.preventDefault();
+            beimOeffnen?.();
             setOffen(true);
           }
         }}

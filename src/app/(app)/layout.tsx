@@ -335,16 +335,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   excelTitel: t.export.excelTitel,
                   pdfTitel: t.export.pdfTitel,
                   laeuft: t.export.laeuft,
-                  info: t.export.info,
-                  ansicht: t.export.ansicht,
-                  adresse: t.export.adresse,
-                  exportiertAm: t.export.exportiertAm,
-                  hinweis: t.export.hinweis,
-                  kennzahlen: t.export.kennzahlen,
-                  titel: t.export.titel,
-                  wert: t.export.wert,
-                  zusatz: t.export.zusatz,
-                  quellen: t.export.quellen,
+                  klassisch: { ...t.export.klassisch },
                   monat: t.allgemein.monat,
                   jahr: t.allgemein.jahr,
                   glossar: Object.fromEntries(
@@ -354,6 +345,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   ),
                   auswahl: { ...t.exportAuswahl, regeln: { ...t.exportAuswahl.regeln } },
                 }}
+                kopf={{ mandant: kontext.mandant.name, benutzer: kontext.benutzer.name, sprache: kontext.mandant.sprache, standZum: kontext.standZum ?? null }}
                 ki={{ erlaubt: darf(kontext.rechte, "kiAssistent") }}
               />
               <QuellenSchalter an={quellenAn} texte={{ schalter: t.quellen.schalter, an: t.quellen.an, aus: t.quellen.aus, hinweis: t.quellen.hinweis }} />
