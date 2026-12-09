@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportBeteiligte } from "@/lib/export/seiten/beteiligte";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import {
   Glossar,
   Hinweismarke,
@@ -114,6 +117,19 @@ export default async function BeteiligteSeite({
 
   return (
     <div className="space-y-6">
+      <ExportDaten
+        modell={exportBeteiligte(
+          {
+            art: fuelle(tb.reiter[art], { anzahl: liste.length }),
+            liste,
+            luecken: lueckenText,
+            hinweise: [annahme, tb.nichtEnthalten, ...(ohneVertrag.length ? [fuelle(tb.ohneVertrag, { namen: ohneVertrag.join(", ") })] : [])],
+          },
+          exportKopf(kontext),
+          t,
+          f,
+        )}
+      />
       <Seitenkopf titel={tb.titel} beschreibung={tb.beschreibung} />
 
       <Reiter
