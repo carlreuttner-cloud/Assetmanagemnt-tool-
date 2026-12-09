@@ -78,7 +78,7 @@ function bereiche(plaetze: Platz[]): string[] {
 }
 
 /** Excel-Formel zu einer Modell-Formel; `null`, wenn ein Verweis fehlt (dann bleibt der App-Wert stehen). */
-function excelFormel(f: Formel, adresse: (ref: ZellRef) => Platz | null): string | null {
+function excelFormel(f: Formel, adresse: (ref: ZellRef) => Platz | null, zahlIn: (p: Platz) => boolean = () => true): string | null {
   const plaetze = formelRefs(f).map(adresse);
   if (plaetze.some((p) => p == null)) return null;
   const a = (p: Platz) => `${spaltenBuchstabe(p.spalte)}${p.zeile}`;
@@ -115,6 +115,23 @@ function excelFormel(f: Formel, adresse: (ref: ZellRef) => Platz | null): string
       const n = f.werte.length;
       const w = ps.slice(0, n);
       const g = ps.slice(n);
+      // Viele Zeilen: SUMPRODUCT über die Spalten, wenn alle Werte und alle Gewichte je in einer Spalte untereinander
+      // stehen (gleiche Zeilen) und dazwischen keine andere Zahl in der Wertespalte steht (Summenzeilen bleiben dort
+      // leer). Text („unbekannt“) zählt in SUMPRODUCT als 0, wie in der App.
+      const eineSpalte = (l: Platz[]) => l.every((p) => p.spalte === l[0].spalte);
+      if (n > 3 && eineSpalte(w) && eineSpalte(g) && w.every((p, i) => p.zeile === g[i].zeile)) {
+        const zeilen = new Set(w.map((p) => p.zeile));
+        const von = Math.min(...zeilen);
+        const bis = Math.max(...zeilen);
+        let sauber = true;
+        for (let z = von; z <= bis && sauber; z++) if (!zeilen.has(z) && zahlIn({ zeile: z, spalte: w[0].spalte })) sauber = false;
+        if (sauber) {
+          const b = (spalte: number) => `${spaltenBuchstabe(spalte)}${von}:${spaltenBuchstabe(spalte)}${bis}`;
+          const nenner = `SUMPRODUCT(--ISNUMBER(${b(w[0].spalte)}),${b(g[0].spalte)})`;
+          formel = `IF(${nenner}=0,${unbekannt},SUMPRODUCT(${b(w[0].spalte)},${b(g[0].spalte)})/${nenner})`;
+          break;
+        }
+      }
       const paar = (i: number, ausdruck: string) => `IF(AND(ISNUMBER(${a(w[i])}),ISNUMBER(${a(g[i])})),${ausdruck},0)`;
       const zaehler = w.map((_, i) => paar(i, `${a(w[i])}*${a(g[i])}`)).join("+");
       const nenner = w.map((_, i) => paar(i, a(g[i]))).join("+");
@@ -241,6 +258,17 @@ export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blat
     return { zeile: nr, spalte };
   };
 
+  /** Steht in dieser Zelle eine Zahl (für SUMPRODUCT-Bereiche)? */
+  const zeileAuf = new Map([...zeileVon.entries()].map(([r, z]) => [z, r] as const));
+  const zahlIn = (p: Platz) => {
+    const r = zeileAuf.get(p.zeile);
+    if (!r) return false;
+    if (r.art === "kennzahl") return p.spalte === 3 && r.wert?.w != null && !istTextWert(r.wert);
+    const sid = [...(plan.spaltenVon.get(r)?.entries() ?? [])].find(([, s]) => s === p.spalte)?.[0];
+    const w = sid ? r.werte?.[sid] : undefined;
+    return !!w && w.w != null && !istTextWert(w);
+  };
+
   /** Schreibt einen Wert (Zahl, Datum, Text, Formel oder „unbekannt“) in eine Zelle. */
   const schreibeWert = (zelle: ExcelJS.Cell, w: ExportWert, typ: SpaltenTyp, stellen: number | undefined, r: ExportZeile, spaltenId: string, fett: boolean) => {
     const t = w.typ ?? typ;
@@ -267,7 +295,7 @@ export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blat
       return;
     }
     const ergebnis = alsZahl(w.w);
-    const formel = w.formel ? excelFormel(w.formel, (ref) => adresse(ref, r, spaltenId)) : null;
+    const formel = w.formel ? excelFormel(w.formel, (ref) => adresse(ref, r, spaltenId), zahlIn) : null;
     zelle.value = formel ? { formula: formel, result: ergebnis } : ergebnis;
   };
 
@@ -404,6 +432,10 @@ export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blat
     const achsenFormat = d.typ === "prozent" || d.typ === "zins" ? "0%" : d.typ === "faktor" ? '0.0 "x"' : d.typ === "jahre" ? '0.0 "J."' : "#,##0";
     const richtung = d.art === "balken" ? "bar" : "col";
     const grundArt = d.art === "linie" ? "linie" : "saeulen";
+    // Säulen/Balken beginnen bei 0, solange kein Wert negativ ist (abgeschnittene Säulen täuschen)
+    const mitSaeulen = d.art !== "linie" || d.reihen.some((r) => r.art === "saeulen");
+    const werteImBezug = d.bezug ? d.bezug.zeilen.flatMap((zid) => d.bezug!.spalten.map((sid) => idZuZeile.get(zid)?.werte?.[sid]?.w ?? null)) : [];
+    const abNull = mitSaeulen && [...d.reihen.flatMap((r) => r.werte), ...werteImBezug].every((w) => w == null || !new Decimal(w).isNegative());
 
     // Zeitreihe aus der Tabelle (ohne Lücken, Spalten nebeneinander): direkt auf die Zellen verweisen
     if (d.bezug && globalerKopf && d.art !== "wasserfall") {
@@ -424,6 +456,7 @@ export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blat
             return { name: r!.bezeichnung, nameRef: zelleRef(2, z), werte: `${blattRef}!$${von}$${z}:$${bis}$${z}`, farbe: farbe(k), art: d.reihen[k]?.art ?? grundArt, gestrichelt: d.reihen[k]?.gestrichelt };
           }),
           achsenFormat,
+          abNull,
           anker,
         });
         return;
@@ -489,6 +522,7 @@ export function schreibeKlassisch(mappe: ExcelJS.Workbook, m: ExportModell, blat
         unsichtbar: d.art === "wasserfall" && k === 0,
       })),
       achsenFormat,
+      abNull: abNull || d.art === "wasserfall",
       anker,
     });
   });

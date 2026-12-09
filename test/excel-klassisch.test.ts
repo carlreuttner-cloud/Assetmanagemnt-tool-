@@ -113,7 +113,20 @@ describe("Excel im Layout „Klassisch“", () => {
     expect(b.getCell(ltv, 4).value).toBe("= 3.1 ÷ 3.2");
     const zins = zeileMit(b, "3.7");
     const formel = (b.getCell(zins, 3).value as { formula: string }).formula;
-    expect(formel).toContain(`IF(AND(ISNUMBER(E${zeileMit(b, "2.2")}),ISNUMBER(H${zeileMit(b, "2.2")})),E`);
+    // vier Kredite in einer Spalte (Summenzeilen dazwischen ohne Zinssatz): SUMPRODUCT über die Spalten
+    const von = zeileMit(b, "1.1");
+    const bis = zeileMit(b, "2.2");
+    expect(formel).toBe(`IF(SUMPRODUCT(--ISNUMBER(E${von}:E${bis}),H${von}:H${bis})=0,"unbekannt",SUMPRODUCT(E${von}:E${bis},H${von}:H${bis})/SUMPRODUCT(--ISNUMBER(E${von}:E${bis}),H${von}:H${bis}))`);
+  });
+
+  it("gewichteter Schnitt mit wenigen Zeilen: Einzelglieder mit „unbekannt“-Schutz", async () => {
+    const m = beispielKredite();
+    const z = m.abschnitte[2].zeilen[6].wert!;
+    z.formel = { art: "gewichtet", werte: ["1.1@zins", "1.2@zins"], gewichte: ["1.1@rest", "1.2@rest"] };
+    z.w = "0.028";
+    const b = (await lade(m)).worksheets[0];
+    const formel = (b.getCell(zeileMit(b, "3.7"), 3).value as { formula: string }).formula;
+    expect(formel).toContain(`IF(AND(ISNUMBER(E${zeileMit(b, "1.2")}),ISNUMBER(H${zeileMit(b, "1.2")})),E`);
   });
 
   it("„Auf einen Blick“ verweist auf die Zellen unten", async () => {
