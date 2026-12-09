@@ -6,13 +6,18 @@ import { Bearbeitbar } from "@/components/bearbeitbar";
 import { Liniendiagramm } from "@/components/diagramme";
 import { Begriff, Glossar, Hinweismarke, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { quartalName, ReichtBis, reichweiteSatz } from "@/components/reichweite";
-import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
+import { DeckungErgebnis, deckungNachtragen } from "@/components/deckung";
+import { Formular } from "@/components/formular";
+import { Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { formatMonat, monatsanfang, monatsende, monatsNummer } from "@/lib/datum";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
-import { ALT_GRENZE_TAGE, ladeGesellschaftsKonten, letzterMonat, rechneMonatsende, type MonatsZeile } from "@/lib/daten/monatsende";
+import { ALT_GRENZE_TAGE, deckungAus, ladeGesellschaftsKonten, letzterMonat, rechneMonatsende, type MonatsZeile } from "@/lib/daten/monatsende";
+import { hilfePfad } from "@/lib/datenhilfe";
+import { deckungSortwert, vergleicheDeckung, type Deckung, type DeckungStufe, type ZeitraumWahl } from "@/lib/deckung";
+import { hvUeberweisungErfassen } from "../haeuser/[id]/hv-aktionen";
 import { DIAGRAMM_FARBEN } from "@/lib/farben";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer, type Formatierer } from "@/lib/format";
@@ -31,13 +36,15 @@ export default async function MonatsendeSeite({ searchParams }: PageProps<"/mona
   const kontext = await pruefeZugriff("gesellschaften");
   const t = texte(kontext.mandant.sprache);
   const tm = t.monatsende;
+  const td = tm.deckung;
   const f = formatierer(kontext.mandant);
   const sp = await searchParams;
   const stichtag = ansichtStichtag(kontext);
   const standard = letzterMonat(stichtag);
   const wahl = ausSchluessel(einParam(sp.m));
   const monat = wahl !== null && wahl <= standard && wahl > standard - MONATE ? wahl : standard;
-  const filter = { m: monat === standard ? undefined : monatSchluessel(monat), g: einParam(sp.g) };
+  const zeitraumWahl: ZeitraumWahl = einParam(sp.z) === "quartal" ? "quartal" : "periode";
+  const filter = { m: monat === standard ? undefined : monatSchluessel(monat), g: einParam(sp.g), z: zeitraumWahl === "quartal" ? "quartal" : undefined };
   const ende = monatsende(monat);
   const z = ausblickZeitraum(monat);
   const qEnde = monatsende(z.bisMonat);
@@ -47,7 +54,11 @@ export default async function MonatsendeSeite({ searchParams }: PageProps<"/mona
     .filter((g) => !filter.g || g.id === filter.g)
     .map((g) => rechneMonatsende(g, monat, referenzwerte))
     .sort((a, b) => kritisch(a) - kritisch(b) || a.g.name.localeCompare(b.g.name, "de"));
+  const deckung = new Map(zeilen.map((x) => [x.g.id, deckungAus(x, referenzwerte, zeitraumWahl)]));
+  const dk = (x: MonatsZeile) => deckung.get(x.g.id)!;
+  const deckungsZeilen = [...zeilen].sort((a, b) => vergleicheDeckung(dk(a), dk(b)) || a.g.name.localeCompare(b.g.name, "de"));
   const darfHaeuser = darf(kontext.rechte, "haeuser");
+  const darfHvErfassen = darf(kontext.rechte, "haeuser", "schreiben");
   const darfBearbeiten = bearbeitenRechte(kontext).gesellschaften;
   const quellen = await ladeWertquellen(kontext, "Gesellschaft", zeilen.map((x) => x.g.id));
 
@@ -66,42 +77,201 @@ export default async function MonatsendeSeite({ searchParams }: PageProps<"/mona
   const kurz = zeilen.filter((x) => x.me.reichweite.art === "endet" && x.me.reichweite.quartaleBisLuecke < REICHWEITE_HINWEIS_QUARTALE);
   const abweichungen = zeilen.filter((x) => x.aktuell?.abweichung && !abgeglichen(x.aktuell.abweichung));
 
+  // Deckung: Kacheln und Summen
+  const alleD = deckungsZeilen.map(dk);
+  const nach = (s: DeckungStufe) => deckungsZeilen.filter((x) => dk(x).ergebnis.stufe === s);
+  const dReicht = nach("reicht");
+  const dUebertrag = nach("uebertrag");
+  const dEinzahlung = nach("einzahlung");
+  const dUnbekannt = nach("unbekannt");
+  const uebertraegeSumme = dUebertrag.reduce((s, x) => { const e = dk(x).ergebnis; return e.stufe === "uebertrag" ? s.plus(e.fehlbetrag) : s; }, dezimal(0));
+  const einzahlungenSumme = dEinzahlung.reduce((s, x) => { const e = dk(x).ergebnis; return e.stufe === "einzahlung" ? s.plus(e.betrag) : s; }, dezimal(0));
+  const termine = alleD.map((d) => d.zeitraum.zahltermin).filter((n): n is number => n !== null);
+  const naechsterTermin = termine.length ? Math.min(...termine) : null;
+  const terminDatum = naechsterTermin === null ? null : monatsende(naechsterTermin);
+  const amTermin = terminDatum ? alleD.flatMap((d) => d.kredite.map((k) => ({ k, raten: k.raten.filter((r) => r.monat === terminDatum), fehlt: k.fehlt.includes(terminDatum) }))) : [];
+  const terminSumme = amTermin.reduce((s, x) => x.raten.reduce((t2, r) => t2.plus(r.zins).plus(r.tilgung).plus(r.schlusszahlung), s), dezimal(0));
+  const terminFehlt = amTermin.filter((x) => x.fehlt).length;
+  const ersteLuecke = dUnbekannt[0] ? deckungNachtragen(dk(dUnbekannt[0]), dUnbekannt[0].g.id, t)[0] ?? null : null;
+  const dSumme = (w: (d: Deckung) => Decimal | null) => {
+    const werte = alleD.map(w);
+    const bekannt = werte.filter((x): x is Decimal => !!x);
+    return { betrag: bekannt.length ? bekannt.reduce((s, x) => s.plus(x), dezimal(0)) : null, fehlt: werte.length - bekannt.length };
+  };
+  const sZins = dSumme((d) => (d.faellig ? d.zins : null));
+  const sTilgung = dSumme((d) => (d.faellig ? d.tilgung.plus(d.schlusszahlung) : null));
+  const sUeberdeckung = dSumme((d) => d.ueberdeckung);
+  const sHvVerfuegbar = dSumme((d) => (d.hv.length && d.hvFehlt.length === d.hv.length ? null : d.hvSumme));
+
   const monatsOptionen = Array.from({ length: MONATE }, (_, i) => standard - i).map((m) => ({
     href: filterHref(PFAD, filter, "m", m === standard ? undefined : monatSchluessel(m)),
     text: formatMonat(monatsende(m), f.sprache),
     aktiv: m === monat,
   }));
+  const zeitraumOptionen = [
+    { href: filterHref(PFAD, filter, "z", undefined), text: td.zeitraumPeriode, aktiv: zeitraumWahl === "periode" },
+    { href: filterHref(PFAD, filter, "z", "quartal"), text: td.zeitraumQuartal, aktiv: zeitraumWahl === "quartal" },
+  ];
 
   return (
     <div className="max-w-7xl space-y-6">
       <Seitenkopf titel={t.navigation.monatsende} beschreibung={t.seiten.monatsende} />
       <FilterZeile>
         <AuswahlFilter name="m" label={tm.monat} optionen={monatsOptionen} />
+        <AuswahlFilter name="z" label={td.zeitraum} optionen={zeitraumOptionen} />
         {liste.length > 1 && <AuswahlFilter name="g" label={tm.gesellschaft} optionen={auswahlOptionen(PFAD, filter, "g", t.listen.alleGesellschaften, liste.map((g) => ({ id: g.id, name: g.name })))} />}
       </FilterZeile>
-      <p className="text-sm text-slate-600">{fuelle(tm.hinweis, { von: f.datum(monatsanfang(z.vonMonat)), bis: f.datum(qEnde), tage: ALT_GRENZE_TAGE })}</p>
+      <p className="text-sm text-slate-600">{fuelle(td.hinweis, { datum: f.datum(ende) })}</p>
 
       {zeilen.length === 0 ? (
         <Leer>{tm.keine}</Leer>
       ) : (
         <>
           <Kacheln>
+            <Kachel titel={td.kacheln.reicht} wert={dReicht.length} unter={fuelle(td.kacheln.gesellschaften, { anzahl: dReicht.length })} ton={dReicht.length > 0 ? "gut" : undefined} />
             <Kachel
-              titel={fuelle(tm.kacheln.konten, { datum: f.datum(ende) })}
-              wert={sKonto.betrag ? f.betragGanz(sKonto.betrag) : <Unbekannt t={t} />}
-              unter={sVeraenderung.betrag ? `${tm.veraenderung}: ${vorzeichen(f, sVeraenderung.betrag)}` : undefined}
+              titel={<Begriff k="Uebertrag" t={t}>{td.kacheln.uebertrag}</Begriff>}
+              wert={f.betragGanz(uebertraegeSumme)}
+              unter={fuelle(td.kacheln.zusammen, { anzahl: dUebertrag.length })}
+              ton={dUebertrag.length > 0 ? "warnung" : undefined}
             />
-            <Kachel titel={fuelle(tm.kacheln.hv, { datum: f.datum(ende) })} wert={sHv.betrag ? f.betragGanz(sHv.betrag) : <Unbekannt t={t} />} unter={sHv.fehlt ? tm.unvollstaendig : undefined} />
             <Kachel
-              titel={<Begriff k="Uebertrag" t={t}>{tm.kacheln.uebertrag}</Begriff>}
-              wert={f.betragGanz(uebertragSumme)}
-              unter={fuelle(tm.kacheln.uebertragUnter, { anzahl: mitUebertrag.length })}
-              ton={mitUebertrag.length > 0 ? "warnung" : undefined}
+              titel={<Begriff k="EinzahlungNoetig" t={t}>{td.kacheln.einzahlung}</Begriff>}
+              wert={f.betragGanz(einzahlungenSumme)}
+              unter={fuelle(td.kacheln.zusammen, { anzahl: dEinzahlung.length })}
+              ton={dEinzahlung.length > 0 ? "schlecht" : undefined}
             />
-            <Kachel titel={fuelle(tm.kacheln.reichweite, { anzahl: REICHWEITE_HINWEIS_QUARTALE })} wert={kurz.length} ton={kurz.length > 0 ? "warnung" : undefined} />
-            <Kachel titel={<Begriff k="Kontoabgleich" t={t}>{tm.kacheln.abweichungen}</Begriff>} wert={abweichungen.length} ton={abweichungen.length > 0 ? "warnung" : undefined} />
+            <Kachel
+              titel={<Begriff k="Zahltermin" t={t}>{td.kacheln.termin}</Begriff>}
+              wert={terminDatum ? f.datum(terminDatum) : <Unbekannt t={t} />}
+              unter={
+                terminDatum ? (
+                  <MitHerleitung
+                    wert={<>{fuelle(td.kacheln.faellig, { betrag: f.betragGanz(terminSumme) })}{terminFehlt > 0 && <Hinweismarke>{fuelle(td.unvollstaendig, { anzahl: terminFehlt })}</Hinweismarke>}</>}
+                    herleitung={{ berechnung: td.formeln.termin, stichtag: f.datum(terminDatum) }}
+                    t={t}
+                  />
+                ) : undefined
+              }
+            />
+            <Kachel
+              titel={td.kacheln.unbekannt}
+              wert={dUnbekannt.length}
+              unter={ersteLuecke ? <Link href={ersteLuecke.href} className="underline">{fuelle(td.kacheln.ersteLuecke, { name: dUnbekannt[0].g.name })}</Link> : undefined}
+            />
           </Kacheln>
-          <Karte titel={tm.kritischZuerst}>
+
+          <Karte titel={td.titel}>
+            <p className="mb-2 text-xs text-slate-500">{td.sortierung}</p>
+            <Tabelle>
+              <thead>
+                <tr>
+                  <th>{td.spalten.gesellschaft}</th>
+                  <th>
+                    <Begriff k="Zahltermin" t={t}>{td.spalten.zahltermin}</Begriff>
+                  </th>
+                  <th className={rechts}>{td.spalten.zins}</th>
+                  <th className={rechts}>{td.spalten.tilgung}</th>
+                  <th className={rechts}>{td.spalten.konto}</th>
+                  <th className={rechts}>
+                    <Begriff k="Ueberdeckung" t={t}>{td.spalten.ueberdeckung}</Begriff>
+                  </th>
+                  <th className={rechts}>
+                    <Begriff k="HvVerfuegbar" t={t}>{td.spalten.hv}</Begriff>
+                  </th>
+                  <th>{td.spalten.ergebnis}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deckungsZeilen.map((x) => {
+                  const d = dk(x);
+                  const stufe = d.ergebnis.stufe;
+                  return (
+                    <AufklappZeilen
+                      key={x.g.id}
+                      id={`g-${x.g.id}`}
+                      spalten={8}
+                      texte={{ auf: tm.aufklappen, zu: tm.zuklappen }}
+                      ton={stufe === "einzahlung" ? "schlecht" : stufe === "uebertrag" ? "warnung" : undefined}
+                      erste={<span className="font-medium">{x.g.name}</span>}
+                      zellen={
+                        <>
+                          <td data-sortwert={d.zeitraum.zahltermin === null ? "" : monatsende(d.zeitraum.zahltermin)}>
+                            <ZahlterminZelle d={d} t={t} f={f} />
+                          </td>
+                          <td className={rechts} data-sortwert={d.faellig ? d.zins.toFixed(2) : ""}>
+                            <FaelligZelle d={d} art="zins" t={t} f={f} />
+                          </td>
+                          <td className={rechts} data-sortwert={d.faellig ? d.tilgung.plus(d.schlusszahlung).toFixed(2) : ""}>
+                            <FaelligZelle d={d} art="tilgung" t={t} f={f} />
+                          </td>
+                          <td className={rechts} data-sortwert={x.aktuell?.stand?.betrag.toFixed(2) ?? ""}>
+                            <StandZelle x={x} t={t} f={f} />
+                          </td>
+                          <td className={rechts} data-sortwert={d.ueberdeckung?.toFixed(2) ?? ""}>
+                            <UeberdeckungZelle d={d} t={t} f={f} />
+                          </td>
+                          <td className={rechts} data-sortwert={d.hv.length && d.hvFehlt.length === d.hv.length ? "" : d.hvSumme.toFixed(2)}>
+                            <HvVerfuegbarZelle d={d} t={t} f={f} />
+                          </td>
+                          <td className="min-w-48 max-w-xs whitespace-normal" data-sortwert={deckungSortwert(d)}>
+                            <DeckungErgebnis d={d} gesellschaftId={x.g.id} t={t} f={f} />
+                          </td>
+                        </>
+                      }
+                      detail={
+                        <div className="space-y-6">
+                          <DeckungDetail x={x} d={d} t={t} f={f} darfHaeuser={darfHaeuser} darfHvErfassen={darfHvErfassen} stichtag={stichtag} />
+                          <div>
+                            <h3 className="px-2 text-sm font-semibold">{td.ausblickTitel}</h3>
+                            <Detail x={x} t={t} f={f} darfHaeuser={darfHaeuser} darfBearbeiten={darfBearbeiten} quellen={quellen} />
+                          </div>
+                        </div>
+                      }
+                    />
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="font-medium">
+                  <td>{fuelle(td.summe, { anzahl: zeilen.length })}</td>
+                  <td />
+                  <DeckungSummenZelle s={sZins} t={t} f={f} />
+                  <DeckungSummenZelle s={sTilgung} t={t} f={f} />
+                  <DeckungSummenZelle s={sKonto} t={t} f={f} />
+                  <DeckungSummenZelle s={sUeberdeckung} t={t} f={f} mitVorzeichen />
+                  <DeckungSummenZelle s={sHvVerfuegbar} t={t} f={f} />
+                  <td className="whitespace-normal">
+                    {dEinzahlung.length > 0 && <Marke ton="schlecht">{fuelle(td.einzahlungSumme, { betrag: f.betragGanz(einzahlungenSumme) })}</Marke>}{" "}
+                    {dUebertrag.length > 0 && <Marke ton="warnung">{fuelle(tm.uebertragNoetig, { betrag: f.betragGanz(uebertraegeSumme) })}</Marke>}
+                  </td>
+                </tr>
+              </tfoot>
+            </Tabelle>
+          </Karte>
+
+          <Karte titel={td.zweiteKarte} anfangsZu>
+            <p className="mb-3 text-sm text-slate-600">{td.zweiteHinweis}</p>
+            <p className="mb-3 text-xs text-slate-500">{fuelle(tm.hinweis, { von: f.datum(monatsanfang(z.vonMonat)), bis: f.datum(qEnde), tage: ALT_GRENZE_TAGE })}</p>
+            <div className="mb-4">
+              <Kacheln>
+                <Kachel
+                  titel={fuelle(tm.kacheln.konten, { datum: f.datum(ende) })}
+                  wert={sKonto.betrag ? f.betragGanz(sKonto.betrag) : <Unbekannt t={t} />}
+                  unter={sVeraenderung.betrag ? `${tm.veraenderung}: ${vorzeichen(f, sVeraenderung.betrag)}` : undefined}
+                />
+                <Kachel titel={fuelle(tm.kacheln.hv, { datum: f.datum(ende) })} wert={sHv.betrag ? f.betragGanz(sHv.betrag) : <Unbekannt t={t} />} unter={sHv.fehlt ? tm.unvollstaendig : undefined} />
+                <Kachel
+                  titel={<Begriff k="Uebertrag" t={t}>{tm.kacheln.uebertrag}</Begriff>}
+                  wert={f.betragGanz(uebertragSumme)}
+                  unter={fuelle(tm.kacheln.uebertragUnter, { anzahl: mitUebertrag.length })}
+                  ton={mitUebertrag.length > 0 ? "warnung" : undefined}
+                />
+                <Kachel titel={fuelle(tm.kacheln.reichweite, { anzahl: REICHWEITE_HINWEIS_QUARTALE })} wert={kurz.length} ton={kurz.length > 0 ? "warnung" : undefined} />
+                <Kachel titel={<Begriff k="Kontoabgleich" t={t}>{tm.kacheln.abweichungen}</Begriff>} wert={abweichungen.length} ton={abweichungen.length > 0 ? "warnung" : undefined} />
+              </Kacheln>
+            </div>
+            <p className="mb-2 text-xs text-slate-500">{tm.kritischZuerst}</p>
             <Tabelle>
               <thead>
                 <tr>
@@ -126,52 +296,46 @@ export default async function MonatsendeSeite({ searchParams }: PageProps<"/mona
               </thead>
               <tbody>
                 {zeilen.map((x) => (
-                  <AufklappZeilen
-                    key={x.g.id}
-                    id={`g-${x.g.id}`}
-                    spalten={7}
-                    texte={{ auf: tm.aufklappen, zu: tm.zuklappen }}
-                    markiert={x.me.ausblick?.ergebnis.art === "uebertrag"}
-                    erste={<span className="font-medium">{x.g.name}</span>}
-                    zellen={
-                      <>
-                        <td className={rechts} data-sortwert={x.aktuell?.stand?.betrag.toFixed(2) ?? ""}>
-                          <StandZelle x={x} t={t} f={f} />
-                        </td>
-                        <td className={rechts} data-sortwert={x.veraenderung?.toFixed(2) ?? ""}>
-                          {x.veraenderung ? (
-                            <MitHerleitung
-                              wert={<span className={x.veraenderung.isNegative() ? "text-red-700" : undefined}>{vorzeichen(f, x.veraenderung)}</span>}
-                              herleitung={{
-                                berechnung: tm.formelVeraenderung,
-                                werte: [
-                                  [tm.zufluesse, f.betrag(x.aktuell!.zufluesse)],
-                                  [tm.abfluesse, f.betrag(x.aktuell!.abfluesse)],
-                                ],
-                              }}
-                              t={t}
-                              ausrichtung="rechts"
-                            />
-                          ) : (
-                            <Unbekannt t={t} ausrichtung="rechts" />
-                          )}
-                        </td>
-                        <td className={rechts} data-sortwert={x.hv.summe.summe?.toFixed(2) ?? ""}>
-                          <HvZelle x={x} t={t} f={f} />
-                        </td>
-                        <td className={rechts} data-sortwert={x.me.ausblick?.ende?.toFixed(2) ?? ""}>
-                          <ErwartetZelle x={x} t={t} f={f} />
-                        </td>
-                        <td className="min-w-52 max-w-xs whitespace-normal" data-sortwert={String(-kritisch(x))}>
-                          <ErgebnisZelle x={x} t={t} f={f} />
-                        </td>
-                        <td data-sortwert={reichweiteSortwert(x.me.reichweite)?.toString() ?? ""}>
-                          <ReichtBis s={x.me.reichweite} t={t} />
-                        </td>
-                      </>
-                    }
-                    detail={<Detail x={x} t={t} f={f} darfHaeuser={darfHaeuser} darfBearbeiten={darfBearbeiten} quellen={quellen} />}
-                  />
+                  <tr key={x.g.id} className={x.me.ausblick?.ergebnis.art === "uebertrag" ? "bg-amber-50/40" : undefined}>
+                    <td>
+                      <Link href={`#g-${x.g.id}`} className="font-medium hover:underline">
+                        {x.g.name}
+                      </Link>
+                    </td>
+                    <td className={rechts} data-sortwert={x.aktuell?.stand?.betrag.toFixed(2) ?? ""}>
+                      <StandZelle x={x} t={t} f={f} />
+                    </td>
+                    <td className={rechts} data-sortwert={x.veraenderung?.toFixed(2) ?? ""}>
+                      {x.veraenderung ? (
+                        <MitHerleitung
+                          wert={<span className={x.veraenderung.isNegative() ? "text-red-700" : undefined}>{vorzeichen(f, x.veraenderung)}</span>}
+                          herleitung={{
+                            berechnung: tm.formelVeraenderung,
+                            werte: [
+                              [tm.zufluesse, f.betrag(x.aktuell!.zufluesse)],
+                              [tm.abfluesse, f.betrag(x.aktuell!.abfluesse)],
+                            ],
+                          }}
+                          t={t}
+                          ausrichtung="rechts"
+                        />
+                      ) : (
+                        <Unbekannt t={t} ausrichtung="rechts" />
+                      )}
+                    </td>
+                    <td className={rechts} data-sortwert={x.hv.summe.summe?.toFixed(2) ?? ""}>
+                      <HvZelle x={x} t={t} f={f} />
+                    </td>
+                    <td className={rechts} data-sortwert={x.me.ausblick?.ende?.toFixed(2) ?? ""}>
+                      <ErwartetZelle x={x} t={t} f={f} />
+                    </td>
+                    <td className="min-w-52 max-w-xs whitespace-normal" data-sortwert={String(-kritisch(x))}>
+                      <ErgebnisZelle x={x} t={t} f={f} />
+                    </td>
+                    <td data-sortwert={reichweiteSortwert(x.me.reichweite)?.toString() ?? ""}>
+                      <ReichtBis s={x.me.reichweite} t={t} />
+                    </td>
+                  </tr>
                 ))}
               </tbody>
               <tfoot>
@@ -186,11 +350,333 @@ export default async function MonatsendeSeite({ searchParams }: PageProps<"/mona
                 </tr>
               </tfoot>
             </Tabelle>
+            <p className="mt-2 text-xs text-slate-500">{tm.ohneSchlusszahlung}</p>
           </Karte>
-          <p className="text-xs text-slate-500">{tm.ohneSchlusszahlung}</p>
-          <Glossar begriffe={["Kontoabgleich", "HvKonto", "Ausblick", "Zufluss", "Kapitaldienst", "Uebertrag", "Reichweite"]} t={t} />
+          <Glossar begriffe={["Zahltermin", "Ueberdeckung", "HvVerfuegbar", "MindestbestandHv", "EinzahlungNoetig", "Kapitaldienst", "Uebertrag", "HvKonto", "Kontoabgleich", "Ausblick", "Zufluss", "Reichweite"]} t={t} />
         </>
       )}
+    </div>
+  );
+}
+
+function DeckungSummenZelle({ s, t, f, mitVorzeichen = false }: { s: { betrag: Decimal | null; fehlt: number }; t: Texte; f: Formatierer; mitVorzeichen?: boolean }) {
+  return (
+    <td className={rechts}>
+      {s.betrag ? <span className={mitVorzeichen && s.betrag.isNegative() ? "text-red-700" : undefined}>{mitVorzeichen ? vorzeichen(f, s.betrag) : f.betrag(s.betrag)}</span> : <Unbekannt t={t} />}
+      {s.fehlt > 0 && s.betrag && (
+        <div className="text-xs">
+          <Hinweismarke>{fuelle(t.monatsende.deckung.unvollstaendig, { anzahl: s.fehlt })}</Hinweismarke>
+        </div>
+      )}
+    </td>
+  );
+}
+
+function ZahlterminZelle({ d, t, f }: { d: Deckung; t: Texte; f: Formatierer }) {
+  const td = t.monatsende.deckung;
+  const z = d.zeitraum;
+  if (z.zahltermin === null) return <span className="text-xs text-slate-500">{td.keinTermin}</span>;
+  const bis = monatsende(z.bisMonat);
+  return (
+    <div>
+      <div className="tabular-nums">{f.datum(monatsende(z.zahltermin))}</div>
+      <div className="text-xs text-slate-500">
+        {z.periode && td.periode[z.periode]}
+        {z.bisQuartalsende ? ` · ${fuelle(td.bisQuartalsende, { datum: f.datum(bis) })}` : z.bisMonat !== z.zahltermin ? ` · ${fuelle(td.bisDatum, { datum: f.datum(bis) })}` : ""}
+      </div>
+    </div>
+  );
+}
+
+function FaelligZelle({ d, art, t, f }: { d: Deckung; art: "zins" | "tilgung"; t: Texte; f: Formatierer }) {
+  const td = t.monatsende.deckung;
+  if (d.zeitraum.zahltermin === null && d.kredite.length === 0) return <span className="text-slate-500">–</span>;
+  if (!d.faellig) {
+    const fehlt = d.kredite.filter((k) => k.fehlt.length > 0);
+    return (
+      <MitHerleitung
+        wert={<Unbekannt t={t} grund={fuelle(td.unbekanntRate, { kredite: fehlt.map((k) => k.bezeichnung).join(", ") })} />}
+        herleitung={{
+          fehlt: fehlt.map((k) => `${k.bezeichnung}: ${fuelle(td.rateFehlt, { grund: k.grund ? td.grund[k.grund] : t.allgemein.unbekannt })}`),
+          nachtragen: fehlt.map((k) => ({ href: `/gesellschaften/kredite/${k.kreditId}`, text: `${td.nachtragenKredit}: ${k.bezeichnung}` })),
+        }}
+        t={t}
+        ausrichtung="rechts"
+      />
+    );
+  }
+  const wert = art === "zins" ? d.zins : d.tilgung.plus(d.schlusszahlung);
+  const werte = d.kredite.map((k): [ReactNode, ReactNode] => [k.bezeichnung, art === "zins" ? f.betrag(k.zins) : `${f.betrag(k.tilgung)}${k.schlusszahlung.isZero() ? "" : ` + ${td.werte.schluss} ${f.betrag(k.schlusszahlung)}`}`]);
+  return (
+    <div>
+      <MitHerleitung
+        wert={f.betrag(wert)}
+        herleitung={{
+          berechnung: fuelle(td.formeln.faellig, { von: f.datum(monatsanfang(d.zeitraum.monat + 1)), bis: f.datum(monatsende(d.zeitraum.bisMonat)) }),
+          werte,
+          quelle: [...new Set(d.kredite.flatMap((k) => k.raten.map((r) => (r.quelle ? td.herkunft[r.quelle] : null))).filter(Boolean))].join(", ") || undefined,
+          stichtag: f.datum(d.zeitraum.ende),
+          hinweis: d.kredite.some((k) => k.raten.some((r) => r.annahme)) ? tmo(t).nachZinsbindung : undefined,
+        }}
+        t={t}
+        ausrichtung="rechts"
+      />
+      {art === "tilgung" && d.schlusszahlung.greaterThan(0) && (
+        <div className="text-xs">
+          <Hinweismarke>{td.werte.schluss}</Hinweismarke>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const tmo = (t: Texte) => t.monatsende;
+
+function UeberdeckungZelle({ d, t, f }: { d: Deckung; t: Texte; f: Formatierer }) {
+  const td = t.monatsende.deckung;
+  if (d.ergebnis.stufe === "keineRate") return <span className="text-slate-500">–</span>;
+  if (!d.ueberdeckung) return <Unbekannt t={t} grund={!d.konto ? td.unbekanntKonto : undefined} ausrichtung="rechts" />;
+  return (
+    <MitHerleitung
+      wert={<span className={d.ueberdeckung.isNegative() ? "font-medium text-red-700" : undefined}>{vorzeichen(f, d.ueberdeckung)}</span>}
+      herleitung={{
+        berechnung: td.formeln.ueberdeckung,
+        werte: [
+          [td.werte.konto, `${f.betrag(d.konto!.betrag)} (${d.konto!.art === "belegt" ? t.monatsende.belegt : t.monatsende.berechnet})`],
+          [td.werte.faellig, `−${f.betrag(d.faellig)}`],
+        ],
+        stichtag: f.datum(d.zeitraum.ende),
+      }}
+      t={t}
+      ausrichtung="rechts"
+    />
+  );
+}
+
+function hvWerte(d: Deckung, t: Texte, f: Formatierer): Array<[ReactNode, ReactNode]> {
+  const w = t.monatsende.deckung.werte;
+  return d.hv.map((k): [ReactNode, ReactNode] => [
+    k.haus,
+    k.stand
+      ? [
+          `${w.stand} ${f.betrag(k.stand.betrag)} (${f.datum(k.stand.stichtag)})`,
+          k.schonUeberwiesen.isZero() ? null : `− ${w.schonUeberwiesen} ${f.betrag(k.schonUeberwiesen)}`,
+          `− ${w.mindest} ${k.mindestbestand ? f.betrag(k.mindestbestand) : w.nichtFestgelegt}`,
+          `= ${w.verfuegbar} ${f.betrag(k.verfuegbar)}`,
+          k.stand.kautionen ? `${w.kautionen}: ${f.betrag(k.stand.kautionen)}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : t.allgemein.unbekannt,
+  ]);
+}
+
+function HvVerfuegbarZelle({ d, t, f }: { d: Deckung; t: Texte; f: Formatierer }) {
+  const td = t.monatsende.deckung;
+  if (d.hv.length === 0)
+    return (
+      <span className="text-slate-500" title={tmo(t).keineHvKonten}>
+        –
+      </span>
+    );
+  if (d.hvFehlt.length === d.hv.length) return <Unbekannt t={t} grund={t.hvKonten.keinStand} ausrichtung="rechts" />;
+  return (
+    <div>
+      <MitHerleitung
+        wert={f.betrag(d.hvSumme)}
+        herleitung={{
+          berechnung: td.formeln.hv,
+          werte: hvWerte(d, t, f),
+          stichtag: f.datum(d.zeitraum.ende),
+          fehlt: d.hvFehlt.length ? d.hvFehlt : undefined,
+          nachtragen: d.hv.filter((k) => !k.stand).map((k) => ({ href: `/haeuser/${k.hausId}#hv-konten`, text: `${td.nachtragenHv}: ${k.haus}` })),
+        }}
+        t={t}
+        ausrichtung="rechts"
+      />
+      {(d.hvFehlt.length > 0 || d.veraltet.length > 0) && (
+        <div className="text-xs">
+          {d.hvFehlt.length > 0 && <Hinweismarke>{fuelle(tmo(t).ohneStand, { anzahl: d.hvFehlt.length })}</Hinweismarke>}
+          {d.veraltet.length > 0 && <Hinweismarke>{fuelle(tmo(t).alt, { tage: ALT_GRENZE_TAGE })}</Hinweismarke>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Aufgeklappt: fällige Raten je Kredit und HV-Konten mit Übertragsvorschlag. */
+function DeckungDetail({ x, d, t, f, darfHaeuser, darfHvErfassen, stichtag }: { x: MonatsZeile; d: Deckung; t: Texte; f: Formatierer; darfHaeuser: boolean; darfHvErfassen: boolean; stichtag: string }) {
+  const td = t.monatsende.deckung;
+  const e = d.ergebnis;
+  const vorschlag = new Map((e.stufe === "uebertrag" || e.stufe === "einzahlung" || e.stufe === "unbekannt" ? e.uebertraege : []).map((u) => [u.hvKontoId, u.betrag]));
+  const raten = d.kredite.flatMap((k) => k.raten.map((r) => ({ k, r })));
+  return (
+    <div className="grid gap-6 p-2 text-sm">
+      <section>
+        <h3 className="mb-1 font-medium">{fuelle(td.ratenTitel, { von: f.datum(monatsanfang(d.zeitraum.monat + 1)), bis: f.datum(monatsende(d.zeitraum.bisMonat)) })}</h3>
+        {raten.length === 0 && d.kredite.every((k) => k.fehlt.length === 0) ? (
+          <p className="text-xs text-slate-500">{td.keineRaten}</p>
+        ) : (
+          <Tabelle>
+            <thead>
+              <tr>
+                <th>{td.raten.kredit}</th>
+                <th>{td.raten.zahlweise}</th>
+                <th>{td.raten.faellig}</th>
+                <th className={rechts}>{td.raten.zins}</th>
+                <th className={rechts}>{td.raten.tilgung}</th>
+                <th className={rechts}>{td.raten.summe}</th>
+                <th>{td.raten.herkunft}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {raten.map(({ k, r }) => (
+                <tr key={`${k.kreditId}-${r.monat}`}>
+                  <td>
+                    <Link href={`/gesellschaften/kredite/${k.kreditId}`} className="hover:underline">
+                      {k.bezeichnung}
+                    </Link>
+                  </td>
+                  <td>{td.zahlweise[k.zahlweise]}</td>
+                  <td data-sortwert={r.monat}>{f.datum(r.monat)}</td>
+                  <td className={rechts} data-sortwert={r.zins.toFixed(2)}>{f.betrag(r.zins)}</td>
+                  <td className={rechts} data-sortwert={r.tilgung.plus(r.schlusszahlung).toFixed(2)}>
+                    {f.betrag(r.tilgung)}
+                    {r.schlusszahlung.greaterThan(0) && (
+                      <div className="text-xs">
+                        + {td.werte.schluss} {f.betrag(r.schlusszahlung)}
+                      </div>
+                    )}
+                  </td>
+                  <td className={rechts} data-sortwert={r.zins.plus(r.tilgung).plus(r.schlusszahlung).toFixed(2)}>{f.betrag(r.zins.plus(r.tilgung).plus(r.schlusszahlung))}</td>
+                  <td className="text-xs">
+                    {r.quelle ? td.herkunft[r.quelle] : ""}
+                    {r.annahme && <Hinweismarke>{td.annahme}</Hinweismarke>}
+                  </td>
+                </tr>
+              ))}
+              {d.kredite
+                .filter((k) => k.fehlt.length > 0)
+                .flatMap((k) =>
+                  k.fehlt.map((m) => (
+                    <tr key={`${k.kreditId}-f-${m}`}>
+                      <td>
+                        <Link href={`/gesellschaften/kredite/${k.kreditId}`} className="hover:underline">
+                          {k.bezeichnung}
+                        </Link>
+                      </td>
+                      <td>{td.zahlweise[k.zahlweise]}</td>
+                      <td data-sortwert={m}>{f.datum(m)}</td>
+                      <td className={rechts} data-sortwert="">
+                        <Unbekannt t={t} />
+                      </td>
+                      <td className={rechts} data-sortwert="">
+                        <Unbekannt t={t} />
+                      </td>
+                      <td className={rechts} data-sortwert="">
+                        <Unbekannt t={t} />
+                      </td>
+                      <td className="text-xs text-amber-800">{fuelle(td.rateFehlt, { grund: k.grund ? td.grund[k.grund] : t.allgemein.unbekannt })}</td>
+                    </tr>
+                  )),
+                )}
+            </tbody>
+          </Tabelle>
+        )}
+        {d.spaeter.length > 0 && (
+          <ul className="mt-2 space-y-0.5 text-xs text-slate-600">
+            {d.spaeter.map((s) => (
+              <li key={s.kreditId}>{fuelle(td.spaeter[s.zahlweise as "HALBJAEHRLICH" | "JAEHRLICH"], { datum: f.datum(s.monat), betrag: s.betrag ? f.betrag(s.betrag) : t.allgemein.unbekannt, kredit: s.bezeichnung })}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h3 className="mb-1 font-medium">
+          <Begriff k="HvVerfuegbar" t={t}>{td.hvTitel}</Begriff>
+        </h3>
+        {d.hv.length === 0 ? (
+          <p className="text-xs text-slate-500">{td.keineHv}</p>
+        ) : (
+          <Tabelle>
+            <thead>
+              <tr>
+                <th>{td.hvSpalten.haus}</th>
+                <th className={rechts}>{td.hvSpalten.stand}</th>
+                <th>{td.hvSpalten.stichtag}</th>
+                <th className={rechts}>
+                  <Begriff k="MindestbestandHv" t={t}>{td.hvSpalten.mindest}</Begriff>
+                </th>
+                <th className={rechts}>{td.hvSpalten.verfuegbar}</th>
+                <th className={rechts}>
+                  <Begriff k="Uebertrag" t={t}>{td.hvSpalten.vorschlag}</Begriff>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.hv.map((k) => {
+                const betrag = vorschlag.get(k.hvKontoId) ?? null;
+                return (
+                  <tr key={k.hvKontoId}>
+                    <td>
+                      {darfHaeuser ? (
+                        <Link href={`/haeuser/${k.hausId}#hv-konten`} className="hover:underline">
+                          {k.haus}
+                        </Link>
+                      ) : (
+                        k.haus
+                      )}
+                      {k.stand?.kautionen && <div className="text-xs text-slate-500">{`${td.werte.kautionen}: ${f.betrag(k.stand.kautionen)}`}</div>}
+                    </td>
+                    <td className={rechts} data-sortwert={k.stand?.betrag.toFixed(2) ?? ""}>
+                      {k.stand ? <MitHerleitung wert={f.betrag(k.stand.betrag)} herleitung={{ quelle: k.stand.quelle, stichtag: f.datum(k.stand.stichtag) }} t={t} ausrichtung="rechts" /> : <Unbekannt t={t} grund={t.hvKonten.keinStand} />}
+                    </td>
+                    <td data-sortwert={k.stand?.stichtag ?? ""}>
+                      {k.stand ? f.datum(k.stand.stichtag) : ""}
+                      {k.veraltet && <Hinweismarke>{fuelle(tmo(t).alt, { tage: ALT_GRENZE_TAGE })}</Hinweismarke>}
+                    </td>
+                    <td className={rechts} data-sortwert={k.mindestbestand?.toFixed(2) ?? ""}>
+                      {k.mindestbestand ? (
+                        f.betrag(k.mindestbestand)
+                      ) : (
+                        <Link href={hilfePfad({ feld: "mindestbestandHv", id: k.hausId })} className="text-xs text-teal-700 hover:underline">
+                          {td.werte.nichtFestgelegt}
+                        </Link>
+                      )}
+                    </td>
+                    <td className={rechts} data-sortwert={k.verfuegbar?.toFixed(2) ?? ""}>
+                      {k.verfuegbar ? (
+                        <MitHerleitung wert={f.betrag(k.verfuegbar)} herleitung={{ berechnung: td.formeln.hv, werte: hvWerte({ ...d, hv: [k] }, t, f) }} t={t} ausrichtung="rechts" />
+                      ) : (
+                        <Unbekannt t={t} ausrichtung="rechts" />
+                      )}
+                    </td>
+                    <td className={rechts} data-sortwert={betrag?.toFixed(2) ?? ""}>
+                      {betrag ? <span className="font-medium">{f.betrag(betrag)}</span> : <span className="text-slate-500">–</span>}
+                      {betrag && darfHvErfassen && (
+                        <details className="mt-1 text-left">
+                          <summary className="cursor-pointer text-xs text-teal-700 hover:underline">{td.erledigt}</summary>
+                          <div className="mt-2 w-72">
+                            <Formular aktion={hvUeberweisungErfassen.bind(null, k.hvKontoId)} absenden={td.erledigt} zuruecksetzen>
+                              <p className="text-xs text-slate-500">{td.erledigtHinweis}</p>
+                              <Felder>
+                                <Feld name="datum" label={t.hvKonten.datum} typ="date" wert={stichtag} pflicht />
+                                <Feld name="betrag" label={t.hvKonten.betrag} inputMode="decimal" wert={f.zahl(betrag, 2)} pflicht />
+                                <Feld name="verwendungszweck" label={t.hvKonten.verwendungszweck} wert={`${td.gesellschaftsTitel} ${x.g.name}`} breit />
+                                <Feld name="quelle" label={t.hvKonten.quelle} hinweis={t.hvKonten.quelleHinweis} breit />
+                              </Felder>
+                            </Formular>
+                          </div>
+                        </details>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Tabelle>
+        )}
+      </section>
     </div>
   );
 }

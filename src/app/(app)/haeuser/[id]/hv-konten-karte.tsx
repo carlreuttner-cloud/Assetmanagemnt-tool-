@@ -52,6 +52,7 @@ export function HvKontenKarte({
   return (
     <Karte titel={<span id="hv-konten"><Begriff k="HvKonto" t={t}>{th.titel}</Begriff></span>}>
       <p className="mb-3 text-xs text-slate-500">{th.hinweis}</p>
+      {konten.length > 0 && <p className="mb-3 text-xs text-slate-500">{th.mindestbestandHinweis}</p>}
       {auslesen.map((a) => (
         <div key={a.id} className="mb-4">
           <HvBerichtVorschlag a={a} haeuser={[]} einheiten={einheiten} darf={darf} t={t} f={f} />
@@ -98,6 +99,15 @@ export function HvKontenKarte({
                     )}
                     {stand && <div className="text-xs text-slate-500">{th.stichtag} {f.datum(stand.stichtag)}</div>}
                   </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-slate-600" data-mindestbestand>
+                  <span>
+                    <Begriff k="MindestbestandHv" t={t}>{th.mindestbestand}</Begriff>:
+                  </span>
+                  <Bearbeitbar {...eb(k.id)} feld="mindestbestand" wert={k.mindestbestand} anzeige={k.mindestbestand ? f.betrag(k.mindestbestand) : <span className="text-slate-500">{th.mindestbestandLeer}</span>} />
+                  <span className="text-slate-500">·</span>
+                  <span>{th.mindestbestandQuelle}:</span>
+                  <Bearbeitbar {...eb(k.id)} feld="mindestbestandQuelle" wert={k.mindestbestandQuelle} anzeige={k.mindestbestandQuelle ?? <span className="text-slate-500">–</span>} />
                 </div>
                 {stand && (
                   <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600">

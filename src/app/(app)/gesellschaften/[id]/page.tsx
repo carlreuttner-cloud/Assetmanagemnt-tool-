@@ -29,6 +29,8 @@ import { ladeGeschaeftsjahre } from "@/lib/daten/finanzen";
 import { FinanzKarte } from "./finanzen/finanz-karte";
 import { kapitaldienstJahr, pruefeCovenant, restschuldNachweis, zinsbindung, istProzentKennzahl } from "@/lib/kredit";
 import { LeerstandZelle } from "@/components/nutzungsart";
+import { DeckungKurz } from "@/components/deckung";
+import { deckungAus, ladeGesellschaftsKonten, letzterMonat, rechneMonatsende } from "@/lib/daten/monatsende";
 
 export default async function GesellschaftSeite({ params }: PageProps<"/gesellschaften/[id]">) {
   const { id } = await params;
@@ -49,6 +51,9 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
   if (!g) notFound();
 
   const { haeuser, kredite, referenzwerte } = grundlage;
+  // Deckung Zins & Tilgung zum letzten abgeschlossenen Monat (dieselbe Rechnung wie /monatsende)
+  const konto = (await ladeGesellschaftsKonten(kontext, { gesellschaftId: id }, grundlage)).liste[0];
+  const deckung = konto ? deckungAus(rechneMonatsende(konto, letzterMonat(stichtag), referenzwerte), referenzwerte) : null;
   const eigeneHaeuser = haeuser.filter((h) => h.gesellschaftId === id);
   const eigeneKredite = kredite.filter((k) => k.gesellschaftId === id);
   const k = gruppenKennzahlen(eigeneHaeuser, eigeneKredite, referenzwerte, stichtag);
@@ -171,6 +176,11 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
       </Karte>
       <MietauslaufKarte wale={wale} t={t} f={f} stichtag={stichtag} />
 
+      {deckung && konto && (
+        <Karte titel={<Link href={`/gesellschaftskonten?g=${id}`} className="hover:underline">{t.monatsende.deckung.gesellschaftsTitel}</Link>}>
+          <DeckungKurz d={deckung} gesellschaftId={id} t={t} f={f} />
+        </Karte>
+      )}
       <Karte titel={<span id="kredite">{t.gesellschaften.kredite}</span>}>
         {g.kredite.length === 0 ? (
           <Leer>{t.gesellschaften.keineKredite}</Leer>

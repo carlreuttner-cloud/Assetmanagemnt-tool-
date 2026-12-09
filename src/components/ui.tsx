@@ -71,16 +71,19 @@ export function Karte({
   children,
   className = "",
   einklappbar = true,
+  anfangsZu = false,
 }: {
   titel?: ReactNode;
   aktionen?: ReactNode;
   children: ReactNode;
   className?: string;
   einklappbar?: boolean;
+  /** standardmäßig eingeklappt (nur mit Titel) */
+  anfangsZu?: boolean;
 }) {
   if (titel && einklappbar)
     return (
-      <KarteEinklappbar titel={titel} aktionen={aktionen} className={className} texte={einklappTexte()}>
+      <KarteEinklappbar titel={titel} aktionen={aktionen} className={className} texte={einklappTexte()} anfangsZu={anfangsZu}>
         {children}
       </KarteEinklappbar>
     );

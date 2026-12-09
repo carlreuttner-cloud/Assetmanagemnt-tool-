@@ -84,6 +84,8 @@ export const BEARBEITBAR = {
       bezeichnung: { typ: "text", label: (t) => t.hvKonten.bezeichnung },
       bank: { typ: "text", label: (t) => t.hvKonten.bank },
       iban: { typ: "text", label: (t) => t.hvKonten.iban },
+      mindestbestand: { typ: "betrag", label: (t) => t.hvKonten.mindestbestand },
+      mindestbestandQuelle: { typ: "text", label: (t) => t.hvKonten.mindestbestandQuelle },
     },
   },
   Mieter: {

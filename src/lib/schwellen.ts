@@ -34,6 +34,12 @@ export const SCHWELLEN_KENNZAHLEN = {
   leverageSpread: { gelb: 1, rot: 0, richtung: "niedriger" },
 } as const satisfies Record<string, Schwelle>;
 
+/**
+ * Deckung Zins & Tilgung (Monatsübersicht, src/lib/deckung.ts): Warnung „Übertrag nötig“ (mittel), wenn bis
+ * zum nächsten Zahltermin weniger als so viele Tage bleiben. „Einzahlung nötig“ ist immer dringend (hoch).
+ */
+export const SCHWELLEN_DECKUNG = { uebertragTage: 14 } as const;
+
 export type SchwellenKennzahl = keyof typeof SCHWELLEN_KENNZAHLEN;
 export type AmpelStufe = "gruen" | "gelb" | "rot";
 

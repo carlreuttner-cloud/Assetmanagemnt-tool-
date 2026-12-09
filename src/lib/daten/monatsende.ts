@@ -16,6 +16,7 @@ import {
   type Monatsende,
   type PlanDaten,
 } from "@/lib/gesellschaftskonto";
+import { rechneDeckung, type Deckung, type ZeitraumWahl } from "@/lib/deckung";
 import { ALT_GRENZE_TAGE, letzterStand, summiereStaende } from "@/lib/hv-konto";
 import type { KreditDaten, ReferenzWert } from "@/lib/kredit";
 
@@ -33,13 +34,17 @@ export interface HvKontoStand {
   hvKontoId: string;
   hausId: string;
   haus: string;
-  staende: Array<{ id: string; stichtag: IsoDatum; betrag: Decimal; quelle: string }>;
+  staende: Array<{ id: string; stichtag: IsoDatum; betrag: Decimal; quelle: string; kautionen: Decimal | null }>;
+  /** Mindestbestand laut Absprache mit der HV; null = nicht festgelegt */
+  mindestbestand: Decimal | null;
+  mindestbestandQuelle: string | null;
 }
 
 export interface GesellschaftKonto {
   id: string;
   name: string;
   zuflussJeQuartal: Decimal | null;
+  mindestliquiditaet: Decimal | null;
   staende: Bankstand[];
   bewegungen: Bewegung[];
   ausschuettungen: HvAusschuettung[];
@@ -66,6 +71,7 @@ export async function ladeGesellschaftsKonten(kontext: Kontext, filter: { gesell
       id: true,
       name: true,
       zuflussJeQuartal: true,
+      mindestliquiditaet: true,
       kontostaende: { orderBy: [{ stichtag: "asc" }, { erstelltAm: "asc" }], select: { id: true, konto: true, stichtag: true, betrag: true, quelle: true } },
       kontobewegungen: { orderBy: { datum: "asc" }, select: { id: true, datum: true, art: true, betrag: true, bezeichnung: true, quelle: true } },
       planpositionen: { select: { id: true, art: true, monat: true, betrag: true, bezeichnung: true, kontoArt: true } },
@@ -77,7 +83,7 @@ export async function ladeGesellschaftsKonten(kontext: Kontext, filter: { gesell
         select: {
           id: true,
           bezeichnung: true,
-          hvKonten: { where: { aufgeloestAm: null }, select: { id: true, staende: { orderBy: [{ stichtag: "asc" }, { erstelltAm: "asc" }], select: { id: true, stichtag: true, betrag: true, quelle: true } } } },
+          hvKonten: { where: { aufgeloestAm: null }, select: { id: true, mindestbestand: true, mindestbestandQuelle: true, staende: { orderBy: [{ stichtag: "asc" }, { erstelltAm: "asc" }], select: { id: true, stichtag: true, betrag: true, quelle: true, kautionen: true } } } },
         },
       },
     },
@@ -108,11 +114,21 @@ export async function ladeGesellschaftsKonten(kontext: Kontext, filter: { gesell
         id: x.id,
         name: x.name,
         zuflussJeQuartal: x.zuflussJeQuartal === null ? null : dezimal(x.zuflussJeQuartal),
+        mindestliquiditaet: x.mindestliquiditaet === null ? null : dezimal(x.mindestliquiditaet),
         staende: x.kontostaende.map((k) => ({ id: k.id, konto: k.konto, stichtag: isoDatum(k.stichtag), betrag: dezimal(k.betrag), quelle: k.quelle ?? "" })),
         bewegungen,
         ausschuettungen: x.hvUeberweisungen.map((u) => ({ id: u.id, datum: isoDatum(u.datum), betrag: dezimal(u.betrag), hvKontoId: u.hvKontoId, haus: u.konto.haus.bezeichnung, quelle: u.quelle })),
         positionen: x.planpositionen.map((p) => ({ id: p.id, art: p.art, monat: isoDatum(p.monat), betrag: dezimal(p.betrag), bezeichnung: p.bezeichnung, kontoArt: p.kontoArt as EigeneArt | null })),
-        hvKonten: x.haeuser.flatMap((h) => h.hvKonten.map((k) => ({ hvKontoId: k.id, hausId: h.id, haus: h.bezeichnung, staende: k.staende.map((s) => ({ id: s.id, stichtag: isoDatum(s.stichtag), betrag: dezimal(s.betrag), quelle: s.quelle })) }))),
+        hvKonten: x.haeuser.flatMap((h) =>
+          h.hvKonten.map((k) => ({
+            hvKontoId: k.id,
+            hausId: h.id,
+            haus: h.bezeichnung,
+            mindestbestand: k.mindestbestand === null ? null : dezimal(k.mindestbestand),
+            mindestbestandQuelle: k.mindestbestandQuelle,
+            staende: k.staende.map((s) => ({ id: s.id, stichtag: isoDatum(s.stichtag), betrag: dezimal(s.betrag), quelle: s.quelle, kautionen: s.kautionen === null ? null : dezimal(s.kautionen) })),
+          })),
+        ),
         kredite,
         ohneDatum,
       };
@@ -161,6 +177,31 @@ export function rechneMonatsende(g: GesellschaftKonto, monat: number, referenzwe
   });
   const veraenderung = aktuell?.stand && vormonat?.stand ? aktuell.stand.betrag.minus(vormonat.stand.betrag) : null;
   return { g, monat, verlauf, aktuell, vormonat, veraenderung, hv, me };
+}
+
+/**
+ * Deckung Zins & Tilgung zur Zeile der Monatsende-Übersicht: Stand Gesellschaftskonto (belegt, sonst berechnet),
+ * HV-Konten mit jüngstem Stand bis zum Monatsende (`hvKontenAm`), Mindestbestand und Überweisungen je Konto.
+ */
+export function deckungAus(x: MonatsZeile, referenzwerte: ReferenzWert[], wahl: ZeitraumWahl = "periode"): Deckung {
+  const mindest = new Map(x.g.hvKonten.map((k) => [k.hvKontoId, k.mindestbestand]));
+  return rechneDeckung({
+    monat: x.monat,
+    wahl,
+    kredite: x.g.kredite,
+    referenzwerte,
+    konto: x.aktuell?.stand ?? null,
+    mindestliquiditaet: x.g.mindestliquiditaet,
+    hvKonten: x.hv.konten.map((k) => ({
+      hvKontoId: k.hvKontoId,
+      hausId: k.hausId,
+      haus: k.haus,
+      stand: k.stand ? { betrag: k.stand.betrag, stichtag: k.stand.stichtag, quelle: k.stand.quelle, kautionen: k.stand.kautionen } : null,
+      veraltet: k.veraltet,
+      mindestbestand: mindest.get(k.hvKontoId) ?? null,
+      ueberweisungen: x.g.ausschuettungen.filter((u) => u.hvKontoId === k.hvKontoId).map((u) => ({ datum: u.datum, betrag: u.betrag })),
+    })),
+  });
 }
 
 /** Letzter abgeschlossener Monat vor dem Stichtag (am Monatsende selbst: dieser Monat). */
