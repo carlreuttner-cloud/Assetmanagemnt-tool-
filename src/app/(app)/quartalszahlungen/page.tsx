@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportQuartalszahlungen } from "@/lib/export/seiten/quartalszahlungen";
 import type { ReactNode } from "react";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Saeulen } from "@/components/diagramme";
@@ -82,6 +85,34 @@ export default async function QuartalszahlungenSeite({ searchParams }: PageProps
 
   return (
     <div className="max-w-7xl space-y-6">
+      {alle.length > 0 && (
+        <ExportDaten
+          modell={exportQuartalszahlungen(
+            {
+              quartale: summen.map((s) => ({
+                name: name(s.quartal),
+                ende: quartalsende(s.quartal),
+                summe: s,
+                kredite: alle.map(({ k, zeilen: z }) => ({ kredit: k.bezeichnung, gesellschaft: angabe.get(k.id)?.gesellschaft.name ?? "", bank: angabe.get(k.id)?.bank ?? null, z: z.find((x) => x.quartal === s.quartal)! })),
+              })),
+              kacheln: [
+                { q: jetzt, titel: tq.kacheln.laufend },
+                { q: jetzt + 1, titel: tq.kacheln.naechstes },
+                { q: letztes, titel: tq.kacheln.letztes },
+              ].map(({ q, titel }) => ({ titel: fuelle(titel, { quartal: name(q) }), quartal: summeVon(q) ? name(q) : null })),
+              mitLuecken,
+              filter: [
+                filter.g ? (gesellschaften.find((g) => g.id === filter.g)?.name ?? "") : "",
+                kredit ? kredit.bezeichnung : "",
+                jahr ? fuelle(tq.jahr, { jahr }) : tq.standard,
+              ],
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.quartalszahlungen} beschreibung={t.seiten.quartalszahlungen} />
       <FilterZeile>
         {gesellschaften.length > 1 && (

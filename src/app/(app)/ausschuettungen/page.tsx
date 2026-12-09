@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportAusschuettungen } from "@/lib/export/seiten/ausschuettungen";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts, type Ton } from "@/components/ui";
@@ -72,8 +75,60 @@ export default async function AusschuettungenSeite() {
   );
   const monatText = (m: string) => formatMonat(m, f.sprache);
 
+  const untergrenze = (mindest: Decimal | null) => (mindest && mindest.greaterThan(0) ? mindest : dezimal(0));
+  const statusText = (liste: BedingungPruefung[], status: BedingungStatus | "keine", texte: Record<BedingungStatus | "keine", string>) =>
+    [texte[status], ...liste.map((b) => `${kreditName.get(b.kreditId)} · ${b.kennzahl}: ${ta.bedingung[b.status]}`)].join("; ");
+  const exportModell =
+    alle.length > 0
+      ? exportAusschuettungen(
+          {
+            zeilen: zeilen.map(({ g, p, pruefung }) => {
+              const l = pruefung.liquiditaet;
+              const anteile = verteilung(p.betrag, gesellschafter.filter((x) => x.gesellschaftId === g.id).map((x) => ({ ...x, beteiligungProzent: x.beteiligungProzent === null ? null : dezimal(x.beteiligungProzent) })));
+              const mitWerten = l.status === "ok" || l.status === "unterMindest" || l.status === "engpass";
+              return {
+                monat: p.monat,
+                gesellschaft: g.name,
+                bezeichnung: [p.bezeichnung, p.quelle].filter(Boolean).join(" · "),
+                betrag: p.betrag,
+                tiefster: mitWerten ? l.tiefster : null,
+                untergrenze: untergrenze(g.plan.mindestliquiditaet),
+                hoechstens: mitWerten ? l.hoechstens : null,
+                liquiditaet: ta.liquiditaet[l.status],
+                sperren: statusText(pruefung.sperren, pruefung.sperreStatus, ta.sperre),
+                covenants: statusText(pruefung.covenants, pruefung.covenantStatus, ta.bedingung),
+                ergebnis: ta.gesamt[pruefung.gesamt],
+                ergebnisArt: pruefung.gesamt,
+                verteilung: anteile.zeilen.map((z) => ({ name: z.name, beteiligung: z.beteiligungProzent })),
+                verteilungHinweis: anteile.vollstaendig ? null : fuelle(ta.verteilungUnvollstaendig, { summe: anteile.summeProzent === null ? t.allgemein.unbekannt : f.prozent(anteile.summeProzent, 2) }),
+              };
+            }),
+            spielraum: alle.map((g) => {
+              const s = spielraum(g.plan, g.plan.beginn);
+              const b = bedingungen.get(g.id)!;
+              const liste = [...b.sperren, ...b.covenants];
+              return {
+                gesellschaft: g.name,
+                ab: g.plan.beginn,
+                mindest: g.mindestliquiditaet,
+                untergrenze: untergrenze(g.plan.mindestliquiditaet),
+                tiefster: s ? s.tiefster : null,
+                spielraum: s ? s.betrag : null,
+                bedingungen: liste.length === 0 ? ta.bedingung.keine : statusText(liste, liste.some((x) => x.status === "aktiv") ? "aktiv" : liste.some((x) => x.status === "manuell") ? "manuell" : "frei", ta.bedingung),
+                gesperrt: liste.some((x) => x.status === "aktiv"),
+              };
+            }),
+            stand: fuelle(ta.stand, { datum: f.datum(stichtag) }),
+          },
+          exportKopf(kontext),
+          t,
+          f,
+        )
+      : null;
+
   return (
     <div className="max-w-7xl space-y-6">
+      {exportModell && <ExportDaten modell={exportModell} />}
       <Seitenkopf titel={t.navigation.ausschuettungen} beschreibung={t.seiten.ausschuettungen} />
 
       <Kacheln>
