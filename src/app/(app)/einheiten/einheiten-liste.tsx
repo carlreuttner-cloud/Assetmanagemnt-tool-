@@ -9,6 +9,9 @@ import { Begriff } from "@/components/herleitung";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
 import { StandVergleich } from "@/components/mieterstand";
 import { LeerstandKreis, mengeText, NutzungsartMarke, NutzungsartPunkt } from "@/components/nutzungsart";
+import { ExportDaten } from "@/components/export-daten";
+import { exportEinheiten } from "@/lib/export/seiten/einheiten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { Kachel, Kacheln, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
@@ -153,6 +156,40 @@ export async function EinheitenListe({
 
   return (
     <div className="space-y-4">
+      {zeilen.length > 0 && (
+        <ExportDaten
+          modell={exportEinheiten(
+            {
+              name: titel,
+              zeilen: zeilen.map(({ e, aktiv, soll, leer }) => ({
+                einheit: e.bezeichnung,
+                haus: e.haus.bezeichnung,
+                nutzung: t.nutzungsarten[e.art],
+                inFlaeche: inFlaeche(e.art),
+                lage: e.lage,
+                flaeche: dezimal(e.flaeche),
+                leer,
+                mieter: aktiv.map((m) => m.mieter.name).join(", "),
+                soll,
+                erwartet: e.erwarteteMiete ? dezimal(e.erwarteteMiete) : null,
+              })),
+              artGewaehlt: !!art,
+              jeArt: (festeArt ? [festeArt] : sichtbareArten).map((a) => ({ name: t.nutzungsarten[a], inFlaeche: inFlaeche(a), x: nachArt[a] })),
+              stichtag,
+              filter: [
+                filter.g ? (alleGesellschaften.find((g) => g.id === filter.g)?.name ?? "") : "",
+                filter.h ? (haeuser.find((h) => h.id === filter.h)?.bezeichnung ?? "") : "",
+                !festeArt && art ? t.nutzungsarten[art] : "",
+                filter.status === "leer" ? tl.nurLeer : "",
+                filter.hv ? (verwaltungen.find((v) => v.id === filter.hv)?.name ?? "") : "",
+              ],
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={titel} beschreibung={beschreibung} />
 
       <StandVergleich
