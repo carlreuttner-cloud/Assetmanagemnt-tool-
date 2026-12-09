@@ -1,21 +1,27 @@
 /**
- * Auswahl vor dem Excel-Export: welche Tabellen und Spalten in die Datei kommen, und
- * Prüfregeln dazu (reiner Code, ohne KI). Die KI-Prüfung bekommt nur Tabellen- und
- * Spaltennamen, nie Zellwerte.
+ * Auswahl vor dem Excel-Export: welche Abschnitte und Spalten des Exportmodells auf das Blatt
+ * kommen, und Prüfregeln dazu (reiner Code, ohne KI). Die KI-Prüfung bekommt nur Abschnitts- und
+ * Spaltennamen, nie Zellwerte. Abkürzungen stehen immer im Fuß des Blatts.
  */
+import { abschnittSpalten, blickWert, type ExportModell } from "@/lib/export/modell";
 
+/** Eine Spaltengruppe: die Spalten des Modells (id „“) oder eines Abschnitts mit eigenen Spalten. */
 export type ExportTabelleInfo = {
   id: string;
-  /** Blattname bzw. Überschrift der Tabelle */
+  /** Name der Gruppe (Seitentitel bzw. Abschnitt) */
   blatt: string;
   /** Spaltennamen nach dem Aufteilen von Monat/Jahr (Excel-Spalten) */
   spalten: string[];
 };
 
+export type ExportAbschnittInfo = { id: string; titel: string; zeilen: number; gruppe: string };
+
 export type ExportAuswahl = {
+  /** „Auf einen Blick“ */
   kacheln: boolean;
-  glossar: boolean;
-  tabellen: Record<string, { an: boolean; spalten: boolean[] }>;
+  abschnitte: Record<string, boolean>;
+  /** Je Spaltengruppe: Spalte an/aus */
+  spalten: Record<string, boolean[]>;
 };
 
 export type AuswahlHinweis = { art: "warnung" | "hinweis"; text: string; tabelle?: string };
@@ -24,22 +30,34 @@ export type AuswahlTexte = {
   leer: string;
   /** {tabelle}, {spalte}, {fehlt} */
   monatJahr: string;
-  /** {tabelle}, {spalte} */
-  ersteSpalte: string;
   /** {tabelle} */
   keineSpalten: string;
-  /** {begriffe} */
-  abkuerzungen: string;
   monat: string;
   jahr: string;
 };
 
-/** Leere Auswahl: alles an (so wie der bisherige Export). */
-export function alleAn(tabellen: ExportTabelleInfo[], kacheln: boolean): ExportAuswahl {
+const titelOhneUmbruch = (s: string) => s.replace(/\s*\n\s*/g, " ").replace(/-\s(?=\p{Ll})/gu, "");
+
+/** Spaltengruppen und Abschnitte eines Modells für den Auswahldialog. */
+export function auswahlInfo(m: ExportModell): { gruppen: ExportTabelleInfo[]; abschnitte: ExportAbschnittInfo[] } {
+  const gruppen: ExportTabelleInfo[] = [];
+  if (m.spalten.length) gruppen.push({ id: "", blatt: m.titel, spalten: m.spalten.map((s) => titelOhneUmbruch(s.titel)) });
+  for (const a of m.abschnitte) if (a.spalten?.length) gruppen.push({ id: a.id, blatt: a.titel ?? m.titel, spalten: a.spalten.map((s) => titelOhneUmbruch(s.titel)) });
+  const abschnitte = m.abschnitte.map((a) => ({
+    id: a.id,
+    titel: [a.nr, a.titel].filter(Boolean).join(" ") || a.zeilen[0]?.bezeichnung || a.id,
+    zeilen: a.zeilen.length,
+    gruppe: a.spalten?.length ? a.id : "",
+  }));
+  return { gruppen, abschnitte };
+}
+
+/** Leere Auswahl: alles an. */
+export function alleAn(gruppen: ExportTabelleInfo[], abschnitte: Array<{ id: string }>, kacheln: boolean): ExportAuswahl {
   return {
     kacheln,
-    glossar: false,
-    tabellen: Object.fromEntries(tabellen.map((t) => [t.id, { an: true, spalten: t.spalten.map(() => true) }])),
+    abschnitte: Object.fromEntries(abschnitte.map((a) => [a.id, true])),
+    spalten: Object.fromEntries(gruppen.map((g) => [g.id, g.spalten.map(() => true)])),
   };
 }
 
@@ -58,65 +76,67 @@ export function abkuerzungenIn(texte: string[], begriffe: string[]): string[] {
 /**
  * Prüft die Auswahl mit festen Regeln:
  * - nichts gewählt;
- * - Monatswert ohne zugehörigen Jahreswert (oder umgekehrt), z. B. Miete Monat ohne JNKM;
- * - erste Spalte (Bezeichnung) abgewählt: Zeilen sind dann nicht zuzuordnen;
- * - Tabelle an, aber keine Spalte gewählt;
- * - Abkürzungen in gewählten Spalten, ohne Glossar-Blatt.
+ * - Spaltengruppe ohne Spalte (deren Abschnitte zeigen dann nur Bezeichnungen);
+ * - Monatswert ohne zugehörigen Jahreswert (oder umgekehrt), z. B. Miete Monat ohne JNKM.
  */
-export function pruefeAuswahl(
-  tabellen: ExportTabelleInfo[],
-  kachelTitel: string[],
-  auswahl: ExportAuswahl,
-  begriffe: string[],
-  t: AuswahlTexte,
-): AuswahlHinweis[] {
+export function pruefeAuswahl(gruppen: ExportTabelleInfo[], abschnitte: ExportAbschnittInfo[], auswahl: ExportAuswahl, t: AuswahlTexte): AuswahlHinweis[] {
   const hinweise: AuswahlHinweis[] = [];
-  const aktiv = tabellen.filter((x) => auswahl.tabellen[x.id]?.an && auswahl.tabellen[x.id].spalten.some(Boolean));
+  const aktiv = abschnitte.filter((a) => auswahl.abschnitte[a.id]);
   if (!auswahl.kacheln && aktiv.length === 0) return [{ art: "warnung", text: t.leer }];
-
-  const gewaehlteTexte: string[] = auswahl.kacheln ? [...kachelTitel] : [];
-  for (const tab of tabellen) {
-    const a = auswahl.tabellen[tab.id];
-    if (!a?.an) continue;
-    if (!a.spalten.some(Boolean)) {
-      hinweise.push({ art: "hinweis", text: fuelle(t.keineSpalten, { tabelle: tab.blatt }), tabelle: tab.id });
+  for (const g of gruppen) {
+    // Gruppe eines Abschnitts nur prüfen, wenn der Abschnitt an ist
+    if (g.id && !auswahl.abschnitte[g.id]) continue;
+    if (!g.id && !aktiv.some((a) => a.gruppe === "")) continue;
+    const an = auswahl.spalten[g.id] ?? [];
+    if (!an.some(Boolean)) {
+      hinweise.push({ art: "hinweis", text: fuelle(t.keineSpalten, { tabelle: g.blatt }), tabelle: g.id });
       continue;
     }
-    if (!a.spalten[0] && tab.spalten.length > 1) hinweise.push({ art: "hinweis", text: fuelle(t.ersteSpalte, { tabelle: tab.blatt, spalte: tab.spalten[0] }), tabelle: tab.id });
     const monat = ` – ${t.monat}`;
     const jahr = ` – ${t.jahr}`;
-    tab.spalten.forEach((name, i) => {
-      if (a.spalten[i]) gewaehlteTexte.push(name);
+    g.spalten.forEach((name, i) => {
       if (!name.endsWith(monat)) return;
       const basis = name.slice(0, -monat.length);
-      const j = tab.spalten.indexOf(basis + jahr);
-      if (j < 0 || a.spalten[i] === a.spalten[j]) return;
-      const fehlt = a.spalten[i] ? t.jahr : t.monat;
-      hinweise.push({ art: "warnung", text: fuelle(t.monatJahr, { tabelle: tab.blatt, spalte: basis, fehlt }), tabelle: tab.id });
+      const j = g.spalten.indexOf(basis + jahr);
+      if (j < 0 || an[i] === an[j]) return;
+      const fehlt = an[i] ? t.jahr : t.monat;
+      hinweise.push({ art: "warnung", text: fuelle(t.monatJahr, { tabelle: g.blatt, spalte: basis, fehlt }), tabelle: g.id });
     });
-  }
-  if (!auswahl.glossar) {
-    const abk = abkuerzungenIn(gewaehlteTexte, begriffe);
-    if (abk.length) hinweise.push({ art: "hinweis", text: fuelle(t.abkuerzungen, { begriffe: abk.join(", ") }) });
   }
   return hinweise;
 }
 
-/** Beschreibung der Auswahl für die KI-Prüfung: nur Namen, keine Zellwerte. */
-export function auswahlBeschreibung(seite: string, tabellen: ExportTabelleInfo[], kachelTitel: string[], auswahl: ExportAuswahl) {
+/** Beschreibung der Auswahl für die KI-Prüfung: nur Namen, keine Werte. */
+export function auswahlBeschreibung(seite: string, gruppen: ExportTabelleInfo[], abschnitte: ExportAbschnittInfo[], kachelTitel: string[], auswahl: ExportAuswahl) {
   return {
     seite,
     kennzahlen: auswahl.kacheln ? kachelTitel : [],
-    glossarBlatt: auswahl.glossar,
-    tabellen: tabellen.map((x) => {
-      const a = auswahl.tabellen[x.id];
+    abschnitte: abschnitte.map((a) => ({ titel: a.titel, exportiert: !!auswahl.abschnitte[a.id] })),
+    tabellen: gruppen.map((g) => {
+      const an = auswahl.spalten[g.id] ?? [];
       return {
-        blatt: x.blatt,
-        exportiert: !!a?.an,
-        gewaehlt: x.spalten.filter((_, i) => a?.an && a.spalten[i]),
-        weggelassen: x.spalten.filter((_, i) => !(a?.an && a.spalten[i])),
+        blatt: g.blatt,
+        gewaehlt: g.spalten.filter((_, i) => an[i]),
+        weggelassen: g.spalten.filter((_, i) => !an[i]),
       };
     }),
   };
 }
 export type AuswahlBeschreibung = ReturnType<typeof auswahlBeschreibung>;
+
+/**
+ * Wendet die Auswahl auf das Modell an: abgewählte Abschnitte und Spalten fallen weg, ebenso
+ * „Auf einen Blick“. Formeln, die auf Weggefallenes verweisen, schreibt der Renderer als festen Wert.
+ */
+export function wendeAuswahlAn(m: ExportModell, auswahl: ExportAuswahl): ExportModell {
+  const spaltenAn = (gruppe: string, spalten: ExportModell["spalten"]) => spalten.filter((_, i) => auswahl.spalten[gruppe]?.[i] !== false);
+  return {
+    ...m,
+    // Werte „Auf einen Blick“ vorher festhalten: der verwiesene Abschnitt kann abgewählt sein
+    aufEinenBlick: auswahl.kacheln ? m.aufEinenBlick.map((k) => ({ ...k, wert: blickWert(m, k) })) : [],
+    spalten: spaltenAn("", m.spalten),
+    abschnitte: m.abschnitte
+      .filter((a) => auswahl.abschnitte[a.id] !== false)
+      .map((a) => (a.spalten ? { ...a, spalten: spaltenAn(a.id, abschnittSpalten(m, a)) } : a)),
+  };
+}

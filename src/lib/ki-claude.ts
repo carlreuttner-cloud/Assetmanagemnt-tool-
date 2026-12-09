@@ -158,12 +158,12 @@ export async function fuehreKiVorschlagDurch(paket: VorschlagPaket, t: Texte): P
 // Prüfung der Auswahl vor dem Excel-Export
 // ---------------------------------------------------------------------------
 
-const ANWEISUNG_EXPORT = `Du prüfst die Auswahl für einen Excel-Export aus einer deutschen Immobilien-Asset-Management-Software. Du siehst nur Seitentitel, Blattnamen und Spaltennamen (gewählt und weggelassen), keine Zahlen.
+const ANWEISUNG_EXPORT = `Du prüfst die Auswahl für einen Excel-Export aus einer deutschen Immobilien-Asset-Management-Software. Die Datei hat ein Blatt mit nummerierten Abschnitten; Abkürzungen werden im Fuß des Blatts erklärt. Du siehst nur Seitentitel, Abschnitte und Spaltennamen (gewählt und weggelassen), keine Zahlen.
 
 Gib höchstens 6 kurze Hinweise auf Deutsch, je ein Satz, nur wenn sie dem Leser der Datei wirklich helfen:
 - fehlender Zusammenhang (z. B. Monatswert ohne Jahreswert, Betrag ohne Bezeichnung, Haus oder Gesellschaft, Kennzahl ohne ihre Grundlage),
 - Spalten, die ohne andere missverständlich sind (z. B. Restschuld ohne Stichtag, Quote ohne Bezugsgröße),
-- unerklärte Abkürzungen (LTV, DSCR, ICR, JNKM …), wenn kein Glossar-Blatt gewählt ist,
+- Abschnitte, die ohne einen weggelassenen Abschnitt nicht verständlich sind (z. B. Kennzahlen ohne die Summen, aus denen sie gerechnet werden),
 - überflüssige Doppelungen.
 Regeln: Erfinde keine Spalten, die es nicht gibt. Bewerte keine Zahlen. Schreibe nichts, wenn die Auswahl stimmig ist (dann eine leere Liste). "schwere" ist "warnung" nur, wenn die Datei sonst falsch verstanden werden kann, sonst "hinweis".`;
 
