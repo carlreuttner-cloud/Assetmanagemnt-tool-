@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportInvestitionen } from "@/lib/export/seiten/investitionen";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { isoDatum } from "@/lib/datum";
 import { Glossar, Begriff, MitHerleitung } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
@@ -71,6 +75,33 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
 
   return (
     <div className="space-y-6">
+      {!filter.ansicht && (massnahmen.length > 0 || freiGefiltert.length > 0) && (
+        <ExportDaten
+          modell={exportInvestitionen(
+            {
+              massnahmen: massnahmen.map(({ roh, daten, a }) => ({
+                bezeichnung: roh.bezeichnung,
+                haus: roh.haus.bezeichnung,
+                unter: [roh.kategorie, roh.einheit?.bezeichnung].filter(Boolean).join(" · "),
+                status: tm.stati[roh.status],
+                m: daten,
+                a,
+                budgetQuelle: roh.budgetQuelle,
+              })),
+              frei: freiGefiltert.map((i) => ({ datum: isoDatum(i.datum)!, haus: i.haus.bezeichnung, einheit: i.einheit?.bezeichnung ?? null, kategorie: i.kategorie, beschreibung: i.beschreibung, betrag: dezimal(i.betrag) })),
+              summe,
+              filter: [
+                filter.g ? (gesellschaften.find((g) => g.id === filter.g)?.name ?? "") : "",
+                filter.h ? (haeuser.find((h) => h.id === filter.h)?.bezeichnung ?? "") : "",
+                filter.kat ? (filter.kat === OHNE ? tl.ohneKategorie : filter.kat) : "",
+              ],
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf
         titel={t.navigation.investitionen}
         beschreibung={t.seiten.investitionen}
