@@ -8,6 +8,10 @@ import { dezimal } from "@/lib/geld";
 import { gruppenKennzahlen, hausKennzahlen } from "@/lib/kennzahlen";
 import { MietauslaufKarte } from "@/components/ertrag";
 import { waleNachArt } from "@/lib/ertrag";
+import { verlauf, verlaufStichtage } from "@/lib/auswertung";
+import { ExportDaten } from "@/components/export-daten";
+import { exportAuswertungVerlauf } from "@/lib/export/seiten/entwicklung";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { AmpelTeil, BrueckenTeil, FinanzierungTeil, KartenTeil, VergleichTabelle, VerlaufTeil, VerteilungTeil, type VergleichSeite } from "./teile";
 
 const ANSICHTEN = ["verlauf", "karte", "ampel", "bruecken", "finanzierung", "verteilung", "vergleich"] as const;
@@ -83,6 +87,17 @@ export default async function AuswertungenSeite({ searchParams }: PageProps<"/au
 
   return (
     <div className="max-w-7xl space-y-6">
+      {ansicht === "verlauf" && a.haeuser.length > 0 && (
+        <ExportDaten
+          modell={exportAuswertungVerlauf(
+            // dieselben Punkte wie VerlaufTeil (./teile.tsx)
+            { ebene, punkte: verlauf(a.haeuser, a.kredite, a.referenzwerte, verlaufStichtage(a.stichtag, 5), a.haus ? "haus" : "gruppe").filter((p) => p.haeuser > 0), stichtag, filter: [] },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.auswertungen} beschreibung={t.seiten.auswertungen} />
       <Reiter eintraege={ANSICHTEN.map((x) => ({ href: href(x), text: ta.ansichten[x], aktiv: x === ansicht }))} />
 

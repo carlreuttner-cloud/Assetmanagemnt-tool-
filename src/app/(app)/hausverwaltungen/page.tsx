@@ -22,6 +22,9 @@ import { JnkmDiagramm, type JnkmReihe } from "./jnkm-diagramm";
 import { LinienZeichen } from "@/components/linien-diagramm";
 import { hausverwaltungSpeichern } from "./aktionen";
 import { geteilteReihen } from "./ton";
+import { ExportDaten } from "@/components/export-daten";
+import { exportHvJnkm } from "@/lib/export/seiten/entwicklung";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 
 export default async function HausverwaltungenSeite() {
   const kontext = await pruefeZugriff("haeuser");
@@ -102,7 +105,7 @@ export default async function HausverwaltungenSeite() {
         unvollstaendig: p.unvollstaendig,
       })),
     };
-    return { v, reihe, vergleich: vergleichZwoelfMonate(verlauf, stichtag) };
+    return { v, reihe, verlauf, vergleich: vergleichZwoelfMonate(verlauf, stichtag) };
   });
   const monatJetzt = formatMonat(stichtag, f.sprache);
   const monatVorher = formatMonat(plusMonate(stichtag, -12), f.sprache);
@@ -120,6 +123,20 @@ export default async function HausverwaltungenSeite() {
 
   return (
     <div className="max-w-6xl space-y-6">
+      {verwaltungen.length > 0 && (
+        <ExportDaten
+          modell={exportHvJnkm(
+            {
+              stichtag,
+              monate,
+              verwaltungen: zeilen.map((z, i) => ({ name: z.v.name, verlauf: jnkm[i].verlauf, einheiten: z.einheiten, leere: z.leere, flaeche: z.flaeche, leerFlaeche: z.leerFlaeche, quote: z.quote, entgangen: z.entgangen, ohneErwartet: z.ohneErwartet })),
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.hausverwaltungen} beschreibung={t.seiten.hausverwaltungen} />
       <Karte titel={t.navigation.hausverwaltungen}>
         {verwaltungen.length === 0 ? (

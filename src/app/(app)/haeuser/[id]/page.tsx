@@ -1,5 +1,6 @@
 import { ExportDaten } from "@/components/export-daten";
 import { exportHaus } from "@/lib/export/seiten/haus";
+import { exportMietverlauf } from "@/lib/export/seiten/entwicklung";
 import { exportKopf } from "@/lib/export/seiten/kopf";
 import { NotizenKarte, zaehleJeZahl } from "@/components/notizen";
 import { ladeNotizen } from "@/lib/daten/notizen";
@@ -204,6 +205,11 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
           t,
           f,
         )}
+        name={t.export.seiten.haus.blatt}
+      />
+      <ExportDaten
+        modell={exportMietverlauf({ name: haus.bezeichnung, gesellschaft: haus.gesellschaft.name, verlauf: mietPunkte, stichtag }, exportKopf(kontext), t, f)}
+        name={t.export.seiten.mietverlauf.blatt}
       />
       {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}
       <span hidden data-herkunft-bezug={`gesellschaft:${haus.gesellschaft.id}`} />
