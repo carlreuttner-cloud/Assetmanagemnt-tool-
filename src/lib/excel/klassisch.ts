@@ -111,6 +111,13 @@ function excelFormel(f: Formel, adresse: (ref: ZellRef) => Platz | null, zahlIn:
       formel = `IF(COUNT(${ps.map(a).join(",")})=${ps.length},${fn}(${ps.map(a).join(",")}),${unbekannt})`;
       break;
     }
+    case "summeWenn": {
+      // [von, bis] der Summenspalte, dann je Kriterium [von, bis]; Text mit verdoppelten Anführungszeichen
+      const bereich = (i: number) => `${a(ps[i])}:${a(ps[i + 1])}`;
+      const kriterien = f.kriterien.map((k, i) => `${bereich(2 + i * 2)},"${k.gleich.replace(/"/g, '""')}"`);
+      formel = `SUMIFS(${bereich(0)},${kriterien.join(",")})`;
+      break;
+    }
     case "gewichtet": {
       const n = f.werte.length;
       const w = ps.slice(0, n);

@@ -7,6 +7,9 @@ import { ladePortfolioGruppen } from "@/lib/daten/gesellschaften";
 import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 import { ladeAmpel } from "@/lib/daten/warnungen";
 import { formatierer } from "@/lib/format";
+import { ExportDaten } from "@/components/export-daten";
+import { exportGesellschaften } from "@/lib/export/seiten/bestand";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 
 /** Alle Gesellschaften als eine Liste; die Gruppierung nach Portfolio steht unter "Portfolios". */
 export default async function GesellschaftenSeite() {
@@ -21,6 +24,14 @@ export default async function GesellschaftenSeite() {
 
   return (
     <div className="space-y-6">
+      <ExportDaten
+        modell={exportGesellschaften(
+          gesamtZeilen.map((z) => ({ name: z.name, k: z.k, extra: { kredite: z.kredite }, herleitung: [z.rechtsform ?? "", z.portfolio?.name ?? ""].filter(Boolean).join(" · ") })),
+          exportKopf(kontext),
+          t,
+          f,
+        )}
+      />
       <Seitenkopf
         titel={t.gesellschaften.titel}
         beschreibung={t.seiten.gesellschaften}

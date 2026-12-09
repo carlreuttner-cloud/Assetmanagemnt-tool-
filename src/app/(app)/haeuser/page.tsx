@@ -14,6 +14,9 @@ import { formatierer, type Formatierer } from "@/lib/format";
 import { addiere, hausKennzahlen, kennzahlenAus, leereSummen, type Kennzahlen, type Summen } from "@/lib/kennzahlen";
 import { NUTZUNGSARTEN, nutzungsartAus, type Nutzungsart } from "@/lib/nutzungsart";
 import { hvOptionen } from "../hausverwaltungen/ton";
+import { ExportDaten } from "@/components/export-daten";
+import { exportHaeuser } from "@/lib/export/seiten/bestand";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 
 export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser">) {
   const { gesellschaft, art: artParam, hv: hvParam, sort: sortParam } = await searchParams;
@@ -67,8 +70,25 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
   const schreiben = darf(kontext.rechte, "haeuser", "schreiben");
   const tk = t.kennzahlen;
 
+  // Excel-Export (Layout „Klassisch“): dieselben Kennzahlen je Haus, gruppiert nach Gesellschaft
+  const exportModell = exportHaeuser(
+    [...zeilen]
+      .sort((a, b) => a.h.gesellschaft.name.localeCompare(b.h.gesellschaft.name, "de"))
+      .map(({ h, k }) => ({
+        name: h.bezeichnung,
+        gruppe: { id: h.gesellschaftId, name: h.gesellschaft.name },
+        k,
+        herleitung: [[h.plz, h.ort].filter(Boolean).join(" "), hvJeHaus.get(h.id) ? `${th.kurz}: ${hvJeHaus.get(h.id)!.name}` : ""].filter(Boolean).join(" · "),
+      })),
+    [filter ? (gesellschaften.find((g) => g.id === filter)?.name ?? "") : "", art ? t.nutzungsarten[art] : "", hv ? (hv === "ohne" ? th.ohne : (verwaltungen.find((v) => v.id === hv)?.name ?? "")) : ""].filter(Boolean),
+    exportKopf(kontext),
+    t,
+    f,
+  );
+
   return (
     <div>
+      <ExportDaten modell={exportModell} />
       <Seitenkopf
         titel={t.haeuser.titel}
         beschreibung={t.seiten.haeuser}
