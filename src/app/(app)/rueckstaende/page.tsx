@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { MitHerleitung, Hinweismarke, Unbekannt } from "@/components/herleitung";
 import { EntwicklungMarke, RueckstandVerlauf, entwicklungTooltip } from "@/components/rueckstand";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportRueckstaende } from "@/lib/export/seiten/vermietungslisten";
 import { Seitennavigation } from "@/components/seitennavigation";
 import { Kachel, Kacheln, Leer, Reiter, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
@@ -77,6 +80,20 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
 
   return (
     <div className="space-y-6">
+      {auswahl.length > 0 && (
+        <ExportDaten
+          modell={exportRueckstaende(
+            {
+              vergleichName,
+              zeilen: auswahl.map((z) => ({ ...z, mieter: z.mieter.name, haus: z.einheit.haus, einheit: z.einheit.bezeichnung })),
+              filter: [filter !== "alle" ? tr.filter[filter] : "", hausFilter ? (haeuser.find((h) => h.id === hausFilter)?.bezeichnung ?? "") : "", suche ? `„${suche}“` : ""],
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={tr.titel} beschreibung={t.seiten.rueckstaende} />
       {kontext.standZum && <p className="text-sm text-slate-600">{tr.standHinweis}</p>}
 

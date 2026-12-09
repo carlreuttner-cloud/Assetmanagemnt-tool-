@@ -20,7 +20,7 @@ import { datum, mitAbkuerzungen, rahmen, summe, text, wert, type ExportKopf } fr
 const NULL = dezimal(0);
 
 /** Gesamtzeile aus den Zwischensummen der Abschnitte (nur Spalten, die dort Zahlen haben). */
-function gesamtAus(abschnitte: ExportAbschnitt[], spalten: string[], werte: (sid: string) => Array<Decimal | null>, t: Texte): ExportZeile {
+export function gesamtAus(abschnitte: ExportAbschnitt[], spalten: string[], werte: (sid: string) => Array<Decimal | null>, t: Texte): ExportZeile {
   const ts = t.export.seiten;
   const teileS = abschnitte.map((a) => `${a.nr}.S`);
   const g: ExportZeile = { id: "G", art: "ergebnis", bezeichnung: ts.gesamt, werte: {}, herleitung: fuelle(ts.summeAbschnitte, { liste: teileS.join(" + ") }) };
@@ -40,8 +40,8 @@ function gesamtAus(abschnitte: ExportAbschnitt[], spalten: string[], werte: (sid
   return g;
 }
 
-const kennzahl = (nr: string, bezeichnung: string, w: ExportWert, herleitung?: string): ExportZeile => ({ nr, art: "kennzahl", bezeichnung, wert: w, herleitung });
-const refAuf = (z: ExportZeile, sid: string, typ: ExportWert["typ"] = "betrag"): ExportWert => {
+export const kennzahl = (nr: string, bezeichnung: string, w: ExportWert, herleitung?: string): ExportZeile => ({ nr, art: "kennzahl", bezeichnung, wert: w, herleitung });
+export const refAuf = (z: ExportZeile, sid: string, typ: ExportWert["typ"] = "betrag"): ExportWert => {
   const w = z.werte![sid];
   return w.w !== null && w.text == null ? { w: w.w, typ, formel: { art: "ref", ref: `${z.id ?? z.nr}@${sid}` } } : { w: null, typ };
 };

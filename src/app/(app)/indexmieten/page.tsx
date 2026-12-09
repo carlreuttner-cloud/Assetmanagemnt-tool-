@@ -2,6 +2,9 @@ import { artText, MinderungMarke } from "@/components/mietaenderungen";
 import { ladeMietaenderungen } from "@/lib/daten/mietaenderungen";
 import { laufendeMinderung, letzteMietaenderung } from "@/lib/mietaenderung";
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportIndexmieten } from "@/lib/export/seiten/vermietungslisten";
 import { Formular } from "@/components/formular";
 import { IndexStatus, NeueMiete } from "@/components/indexmiete";
 import { Feld, Felder, Karte, Leer, Seitenkopf, Tabelle, rechts } from "@/components/ui";
@@ -35,6 +38,7 @@ export default async function IndexmietenSeite() {
 
   return (
     <div className="space-y-6">
+      {zeilen.length > 0 && <ExportDaten modell={exportIndexmieten(zeilen, exportKopf(kontext), t, f)} />}
       <Seitenkopf titel={ti.titel} beschreibung={ti.beschreibung} />
 
       <Karte titel={`${ti.titel} (${zeilen.length})`}>
