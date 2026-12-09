@@ -47,7 +47,9 @@ export type Formel =
    * Summe einer Spalte über die Zeilen `von` bis `bis` (Zeilen-IDs, einschließlich), nur wo alle Kriterien
    * passen (Text der Kriterium-Spalte gleich), z. B. JNKM der aktiven Wohnungen. Excel: SUMIFS.
    */
-  | { art: "summeWenn"; von: string; bis: string; spalte: string; kriterien: Array<{ spalte: string; gleich: string }> };
+  | { art: "summeWenn"; von: string; bis: string; spalte: string; kriterien: Array<{ spalte: string; gleich: string }> }
+  /** Positiver Teil einer Differenz: max(0; von − minus …), z. B. Übertrag nötig = max(0; Fällig − Konto). Excel: MAX(0,…). */
+  | { art: "positiv"; von: ZellRef; minus: ZellRef[] };
 
 export type ExportWert = {
   /** Dezimal-Text, ISO-Datum oder Text; `null` = unbekannt (wird nie zu 0) */
@@ -233,6 +235,7 @@ export function formelRefs(f: Formel): ZellRef[] {
     case "max":
       return f.teile;
     case "differenz":
+    case "positiv":
       return [f.von, ...f.minus];
     case "quotient":
       return [f.zaehler, f.nenner];
@@ -298,11 +301,13 @@ export function rechneFormel(m: ExportModell, f: Formel, von: ZellOrt, tiefe = 0
       if (w.some((x) => x == null)) return null;
       return f.art === "min" ? Decimal.min(...(w as Decimal[])) : Decimal.max(...(w as Decimal[]));
     }
-    case "differenz": {
+    case "differenz":
+    case "positiv": {
       const a = wert(f.von);
       const b = alle(f.minus);
       if (a == null || b.some((x) => x == null)) return null;
-      return b.reduce<Decimal>((s, x) => s.minus(x!), a);
+      const d = b.reduce<Decimal>((s, x) => s.minus(x!), a);
+      return f.art === "positiv" ? Decimal.max(0, d) : d;
     }
     case "quotient": {
       const a = wert(f.zaehler);

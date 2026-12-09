@@ -24,6 +24,9 @@ import { formatierer, type Formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { abgeglichen, AUSREISSER_PROZENT, ausblickZeitraum, fehlendeKreditbuchungen, istZufluss, REICHWEITE_HINWEIS_QUARTALE, reichweiteSortwert, type BewegungsArt } from "@/lib/gesellschaftskonto";
 import { quartalsende, quartalVonDatum } from "@/lib/quartalszahlungen";
+import { ExportDaten } from "@/components/export-daten";
+import { exportMonatsende } from "@/lib/export/seiten/monatsende";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 
 const PFAD = "/monatsende";
 /** Auswahl: die letzten 24 Monate */
@@ -115,6 +118,21 @@ export default async function MonatsendeSeite({ searchParams }: PageProps<"/mona
 
   return (
     <div className="max-w-7xl space-y-6">
+      {zeilen.length > 0 && (
+        <ExportDaten
+          modell={exportMonatsende(
+            {
+              monat,
+              wahl: zeitraumWahl,
+              zeilen: deckungsZeilen.map((x) => ({ name: x.g.name, d: dk(x) })),
+              filter: [filter.g ? (liste.find((g) => g.id === filter.g)?.name ?? "") : "", zeitraumWahl === "quartal" ? td.zeitraumQuartal : ""].filter(Boolean),
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.monatsende} beschreibung={t.seiten.monatsende} />
       <FilterZeile>
         <AuswahlFilter name="m" label={tm.monat} optionen={monatsOptionen} />

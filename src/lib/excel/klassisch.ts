@@ -96,6 +96,9 @@ function excelFormel(f: Formel, adresse: (ref: ZellRef) => Platz | null, zahlIn:
     case "differenz":
       formel = `IF(${alleZahlen(ps)},${ps.map(a).join("-")},${unbekannt})`;
       break;
+    case "positiv":
+      formel = `IF(${alleZahlen(ps)},MAX(0,${ps.map(a).join("-")}),${unbekannt})`;
+      break;
     case "quotient":
       formel = `IF(${alleZahlen(ps)},IF(${a(ps[1])}=0,${unbekannt},${a(ps[0])}/${a(ps[1])}),${unbekannt})`;
       break;
