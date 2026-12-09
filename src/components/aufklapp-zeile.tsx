@@ -6,6 +6,7 @@
  * Zeile davor, damit die Sortierung (`Tabelle`) sie mitnimmt. Steht in der Adresse `#<id>`, ist sie offen.
  */
 import { useEffect, useState, type ReactNode } from "react";
+import { ZEILEN_FARBE } from "@/lib/farben";
 
 export function AufklappZeilen({
   id,
@@ -15,6 +16,7 @@ export function AufklappZeilen({
   spalten,
   texte,
   markiert = false,
+  ton,
 }: {
   id: string;
   /** Inhalt der ersten Zelle (neben dem Knopf) */
@@ -25,6 +27,8 @@ export function AufklappZeilen({
   spalten: number;
   texte: { auf: string; zu: string };
   markiert?: boolean;
+  /** farbige Markierung der Zeile (Farben aus farben.ts); ersetzt `markiert` */
+  ton?: "warnung" | "schlecht";
 }) {
   const [offen, setOffen] = useState(false);
   useEffect(() => {
@@ -37,7 +41,7 @@ export function AufklappZeilen({
   }, [id]);
   return (
     <>
-      <tr id={id} data-aufklapp-zeile={offen ? "offen" : "zu"} className={markiert ? "bg-amber-50/40" : undefined}>
+      <tr id={id} data-aufklapp-zeile={offen ? "offen" : "zu"} data-ton={ton} className={markiert && !ton ? "bg-amber-50/40" : undefined} style={ton ? { backgroundColor: ZEILEN_FARBE[ton] } : undefined}>
         <td>
           <div className="flex items-start gap-1.5">
             <button

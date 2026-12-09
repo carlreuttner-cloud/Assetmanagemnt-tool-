@@ -70,7 +70,7 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
   }
 
   const gesamt = gruppenKennzahlen(haeuser, kredite, referenzwerte, stichtag);
-  const [{ warnungen, arten, gesellschaften, link, covenants, liquiditaet }, offeneAufgaben, potenzial] = await Promise.all([
+  const [{ warnungen, arten, gesellschaften, link, covenants, liquiditaet, deckung }, offeneAufgaben, potenzial] = await Promise.all([
     ladeWarnungen(kontext, stichtag, { haeuser, kredite, referenzwerte, sicht }),
     darf(kontext.rechte, "uebersicht", "schreiben") ? offeneAufgabenJeSchluessel(kontext) : null,
     ladeMietpotenzial(kontext, haeuser, stichtag),
@@ -218,6 +218,14 @@ export default async function UebersichtSeite({ searchParams }: PageProps<"/">) 
               );
             })}
           </ul>
+        )}
+        {deckung.uebertrag + deckung.einzahlung > 0 && deckung.zahltermin && (
+          <p className="text-sm" data-deckung-zeile>
+            <span className="text-slate-700">{fuelle(tu.deckungZeile, { datum: f.datum(deckung.zahltermin), uebertrag: deckung.uebertrag, einzahlung: deckung.einzahlung })}</span>{" "}
+            <Link href="/monatsende" className="underline">
+              {tu.deckungLink}
+            </Link>
+          </p>
         )}
         {(lueckeVw.fehlend > 0 || lueckeKosten.fehlend > 0) && (
           <p className="text-xs text-slate-500" data-vollstaendigkeit>

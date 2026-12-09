@@ -56,7 +56,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/onep
   const kreditIds = new Set(a.kredite.map((x) => x.id));
   const warnungen = haus
     ? hausStatus(haus, a.kredite, a.warnungen).warnungen
-    : a.warnungen.filter((w) => (istVersicherungshinweis(w) ? false : w.art === "leerstand" || w.art === "rueckstand" ? hausIds.has(w.hausId) : w.art === "mietauslauf" || w.art === "leverage" ? false : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === gesellschaft.id : kreditIds.has(w.kreditId)));
+    : a.warnungen.filter((w) => (istVersicherungshinweis(w) ? false : w.art === "leerstand" || w.art === "rueckstand" ? hausIds.has(w.hausId) : w.art === "mietauslauf" || w.art === "leverage" || w.art === "einzahlung" ? false : w.art === "liquiditaet" || w.art === "reichweite" ? w.gesellschaftId === gesellschaft.id : kreditIds.has(w.kreditId)));
   const ampel: Ampel = warnungen.some((w) => w.stufe === "hoch") ? "rot" : warnungen.length > 0 ? "gelb" : "gruen";
 
   const erstellt = f.datum(stichtag);

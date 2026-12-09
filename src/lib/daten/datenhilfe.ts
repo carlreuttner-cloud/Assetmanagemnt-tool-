@@ -38,7 +38,8 @@ export async function ladeHilfeZiel(kontext: Kontext, feld: HilfeFeld, id: strin
     if (!h) notFound();
     const vw = h.verkehrswerte[0];
     const gut = h.gutachten[0];
-    const aktuell = feld === "verkehrswert" ? roh(vw?.wert) : feld === "kaufpreis" ? roh(h.kaufpreis) : feld === "kaufdatum" ? roh(h.kaufdatum) : feld === "bodenwert" ? roh(gut?.bodenwert) : null;
+    const mindest = feld === "mindestbestandHv" ? await db.hvKonto.findFirst({ where: { hausId: id, aufgeloestAm: null, mindestbestand: { not: null } }, select: { mindestbestand: true } }) : null;
+    const aktuell = feld === "verkehrswert" ? roh(vw?.wert) : feld === "kaufpreis" ? roh(h.kaufpreis) : feld === "kaufdatum" ? roh(h.kaufdatum) : feld === "bodenwert" ? roh(gut?.bodenwert) : feld === "mindestbestandHv" ? roh(mindest?.mindestbestand) : null;
     const stichtag = feld === "verkehrswert" && vw ? isoDatum(vw.stichtag) : feld === "bodenwert" && gut?.bodenwert ? isoDatum(gut.stichtag) : null;
     return { feld, id, name: h.bezeichnung, pfad: `/haeuser/${id}`, aktuell, aktuellStichtag: stichtag, dokumentBezug: { hausId: id } };
   }

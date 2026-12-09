@@ -33,7 +33,8 @@ export type HilfeDokument =
   | "hausbudget"
   | "notarrechnung"
   | "grunderwerbsteuerbescheid"
-  | "maklerrechnung";
+  | "maklerrechnung"
+  | "hvAbsprache";
 
 /** Objekt, an dem der Wert hängt. */
 export type HilfeBezug = "haus" | "kredit" | "einheit";
@@ -73,7 +74,8 @@ export type HilfeKennzahl =
   | "noiRendite"
   | "debtYieldNoi"
   | "cashflow"
-  | "leverageSpread";
+  | "leverageSpread"
+  | "hvVerfuegbar";
 
 export interface HilfeEintrag {
   bezug: HilfeBezug;
@@ -252,6 +254,19 @@ export const DATENHILFE = {
     ziel: { art: "feld", tabelle: "Haus", feld: "kaufnebenkosten" },
     bereich: "haeuser",
     blockiert: ["niy"],
+    gewicht: 1,
+  },
+  // Mindestbestand je HV-Konto: Absprache mit der Hausverwaltung (keine Messung); leer = nicht festgelegt.
+  mindestbestandHv: {
+    bezug: "haus",
+    typ: "betrag",
+    mitStichtag: false,
+    dokumente: ["hvAbsprache"],
+    inhaber: ["HAUSVERWALTUNG"],
+    kategorie: "Mietvertrag",
+    ziel: { art: "erfassung", pfad: (id) => `/haeuser/${id}#hv-konten` },
+    bereich: "haeuser",
+    blockiert: ["hvVerfuegbar"],
     gewicht: 1,
   },
 } as const satisfies Record<string, HilfeEintrag>;
