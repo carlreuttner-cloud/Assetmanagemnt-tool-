@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportExit } from "@/lib/export/seiten/exit";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { Wasserfall } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
@@ -155,6 +158,9 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
 
   return (
     <div className="max-w-6xl space-y-6">
+      <ExportDaten
+        modell={exportExit({ haus: haus.bezeichnung, p, v: vorschlag, e, kaufpreis: d(haus.kaufpreis), investitionen, kredite: kreditName, rechnung: geladen && !sp.d ? geladen.name : null }, exportKopf(kontext), t, f)}
+      />
       <Seitenkopf titel={te.titel} beschreibung={te.beschreibung} aktionen={<KnopfLink href={`/ki-vorschlag?h=${hausId}`}>{t.kiVorschlag.aufruf}</KnopfLink>} />
 
       <form method="get" action="/exit" className="flex flex-wrap items-end gap-3">

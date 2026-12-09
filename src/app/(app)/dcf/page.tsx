@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportDcf } from "@/lib/export/seiten/dcf";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { Jahressaeulen } from "@/components/diagramme";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
@@ -118,6 +121,26 @@ export default async function DcfSeite({ searchParams }: PageProps<"/dcf">) {
 
   return (
     <div className="max-w-6xl space-y-6">
+      <ExportDaten
+        modell={exportDcf(
+          {
+            haus: haus.bezeichnung,
+            stichtag,
+            sollMonat: s.sollMonat,
+            erwartetLeerMonat: s.erwartetLeerMonat,
+            leerOhneErwartung,
+            flaeche: s.flaeche,
+            vergleich: vergleich ? { wert: vergleich.wert, stichtag: vergleich.stichtag, quelle: vergleich.quelle ?? null } : null,
+            a,
+            e,
+            sens,
+            rechnung: geladen && !sp.d ? geladen.name : null,
+          },
+          exportKopf(kontext),
+          t,
+          f,
+        )}
+      />
       <Seitenkopf titel={<Begriff k="DCF" t={t}>{td.titel}</Begriff>} beschreibung={td.beschreibung} />
 
       <form method="get" action="/dcf" className="flex flex-wrap items-end gap-3">
