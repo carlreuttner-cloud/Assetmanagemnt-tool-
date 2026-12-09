@@ -13,6 +13,9 @@ import { formatierer } from "@/lib/format";
 import { dezimal, parseBetrag, type Decimal } from "@/lib/geld";
 import { restschuldNachweis } from "@/lib/kredit";
 import { rechneWaterfall, type WaterfallErgebnis } from "@/lib/waterfall";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportWaterfall } from "@/lib/export/seiten/waterfall";
 
 type Suche = Record<string, string | string[] | undefined>;
 const einzeln = (sp: Suche, k: string) => {
@@ -104,10 +107,11 @@ export default async function WaterfallSeite({ params, searchParams }: PageProps
     };
   });
   const v = g.waterfallvertrag;
+  const verkaufskostenProzent = zahl("kosten", tw.verkaufskosten);
   const e = rechneWaterfall({
     datum,
     verkaeufe,
-    verkaufskostenProzent: zahl("kosten", tw.verkaufskosten),
+    verkaufskostenProzent,
     kredite,
     steuern: zahl("steuern", tw.steuern),
     gesellschafter: g.gesellschafter.map((gs) => ({
@@ -136,6 +140,24 @@ export default async function WaterfallSeite({ params, searchParams }: PageProps
 
   return (
     <div className="space-y-6">
+      {g.haeuser.length > 0 && (
+        <ExportDaten
+          modell={exportWaterfall(
+            {
+              gesellschaft: g.name,
+              datum,
+              verkaeufe,
+              verkaufskostenProzent,
+              e,
+              nichtAbgeloest: nichtAbgeloest.map((x) => x.k.bezeichnung),
+              vertrag: v ? fuelle(t.export.seiten.waterfallExport.vertrag, { satz: f.prozent(v.vorzugsrenditeProzent, 2), verzinsung: tw.verzinsungen[v.verzinsung], quelle: v.quelle ?? "–" }) : null,
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf
         titel={<Begriff k="Waterfall" t={t}>{tw.titel}</Begriff>}
         krume={tw.titel}
