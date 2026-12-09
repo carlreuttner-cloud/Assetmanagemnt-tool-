@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportPortfolios } from "@/lib/export/seiten/bestand";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { Formular } from "@/components/formular";
 import { Begriff, Kennzahl } from "@/components/herleitung";
 import { GesellschaftenTabelle } from "@/components/gesellschaften-tabelle";
@@ -31,6 +34,18 @@ export default async function PortfoliosSeite() {
 
   return (
     <div className="space-y-6">
+      {zeilen.some((g) => g.zeilen.length > 0) && (
+        <ExportDaten
+          modell={exportPortfolios(
+            zeilen.flatMap((g) =>
+              g.zeilen.map((z) => ({ name: z.name, gruppe: { id: g.portfolio?.id ?? "ohne", name: g.portfolio?.name ?? tp.ohne }, k: z.k, extra: { kredite: z.kredite }, herleitung: z.rechtsform ?? "" })),
+            ),
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={tp.titel} beschreibung={t.seiten.portfolios} />
 
       <Karte titel={tp.vergleich}>

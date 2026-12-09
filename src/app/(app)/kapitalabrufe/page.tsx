@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportKapitalabrufe } from "@/lib/export/seiten/investoren";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar } from "@/components/herleitung";
 import { Auswahl, Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, Textfeld, rechts, type Ton } from "@/components/ui";
@@ -32,6 +35,26 @@ export default async function KapitalabrufeSeite() {
 
   return (
     <div className="max-w-6xl space-y-6">
+      {abrufe.length > 0 && (
+        <ExportDaten
+          modell={exportKapitalabrufe(
+            abrufe.map((a) => ({
+              bezeichnung: a.bezeichnung,
+              gesellschaft: a.gesellschaft,
+              abrufAm: a.abrufAm,
+              faelligAm: a.faelligAm,
+              betrag: a.stand.betrag,
+              eingegangen: a.stand.eingegangen,
+              offen: a.stand.offen,
+              status: tk.status[a.stand.status],
+              ueberfaellig: a.stand.ueberfaellig,
+            })),
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.kapitalabrufe} beschreibung={t.seiten.kapitalabrufe} />
       <Kacheln>
         <Kachel titel={tk.kacheln.offen} wert={f.betragGanz(summe((a) => a.stand.offen))} ton={ueberfaellig > 0 ? "warnung" : undefined} unter={ueberfaellig > 0 ? fuelle(tk.ueberfaelligAnzahl, { anzahl: ueberfaellig }) : undefined} />

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportInvestoren } from "@/lib/export/seiten/investoren";
 import { Formular } from "@/components/formular";
 import { Begriff } from "@/components/herleitung";
 import { Bearbeitbar } from "@/components/bearbeitbar";
@@ -66,6 +69,30 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
 
   return (
     <div className="max-w-6xl space-y-6">
+      {investoren.length > 0 && (
+        <ExportDaten
+          modell={exportInvestoren(
+            {
+              zeilen: zeilen.map(({ i, netto, haupt, letzter, wv }) => ({
+                name: i.name,
+                art: ti.arten[i.art],
+                beteiligungen: i.beteiligungen.map((b) => b.gesellschaft.name),
+                netto: i.beteiligungen.length ? netto : null,
+                hauptkontakt: haupt ? `${haupt.name}${haupt.funktion ? ` (${haupt.funktion})` : ""}` : null,
+                letzterKontakt: letzter ? { datum: isoDatum(letzter.datum)!, betreff: letzter.betreff } : null,
+                wiedervorlage: wv ? isoDatum(wv.wiedervorlageAm!) : null,
+              })),
+              empfaenger: empfaenger.length,
+              wiedervorlagen: faellig.length,
+              ohneInvestor,
+              filter: [q ? `„${q}“` : ""],
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={ti.titel} beschreibung={ti.beschreibung} />
 
       <Kacheln>
