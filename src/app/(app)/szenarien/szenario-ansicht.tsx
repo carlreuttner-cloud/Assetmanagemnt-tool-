@@ -12,7 +12,10 @@ import { formatierer } from "@/lib/format";
 import type { Decimal } from "@/lib/geld";
 import { alsJson, basisParameter, rechneSzenario, ZINSFOLGEN, type SzenarioJahr, type SzenarioParameter } from "@/lib/szenario";
 import { szenarioLoeschen, szenarioSpeichern } from "./aktionen";
-import { VERKAUF_ZEILEN } from "./eingabe";
+import { kurzText, VERKAUF_ZEILEN } from "./eingabe";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportSzenario } from "@/lib/export/seiten/szenario";
 
 import { BEDEUTUNG_FARBE } from "@/lib/farben";
 
@@ -83,10 +86,37 @@ export async function SzenarioAnsicht({
   const verkaufZeilen = [...p.verkaeufe, ...Array.from({ length: Math.max(0, VERKAUF_ZEILEN - p.verkaeufe.length) }, () => null)];
   const punkte = (jahre: SzenarioJahr[], wert: (j: SzenarioJahr) => Decimal) => jahre.map((j) => ({ x: `${j.jahr}-12-31` as IsoDatum, y: wert(j) }));
 
+  const kreditName = (id: string) => kredite.find((k) => k.id === id)?.bezeichnung ?? id;
+  const lueckenTexte = [
+    ...(szenario.luecken.kreditOhneSaldo.length > 0 ? [fuelle(ts.lueckeSaldo, { namen: szenario.luecken.kreditOhneSaldo.map(kreditName).join(", ") })] : []),
+    ...(szenario.luecken.kreditOhneZinssatz.length > 0 ? [fuelle(ts.lueckeZinssatz, { namen: szenario.luecken.kreditOhneZinssatz.map(kreditName).join(", ") })] : []),
+    ...(szenario.luecken.hausOhneWert.length > 0
+      ? [fuelle(ts.lueckeWert, { namen: szenario.luecken.hausOhneWert.map((id) => hausNamen.find((h) => h.id === id)?.bezeichnung ?? id).join(", ") })]
+      : []),
+  ];
+  const startSalden = szenario.luecken.saldoVon
+    ? fuelle(ts.startSalden, {
+        spanne:
+          szenario.luecken.saldoVon === szenario.luecken.saldoBis
+            ? f.datum(szenario.luecken.saldoVon)
+            : fuelle(t.herleitung.spanne, { von: f.datum(szenario.luecken.saldoVon), bis: f.datum(szenario.luecken.saldoBis) }),
+      })
+    : null;
+  const name = gespeichert?.name ?? ts.neu;
+  const bereich = gesellschaftId ? (gesellschaften.find((g) => g.id === gesellschaftId)?.name ?? ts.portfolio) : ts.portfolio;
+
   return (
     <div className="space-y-6">
+      <ExportDaten
+        modell={exportSzenario(
+          { name, bereich, annahmen: kurzText(p, t, f), szenario, basis, luecken: lueckenTexte, startSalden },
+          exportKopf(kontext),
+          t,
+          f,
+        )}
+      />
       <Seitenkopf
-        titel={gespeichert?.name ?? ts.neu}
+        titel={name}
         beschreibung={gespeichert?.beschreibung ?? t.seiten.szenarien}
         zurueck={{ href: "/szenarien", text: ts.titel }}
       />
@@ -198,26 +228,15 @@ export async function SzenarioAnsicht({
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <div className="font-medium">{ts.lueckenTitel}</div>
           <ul className="mt-1 list-disc pl-5">
-            {szenario.luecken.kreditOhneSaldo.length > 0 && (
-              <li>{fuelle(ts.lueckeSaldo, { namen: szenario.luecken.kreditOhneSaldo.map((id) => kredite.find((k) => k.id === id)?.bezeichnung ?? id).join(", ") })}</li>
-            )}
-            {szenario.luecken.kreditOhneZinssatz.length > 0 && (
-              <li>{fuelle(ts.lueckeZinssatz, { namen: szenario.luecken.kreditOhneZinssatz.map((id) => kredite.find((k) => k.id === id)?.bezeichnung ?? id).join(", ") })}</li>
-            )}
-            {szenario.luecken.hausOhneWert.length > 0 && (
-              <li>{fuelle(ts.lueckeWert, { namen: szenario.luecken.hausOhneWert.map((id) => hausNamen.find((h) => h.id === id)?.bezeichnung ?? id).join(", ") })}</li>
-            )}
+            {lueckenTexte.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
           </ul>
         </div>
       )}
       {szenario.luecken.saldoVon && (
         <p className="text-xs text-slate-500">
-          {fuelle(ts.startSalden, {
-            spanne:
-              szenario.luecken.saldoVon === szenario.luecken.saldoBis
-                ? f.datum(szenario.luecken.saldoVon)
-                : fuelle(t.herleitung.spanne, { von: f.datum(szenario.luecken.saldoVon), bis: f.datum(szenario.luecken.saldoBis) }),
-          })}
+          {startSalden}
         </p>
       )}
 
