@@ -12,6 +12,9 @@ import { formatierer, type Formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import type { GesicherterSatz, KreditDaten } from "@/lib/kredit";
 import { mitZinsanpassung, ZINSANPASSUNG_HINWEIS_TAGE, zinsanpassungPrognose, type ZinsanpassungPrognose } from "@/lib/zinsanpassung";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportZinsanpassungen } from "@/lib/export/seiten/finanzierung";
 
 const PFAD = "/zinsanpassungen";
 
@@ -47,6 +50,17 @@ export default async function ZinsanpassungenSeite({ searchParams }: PageProps<"
 
   return (
     <div className="space-y-6">
+      {zeilen.length > 0 && (
+        <ExportDaten
+          modell={exportZinsanpassungen(
+            zeilen.map(({ k, p }) => ({ kredit: k.bezeichnung, gesellschaft: angabe.get(k.id)?.gesellschaft.name ?? "", bank: angabe.get(k.id)?.bank ?? null, p })),
+            { stichtag, grenze, filter: filter.g ? [gesellschaften.find((g) => g.id === filter.g)?.name ?? ""] : [] },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.zinsanpassungen} beschreibung={t.seiten.zinsanpassungen} />
       {gesellschaften.length > 1 && (
         <FilterZeile>

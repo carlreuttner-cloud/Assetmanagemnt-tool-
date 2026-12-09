@@ -8,6 +8,9 @@ import { SONDERTILGUNG_FELDER, sondertilgungAusDb } from "@/lib/daten/sondertilg
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { laufendesJahr, sondertilgung, sondertilgungRegel } from "@/lib/sondertilgung";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportSondertilgungen } from "@/lib/export/seiten/finanzierung";
 
 export default async function SondertilgungenSeite() {
   const kontext = await pruefeZugriff("gesellschaften");
@@ -33,6 +36,16 @@ export default async function SondertilgungenSeite() {
 
   return (
     <div className="max-w-7xl space-y-6">
+      {zeilen.length > 0 && (
+        <ExportDaten
+          modell={exportSondertilgungen(
+            zeilen.map(({ k, eingabe, erg, jahr }) => ({ kredit: k.bezeichnung, gesellschaft: k.gesellschaft.name, bank: k.bank, regel: erg.art === "unbekannt" ? ts.unbekannt[erg.grund] : sondertilgungRegel(eingabe, ts, f), erg, jahr })),
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.sondertilgungen} beschreibung={t.seiten.sondertilgungen} />
       {zeilen.length === 0 ? (
         <Leer>{ts.keine}</Leer>

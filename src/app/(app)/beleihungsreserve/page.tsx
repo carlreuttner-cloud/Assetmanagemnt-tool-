@@ -9,6 +9,9 @@ import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { einParam } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
 import type { Decimal } from "@/lib/geld";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportBeleihungsreserve } from "@/lib/export/seiten/finanzierung";
 
 export default async function BeleihungsreserveSeite({ searchParams }: PageProps<"/beleihungsreserve">) {
   const kontext = await pruefeZugriff("gesellschaften");
@@ -97,6 +100,24 @@ export default async function BeleihungsreserveSeite({ searchParams }: PageProps
 
   return (
     <div className="max-w-7xl space-y-6">
+      {reserven.length > 0 && (
+        <ExportDaten
+          modell={exportBeleihungsreserve(
+            {
+              ziel,
+              gruppen: gesellschaften
+                .map((g) => ({
+                  name: g.name,
+                  haeuser: reserven.filter((r) => r.gesellschaftId === g.id).map((r) => ({ name: hausName.get(r.hausId) ?? "", r, kredite: r.kredite.map((k) => kreditName.get(k.kreditId)).join(", ") })),
+                }))
+                .filter((g) => g.haeuser.length > 0),
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.beleihungsreserve} beschreibung={t.seiten.beleihungsreserve} />
 
       <Karte>
