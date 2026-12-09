@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportInstandhaltung } from "@/lib/export/seiten/instandhaltung";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Jahressaeulen } from "@/components/diagramme";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
@@ -40,6 +43,32 @@ export default async function InstandhaltungSeite({ searchParams }: PageProps<"/
 
   return (
     <div className="max-w-6xl space-y-6">
+      {bauteile.length > 0 && (
+        <ExportDaten
+          modell={exportInstandhaltung(
+            {
+              zeilen: zeilen.map((b) => ({
+                bauteil: b.bezeichnung,
+                art: ti.arten[b.art],
+                haus: b.haus.bezeichnung,
+                zyklus: b.zyklusJahre,
+                letzte: b.letzteErneuerung,
+                naechste: b.naechste,
+                status: ti.stati[b.status],
+                kosten: b.geplanteKosten,
+                quelle: [b.kostenQuelle ?? "", b.kostenStand ? f.datum(b.kostenStand) : ""].filter(Boolean).join(" "),
+                uebernommen: !!b.uebernommen,
+              })),
+              jahre,
+              kacheln: { bauteile: bauteile.length, ueberfaellig: anzahl("ueberfaellig"), unbekannt: anzahl("unbekannt"), bisJahr, bald },
+              filter: [gesellschaftId ? (gesellschaften.find(([id]) => id === gesellschaftId)?.[1] ?? "") : "", nurFaellig ? fuelle(ti.nurFaellig, { jahr: bisJahr }) : ""],
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.instandhaltung} beschreibung={t.seiten.instandhaltung} />
       <FilterZeile>
         <AuswahlFilter
