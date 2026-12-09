@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportVersicherungen } from "@/lib/export/seiten/fristen";
 import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Bearbeitbar } from "@/components/bearbeitbar";
 import { Begriff, Glossar, Hinweismarke, MitHerleitung, Unbekannt } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
-import { AblaufZelle, DeckungZelle, KuendigungZelle, PoliceLink, PraemieZelle, SicherungsscheinZelle, StatusMarken, SummeZelle, TeilsummeWert } from "@/components/versicherung";
+import { AblaufZelle, DeckungZelle, KuendigungZelle, PoliceLink, PraemieZelle, SicherungsscheinZelle, StatusMarken, statusText, SummeZelle, TeilsummeWert } from "@/components/versicherung";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
@@ -74,9 +77,74 @@ export default async function VersicherungenSeite({ searchParams }: PageProps<"/
   const recht = bearbeitenRechte(kontext).haeuser;
   const [qPolice, qHaus] = await Promise.all([ladeWertquellen(kontext, "Versicherung", policen.map((p) => p.id)), ladeWertquellen(kontext, "Haus", haeuser.map((h) => h.id))]);
   const statusName = (s: PoliceStatus) => tv.status[s];
+  // Excel-Export (gefilterte Policen und Häuser wie die Ansicht)
+  const exportModell = exportVersicherungen(
+    {
+      filter: [
+        filter.g ? (gesellschaften.find((g) => g.id === filter.g)?.name ?? "") : "",
+        filter.h ? (hausName.get(filter.h) ?? "") : "",
+        filter.art ? tv.arten[filter.art] : "",
+        filter.v ?? "",
+        filter.ab ? fuelle(tv.filter.ablaufIn, { monate: filter.ab }) : "",
+        filter.ss ? tv.filter.ohneSicherungsschein : "",
+        filter.st ? statusName(filter.st) : "",
+      ],
+      policen: policen.map((p) => {
+        const lz = p.bewertung.laufzeit;
+        const aktiv = policeAktiv(p, stichtag);
+        const mitSchein = p.kredite.filter((k) => k.sicherungsschein).map((k) => p.kreditNamen.get(k.kreditId)?.bank ?? p.kreditNamen.get(k.kreditId)?.bezeichnung ?? "");
+        return {
+          gesellschaft: p.gesellschaft.name,
+          haus: p.haus?.bezeichnung ?? null,
+          art: p.bezeichnung ? `${tv.arten[p.art]} · ${p.bezeichnung}` : tv.arten[p.art],
+          policennummer: p.policennummer,
+          versicherer: p.versicherer,
+          summe: p.summe.wert,
+          praemie: p.jahrespraemie,
+          aktiv: aktiv !== false,
+          aktivUnbekannt: aktiv === null,
+          ablauf: lz.periodeEnde,
+          ablaufText: lz.verlaengertSich ? tv.verlaengertSich : null,
+          kuendigung: p.bewertung.verpasst
+            ? { datum: p.bewertung.verpasst }
+            : !lz.verlaengertSich
+              ? { text: p.gekuendigtZum ? tv.gekuendigt : tv.keineVerlaengerung }
+              : lz.fristFehlt || !lz.kuendigungstermin
+                ? null
+                : { datum: lz.kuendigungstermin.datum },
+          status: p.bewertung.status.map((s) => statusText(p, s, t, f)).join(", "),
+          sicherungsschein: [...mitSchein.map((n) => `✓ ${n}`), p.ohneSchein.length ? fuelle(tv.ohneScheinAnzahl, { anzahl: p.ohneSchein.length }) : ""].filter(Boolean).join(", ") || "–",
+          quelle: p.quelle,
+          bald: p.bewertung.status.includes("laeuftBald") || p.bewertung.status.includes("kuendigungBald"),
+          ohneNachfolger: p.bewertung.status.includes("abgelaufen") && !p.nachfolger,
+          ohneSchein: p.ohneSchein.length > 0,
+        };
+      }),
+      haeuser: haeuser.map((h) => {
+        const u = h.unterversicherung;
+        return {
+          haus: h.bezeichnung,
+          gesellschaft: h.gesellschaft,
+          deckung: h.deckung.map((d) => `${d.ergebnis === "ok" ? "✓ " : d.ergebnis === "unklar" ? "? " : `${tv.luecke}: `}${tv.artenKurz[d.art]}`).join(", "),
+          luecke: h.deckung.some((d) => d.ergebnis !== "ok"),
+          summe: u.summe,
+          vergleich: u.vergleich?.wert ?? null,
+          vergleichHerleitung: u.vergleich
+            ? [tv.vergleichArten[u.vergleich.art], u.vergleich.art === "wiederaufbauwert" ? tv.quelleWiederaufbau : fuelle(tv.quelleGutachten, { gutachter: h.gutachten?.gutachter ?? t.allgemein.unbekannt }), u.vergleich.stichtag ? f.datum(u.vergleich.stichtag) : ""].filter(Boolean).join(" · ")
+            : tv.vergleichFehlt,
+          praemie: h.praemie,
+          flaeche: h.flaeche,
+        };
+      }),
+    },
+    exportKopf(kontext),
+    t,
+    f,
+  );
 
   return (
     <div className="max-w-7xl space-y-6">
+      {(policen.length > 0 || haeuser.length > 0) && <ExportDaten modell={exportModell} />}
       <Seitenkopf
         titel={t.navigation.versicherungen}
         beschreibung={t.seiten.versicherungen}
