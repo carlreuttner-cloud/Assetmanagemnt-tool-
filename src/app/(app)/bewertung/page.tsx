@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportBewertung } from "@/lib/export/seiten/bewertung";
+import { exportKopf } from "@/lib/export/seiten/kopf";
 import type { ReactNode } from "react";
 import { Liniendiagramm } from "@/components/diagramme";
 import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleitung";
@@ -48,6 +51,22 @@ export default async function BewertungSeite() {
 
   return (
     <div className="space-y-6">
+      {haeuser.length > 0 && (
+        <ExportDaten
+          modell={exportBewertung(
+            {
+              haeuser: haeuser.map((h) => ({ haus: h.bezeichnung, gesellschaft: h.gesellschaft.name, b: bewerteHaus(h.gutachten, h.marktwerte) })),
+              stand,
+              jahre,
+              portfolios: gruppen.map((g) => ({ name: g.name, stand: portfolioStand(g.haeuser, stichtag) })),
+              letztesJahr,
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={tb.titel} beschreibung={tb.beschreibung} />
       {haeuser.length === 0 ? (
         <Karte>

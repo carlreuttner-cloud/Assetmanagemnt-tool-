@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { ExportDaten } from "@/components/export-daten";
+import { exportRefinanzierung } from "@/lib/export/seiten/bewertung";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { zinssatz } from "@/lib/kredit";
 import { Jahressaeulen } from "@/components/diagramme";
 import { Begriff, Glossar, RestschuldWert, Unbekannt, ZinssatzWert } from "@/components/herleitung";
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts, type Ton } from "@/components/ui";
@@ -47,6 +51,38 @@ export default async function RefinanzierungSeite() {
 
   return (
     <div className="max-w-7xl space-y-6">
+      <ExportDaten
+        modell={exportRefinanzierung(
+          {
+            unterlagen: !!checkliste,
+            wand: wand.map((w) => ({ jahr: w.jahr, name: jahrText(w.jahr), anzahl: w.anzahl, zinsbindung: w.zinsbindung, kreditende: w.kreditende, restschuld: w.restschuld, ohneBeleg: w.ohneBeleg })),
+            faelle: faelle.map((x) => {
+              const k = kredit.get(x.kreditId);
+              const u = unterlagen.get(x.kreditId);
+              return {
+                kredit: k?.bezeichnung ?? "",
+                unter: [k?.gesellschaft.name, k?.bank].filter(Boolean).join(" · "),
+                phase: tr.phasen[x.phase],
+                ereignis: tr.ereignisse[x.ereignis.art],
+                datum: x.ereignis.datum,
+                monate: x.monate,
+                restschuld: x.nachweis ? x.nachweis.betrag : null,
+                nichtAusgezahlt: x.nachweis?.herkunft === "nichtAusgezahlt",
+                saldoVom: x.nachweis && x.nachweis.herkunft !== "nichtAusgezahlt" ? x.nachweis.stichtag : null,
+                quelle: x.nachweis?.quelleText ?? null,
+                zinssatz: zinssatz(daten.get(x.kreditId)!, grundlage.referenzwerte, stichtag),
+                unterlagenOffen: u && u.zaehlung.gesamt > 0 ? u.zaehlung.offen : null,
+                faellig24: x.phase !== "ueberfaellig",
+                dringend: x.phase === "dringend",
+                ueber: x.phase === "ueberfaellig",
+              };
+            }),
+          },
+          exportKopf(kontext),
+          t,
+          f,
+        )}
+      />
       <Seitenkopf titel={t.navigation.refinanzierung} beschreibung={t.seiten.refinanzierung} />
 
       <Kacheln>
