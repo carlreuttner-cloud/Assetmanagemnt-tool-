@@ -15,6 +15,9 @@ import { dezimal, type Decimal } from "@/lib/geld";
 import { leerSeit } from "@/lib/hausverwaltung";
 import { aktuelleLeerstaende, ehemaligeLeerstaende, entgangeneMiete, leerstandStand, LEERSTAND_STATUS, summeImZeitraum, type HausDurchschnitt, type LeerstandStatus, type Vormiete } from "@/lib/leerstand";
 import { Formular } from "@/components/formular";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportEhemaligeLeerstaende, exportLeerstaende } from "@/lib/export/seiten/vermietungslisten";
 import { Auswahl, Feld } from "@/components/ui";
 import { leerstandsmeldungErfassen } from "./aktionen";
 import { bearbeitenRechte } from "@/lib/daten/bearbeiten";
@@ -112,6 +115,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tl = t.leerstaende;
+  const tx = t.export.seiten.leerstaendeExport;
   const stichtag = ansichtStichtag(kontext);
   const ansicht = sp.ansicht === "ehemalig" ? "ehemalig" : "aktuell";
   const statusWahl = einParam(sp.st);
@@ -194,9 +198,89 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const mitEntgangen = aktuell.filter((x) => x.lage.entgangenLeer);
   const entgangenSumme = mitEntgangen.reduce((s, x) => s.plus(x.lage.entgangenLeer!), dezimal(0));
   const freigegeben = aktuell.filter((x) => x.lage.stand.freigegebenSeit).length;
+  // Excel-Export: beide Reiter (Untermenü), Filter wie oben gewählt
+  const exportFilter = [
+    filter.g ? (gesellschaften.find((g) => g.id === filter.g)?.name ?? "") : "",
+    filter.h ? (haeuserAuswahl.find((h) => h.id === filter.h)?.bezeichnung ?? "") : "",
+    filter.art ? t.nutzungsarten[filter.art] : "",
+    filter.st ? (filter.st === "ohne" ? tl.statusOhne : tl.statusArten[filter.st as LeerstandStatus]) : "",
+    filter.notiz ? (filter.notiz === "mit" ? t.notizSpalte.filterMit : t.notizSpalte.filterOhne) : "",
+  ];
+  const vormieteQuelle = (v: Vormiete | null) =>
+    !v?.sollMiete
+      ? ""
+      : `${tl.vormiete}: ${
+          v.mieteQuelle === "mietvertrag"
+            ? fuelle(tl.quelleVertrag, { mieter: mieterSichtbar && v.mieter ? v.mieter : "–", von: f.datum(v.beginn), bis: f.datum(v.ende) })
+            : v.flaecheQuelle.art === "mieterliste"
+              ? fuelle(tl.quelleListe, { quelle: v.flaecheQuelle.quelle, datum: f.datum(v.flaecheQuelle.stichtag) })
+              : "–"
+        }`;
+  const exportAktuell = exportLeerstaende(
+    {
+      stichtag,
+      filter: exportFilter,
+      zeilen: aktuell.map((x) => {
+        const e = zuEinheit.get(x.einheit.id)!;
+        const { seit, stand, entgangenLeer } = x.lage;
+        return {
+          einheit: e.lage ? `${e.bezeichnung} ${e.lage}` : e.bezeichnung,
+          haus: e.haus,
+          art: e.art,
+          flaeche: e.flaeche,
+          leerSeit: seit ? { datum: seit.datum, spaetestens: seit.art === "spaetestens" } : null,
+          tageLeer: stand.tageLeer,
+          status: stand.meldung ? tl.statusArten[stand.meldung.status] : null,
+          freigegebenSeit: stand.freigegebenSeit?.datum ?? null,
+          entgangen: entgangenLeer,
+          soll: x.soll,
+          sollJeM2: x.sollJeM2,
+          vormiete: x.vormiete?.sollMiete ?? null,
+          vormieteQuelle: vormieteQuelle(x.vormiete),
+          gegenVormiete: x.gegenVormiete,
+          hausJeM2: x.haus.jeM2,
+          gegenHaus: x.gegenHaus,
+          investitionen: (daten.investitionen.get(e.id) ?? []).length ? investSumme(e.id) : null,
+        };
+      }),
+    },
+    exportKopf(kontext),
+    t,
+    f,
+  );
+  const exportEhemalig = exportEhemaligeLeerstaende(
+    {
+      filter: exportFilter,
+      zeilen: ehemalig.map((x) => {
+        const e = zuEinheit.get(x.einheit.id)!;
+        const imLeer = summeImZeitraum(daten.investitionen.get(e.id) ?? [], x.von, x.bis);
+        return {
+          einheit: e.lage ? `${e.bezeichnung} ${e.lage}` : e.bezeichnung,
+          haus: e.haus,
+          art: e.art,
+          flaeche: e.flaeche,
+          von: x.von,
+          vonSpaetestens: x.vonSpaetestens,
+          bis: x.bis,
+          monate: x.monate,
+          quelle: x.quelle === "mietvertraege" ? tl.quelleLuecke : tl.quelleMieterliste,
+          vormiete: x.vormiete?.sollMiete ?? null,
+          neu: x.nachmiete.miete,
+          neuArt: x.nachmiete.mieteArt === "anfangsmiete" ? tl.anfangsmiete : tl.heutigeSoll,
+          veraenderung: x.veraenderung,
+          imLeerstand: imLeer.anzahl ? imLeer.summe : null,
+        };
+      }),
+    },
+    exportKopf(kontext),
+    t,
+    f,
+  );
 
   return (
     <div className="space-y-6">
+      {aktuell.length > 0 && <ExportDaten modell={exportAktuell} name={tx.aktuell} />}
+      {ehemalig.length > 0 && <ExportDaten modell={exportEhemalig} name={tx.ehemalig} />}
       <Seitenkopf titel={t.navigation.leerstaende} beschreibung={t.seiten.leerstaende} />
       <FilterZeile>
         {gesellschaften.length > 1 && <AuswahlFilter name="g" label={t.listen.gesellschaft} optionen={auswahlOptionen(PFAD, filter, "g", t.listen.alleGesellschaften, gesellschaften, ["h"])} />}
