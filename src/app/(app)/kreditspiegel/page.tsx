@@ -27,6 +27,9 @@ import {
   type SpiegelSumme,
   type SpiegelZeile,
 } from "@/lib/kreditspiegel";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportKreditspiegel } from "@/lib/export/seiten/kreditlisten";
 
 const PFAD = "/kreditspiegel";
 const MARKE_TON: Record<Markierung, Ton> = { abweichung: "schlecht", buchungFehlt: "warnung", sondertilgung: "neutral", keinPlan: "neutral" };
@@ -127,6 +130,25 @@ export default async function KreditspiegelSeite({ searchParams }: PageProps<"/k
 
   return (
     <div className="space-y-6">
+      {zeilen.length > 0 && (
+        <ExportDaten
+          modell={exportKreditspiegel(
+            {
+              monat: gewaehlt,
+              vergleich,
+              zeilen: zeilen.map(({ k, z }) => ({ kredit: k.bezeichnung, gesellschaft: angabe.get(k.id)?.gesellschaft.name ?? "", bank: angabe.get(k.id)?.bank ?? null, zinsbindungBis: k.zinsbindungBis, z })),
+              filter: [
+                filter.g ? (gesellschaften.find((g) => g.id === filter.g)?.name ?? "") : "",
+                filter.b ?? "",
+                filter.x ? (filter.x === "auffaellig" ? ts.nurAuffaellig : (ts.markierungen[filter.x as Markierung] ?? "")) : "",
+              ].filter(Boolean),
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.kreditspiegel} beschreibung={t.seiten.kreditspiegel} />
       <FilterZeile>
         <AuswahlFilter

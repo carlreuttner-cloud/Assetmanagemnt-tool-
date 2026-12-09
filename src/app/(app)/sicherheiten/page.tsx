@@ -10,6 +10,9 @@ import { formatierer } from "@/lib/format";
 import { dezimal, type Decimal } from "@/lib/geld";
 import { restschuldNachweis } from "@/lib/kredit";
 import { belastungHaus, istAktiv, istGrundpfandrecht, sicherungsverbuende } from "@/lib/sicherheit";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportSicherheiten } from "@/lib/export/seiten/kreditlisten";
 
 export default async function SicherheitenSeite() {
   const kontext = await pruefeZugriff("gesellschaften");
@@ -82,6 +85,58 @@ export default async function SicherheitenSeite() {
 
   return (
     <div className="max-w-7xl space-y-6">
+      {zeilen.length > 0 && (
+        <ExportDaten
+          modell={exportSicherheiten(
+            {
+              haeuser: haeuser
+                .filter((h) => grundpfand.some((s) => s.haeuser.some((x) => x.hausId === h.id)))
+                .map((h) => {
+                  const vw = verkehrswert(h.id);
+                  return {
+                    name: h.bezeichnung,
+                    verkehrswert: vw ? { wert: vw.wert, stichtag: vw.stichtag } : null,
+                    summe: belastungHaus(daten, h.id, stichtag).summe,
+                    rechte: grundpfand
+                      .filter((s) => s.haeuser.some((x) => x.hausId === h.id))
+                      .map((s) => ({
+                        art: ts.arten[s.art],
+                        rang: s.rang === null ? null : String(s.rang),
+                        glaeubiger: s.glaeubiger,
+                        betrag: s.betrag === null ? null : dezimal(s.betrag.toString()),
+                        kredite: s.kredite.map((k) => k.kredit.bezeichnung).join(", "),
+                        fundstelle: s.fundstelle,
+                        quelle: [ts.quellen[s.quelle], s.stand ? f.datum(s.stand) : "", s.dokument?.titel ?? ""].filter(Boolean).join(" · "),
+                        gesamtrecht: s.haeuser.length > 1,
+                      })),
+                  };
+                }),
+              verbuende: verbuende.map((v) => ({
+                kredite: v.kreditIds.length ? v.kreditIds.map((id) => kreditName.get(id) ?? "").join(", ") : ts.ohneKredit,
+                mitKredit: v.kreditIds.length > 0,
+                restschuld: v.restschuld,
+                grundpfandrechte: v.grundpfandrechte,
+                frei: v.freieGrundschuld,
+                luecken: v.luecken.map((l) => ts.luecken[l]).join(" · "),
+              })),
+              weitere: weitere.map((s) => ({
+                art: ts.arten[s.art],
+                glaeubiger: s.glaeubiger,
+                sicherungsgeber: s.sicherungsgeber ?? s.gesellschaft?.name ?? "–",
+                betrag: s.betrag === null ? null : dezimal(s.betrag.toString()),
+                kredite: s.kredite.map((k) => k.kredit.bezeichnung).join(", "),
+                quelle: [ts.quellen[s.quelle], s.stand ? f.datum(s.stand) : ""].filter(Boolean).join(" · "),
+              })),
+              aktiv: aktiv.length,
+              grundpfandGesamt: gesamt,
+              frei,
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf
         titel={t.navigation.sicherheiten}
         beschreibung={t.seiten.sicherheiten}

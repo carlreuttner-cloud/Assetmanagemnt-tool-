@@ -20,14 +20,14 @@ import { anteil, datum, mitAbkuerzungen, rahmen, summe, text, wert, type ExportK
 const NULL = dezimal(0);
 
 /** Gruppen in der Reihenfolge des ersten Auftretens. */
-function gruppiere<T>(liste: T[], schluessel: (x: T) => string): Array<{ name: string; liste: T[] }> {
+export function gruppiere<T>(liste: T[], schluessel: (x: T) => string): Array<{ name: string; liste: T[] }> {
   const map = new Map<string, T[]>();
   for (const x of liste) map.set(schluessel(x), [...(map.get(schluessel(x)) ?? []), x]);
   return [...map].map(([name, l]) => ({ name, liste: l }));
 }
 
 /** Zwischensumme über die Zeilen eines Abschnitts (unbekannte Teile fehlen, Bezeichnung „unvollständig“). */
-function zwischensumme(id: string, bezeichnung: string, zeilen: ExportZeile[], spalten: string[], werte: (sid: string) => Array<Decimal | null>, t: Texte): ExportZeile {
+export function zwischensumme(id: string, bezeichnung: string, zeilen: ExportZeile[], spalten: string[], werte: (sid: string) => Array<Decimal | null>, t: Texte): ExportZeile {
   const ts = t.export.seiten;
   const teile = zeilen.map((z) => z.nr!);
   const z: ExportZeile = { id, art: "zwischensumme", bezeichnung, werte: {}, herleitung: fuelle(ts.summeVonBis, { von: teile[0], bis: teile.at(-1)! }) };

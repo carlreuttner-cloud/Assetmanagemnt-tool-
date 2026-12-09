@@ -8,6 +8,10 @@ import { alsDbDatum, heute, isoDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
 import { formatierer } from "@/lib/format";
+import { ExportDaten } from "@/components/export-daten";
+import { exportKopf } from "@/lib/export/seiten/kopf";
+import { exportTilgungsplaene, exportTilgungsplan } from "@/lib/export/seiten/kreditlisten";
+import { dezimal } from "@/lib/geld";
 
 export default async function TilgungsplaeneSeite({ searchParams }: PageProps<"/tilgungsplaene">) {
   const sp = await searchParams;
@@ -86,6 +90,54 @@ export default async function TilgungsplaeneSeite({ searchParams }: PageProps<"/
 
   return (
     <div className="space-y-4">
+      {mitPlan.length > 0 && (
+        <ExportDaten
+          name={tl.planUebersicht}
+          modell={exportTilgungsplaene(
+            {
+              plaene: mitPlan.map((k) => {
+                const p = k.tilgungsplaene[0];
+                const z = zeitraum.get(p.id);
+                const n = p.zeilen[0];
+                return {
+                  kredit: k.bezeichnung,
+                  gesellschaft: k.gesellschaft.name,
+                  bank: k.bank,
+                  bezeichnung: p.bezeichnung,
+                  version: p.version,
+                  gueltigAb: isoDatum(p.gueltigAb)!,
+                  von: isoDatum(z?._min.faelligAm ?? null),
+                  bis: isoDatum(z?._max.faelligAm ?? null),
+                  zeilen: p._count.zeilen,
+                  naechste: n ? { faelligAm: isoDatum(n.faelligAm)!, rate: dezimal(n.rate.toString()), zins: dezimal(n.zins.toString()), tilgung: dezimal(n.tilgung.toString()), restschuld: dezimal(n.restschuld.toString()) } : null,
+                };
+              }),
+              ohne: ohnePlan.map((k) => `${k.bezeichnung} (${k.gesellschaft.name})`),
+              filter: filter.g ? [gesellschaften.find((g) => g.id === filter.g)?.name ?? ""] : [],
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
+      {gewaehlt && version && zeilen.length > 0 && (
+        <ExportDaten
+          name={tl.tilgungsplan}
+          modell={exportTilgungsplan(
+            {
+              kredit: gewaehlt.bezeichnung,
+              gesellschaft: gewaehlt.gesellschaft.name,
+              version: version.version,
+              gueltigAb: isoDatum(version.gueltigAb)!,
+              zeilen: zeilen.map((z) => ({ faelligAm: isoDatum(z.faelligAm)!, rate: dezimal(z.rate.toString()), zins: dezimal(z.zins.toString()), tilgung: dezimal(z.tilgung.toString()), restschuld: dezimal(z.restschuld.toString()) })),
+            },
+            exportKopf(kontext),
+            t,
+            f,
+          )}
+        />
+      )}
       <Seitenkopf titel={t.navigation.tilgungsplaene} beschreibung={t.seiten.tilgungsplaene} />
       <FilterZeile>
         {gesellschaften.length > 1 && (
