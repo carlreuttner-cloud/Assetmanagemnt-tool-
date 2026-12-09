@@ -224,3 +224,17 @@ export function exportGesellschaften(zeilen: BestandZeile[], kopf: ExportKopf, t
   );
 }
 
+
+/** Portfolios (/portfolios): je Portfolio die Gesellschaften mit Zwischensumme wie die Vergleichstabelle der Seite. */
+export function exportPortfolios(zeilen: BestandZeile[], kopf: ExportKopf, t: Texte, f: Formatierer): ExportModell {
+  const tg = t.export.seiten.gesellschaften;
+  const tp = t.export.seiten.portfoliosExport;
+  return bestandsliste(
+    zeilen,
+    ["haeuser", "kredite", "flaeche", "leerFlaeche", "leerQuote", "verkehrswert", "restschuld", "ltv", "sollMonat", "sollJahr", "istJahr", "kapitaldienst", "dscr"],
+    { blatt: tp.blatt, titel: tp.titel, bezeichnung: tg.gesellschaft, wer: [tp.alle], filter: [], quellen: tg.quellen, kennzahlen: ["verkehrswert", "restschuld", "ltv", "istJahr", "kapitaldienst", "dscr", "leerQuote"], blick: ["verkehrswert", "restschuld", "ltv", "dscr"] },
+    kopf,
+    t,
+    f,
+  );
+}
