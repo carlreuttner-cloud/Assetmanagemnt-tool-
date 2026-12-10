@@ -5,6 +5,7 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
+import { ladeLieferungen } from "@/lib/daten/lieferungen";
 import { ladeTagesbericht } from "@/lib/daten/tagesbericht";
 import { heute, istIsoDatum, type IsoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
@@ -28,6 +29,7 @@ export default async function TagesberichtSeite({ searchParams }: PageProps<"/ta
   const quellen = tb.quellen as Record<string, string>;
   const schreiben = darf(kontext.rechte, "einspielen", "schreiben");
   const angehalten = ganz ? await kontext.db.teamPostfach.findMany({ where: { pausiertGrund: { not: null } }, select: { id: true, adresse: true } }) : [];
+  const lieferungenFehlen = ganz ? (await ladeLieferungen(kontext)).fehlt : 0;
   const einrichten = kontext.rolle === "ADMIN" && darf(kontext.rechte, "teamPostfach", "schreiben");
   return (
     <div className="max-w-6xl space-y-6">
@@ -59,6 +61,14 @@ export default async function TagesberichtSeite({ searchParams }: PageProps<"/ta
               )}
             </p>
           ))}
+          {lieferungenFehlen > 0 && (
+            <p className="rounded-md border border-slate-200 bg-white p-3 text-sm text-slate-700" data-lieferungen-fehlen>
+              {fuelle(t.lieferungen.heuteHinweis, { anzahl: lieferungenFehlen })}{" "}
+              <Link href="/lieferungen" className="underline">
+                {t.lieferungen.heuteLink}
+              </Link>
+            </p>
+          )}
 
           <Kacheln>
             <Kachel titel={tb.kacheln.mails} wert={b.mails} />
