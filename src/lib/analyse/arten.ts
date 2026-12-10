@@ -28,7 +28,20 @@ export const RAHMEN_HINTEN = ["risiken", "ausblick", "datenluecken", "anhang"] a
  * Abschnitte, die schon gebaut sind. Fachliche Abschnitte kommen mit den Schritten 4–6 dazu; bis dahin
  * zeigt das Fenster sie als „folgt“ und lässt sie beim Erstellen weg.
  */
-export const VERFUEGBARE_ABSCHNITTE: ReadonlySet<string> = new Set(["aufEinenBlick", "risiken", "ausblick", "datenluecken", "anhang"]);
+export const VERFUEGBARE_ABSCHNITTE: ReadonlySet<string> = new Set([
+  "aufEinenBlick",
+  "ereignisse",
+  "cashflowRechenweg",
+  "cashflowMonate",
+  "cashflowDrs",
+  "cashflowVorschau",
+  "ausschuettungsfaehig",
+  "cashflowKennzahlen",
+  "risiken",
+  "ausblick",
+  "datenluecken",
+  "anhang",
+]);
 
 export interface AnalyseDefinition {
   art: AnalyseArt;

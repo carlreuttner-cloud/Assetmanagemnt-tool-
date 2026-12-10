@@ -233,6 +233,23 @@ export function faktenSammler(f: Formatierer, t: FaktTexte, start: Partial<Recor
 
 export type FaktenSammler = ReturnType<typeof faktenSammler>;
 
+/** Fakten der gewählten Abschnitte samt allen Fakten, auf die deren Herleitungen verweisen. */
+export function mitBezuegen(liste: readonly Fakt[], abschnitte: ReadonlySet<string>): Fakt[] {
+  const nachId = new Map(liste.map((x) => [x.id, x]));
+  const behalten = new Set(liste.filter((x) => abschnitte.has(x.abschnitt)).map((x) => x.id));
+  const offen = [...behalten];
+  while (offen.length) {
+    const x = nachId.get(offen.pop()!);
+    const bezuege = [...(x?.herleitung?.match(/\b[FENG]\d+\b/g) ?? []), ...Object.values(x?.vergleich ?? {})];
+    for (const v of bezuege)
+      if (v && nachId.has(v) && !behalten.has(v)) {
+        behalten.add(v);
+        offen.push(v);
+      }
+  }
+  return liste.filter((x) => behalten.has(x.id));
+}
+
 /** Rohwert eines Fakts als Decimal (für Prüfungen und Tests); null bei unbekannt oder Text. */
 export function faktWert(fakt: Fakt): Decimal | null {
   if (fakt.roh == null || fakt.typ === "text" || fakt.typ === "datum") return null;

@@ -17,6 +17,7 @@ export type NotizZeile = {
   faelligAm: IsoDatum | null;
   erledigtAm: Date | null;
   sichtbarkeit: "INTERN" | "GRUPPEN";
+  fuerBerichte: boolean;
   gruppen: string[];
   erwaehnt: { id: string; name: string } | null;
   aufgabe: { id: string; status: string } | null;
@@ -78,7 +79,7 @@ export async function ladeNotizen(kontext: Kontext, filter: NotizFilter = {}): P
     take: 500,
     select: {
       id: true, text: true, zahl: true, gesellschaftId: true, hausId: true, kreditId: true, mieterId: true, einheitId: true, dokumentId: true,
-      faelligAm: true, erledigtAm: true, sichtbarkeit: true, erstelltVonName: true, erstelltVonId: true, erstelltAm: true,
+      faelligAm: true, erledigtAm: true, sichtbarkeit: true, fuerBerichte: true, erstelltVonName: true, erstelltVonId: true, erstelltAm: true,
       gesellschaft: { select: { name: true } },
       haus: { select: { bezeichnung: true } },
       kredit: { select: { bezeichnung: true, bank: true } },
@@ -105,6 +106,7 @@ export async function ladeNotizen(kontext: Kontext, filter: NotizFilter = {}): P
       faelligAm: isoDatum(n.faelligAm),
       erledigtAm: n.erledigtAm,
       sichtbarkeit: n.sichtbarkeit,
+      fuerBerichte: n.fuerBerichte,
       gruppen: n.gruppen.map((g) => g.gruppe.name),
       erwaehnt: n.erwaehnt,
       aufgabe: n.aufgabe,

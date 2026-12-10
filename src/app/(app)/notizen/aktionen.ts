@@ -84,6 +84,8 @@ export async function notizAnlegen(_v: AktionsErgebnis, fd: FormData): Promise<A
     const fuerGruppen = f.text("sichtbarkeit") === "GRUPPEN";
     if (fuerGruppen && gruppenIds.length === 0) throw new EingabeFehler(tn.gruppeFehlt);
     const alsAufgabe = fd.get("alsAufgabe") === "on";
+    // Nur an Gesellschaft, Haus oder Kredit: Analysen lesen Notizen je Gesellschaft
+    const fuerBerichte = fd.get("fuerBerichte") === "on" && (art === "gesellschaft" || art === "haus" || art === "kredit");
 
     const notiz = await db.notiz.create({
       data: {
@@ -92,6 +94,7 @@ export async function notizAnlegen(_v: AktionsErgebnis, fd: FormData): Promise<A
         ...bezug,
         faelligAm: faellig ? alsDbDatum(faellig) : null,
         sichtbarkeit: fuerGruppen ? "GRUPPEN" : "INTERN",
+        fuerBerichte,
         erwaehntId: erwaehntId || null,
         erstelltVonId: kontext.benutzer.id,
         erstelltVonName: kontext.benutzer.name,
@@ -165,6 +168,22 @@ export async function notizErledigen(id: string): Promise<AktionsErgebnis> {
     refresh();
     return { ok: t.notizen.erledigtOk };
   });
+}
+
+/** „Für Berichte“ umschalten (Verfasser oder Admin); nur an Gesellschaft, Haus oder Kredit. */
+export async function notizFuerBerichte(id: string, an: boolean): Promise<AktionsErgebnis> {
+  return fuehreAus(async () => {
+    const { kontext, db, t, n } = await eigeneNotiz(id);
+    if (kontext.rolle !== "ADMIN" && n.erstelltVonId !== kontext.benutzer.id) throw new EingabeFehler(t.notizen.nurEigene);
+    const art = notizBezug(n)?.art;
+    if (an && art !== "gesellschaft" && art !== "haus" && art !== "kredit") throw new EingabeFehler(t.notizen.fuerBerichteNur);
+    await db.notiz.update({ where: { id }, data: { fuerBerichte: an } });
+    refresh();
+    return { ok: an ? t.notizen.fuerBerichteAn : t.notizen.fuerBerichteAus };
+  });
+}
+export async function notizFuerBerichteFormular(_v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
+  return notizFuerBerichte(String(fd.get("id") ?? ""), fd.get("an") === "1");
 }
 
 /** Löschen darf nur der Verfasser oder ein Admin; der alte Inhalt bleibt im Änderungsprotokoll. */

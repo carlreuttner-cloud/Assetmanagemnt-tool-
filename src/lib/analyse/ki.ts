@@ -10,7 +10,7 @@
 import type { Texte } from "@/i18n";
 import type { AnalyseAngaben } from "../bericht";
 import type { Formatierer } from "../format";
-import { faktenAlsText, type Fakt } from "./fakten";
+import { faktenAlsText, mitBezuegen, type Fakt } from "./fakten";
 import { absaetze, pruefeAbschnittText, MAX_TEXT_ZEICHEN, type AbschnittText } from "./text";
 
 /** Bewusst ohne Datum und Mandantendaten, damit sie zwischengespeichert werden kann. */
@@ -46,9 +46,11 @@ export const ANALYSE_TEXT_SCHEMA = {
 /** Fakten, die ein Abschnitt sieht: eigene; „Auf einen Blick“ sieht alle (Zusammenfassung). */
 export function faktenFuer(abschnitt: string, fakten: readonly Fakt[]): Fakt[] {
   if (abschnitt === "aufEinenBlick") return [...fakten];
-  const eigene = fakten.filter((x) => x.abschnitt === abschnitt);
+  // eigene Fakten und die, auf die ihre Herleitungen verweisen (z. B. Vorschau im ausschüttungsfähigen Betrag)
+  const eigene = mitBezuegen(fakten, new Set([abschnitt]));
+  const drin = new Set(eigene.map((x) => x.id));
   // Begriffe gelten für alle Abschnitte
-  return [...eigene, ...fakten.filter((x) => x.art === "begriff" && x.abschnitt !== abschnitt)];
+  return [...eigene, ...fakten.filter((x) => x.art === "begriff" && !drin.has(x.id))];
 }
 
 /** Nachricht an die KI für einen Abschnitt. */
