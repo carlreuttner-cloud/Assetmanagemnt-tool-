@@ -95,8 +95,11 @@ export function kartenLage(v: Vorschlag): KartenLage {
   return z.neu + z.geaendert + z.aelter > 0 ? "bereit" : "nichts";
 }
 
-/** Darf „Alle bereiten übernehmen“ diese Karte mitnehmen? Nie bei Konflikt, Rückfrage oder schon eingespielter Datei. */
-export const istBereit = (v: Vorschlag) => kartenLage(v) === "bereit" && !v.doppelt;
+/** Darf „Alle bereiten übernehmen“ diese Karte mitnehmen? Nie bei Konflikt, Rückfrage, schon eingespielter Datei oder neuen Stammdaten. */
+export const istBereit = (v: Vorschlag) => kartenLage(v) === "bereit" && !v.doppelt && !legtStammdatenAn(v);
+
+/** Neue Stammdaten (Vorlage, Liste oder neuer Kredit aus einem Vertrag) werden nie im Sammelklick angelegt, nur je Karte. */
+export const legtStammdatenAn = (v: Vorschlag) => v.erkennung.art.art === "STAMMDATEN" || v.angaben.neuerKredit === true;
 
 /** Standardentscheidung je Zeile aus ihrer Gruppe und dem Häkchen. */
 export function entscheidungFuer(z: VorschlagZeile, gewaehlt: boolean, konfliktWahl?: FassungEntscheidung): FassungEntscheidung | null {

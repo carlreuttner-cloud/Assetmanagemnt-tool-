@@ -14,6 +14,7 @@ import type { IsoDatum } from "@/lib/datum";
 import { erkenneKategorie } from "@/lib/dokument-vorschlag";
 import { findeIbans, findeKennungen, normalisiere, sicherheitAus } from "@/lib/eingang";
 import { istVermutlichHvBericht } from "@/lib/hv-bericht";
+import { erkenneStammBlatt } from "@/lib/import/stammdaten";
 import { ZUORDNUNG_ARTEN, kopfKandidat, type ZuordnungsImportArt } from "@/lib/import/spalten-zuordnung";
 import { ART_INFO, EINSPIEL_ARTEN, istEinspielArt, type EinspielArt, type Sicherheit, type ZielArt } from "./arten";
 import type { DateiFormat } from "./format";
@@ -51,7 +52,7 @@ const STICHWORTE: Record<EinspielArt, string[]> = {
   BANKANGEBOT: ["term sheet", "termsheet", "finanzierungsangebot", "konditionenangebot", "kreditangebot", "indikatives angebot"],
   SALDENBESTAETIGUNG: ["saldenbestätigung", "saldenbestaetigung", "saldenmitteilung"],
   JAHRESABSCHLUSS: ["jahresabschluss", "bilanz"],
-  STAMMDATEN: ["stammdaten", "objektliste", "bestandsliste"],
+  STAMMDATEN: ["stammdaten", "objektliste", "bestandsliste", "objektübersicht", "objektuebersicht", "kreditübersicht", "kredituebersicht", "darlehensübersicht", "darlehensuebersicht", "gesellschafterliste"],
   SONSTIGES: [],
 };
 
@@ -79,7 +80,6 @@ export function artAusStichwort(text: string): { art: EinspielArt; wort: string 
 export type TabellenBlatt = { blatt: string | null; zeilen: string[][] };
 
 const TABELLEN_ART: Record<ZuordnungsImportArt, EinspielArt> = { MIETERLISTE: "MIETERLISTE", KREDITBUCHUNGEN: "KREDITBUCHUNGEN", LEERSTANDSLISTE: "LEERSTANDSLISTE", DATEV: "DATEV" };
-const STAMMDATEN_BLAETTER = ["gesellschaften", "häuser", "haeuser", "einheiten", "kredite", "beteiligte", "hausverwaltungen"];
 
 type TabellenTreffer = { art: EinspielArt; vollstaendig: boolean; spalten: string[]; blatt: string | null };
 
@@ -119,13 +119,23 @@ export function erkenneArt(e: { format: DateiFormat; dateiname: string; hinweis?
 
   if (e.format === "csv" || e.format === "xlsx") {
     const blaetter = e.blaetter ?? [];
-    const namen = blaetter.map((b) => klein(b.blatt ?? ""));
-    const stammBlaetter = namen.filter((n) => STAMMDATEN_BLAETTER.includes(n));
-    if (stammBlaetter.length >= 2) {
-      return { art: "STAMMDATEN", sicherheit: "hoch", gruende: [{ schluessel: "blaetter", werte: { blaetter: stammBlaetter.join(", ") } }], alternativen: [], ueber: "struktur" };
+    // Stammdaten-Vorlage: mindestens zwei Blätter mit den Namen der Vorlage (Gesellschaften, Häuser, Kredite …).
+    const stamm = blaetter.flatMap((b) => {
+      const e = erkenneStammBlatt(b);
+      return e ? [{ ...e, name: b.blatt ?? "" }] : [];
+    });
+    const stammNamen = stamm.filter((x) => x.ueber === "name");
+    if (stammNamen.length >= 2) {
+      return { art: "STAMMDATEN", sicherheit: "hoch", gruende: [{ schluessel: "blaetter", werte: { blaetter: stammNamen.map((x) => x.name).join(", ") } }], alternativen: [], ueber: "struktur" };
     }
     const treffer = tabellenTreffer(blaetter);
     let voll = treffer.filter((t) => t.vollstaendig);
+    // Eine einzelne Liste (Objektliste, Kreditübersicht …) mit allen Pflichtspalten eines Stammdaten-Blatts, die
+    // kein anderer Fachparser vollständig erkennt.
+    const stammVoll = stamm.find((x) => x.fehlend.length === 0);
+    if (voll.length === 0 && stammVoll && !(ausHinweis && ausHinweis.art !== "STAMMDATEN" && ART_INFO[ausHinweis.art].form === "tabelle")) {
+      return { art: "STAMMDATEN", sicherheit: "hoch", gruende: [{ schluessel: "spalten", werte: { spalten: stammVoll.erkannt.slice(0, 6).join(", "), blatt: stammVoll.name } }, ...hinweisGrund], alternativen: [], ueber: "struktur" };
+    }
     // Eine vollständige Mieterliste erfüllt auch die Leerstandsliste (nur „Einheit“ nötig): Mieterliste gewinnt.
     if (voll.some((t) => t.art === "MIETERLISTE")) voll = voll.filter((t) => t.art !== "LEERSTANDSLISTE");
     // Leerstandsliste nur, wenn die Datei auch so heißt oder der Hinweis es sagt; „Einheit“ allein ist zu wenig.

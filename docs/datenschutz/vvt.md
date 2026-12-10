@@ -83,7 +83,7 @@ Für alle Tätigkeiten gilt, soweit nicht anders angegeben: **Empfänger** sind 
 
 | Feld | Eintrag |
 | --- | --- |
-| Zweck | Auslesen von Dokumenten, Zuordnung im Posteingang, Erkennen von Art, Zuordnung und Stichtag im Fenster „Daten einspielen“, Analyse und Textentwürfe, jeweils als Vorschlag mit Bestätigung durch einen Menschen. Inhalte von Dateien und Mails werden als Daten behandelt, nie als Anweisungen; die Antwort der KI wird im Code gegen den Text der Datei geprüft (Beleg muss wörtlich vorkommen). |
+| Zweck | Auslesen von Dokumenten, Zuordnung im Posteingang, Erkennen von Art, Zuordnung und Stichtag im Fenster „Daten einspielen“, Zuordnen der Spalten einer Stammdaten-Liste (nur Kopfzeile und drei Beispielzeilen), Analyse und Textentwürfe, jeweils als Vorschlag mit Bestätigung durch einen Menschen. Inhalte von Dateien und Mails werden als Daten behandelt, nie als Anweisungen; die Antwort der KI wird im Code gegen den Text der Datei geprüft (Beleg muss wörtlich vorkommen). |
 | Betroffene | wie Tätigkeit 1 bis 4, je nach Funktion |
 | Daten | siehe Tabelle in `avv-anthropic.md` |
 | Rechtsgrundlage | Art. 6 Abs. 1 f (zu begründen: Arbeitserleichterung bei menschlicher Kontrolle); keine automatisierte Entscheidung im Sinne von Art. 22 |

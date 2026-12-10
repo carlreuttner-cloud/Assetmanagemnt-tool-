@@ -534,7 +534,7 @@ export async function uebernimmKarte(kontext: Kontext, t: Texte, f: Formatierer,
   await schliesseAb(kontext, k, v, { status: "UEBERNOMMEN", importvorgangId: ergebnis.vorgangId, dokumentId });
   // Bestätigte Korrekturen werden zur Regel: Hat der Benutzer das Objekt selbst gewählt, merkt sich die App IBAN und Kennungen.
   const o = v.erkennung.objekt;
-  if (o.ueber === "benutzer" && o.objekt && (o.objekt.art === "gesellschaft" || o.objekt.art === "haus" || o.objekt.art === "kredit")) {
+  if (o.ueber === "benutzer" && o.objekt && (o.objekt.art === "gesellschaft" || o.objekt.art === "haus" || o.objekt.art === "kredit") && !istNeuAnlage(v.erkennung.art.art, o.objekt.art)) {
     await lerneAusBestaetigung(kontext.db, { text: eingangsText({ betreff: null, mailtext: k.eingang.mailtext, seiten: k.eingang.seiten }), absenderAdresse: null, objekt: { art: o.objekt.art, id: o.objekt.id, name: o.objekt.name }, absenderArt: null, absenderName: null }, kontext.benutzer.id);
   }
   return ergebnis;
@@ -572,12 +572,25 @@ export async function verwirfKarte(kontext: Kontext, t: Texte, nachrichtId: stri
   await schliesseAb(kontext, k, v, { status: "VERWORFEN", importvorgangId: vorgangId });
 }
 
-export type Aenderung = { art?: string | null; objektArt?: string | null; objektId?: string | null; stichtag?: string | null; blatt?: string | null };
+export type Aenderung = { art?: string | null; objektArt?: string | null; objektId?: string | null; stichtag?: string | null; blatt?: string | null; /** Antworten auf Rückfragen der Stammdaten (mehrdeutige Verweise): Schlüssel der Frage → gewählter Kandidat */ stammWahl?: Record<string, string> };
+
+/** Kreditvertrag ohne bekannten Kredit: Als Ziel darf eine Gesellschaft gewählt werden („Neuen Kredit anlegen bei …“). */
+export const istNeuAnlage = (art: EinspielArt, objektArt: string | null | undefined) => art === "KREDITVERTRAG" && objektArt === "gesellschaft";
 
 /**
  * „Zuordnung ändern“ und Antworten auf Rückfragen: Art, Objekt oder Stichtag vom Benutzer; danach wird der
  * Vorschlag neu berechnet. Eine schon geprüfte Auslese derselben Art bleibt erhalten (kein zweiter KI-Aufruf).
  */
+function stammWahlAus(roh: unknown): Record<string, string> {
+  if (typeof roh !== "string" || !roh) return {};
+  try {
+    const w = JSON.parse(roh) as unknown;
+    return w && typeof w === "object" ? (w as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function aendereKarte(kontext: Kontext, t: Texte, f: Formatierer, nachrichtId: string, a: Aenderung): Promise<void> {
   const te = t.einspielen;
   const k = await ladeKarte(kontext, t, nachrichtId);
@@ -594,7 +607,7 @@ export async function aendereKarte(kontext: Kontext, t: Texte, f: Formatierer, n
   if (a.objektId) {
     const kandidat = g.kandidaten.find((x) => x.id === a.objektId && x.art === a.objektArt);
     if (!kandidat) throw new EingabeFehler(te.fehler.objektNichtSichtbar);
-    if (!ART_INFO[art].ziel.includes(kandidat.art) && !(art === "KONTOAUSZUG" && kandidat.art === "kredit")) throw new EingabeFehler(te.fehler.objektPasstNicht);
+    if (!ART_INFO[art].ziel.includes(kandidat.art) && !(art === "KONTOAUSZUG" && kandidat.art === "kredit") && !istNeuAnlage(art, kandidat.art)) throw new EingabeFehler(te.fehler.objektPasstNicht);
     objektE = { objekt: { art: kandidat.art, id: kandidat.id, name: kandidat.name }, sicherheit: "hoch", gruende: [benutzer], konkurrenz: [], ueber: "benutzer" };
   } else objektE = art === e.art.art ? e.objekt : ordneZu({ text: `${k.eingang.dateiname}\n${text}`, ziel: ART_INFO[art].ziel, kandidaten: g.kandidaten, regeln: g.regeln });
   let stichtagE = e.stichtag;
@@ -607,7 +620,8 @@ export async function aendereKarte(kontext: Kontext, t: Texte, f: Formatierer, n
   }
   const neu: Erkennung = { ...e, art: artE, objekt: objektE, stichtag: stichtagE };
   const bremse = new KiBremse(kontext);
-  const bisher: Vorschlag = { ...alt, angaben: { ...alt.angaben, ...(a.blatt ? { blatt: a.blatt, zuordnung: null } : {}) } };
+  const stammWahl = a.stammWahl && Object.keys(a.stammWahl).length > 0 ? JSON.stringify({ ...stammWahlAus(alt.angaben.stammWahl), ...a.stammWahl }) : null;
+  const bisher: Vorschlag = { ...alt, angaben: { ...alt.angaben, ...(a.blatt ? { blatt: a.blatt, zuordnung: null } : {}), ...(stammWahl ? { stammWahl } : {}) } };
   const v = await baueVorschlag(kontext, t, f, k.eingang, neu, bisher, bremse);
   await kontext.db.eingang.update({ where: { id: k.eingang.id }, data: { einspielung: v.erkennung as never, status: "ZU_PRUEFEN" } });
   await kontext.db.einspielnachricht.update({ where: { id: k.nachricht.id }, data: { vorschlag: v as never, status: statusAus(v) } });

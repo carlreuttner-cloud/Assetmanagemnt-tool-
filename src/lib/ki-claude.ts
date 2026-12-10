@@ -1,3 +1,4 @@
+import { ANWEISUNG_STAMM_SPALTEN, STAMM_SPALTEN_SCHEMA, pruefeKiSpalten } from "@/lib/import/stammdaten";
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { fuelle, type Texte } from "@/i18n";
@@ -573,4 +574,14 @@ export async function fuehreEinspielErkennungDurch(
   ].join("\n");
   const { json, ...rest } = await frageClaude(ANWEISUNG_EINSPIELEN, nachricht, EINSPIEL_KI_SCHEMA, t, "low");
   return { erkennung: geprueft(() => pruefeKiErkennung(json, `${e.dateiname}\n${text}`, new Set(e.kandidaten.map((k) => k.kuerzel))), t), ...rest };
+}
+
+/**
+ * Spaltenzuordnung einer beliebigen Stammdaten-Liste: Die KI sieht nur Kopfzeile, wenige Beispielzeilen und die
+ * Feldliste und schlägt vor, welche Spalte welches Feld ist. Gelesen wird danach vom Parser; der Vorschlag gilt
+ * nur, wenn jede genannte Spalte wörtlich in der Kopfzeile steht.
+ */
+export async function fuehreStammSpaltenDurch(nachricht: string, kopf: string[], t: Texte): Promise<{ ergebnis: ReturnType<typeof pruefeKiSpalten>; modell: string; tokensEingabe: number; tokensAusgabe: number }> {
+  const { json, ...rest } = await frageClaude(ANWEISUNG_STAMM_SPALTEN, nachricht.slice(0, 12000), STAMM_SPALTEN_SCHEMA, t, "low");
+  return { ergebnis: geprueft(() => pruefeKiSpalten(json, kopf), t), ...rest };
 }

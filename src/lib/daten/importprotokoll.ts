@@ -82,6 +82,12 @@ const TABELLEN_BEREICH: Record<string, Bereich> = {
   Versicherung: "haeuser",
   Haus: "haeuser",
   Einheit: "haeuser",
+  KreditHaus: "gesellschaften",
+  Gesellschafter: "gesellschaften",
+  Verkehrswert: "bewertung",
+  Hausverwaltung: "haeuser",
+  HvKonto: "haeuser",
+  HausverwaltungZuordnung: "haeuser",
 };
 
 /**
@@ -99,8 +105,10 @@ export function rueckgaengigRechte(art: ImportArt, tabellen: Iterable<string>): 
     case "VERSICHERUNGEN":
     case "HV_BERICHT":
     case "LEERSTANDSLISTE":
-    case "STAMMDATEN":
       return ["haeuser"];
+    case "STAMMDATEN":
+      // Wie beim Anlegen: je nach Blatt Häuser, Gesellschaften/Kredite oder Bewertungen.
+      return [...new Set(["haeuser" as Bereich, ...[...tabellen].map((x) => TABELLEN_BEREICH[x]).filter((x): x is Bereich => !!x)])];
     case "DOKUMENT":
       return ["dokumente"];
     case "VERTRAG":

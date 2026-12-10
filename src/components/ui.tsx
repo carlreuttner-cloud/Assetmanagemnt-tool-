@@ -42,7 +42,8 @@ export function Seitenkopf({
           <h1 className="text-2xl font-semibold" data-seitentitel>
             {titel}
           </h1>
-          {beschreibung && <p className="mt-2 max-w-prose text-slate-600">{beschreibung}</p>}
+          {/* Kein <p>: Die Beschreibung kann Werte mit aufklappbarer Herkunft (ⓘ) enthalten, die in einem Absatz nicht erlaubt sind. */}
+          {beschreibung && <div className="mt-2 max-w-prose text-slate-600">{beschreibung}</div>}
         </div>
         {aktionen && (
           <div className="flex flex-wrap gap-2" data-nicht-drucken data-aktionen>
