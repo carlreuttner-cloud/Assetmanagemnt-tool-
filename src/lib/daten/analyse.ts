@@ -1,0 +1,183 @@
+import "server-only";
+import { fuelle, texte } from "@/i18n";
+import type { Kontext } from "@/lib/auth/kontext";
+import type { AnalyseAngaben, BerichtInhalt } from "@/lib/bericht";
+import { ANALYSEN, gliederung as pruefeGliederung, vorperiode as vorperiodeVon, VERFUEGBARE_ABSCHNITTE, type AnalyseArt, type Empfaenger, type Vergleich, type Zeitraum } from "@/lib/analyse/arten";
+import { faktenSammler } from "@/lib/analyse/fakten";
+import { mitTexten } from "@/lib/analyse/inhalt";
+import { analyseNachricht, demoAnalysetext } from "@/lib/analyse/ki";
+import { baueRahmen, type RisikoEintrag, type TerminEintrag } from "@/lib/analyse/rahmen";
+import type { AbschnittText } from "@/lib/analyse/text";
+import { alsDbDatum, heute, plusMonate, plusTage } from "@/lib/datum";
+import { formatierer } from "@/lib/format";
+import { FRIST_GRUPPEN, sammleFristen } from "@/lib/fristen";
+import { dezimal } from "@/lib/geld";
+import { gruppenKennzahlen } from "@/lib/kennzahlen";
+import { fuehreAnalysetextDurch, KiFehler, kiModus } from "@/lib/ki-claude";
+import { ermittleWarnungen } from "@/lib/warnungen";
+import { EingabeFehler } from "@/lib/formular";
+import { ladeFristEingabe } from "./fristen";
+import { ladeRechengrundlage } from "./portfolio";
+import { warnungText } from "./warnungen";
+
+export interface AnalyseWahl {
+  art: AnalyseArt;
+  gesellschaftIds: string[];
+  zeitraum: Zeitraum;
+  vergleich: Vergleich;
+  empfaenger: Empfaenger;
+  gliederung: string[];
+  wuensche: string | null;
+  mieternamen: boolean;
+  wordVorlageId: string | null;
+}
+
+/** Höchstzahl der KI-Aufrufe je Bericht und je Mandant und Tag (über die Umgebung änderbar). */
+export const KI_ANALYSE_MAX_BERICHT = Number(process.env.KI_ANALYSE_MAX_BERICHT) || 40;
+export const KI_ANALYSE_MAX_TAG = Number(process.env.KI_ANALYSE_MAX_TAG) || 300;
+const ZWECK = "analyse";
+
+/**
+ * Rechnet eine Analyse und friert sie als Berichtsinhalt Version 2 ein. Die Sichtbarkeit der
+ * Gesellschaften prüft der Aufrufer (`pruefeBezug`); gerechnet wird mit der Rechengrundlage des
+ * Benutzers (`ladeRechengrundlage`, ein Zug für alle Gesellschaften), keine zweite Kennzahlenrechnung.
+ */
+export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<BerichtInhalt> {
+  const { db } = kontext;
+  const t = texte(kontext.mandant.sprache);
+  const f = formatierer(kontext.mandant);
+  const ids = new Set(w.gesellschaftIds);
+  const [grundlage, gesellschaften, eingabe] = await Promise.all([
+    ladeRechengrundlage(kontext),
+    db.gesellschaft.findMany({ where: { id: { in: [...ids] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    ladeFristEingabe(kontext),
+  ]);
+  const haeuser = grundlage.haeuser.filter((h) => ids.has(h.gesellschaftId));
+  const kredite = grundlage.kredite.filter((k) => ids.has(k.gesellschaftId));
+  const vorperiode = w.vergleich === "PLAN" ? null : vorperiodeVon(w.zeitraum);
+  const stichtag = w.zeitraum.bis;
+
+  const [namenHaus, covenants] = await Promise.all([
+    db.haus.findMany({ where: { id: { in: haeuser.map((h) => h.id) } }, select: { id: true, bezeichnung: true } }),
+    db.covenant.findMany({ where: { kreditId: { in: kredite.map((k) => k.id) } }, select: { kreditId: true, kennzahl: true, vergleich: true, schwellenwert: true, folge: true } }),
+  ]);
+  const hausName = new Map(namenHaus.map((h) => [h.id, h.bezeichnung]));
+  const kreditName = new Map(kredite.map((k) => [k.id, k.bezeichnung]));
+  const gesellschaftName = new Map(gesellschaften.map((g) => [g.id, g.name]));
+
+  const ist = gruppenKennzahlen(haeuser, kredite, grundlage.referenzwerte, stichtag);
+  const vor = vorperiode ? gruppenKennzahlen(haeuser, kredite, grundlage.referenzwerte, vorperiode.bis) : null;
+
+  // Risiken: dieselben Warnungen wie in der Übersicht, nur für die gewählten Gesellschaften; Rückstände nur mit Hausverwaltungsdetails.
+  const details = kontext.rechte.hausverwaltungsdetails;
+  const warnungen = ermittleWarnungen(
+    haeuser,
+    kredite,
+    covenants.map((c) => ({ ...c, schwellenwert: c.schwellenwert ? dezimal(c.schwellenwert) : null })),
+    grundlage.referenzwerte,
+    stichtag,
+  ).filter((x) => details || x.art !== "rueckstand");
+  const objekt = (x: (typeof warnungen)[number]): string =>
+    "kreditId" in x ? (kreditName.get(x.kreditId) ?? "") : "hausId" in x && x.hausId ? (hausName.get(x.hausId) ?? "") : "gesellschaftId" in x ? (gesellschaftName.get(x.gesellschaftId) ?? "") : "";
+  const risiken: RisikoEintrag[] = warnungen.map((x) => ({ stufe: x.stufe, art: t.uebersicht.arten[x.art], objekt: objekt(x), text: warnungText(x, t, f, stichtag) }));
+
+  // Ausblick: Termine der Finanzierung in den zwölf Monaten nach dem Stichtag; Mietvertragsenden nur gezählt (keine Mieternamen).
+  const ausblick = { von: plusTage(stichtag, 1), bis: plusMonate(stichtag, 12) };
+  const { fristen } = sammleFristen(eingabe, ausblick.von, ausblick.bis, t.fristen, (d) => f.datum(d));
+  const imZeitraum = fristen.filter((x) => ids.has(x.gesellschaftId) && x.datum >= ausblick.von && x.datum <= ausblick.bis);
+  const finanzierung = new Set<string>(FRIST_GRUPPEN.finanzierung);
+  const termine: TerminEintrag[] = imZeitraum.filter((x) => finanzierung.has(x.art)).map((x) => ({ datum: x.datum, art: t.fristen.arten[x.art], objekt: x.titel, grundlage: x.grundlage }));
+  const mietenden = imZeitraum.filter((x) => x.art === "mietende").length;
+
+  const gliederung = pruefeGliederung(w.art, w.gliederung).filter((id) => VERFUEGBARE_ABSCHNITTE.has(id));
+  const angaben: AnalyseAngaben = {
+    art: w.art,
+    empfaenger: w.empfaenger,
+    vergleich: w.vergleich,
+    zeitraum: w.zeitraum,
+    vorperiode,
+    gesellschaften,
+    gliederung,
+    wuensche: w.wuensche,
+    mieternamen: w.mieternamen,
+    wordVorlageId: w.wordVorlageId,
+  };
+  const s = faktenSammler(f, t.analysen.fakten);
+  const rahmen = baueRahmen({ angaben, ist, vor, risiken, termine, mietenden, ausblick }, s, t, f);
+  const abschnitte = gliederung.flatMap((id) => {
+    const a = rahmen.abschnitte.get(id);
+    return a ? [a] : [];
+  });
+  const ta = t.analysen;
+  return {
+    version: 2,
+    art: w.art,
+    titel: ta.arten[w.art].name,
+    untertitel: `${f.datum(w.zeitraum.von)} – ${f.datum(w.zeitraum.bis)}`,
+    mandant: kontext.mandant.name,
+    umfang: gesellschaften.map((g) => g.name).join(", "),
+    stichtag,
+    geschaeftsjahr: ANALYSEN[w.art].zeitraum === "geschaeftsjahr" ? Number(stichtag.slice(0, 4)) : null,
+    erstelltAm: new Date().toISOString(),
+    erstelltVon: kontext.benutzer.name,
+    kennzeichnung: null,
+    abschnitte,
+    luecken: rahmen.luecken,
+    quellen: [...new Set(s.liste.map((x) => x.quelle).filter((q): q is string => !!q))],
+    analyse: angaben,
+    fakten: s.liste,
+  };
+}
+
+/** Inhalt eines Berichts mit den gespeicherten Abschnittstexten (Version 2). */
+export async function ladeMitTexten(kontext: Kontext, berichtId: string, inhalt: BerichtInhalt): Promise<BerichtInhalt> {
+  if (inhalt.version !== 2) return inhalt;
+  const zeilen = await kontext.db.analysetext.findMany({ where: { berichtId } });
+  return mitTexten(inhalt, zeilen);
+}
+
+/** Zählt einen KI-Aufruf; false, wenn die Höchstzahl je Bericht oder Tag erreicht ist. */
+async function zaehleKiAufruf(kontext: Kontext, berichtId: string): Promise<"ja" | "bericht" | "tag"> {
+  const tag = alsDbDatum(heute());
+  const v = await kontext.db.kiVerbrauch.findFirst({ where: { tag, zweck: ZWECK }, select: { id: true, anzahl: true } });
+  if ((v?.anzahl ?? 0) >= KI_ANALYSE_MAX_TAG) return "tag";
+  const { count } = await kontext.db.bericht.updateMany({ where: { id: berichtId, kiAufrufe: { lt: KI_ANALYSE_MAX_BERICHT } }, data: { kiAufrufe: { increment: 1 } } });
+  if (count === 0) return "bericht";
+  if (v) await kontext.db.kiVerbrauch.update({ where: { id: v.id }, data: { anzahl: { increment: 1 } } });
+  else
+    try {
+      await kontext.db.kiVerbrauch.create({ data: { tag, zweck: ZWECK, anzahl: 1 } as never });
+    } catch {
+      // gleichzeitig angelegt (paralleler Abschnitt): dann erhöhen
+      await kontext.db.kiVerbrauch.updateMany({ where: { tag, zweck: ZWECK }, data: { anzahl: { increment: 1 } } });
+    }
+  return "ja";
+}
+
+/**
+ * Schreibt den Text eines Abschnitts neu (KI oder Beispieltext ohne KI) und speichert ihn. Der Aufrufer
+ * hat Recht, Sichtbarkeit und Status (Entwurf) geprüft.
+ */
+export async function schreibeAbschnittText(kontext: Kontext, bericht: { id: string; inhalt: BerichtInhalt }, abschnitt: string, wunsch: string | null): Promise<AbschnittText> {
+  const t = texte(kontext.mandant.sprache);
+  const tv = t.analysen.vorschau;
+  const { inhalt } = bericht;
+  if (inhalt.version !== 2 || !inhalt.analyse || !inhalt.fakten || !inhalt.abschnitte.some((a) => a.id === abschnitt)) throw new EingabeFehler(t.fehler.unbekannt);
+  const modus = kiModus();
+  if (modus === "aus") throw new EingabeFehler(t.analysen.fenster.kiAus);
+  let ergebnis: AbschnittText;
+  if (modus === "claude") {
+    const zaehlung = await zaehleKiAufruf(kontext, bericht.id);
+    if (zaehlung === "bericht") throw new EingabeFehler(fuelle(tv.limitBericht, { anzahl: KI_ANALYSE_MAX_BERICHT }));
+    if (zaehlung === "tag") throw new EingabeFehler(fuelle(tv.limitTag, { anzahl: KI_ANALYSE_MAX_TAG }));
+    const nachricht = analyseNachricht(abschnitt, inhalt.analyse, inhalt.fakten, t, formatierer(kontext.mandant), { wunsch, beschluesse: ANALYSEN[inhalt.analyse.art].beschluesse });
+    try {
+      ergebnis = (await fuehreAnalysetextDurch(nachricht, inhalt.fakten, t)).ergebnis;
+    } catch (e) {
+      throw new EingabeFehler(e instanceof KiFehler ? e.message : t.ki.fehlerFormat);
+    }
+  } else ergebnis = demoAnalysetext(abschnitt, inhalt.fakten, t, new Date());
+  const daten = { text: ergebnis.text, modell: ergebnis.modell, demo: !!ergebnis.demo, geprueft: ergebnis.geprueft as never, bestaetigt: [], wunsch, erstelltAm: new Date(ergebnis.erstelltAm), bearbeitetVonName: null, bearbeitetAm: null };
+  await kontext.db.analysetext.upsert({ where: { berichtId_abschnitt: { berichtId: bericht.id, abschnitt } }, create: { berichtId: bericht.id, abschnitt, ...daten } as never, update: daten });
+  return ergebnis;
+}

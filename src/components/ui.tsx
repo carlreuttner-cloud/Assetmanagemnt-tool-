@@ -275,6 +275,14 @@ export function Gekuerzt({ text, className = "" }: { text: string; className?: s
 }
 
 export function KnopfLink({ href, art = "sekundaer", children }: { href: string; art?: KnopfArt; children: ReactNode }) {
+  // Downloads (/api/…) als gewöhnlicher Link: eine Client-Navigation auf eine Datei lässt den Router hängen,
+  // danach greifen Server-Aktionen der Seite nicht mehr.
+  if (href.startsWith("/api/"))
+    return (
+      <a href={href} className={knopfKlasse(art)}>
+        {children}
+      </a>
+    );
   return (
     <Link href={href} className={knopfKlasse(art)}>
       {children}

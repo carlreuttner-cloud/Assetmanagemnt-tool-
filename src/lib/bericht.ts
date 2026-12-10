@@ -91,6 +91,8 @@ export interface AnalyseAngaben {
   wuensche: string | null;
   /** Gewerbemieter in Top-Listen mit Namen (Privatmieter nie) */
   mieternamen: boolean;
+  /** gewählte Word-Vorlage (Berichtsvorlage im Format DOCX); null = Standard */
+  wordVorlageId?: string | null;
 }
 
 export interface BerichtInhalt {

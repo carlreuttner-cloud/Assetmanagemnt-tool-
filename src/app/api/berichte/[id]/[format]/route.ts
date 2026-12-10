@@ -14,6 +14,8 @@ import { berichtExcel } from "@/lib/excel/bericht";
 import { formatierer } from "@/lib/format";
 import { dateiName } from "@/lib/export";
 import { berichtPdf } from "@/lib/pdf/bericht";
+import { texteAlsBloecke } from "@/lib/analyse/inhalt";
+import { ladeMitTexten } from "@/lib/daten/analyse";
 
 /**
  * Export eines archivierten Berichts als PDF oder Excel, erzeugt aus dem eingefrorenen Inhalt.
@@ -21,22 +23,37 @@ import { berichtPdf } from "@/lib/pdf/bericht";
  */
 export async function GET(_anfrage: Request, { params }: RouteContext<"/api/berichte/[id]/[format]">) {
   const { id, format } = await params;
-  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word") return new Response(null, { status: 404 });
+  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word" && format !== "endfassung") return new Response(null, { status: 404 });
   const kontext = await pruefeZugriff("berichte");
   const sicht = await sichtbarkeit(kontext);
   const b = await kontext.db.bericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
   if (!b) return new Response(null, { status: 404 });
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
-  const inhalt = b.inhalt as unknown as BerichtInhalt;
+  // Analysen: Texte je Abschnitt aus eigener Tabelle; PDF und Excel bekommen sie als Textblöcke mit eingesetzten Werten
+  const mitTexten = await ladeMitTexten(kontext, b.id, b.inhalt as unknown as BerichtInhalt);
+  const inhalt = format === "word" ? mitTexten : texteAlsBloecke(mitTexten, t);
   const status = { status: b.status, freigegebenVon: b.freigegebenVonName, freigegebenAm: b.freigegebenAm };
   const kopf = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+  const schreiben = darf(kontext.rechte, "berichte", "schreiben");
+  if (format === "endfassung") {
+    // Jüngste hochgeladene Endfassung: nach der Freigabe für alle, die den Bericht sehen; im Entwurf nur mit Schreibrecht
+    if (b.status === "VERWORFEN" || (!exportErlaubt(b.status) && !schreiben)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
+    const fassung = await kontext.db.berichtsfassung.findFirst({ where: { berichtId: b.id }, orderBy: { version: "desc" }, select: { speicherPfad: true, version: true } });
+    if (!fassung) return new Response(null, { status: 404 });
+    const datei = await lese(fassung.speicherPfad);
+    const endName = dateiName(`${inhalt.titel} ${inhalt.umfang} V${fassung.version}${exportErlaubt(b.status) ? "" : ` ${t.berichtswesen.entwurf}`}`, inhalt.stichtag, "docx");
+    return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(endName)}` } });
+  }
   if (format === "word") {
     // Word schon im Entwurf (zum Weiterarbeiten), dann mit Kopfzeile „Entwurf“ und Wasserzeichen; nur mit Schreibrecht.
     // Verworfene Berichte nicht; Leser ohne Schreibrecht erst nach der Freigabe.
-    if (b.status === "VERWORFEN" || (!exportErlaubt(b.status) && !darf(kontext.rechte, "berichte", "schreiben"))) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
+    if (b.status === "VERWORFEN" || (!exportErlaubt(b.status) && !schreiben)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
     const marke = await ladeMarke(kontext, true);
-    const datei = await berichtDocx(inhalt, status, t, f, null, marke);
+    // Analyse mit gewählter Word-Vorlage: Formatvorlagen gleichen Namens aus der Vorlage
+    const vorlageId = inhalt.analyse?.wordVorlageId;
+    const vorlage = vorlageId ? await kontext.db.berichtsvorlage.findFirst({ where: { id: vorlageId, format: "DOCX" }, select: { speicherPfad: true } }) : null;
+    const datei = await berichtDocx(inhalt, status, t, f, vorlage ? entpackeZip(new Uint8Array(await lese(vorlage.speicherPfad))) : null, marke);
     const wortName = dateiName(`${inhalt.titel} ${inhalt.umfang}${exportErlaubt(b.status) ? "" : ` ${t.berichtswesen.entwurf}`}`, inhalt.stichtag, "docx");
     return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(wortName)}` } });
   }

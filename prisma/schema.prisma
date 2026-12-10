@@ -144,6 +144,9 @@ model Mandant {
   einspielnachrichten       Einspielnachricht[]
   wertfassungen             Wertfassung[]
   kiVerbraeuche             KiVerbrauch[]
+  analysetexte              Analysetext[]
+  analysevorgaben           Analysevorgabe[]
+  berichtsfassungen         Berichtsfassung[]
   szenarien                 Szenario[]
   geschaeftsjahre           Geschaeftsjahr[]
   dokumentvorgaben          Dokumentvorgabe[]
@@ -3583,17 +3586,85 @@ model Bericht {
   textModell         String?
   /// verwendete Vorlagenversion (Bericht nach eigener Vorlage)
   vorlageId          String?
+  /// Analysen: Anzahl der KI-Aufrufe für diesen Bericht (Höchstzahl je Bericht)
+  kiAufrufe          Int           @default(0)
   geaendertAm        DateTime      @updatedAt
 
-  mandant      Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  gesellschaft Gesellschaft?    @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
-  kredit       Kredit?          @relation(fields: [kreditId], references: [id], onDelete: SetNull)
-  vorlage      Berichtsvorlage? @relation(fields: [vorlageId], references: [id], onDelete: SetNull)
+  mandant      Mandant           @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  gesellschaft Gesellschaft?     @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  kredit       Kredit?           @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  vorlage      Berichtsvorlage?  @relation(fields: [vorlageId], references: [id], onDelete: SetNull)
+  texte        Analysetext[]
+  fassungen    Berichtsfassung[]
 
   @@index([mandantId, erstelltAm])
   @@index([gesellschaftId])
   @@index([kreditId])
   @@index([vorlageId])
+}
+
+/// Text eines Abschnitts einer Analyse (KI-Entwurf oder selbst bearbeitet). Zahlen nur als Verweis [[F12]]
+/// auf die eingefrorenen Fakten des Berichts; der Code setzt die Werte ein. Eigene Zeile je Abschnitt,
+/// damit parallele KI-Aufrufe sich nicht gegenseitig überschreiben.
+model Analysetext {
+  id                String   @id @default(cuid())
+  mandantId         String
+  berichtId         String
+  abschnitt         String
+  text              String
+  /// Modell bzw. „Beispieltext ohne KI“
+  modell            String
+  demo              Boolean  @default(false)
+  /// Prüfergebnis { unbekannteVerweise, fremdeZahlen, laenge }
+  geprueft          Json
+  /// fremde Zahlen, die eine Person ausdrücklich bestätigt hat
+  bestaetigt        String[] @default([])
+  /// Wunsch beim Neuschreiben (kein Fakt)
+  wunsch            String?
+  erstelltAm        DateTime @default(now())
+  bearbeitetVonName String?
+  bearbeitetAm      DateTime?
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  bericht Bericht @relation(fields: [berichtId], references: [id], onDelete: Cascade)
+
+  @@unique([berichtId, abschnitt])
+  @@index([mandantId])
+}
+
+/// Gemerkte Auswahl und Reihenfolge der Abschnitte je Mandant und Analyseart.
+model Analysevorgabe {
+  id          String     @id @default(cuid())
+  mandantId   String
+  art         BerichtArt
+  gliederung  String[]
+  geaendertAm DateTime   @updatedAt
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@unique([mandantId, art])
+}
+
+/// Hochgeladene Endfassung (Word) eines Berichts, je Upload eine Version. Die Zahlen der Datei werden mit
+/// den eingefrorenen Werten verglichen (Hinweis, blockiert nichts). Archiv liefert die jüngste Fassung.
+model Berichtsfassung {
+  id             String   @id @default(cuid())
+  mandantId      String
+  berichtId      String
+  version        Int
+  dateiname      String
+  speicherPfad   String
+  groesse        Int
+  /// Vergleich { fremd: string[], fehlend: string[] } mit den eingefrorenen Werten
+  vergleich      Json
+  hochgeladenVon String
+  hochgeladenAm  DateTime @default(now())
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  bericht Bericht @relation(fields: [berichtId], references: [id], onDelete: Cascade)
+
+  @@unique([berichtId, version])
+  @@index([mandantId])
 }
 
 enum VorlagenFormat {

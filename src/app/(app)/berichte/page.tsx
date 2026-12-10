@@ -8,6 +8,7 @@ import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
 import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { BERICHT_ARTEN } from "@/lib/bericht";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { vorlagenFilter } from "@/lib/daten/vorlagen";
 import { formatierer } from "@/lib/format";
@@ -18,8 +19,10 @@ import { berichtArchivieren } from "./archiv/aktionen";
 
 const STATUS_TON: Record<"ENTWURF" | "FREIGEGEBEN" | "VERWORFEN", Ton> = { ENTWURF: "warnung", FREIGEGEBEN: "gut", VERWORFEN: "neutral" };
 
-export default async function BerichteSeite() {
+export default async function BerichteSeite({ searchParams }: PageProps<"/berichte">) {
   const kontext = await pruefeZugriff("berichte");
+  const sp = await searchParams;
+  const artFilter = BERICHT_ARTEN.find((a) => a === sp.art);
   const sicht = await sichtbarkeit(kontext);
   const t = texte(kontext.mandant.sprache);
   const tq = t.quartalsbericht;
@@ -36,7 +39,7 @@ export default async function BerichteSeite() {
     kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     kontext.db.kredit.findMany({ where: { gesellschaftId: erlaubt(sicht.gesellschaftIds) }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, kreditnummer: true, gesellschaft: { select: { name: true } } } }),
     kontext.db.bericht.findMany({
-      where: berichtFilter(kontext.rolle, sicht.gesellschaftIds),
+      where: { ...berichtFilter(kontext.rolle, sicht.gesellschaftIds), ...(artFilter ? { art: artFilter } : {}) },
       orderBy: [{ erstelltAm: "desc" }],
       take: 200,
       select: { id: true, art: true, titel: true, stichtag: true, status: true, erstelltVonName: true, erstelltAm: true, freigegebenVonName: true, freigegebenAm: true, inhalt: true },
@@ -100,6 +103,16 @@ export default async function BerichteSeite() {
       )}
 
       <Karte titel={tw.archiv}>
+        <nav className="mb-3 flex flex-wrap gap-2 text-sm" data-art-filter aria-label={tw.art}>
+          {[null, ...BERICHT_ARTEN.filter((a) => a !== "INVESTORENBERICHT")].map((a) => (
+            <Link key={a ?? "alle"} href={a ? `/berichte?art=${a}` : "/berichte"} className={`rounded-full px-3 py-1 ring-1 ring-inset ${a === (artFilter ?? null) ? "bg-slate-800 text-white ring-slate-800" : "text-slate-700 ring-slate-300 hover:bg-slate-50"}`}>
+              {a ? tw.arten[a] : tw.alleArten}
+            </Link>
+          ))}
+          <Link href="/analysen" className="ml-auto text-teal-700 hover:underline">
+            {t.analysen.fenster.erstellen}
+          </Link>
+        </nav>
         {archiv.length === 0 ? (
           <Leer>{tw.keine}</Leer>
         ) : (
