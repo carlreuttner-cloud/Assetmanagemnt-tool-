@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { fuelle, type Texte } from "@/i18n";
 import { BEARBEITBAR, KENNZAHL_EINHEIT, eingabeQuelle, feldDefinition, type BearbeitbareTabelle, type FeldTyp, type UeberschreibBezug, type UeberschreibKennzahl } from "@/lib/bearbeiten";
-import type { Ueberschreibungen, WertquelleEintrag, Wertquellen } from "@/lib/daten/bearbeiten";
+import type { FassungKurz, Ueberschreibungen, WertquelleEintrag, Wertquellen } from "@/lib/daten/bearbeiten";
 import { isoDatum } from "@/lib/datum";
 import type { Formatierer } from "@/lib/format";
 import type { DezimalEingabe } from "@/lib/geld";
@@ -77,6 +77,32 @@ export function quellenHerleitung(typ: FeldTyp, quellen: WertquelleEintrag[], t:
   const quelle = (q: WertquelleEintrag): ReactNode =>
     q.import ? <ImportQuelle q={q} t={t} f={f} /> : [q.quelleText, eingabeQuelle(t, f.datumZeit(q.zeitpunkt), q.benutzerName)].filter(Boolean).join("; ");
   const [aktuell, ...frueher] = quellen;
+  // Fassungen aus „Daten einspielen“: Stichtag und Zitat der geltenden Quelle, darunter „Frühere Stände“ (abgelöst, nur abgelegt).
+  const tf = t.einspielen.fassungen;
+  const fassung = (x: FassungKurz, i: number): ReactNode => (
+    <span key={i} className="block" data-fassung={x.status}>
+      {zeigeRoh(typ, x.wert, f, t)} · {x.stichtag ? fuelle(tf.stichtag, { datum: f.datum(x.stichtag as never) }) : tf.ohneStichtag}
+      {x.status === "ABGELOEST" ? ` · ${fuelle(tf.abgeloest, { datum: f.datum((x.abgeloestAm ?? x.erfasstAm).toISOString().slice(0, 10) as never) })}` : x.status === "VERWORFEN" ? ` · ${tf.verworfen}` : ""}
+      {x.dokumentId ? (
+        <>
+          {" · "}
+          <a href={`/api/dokumente/${x.dokumentId}${/^Seite (\d+)/.test(x.fundstelle ?? "") ? `#page=${/^Seite (\d+)/.exec(x.fundstelle!)![1]}` : ""}`} className="text-sky-700 underline" target="_blank" rel="noreferrer">
+            {x.dokumentTitel ?? tf.titel}
+          </a>
+        </>
+      ) : null}
+      {x.fundstelle ? `, ${x.fundstelle}` : ""}
+      {x.zitat ? ` · ${fuelle(tf.zitat, { zitat: x.zitat })}` : ""}
+    </span>
+  );
+  const alle = aktuell.fassungen ?? [];
+  const geltend = alle.find((x) => x.status === "AKTUELL");
+  const fruehere = alle.filter((x) => x.status !== "AKTUELL");
+  const fassungZeilen: Array<[ReactNode, ReactNode]> = [
+    ...(geltend ? [[tf.geltend, fassung(geltend, 0)] as [ReactNode, ReactNode]] : []),
+    ...(fruehere.length ? [[tf.titel, <span key="f">{fruehere.map(fassung)}</span>] as [ReactNode, ReactNode]] : []),
+  ];
+  if (aktuell.nurFassungen) return { quelle: tb.ursprung, stichtag: geltend?.stichtag ? f.datum(geltend.stichtag as never) : "–", werte: fassungZeilen };
   return {
     quelle: quelle(aktuell),
     stichtag: f.datumZeit(aktuell.zeitpunkt),
@@ -96,6 +122,7 @@ export function quellenHerleitung(typ: FeldTyp, quellen: WertquelleEintrag[], t:
             </span>,
           ] as [ReactNode, ReactNode],
       ),
+      ...fassungZeilen,
     ],
   };
 }

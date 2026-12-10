@@ -26,7 +26,7 @@ export const MAX_BAUSTEINE = 12;
 // Katalog: Datenabfragen und Felder
 // ---------------------------------------------------------------------------
 
-export const ABFRAGE_ARTEN = ["KENNZAHLEN", "GESELLSCHAFTEN", "HAEUSER", "KREDITE", "VERLAUF"] as const;
+export const ABFRAGE_ARTEN = ["KENNZAHLEN", "GESELLSCHAFTEN", "HAEUSER", "KREDITE", "VERLAUF", "FRUEHERE_STAENDE"] as const;
 export type AbfrageArt = (typeof ABFRAGE_ARTEN)[number];
 
 /** Welche Objekte eine Abfrage annimmt: ALLE, Gesellschaft (G…), Haus (H…). */
@@ -36,6 +36,7 @@ export const ABFRAGE_OBJEKTE: Record<AbfrageArt, Array<"ALLE" | "G" | "H">> = {
   HAEUSER: ["ALLE", "G"],
   KREDITE: ["ALLE", "G"],
   VERLAUF: ["ALLE", "G", "H"],
+  FRUEHERE_STAENDE: ["ALLE", "G", "H"],
 };
 
 export type WertArt = "betrag" | "betragM2" | "prozent" | "faktor" | "flaeche" | "anzahl" | "datum" | "text";
@@ -58,11 +59,18 @@ export const FELDER = {
   bank: "text",
   zinsbindungBis: "datum",
   zinssatz: "prozent",
+  fassungFeld: "text",
+  fassungWert: "text",
+  fassungStand: "datum",
+  fassungAbgeloest: "datum",
+  fassungQuelle: "text",
 } as const satisfies Record<string, WertArt>;
 export type Feld = keyof typeof FELDER;
 
 export const KENNZAHL_FELDER: Feld[] = ["sollJahr", "istJahr", "leerstandQuote", "flaeche", "einheiten", "leereEinheiten", "verkehrswert", "restschuld", "ltv", "dscr", "icr", "kapitaldienstJahr", "rueckstand", "sollProM2"];
 export const KREDIT_FELDER: Feld[] = ["bank", "zinsbindungBis", "zinssatz", "restschuld", "kapitaldienstJahr"];
+/** Abgelöste Fassungen eines Werts (frühere Stände): nie Teil von Kennzahlen, nur zum Nachschlagen. */
+export const FASSUNG_FELDER: Feld[] = ["fassungFeld", "fassungWert", "fassungStand", "fassungAbgeloest", "fassungQuelle"];
 export const VERLAUF_FELDER: Feld[] = ["verkehrswert", "restschuld", "sollJahr"];
 
 /** Abkürzungen der Felder für das Glossar in der Ansicht. */
@@ -231,7 +239,7 @@ export const ANTWORT_SCHEMA = {
 export type PruefTexte = Texte["kiFragen"]["pruefung"];
 
 const ZAHL = /\d+(?:[.,]\d+)*/g;
-const PLATZHALTER = /\{([A-Z]\d+)\.(?:([GHK]\d{2,3})\.)?([a-zA-Z]+)\}/g;
+const PLATZHALTER = /\{([A-Z]\d+)\.(?:([GHKF]\d{2,3})\.)?([a-zA-Z]+)\}/g;
 
 /**
  * Entfernt Zahlen, die die KI frei in einen Text geschrieben hat. Erlaubt sind Jahreszahlen
@@ -490,6 +498,7 @@ export function demoPlan(frage: string): PlanEintrag[] {
   const plan: PlanEintrag[] = [{ art: "KENNZAHLEN", objekt: "ALLE" }, { art: "GESELLSCHAFTEN", objekt: "ALLE" }];
   if (/kredit|zins|finanz|bank|restschuld/i.test(frage)) plan.push({ art: "KREDITE", objekt: "ALLE" });
   if (/haus|häuser|objekt|leerstand/i.test(frage)) plan.push({ art: "HAEUSER", objekt: "ALLE" });
+  if (/früher|frueher|abgelöst|abgeloest|vorher|alte[rn]? (stand|fassung|wert)|ältere/i.test(frage)) plan.push({ art: "FRUEHERE_STAENDE", objekt: "ALLE" });
   plan.push({ art: "VERLAUF", objekt: "ALLE" });
   return plan;
 }
@@ -502,6 +511,7 @@ export function demoAntwort(daten: FrageDaten, t: PruefTexte & { demoText: strin
   const h = id("HAEUSER");
   const kr = id("KREDITE");
   const v = id("VERLAUF");
+  const fs = id("FRUEHERE_STAENDE");
   const roh: Array<Record<string, unknown>> = [];
   const leer = { titel: null, text: null, abfrage: null, felder: [], sortierFeld: null, absteigend: true, zeilen: "alle", objekt: null, regler: [] };
   if (k) {
@@ -515,6 +525,7 @@ export function demoAntwort(daten: FrageDaten, t: PruefTexte & { demoText: strin
   }
   if (h) roh.push({ ...leer, typ: "TABELLE", titel: t.demoTitel.haeuser, abfrage: h, felder: ["flaeche", "sollJahr", "leerstandQuote"], sortierFeld: "leerstandQuote", zeilen: "top10" });
   if (kr) roh.push({ ...leer, typ: "TABELLE", titel: t.demoTitel.kredite, abfrage: kr, felder: KREDIT_FELDER, sortierFeld: "zinsbindungBis", absteigend: false, zeilen: "top10" });
+  if (fs) roh.push({ ...leer, typ: "TABELLE", titel: t.demoTitel.fassungen, abfrage: fs, felder: FASSUNG_FELDER, sortierFeld: "fassungAbgeloest", zeilen: "alle" });
   if (v) roh.push({ ...leer, typ: "LINIE", titel: t.demoTitel.linie, abfrage: v, felder: ["verkehrswert", "restschuld"] });
   roh.push({ ...leer, typ: "REGLER", titel: t.demoTitel.regler, objekt: "ALLE", regler: ["mietsteigerung", "zinsVariabelPP"] });
   return pruefeAntwort({ bausteine: roh }, daten, t);

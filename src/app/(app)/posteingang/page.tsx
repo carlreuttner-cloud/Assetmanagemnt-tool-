@@ -32,9 +32,10 @@ export default async function PosteingangSeite({ searchParams }: PageProps<"/pos
   const ansicht: Ansicht = (Object.keys(ANSICHTEN) as Ansicht[]).find((a) => a === einParam(sp.ansicht)) ?? "offen";
 
   const [zahlen, eintraege, regeln, links, postfach, mailAbsender, mails] = await Promise.all([
-    kontext.db.eingang.groupBy({ by: ["status"], _count: { _all: true } }),
+    // Dateien aus dem Fenster „Daten einspielen“ werden dort geprüft, nicht im Posteingang.
+    kontext.db.eingang.groupBy({ by: ["status"], where: { quelle: { not: "FENSTER" } }, _count: { _all: true } }),
     kontext.db.eingang.findMany({
-      where: { status: { in: [...ANSICHTEN[ansicht]] } },
+      where: { status: { in: [...ANSICHTEN[ansicht]] }, quelle: { not: "FENSTER" } },
       orderBy: { erstelltAm: "desc" },
       take: 200,
       select: { id: true, dateiname: true, quelle: true, status: true, vorschlag: true, absenderAdresse: true, absenderHinweis: true, erstelltAm: true, dokumentId: true },

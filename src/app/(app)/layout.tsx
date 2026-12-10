@@ -17,6 +17,7 @@ import { BearbeitenModus, BearbeitenSchalter } from "@/components/bearbeiten";
 import { BEARBEITEN_COOKIE } from "@/lib/bearbeiten";
 import { darfBearbeiten } from "@/lib/daten/bearbeiten";
 import { bearbeitenTexte } from "@/components/bearbeitbar";
+import { EinspielenKnopf } from "@/components/einspielen/knopf";
 import { ExportLeiste } from "@/components/export-leiste";
 import { Befehlspalette, SucheKnopf } from "@/components/globale-suche";
 import { NavigationAnbieter } from "@/components/navigation-kontext";
@@ -328,6 +329,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap items-center gap-2" data-werkzeugleiste>
+              {darf(kontext.rechte, "einspielen", "schreiben") && <EinspielenKnopf texte={{ knopf: t.einspielen.knopf, ...t.einspielen.seitenleiste }} />}
               <ExportLeiste
                 texte={{
                   exportieren: t.export.exportieren,

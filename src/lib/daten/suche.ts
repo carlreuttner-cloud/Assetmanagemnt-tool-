@@ -1,5 +1,8 @@
 import "server-only";
-import type { Texte } from "@/i18n";
+import { fuelle, type Texte } from "@/i18n";
+import { FELDER as VERTRAG_FELDER, type VertragsArt } from "@/lib/vertragsauslese";
+import { ladeAbgeloeste } from "./wertfassung";
+import { datumFormat } from "@/lib/intl";
 import type { Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
@@ -179,7 +182,53 @@ export async function suche(kontext: Kontext, s: Suchbegriff, t: Texte, proArt =
     );
   }
 
+  // Abgelöste Fassungen (frühere Stände aus „Daten einspielen“): nur hier und im ⓘ auffindbar, nie in Listen.
+  aufgaben.push(
+    (async () => {
+      const liste = (await ladeAbgeloeste(db, { suche: s.text }, 40)) as Array<Awaited<ReturnType<typeof ladeAbgeloeste>>[number] & { tabelle?: string }>;
+      if (liste.length === 0) return;
+      const ids = (tabelle: string) => [...new Set(liste.filter((x) => x.tabelle === tabelle).map((x) => x.datensatzId))];
+      const hausFilter = erlaubt(sicht.hausIds);
+      const [kredite, mv, policen] = await Promise.all([
+        darf(rechte, "gesellschaften") && ids("Kredit").length ? db.kredit.findMany({ where: { id: { in: ids("Kredit") }, gesellschaftId: erlaubt(sicht.gesellschaftIds) }, select: { id: true, bezeichnung: true } }) : [],
+        darf(rechte, "mieter") && ids("Mietverhaeltnis").length
+          ? db.mietverhaeltnis.findMany({ where: { id: { in: ids("Mietverhaeltnis") }, ...(hausFilter ? { einheit: { hausId: hausFilter } } : {}) }, select: { id: true, mieter: { select: { name: true } }, einheit: { select: { bezeichnung: true } } } })
+          : [],
+        darf(rechte, "haeuser") && ids("Versicherung").length
+          ? db.versicherung.findMany({ where: { id: { in: ids("Versicherung") }, gesellschaftId: erlaubt(sicht.gesellschaftIds), ...(hausFilter ? { OR: [{ hausId: null }, { hausId: hausFilter }] } : {}) }, select: { id: true, versicherer: true, policennummer: true } })
+          : [],
+      ]);
+      const vf = t.vertragsauslese.felder as Record<string, string>;
+      const feldName = (art: VertragsArt, feld: string) => vf[VERTRAG_FELDER[art].find((d) => (d.spalte ?? d.feld) === feld)?.feld ?? feld] ?? feld;
+      const ziel = (x: (typeof liste)[number]): { titel: string; href: string; art: VertragsArt } | null => {
+        if (x.tabelle === "Kredit") {
+          const k = kredite.find((y) => y.id === x.datensatzId);
+          return k ? { titel: k.bezeichnung, href: `/gesellschaften/kredite/${k.id}`, art: "KREDITVERTRAG" } : null;
+        }
+        if (x.tabelle === "Mietverhaeltnis") {
+          const m = mv.find((y) => y.id === x.datensatzId);
+          return m ? { titel: `${m.mieter.name} · ${m.einheit.bezeichnung}`, href: `/mieter/vertraege/${m.id}`, art: "MIETVERTRAG" } : null;
+        }
+        if (x.tabelle === "Versicherung") {
+          const v = policen.find((y) => y.id === x.datensatzId);
+          return v ? { titel: [v.versicherer, v.policennummer].filter(Boolean).join(" "), href: `/versicherungen/${v.id}`, art: "VERSICHERUNG" } : null;
+        }
+        return null;
+      };
+      fuege(
+        "fassung",
+        liste.flatMap((x): Treffer[] => {
+          const z = ziel(x);
+          if (!z) return [];
+          const feld = feldName(z.art, x.feld);
+          const unter = x.abgeloestAm ? fuelle(t.suche.fassungUnter, { feld, datum: datumFormat(kontext.mandant.sprache, { dateStyle: "medium", timeZone: "Europe/Berlin" }).format(x.abgeloestAm) }) : fuelle(t.suche.fassungOhneDatum, { feld });
+          return [{ art: "fassung", id: x.id, titel: z.titel, unter, href: z.href, feld: tf.frueherWert, fundstelle: (x.wert ?? "").slice(0, 120) || null }];
+        }),
+      );
+    })(),
+  );
+
   await Promise.all(aufgaben);
-  const reihenfolge: SuchArt[] = ["gesellschaft", "haus", "einheit", "mieter", "kredit"];
+  const reihenfolge: SuchArt[] = ["gesellschaft", "haus", "einheit", "mieter", "kredit", "fassung"];
   return ergebnis.sort((a, b) => reihenfolge.indexOf(a.art) - reihenfolge.indexOf(b.art));
 }

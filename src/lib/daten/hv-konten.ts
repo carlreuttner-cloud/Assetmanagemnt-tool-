@@ -7,6 +7,7 @@ import { alsDbDatum, isoDatum, type IsoDatum } from "@/lib/datum";
 import { erkenneText } from "@/lib/dokument-text";
 import { leseExcelVorlage } from "@/lib/excel/vorlage";
 import type { Formatierer } from "@/lib/format";
+import type { ImportQuelle } from "@/generated/prisma/enums";
 import { EingabeFehler } from "@/lib/formular";
 import { dezimal, zuText, type Decimal, type DezimalEingabe } from "@/lib/geld";
 import { HV_BERICHT_KATEGORIE, demoHvBericht, istVermutlichHvBericht, ordneEinheitZu, ordneHausZu, pruefeHvBericht, type GeprufterHvBericht } from "@/lib/hv-bericht";
@@ -226,7 +227,16 @@ export type HvUebernahme = { kontostand: boolean; ueberweisungen: string[]; leer
  * Überweisung wird nicht doppelt angelegt) und Leerstandsmeldungen für erkannte Einheiten.
  * Werte kommen nur aus dem gespeicherten, geprüften Ergebnis, nie aus dem Formular.
  */
-export async function uebernehmeHvBericht(kontext: Kontext, ausleseId: string, hausId: string, wahl: HvUebernahme, t: Texte, f: Formatierer): Promise<{ angelegt: number; importId: string }> {
+export async function uebernehmeHvBericht(
+  kontext: Kontext,
+  ausleseId: string,
+  hausId: string,
+  wahl: HvUebernahme,
+  t: Texte,
+  f: Formatierer,
+  /** Für das Fenster „Daten einspielen“: Quelle des Vorgangs */
+  quelleVorgang: ImportQuelle = "HOCHLADEN",
+): Promise<{ angelegt: number; importId: string }> {
   const a = await kontext.db.hvBerichtAuslese.findFirst({
     where: { id: ausleseId },
     select: { id: true, status: true, ergebnis: true, uebernommenAm: true, dokumentId: true, eingangId: true, dokument: { select: { titel: true } }, eingang: { select: { dateiname: true } } },
@@ -247,7 +257,7 @@ export async function uebernehmeHvBericht(kontext: Kontext, ausleseId: string, h
   // Ein Vorgang, alles oder nichts: Konto, Kontostand, Überweisungen und Leerstandsmeldungen samt Protokoll.
   const vorgang = await fuehreImportDurch(
     kontext,
-    { art: "HV_BERICHT", dateiname: titel, hausId, gesellschaftId: haus.gesellschaftId, stand: e.stichtag.wert, eingangId: a.eingangId, original: a.dokumentId ? { dokumentId: a.dokumentId } : null },
+    { art: "HV_BERICHT", quelle: quelleVorgang, dateiname: titel, hausId, gesellschaftId: haus.gesellschaftId, stand: e.stichtag.wert, eingangId: a.eingangId, original: a.dokumentId ? { dokumentId: a.dokumentId } : null },
     t,
     async (db, h) => {
       const stichtag = e.stichtag!;

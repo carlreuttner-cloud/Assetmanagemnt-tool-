@@ -4,7 +4,7 @@ import { alsDbDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
 import type { MieterImportPlan, Mieterliste, PlanAktion, PlanZeile } from "@/lib/import/mieterliste";
 import type { ImportDatei } from "./import-datei";
-import { fuehreImportDurch, fundstelleZeile, type ImportKontext } from "./importvorgang";
+import { fuehreImportDurch, fundstelleZeile, type ImportKontext, type ImportKopf, type ImportZahlen } from "./importvorgang";
 import { legeStandAn, standZeilenAusListe } from "./mieterstand";
 
 export function zaehlePlan(zeilen: PlanZeile[]): Record<PlanAktion, number> {
@@ -20,7 +20,12 @@ export function zaehlePlan(zeilen: PlanZeile[]): Record<PlanAktion, number> {
 export async function uebernehmeMieterliste(
   k: ImportKontext & { benutzerName: string },
   t: Texte,
-  e: { haus: { id: string; bezeichnung: string }; stand: IsoDatum; liste: Mieterliste; plan: MieterImportPlan; datei: ImportDatei; blatt: string | null },
+  e: { haus: { id: string; bezeichnung: string }; stand: IsoDatum; liste: Mieterliste; plan: MieterImportPlan; datei: Pick<ImportDatei, "daten" | "dateiname">; blatt: string | null },
+  /**
+   * Für das Fenster „Daten einspielen“: Angaben zum Vorgang (Quelle, Eingang, vorhandenes Original), abgewählte Zeilen
+   * und „nur Stand“ (ältere Liste: Der Stand wird als weiterer Punkt abgelegt, die laufenden Mietverhältnisse bleiben).
+   */
+  optionen: { kopf?: Partial<ImportKopf>; ohneZeilen?: ReadonlySet<number>; nurStand?: boolean } = {},
 ) {
   const { haus, stand, liste, plan, datei } = e;
   const anzahl = zaehlePlan(plan.zeilen);
@@ -38,9 +43,10 @@ export async function uebernehmeMieterliste(
         datum: stand,
         bezug: { hausId: haus.id },
       },
+      ...optionen.kopf,
     },
     t,
-  async (db, h) => {
+  async (db, h): Promise<{ zahlen: ImportZahlen; status?: "UEBERNOMMEN" | "TEILWEISE_ABGELEHNT" }> => {
     // Mehrfach genannte neue Mieter (z. B. Wohnung und Stellplatz) nur einmal anlegen
     const neueMieter = new Map<string, string>();
     const mieterId = async (name: string, vorhanden: string | null) => {
@@ -51,7 +57,7 @@ export async function uebernehmeMieterliste(
     };
 
     for (const z of plan.zeilen) {
-      if (z.aktion === "fehler" || z.aktion === "unveraendert") continue;
+      if (z.aktion === "fehler" || z.aktion === "unveraendert" || optionen.nurStand || optionen.ohneZeilen?.has(z.zeile)) continue;
       h.fundstelle(fundstelleZeile(t, e.blatt, z.zeile));
       let einheitId = z.einheitId;
       if (!einheitId && z.neueEinheit) {
@@ -100,6 +106,12 @@ export async function uebernehmeMieterliste(
     const fehlerZeilen = new Set(plan.zeilen.filter((z) => z.aktion === "fehler").map((z) => z.zeile));
     const zeilen = await standZeilenAusListe(db, haus.id, liste.zeilen.filter((z) => !fehlerZeilen.has(z.zeile)), stand, liste.spalten.includes("rueckstand"));
     await legeStandAn(db, { hausId: haus.id, stichtag: stand, art: "VOLLSTAENDIG", quelle: datei.dateiname, importvorgangId: h.vorgangId, erstelltVon: k.benutzerName }, zeilen);
+    if (optionen.nurStand) return { zahlen: { aeltereFassung: liste.zeilen.length - fehlerZeilen.size } };
+    const abgewaehlt = plan.zeilen.filter((z) => z.aktion !== "fehler" && z.aktion !== "unveraendert" && optionen.ohneZeilen?.has(z.zeile)).length;
+    if (abgewaehlt > 0) {
+      const gewaehlt = zaehlePlan(plan.zeilen.filter((z) => !optionen.ohneZeilen!.has(z.zeile)));
+      return { zahlen: { ...gewaehlt, abgelehnt: abgewaehlt }, status: "TEILWEISE_ABGELEHNT" };
+    }
     return { zahlen: anzahl, status: anzahl.fehler > 0 ? "TEILWEISE_ABGELEHNT" : "UEBERNOMMEN" };
     },
   );

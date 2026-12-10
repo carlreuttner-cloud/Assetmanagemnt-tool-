@@ -1,7 +1,13 @@
 import "server-only";
+import { fuelle, type Texte } from "@/i18n";
+import type { Formatierer } from "@/lib/format";
+import { EingabeFehler } from "@/lib/formular";
+import { KI_MODELL, KiFehler, kiModus, waehleKiAbfragen, waehleKiBausteine } from "@/lib/ki-claude";
 import type { Kontext } from "@/lib/auth/kontext";
 import { ansichtStichtag } from "@/lib/stand";
-import { type IsoDatum } from "@/lib/datum";
+import { alsDbDatum, isoDatum, type IsoDatum } from "@/lib/datum";
+import { FELDER as VERTRAG_FELDER, type VertragsArt } from "@/lib/vertragsauslese";
+import { ladeAbgeloeste, type Fassung } from "./wertfassung";
 import type { Decimal } from "@/lib/geld";
 import {
   leereArtWerte,
@@ -13,8 +19,11 @@ import {
   type PlanEintrag,
   type ReglerArt,
   type Wert,
+  demoAntwort,
+  demoPlan,
   KENNZAHL_FELDER,
   KREDIT_FELDER,
+  FASSUNG_FELDER,
   VERLAUF_FELDER,
 } from "@/lib/ki-antwort";
 import { gruppenKennzahlen, hausKennzahlen, summeOderUnbekannt, vollstaendig, zeitreihe, type HausDaten, type Kennzahlen } from "@/lib/kennzahlen";
@@ -96,11 +105,53 @@ function verlaufStichtage(stichtag: IsoDatum): IsoDatum[] {
 export type FrageGrundlage = Awaited<ReturnType<typeof ladeFrageGrundlage>>;
 
 /** Rechengrundlage und sichtbare Objekte mit Kürzeln am heutigen Stichtag. */
-export async function ladeFrageGrundlage(kontext: Kontext) {
+export async function ladeFrageGrundlage(kontext: Kontext, t?: Texte) {
   const stichtag = ansichtStichtag(kontext);
   const grundlage = await ladeRechengrundlage(kontext);
   const { kredite: kreditInfos, ...objekte } = await ladeObjekte(kontext, grundlage);
-  return { stichtag, grundlage, objekte: objekte as Objekte, kreditInfos };
+  return { stichtag, grundlage, objekte: objekte as Objekte, kreditInfos, fassungen: t ? await ladeFruehereStaende(kontext, t, grundlage, kreditInfos) : [] };
+}
+
+export type FruehererStand = { name: string; href: string; hausIds: string[]; gesellschaftId: string | null; feld: string; wert: string | null; stichtag: IsoDatum | null; abgeloestAm: IsoDatum | null; quelle: string | null };
+
+/**
+ * Abgelöste Fassungen (frühere Stände) der sichtbaren Kredite, Mietverhältnisse und Versicherungen. Sie zählen in
+ * keiner Kennzahl; der Assistent bekommt sie nur zum Nachschlagen, gekennzeichnet mit „abgelöst am“.
+ */
+async function ladeFruehereStaende(kontext: Kontext, t: Texte, grundlage: Grundlage, kreditInfos: Array<{ id: string; name: string }>): Promise<FruehererStand[]> {
+  const { db } = kontext;
+  const liste = (await ladeAbgeloeste(db, {}, 300)) as Array<Fassung & { tabelle?: string }>;
+  if (liste.length === 0) return [];
+  const ids = (tabelle: string) => [...new Set(liste.filter((x) => x.tabelle === tabelle).map((x) => x.datensatzId))];
+  const hausIds = new Set(grundlage.haeuser.map((h) => h.id));
+  const [mieter, policen] = await Promise.all([
+    ids("Mietverhaeltnis").length ? db.mietverhaeltnis.findMany({ where: { id: { in: ids("Mietverhaeltnis") } }, select: { id: true, mieter: { select: { name: true } }, einheit: { select: { bezeichnung: true, hausId: true } } } }) : [],
+    ids("Versicherung").length ? db.versicherung.findMany({ where: { id: { in: ids("Versicherung") } }, select: { id: true, versicherer: true, policennummer: true, hausId: true, gesellschaftId: true } }) : [],
+  ]);
+  const vf = t.vertragsauslese.felder as Record<string, string>;
+  const feldName = (art: VertragsArt, feld: string) => vf[VERTRAG_FELDER[art].find((d) => (d.spalte ?? d.feld) === feld)?.feld ?? feld] ?? vf[feld] ?? feld;
+  const quelle = (x: Fassung) => [x.dokumentTitel, x.fundstelle].filter(Boolean).join(", ") || null;
+  const tag = (d: Date | null) => (d ? isoDatum(d) : null);
+  return liste.flatMap((x): FruehererStand[] => {
+    const rest = { wert: x.wert, stichtag: x.stichtag, abgeloestAm: tag(x.abgeloestAm), quelle: quelle(x) };
+    if (x.tabelle === "Kredit") {
+      const k = grundlage.kredite.find((y) => y.id === x.datensatzId);
+      const info = kreditInfos.find((y) => y.id === x.datensatzId);
+      if (!k || !info) return [];
+      return [{ name: info.name, href: `/gesellschaften/kredite/${k.id}`, hausIds: k.haeuser.map((h) => h.hausId), gesellschaftId: k.gesellschaftId, feld: feldName("KREDITVERTRAG", x.feld), ...rest }];
+    }
+    if (x.tabelle === "Mietverhaeltnis") {
+      const m = mieter.find((y) => y.id === x.datensatzId);
+      if (!m || !hausIds.has(m.einheit.hausId)) return [];
+      return [{ name: `${m.mieter.name} (${m.einheit.bezeichnung})`, href: `/mieter/vertraege/${m.id}`, hausIds: [m.einheit.hausId], gesellschaftId: null, feld: feldName("MIETVERTRAG", x.feld), ...rest }];
+    }
+    if (x.tabelle === "Versicherung") {
+      const v = policen.find((y) => y.id === x.datensatzId);
+      if (!v || (v.hausId ? !hausIds.has(v.hausId) : !grundlage.haeuser.some((h) => h.gesellschaftId === v.gesellschaftId))) return [];
+      return [{ name: [v.versicherer, v.policennummer].filter(Boolean).join(" "), href: `/versicherungen/${v.id}`, hausIds: v.hausId ? [v.hausId] : [], gesellschaftId: v.gesellschaftId, feld: feldName("VERSICHERUNG", x.feld), ...rest }];
+    }
+    return [];
+  });
 }
 
 /**
@@ -143,6 +194,23 @@ export function fuehreAbfragenAus(basisDaten: FrageGrundlage, plan: PlanEintrag[
             const daten = grundlage.haeuser.find((x) => x.id === h.id)!;
             return { code: h.code, name: h.name, href: `/haeuser/${h.id}`, werte: kennzahlWerte(hausKennzahlen(daten, grundlage.kredite, referenzwerte, stichtag), stichtag) };
           }),
+      });
+    } else if (p.art === "FRUEHERE_STAENDE") {
+      const haeuser = new Set(auswahl.haeuser.map((h) => h.id));
+      const gesellschaften = new Set(auswahl.haeuser.map((h) => h.gesellschaftId));
+      ergebnisse.push({
+        ...basis,
+        typ: "tabelle",
+        felder: FASSUNG_FELDER,
+        zeilen: basisDaten.fassungen
+          .filter((x) => p.objekt === "ALLE" || x.hausIds.some((id) => haeuser.has(id)) || (x.hausIds.length === 0 && x.gesellschaftId !== null && gesellschaften.has(x.gesellschaftId) && !auswahl.hausId))
+          .slice(0, 60)
+          .map((x, j) => ({
+            code: code("F", j),
+            name: x.name,
+            href: x.href,
+            werte: { fassungFeld: { w: x.feld }, fassungWert: { w: x.wert }, fassungStand: { w: x.stichtag }, fassungAbgeloest: { w: x.abgeloestAm, hinweis: "abgeloest" }, fassungQuelle: { w: x.quelle } },
+          })),
       });
     } else if (p.art === "KREDITE") {
       const ids = new Set(auswahl.kredite.map((k) => k.id));
@@ -216,4 +284,39 @@ export async function rechneRegler(kontext: Kontext, objekt: string, werte: Part
     }),
     luecken: { kreditOhneSaldo: neu.luecken.kreditOhneSaldo.length, kreditOhneZinssatz: neu.luecken.kreditOhneZinssatz.length },
   };
+}
+
+/**
+ * Stellt eine Frage an den KI-Assistenten und speichert Daten und Antwort, auch im Fehlerfall. Gibt die ID der
+ * gespeicherten Frage zurück. Rechte und KI-Modus prüft der Aufrufer (Seite „KI-Assistent“, Fenster „Daten einspielen“).
+ */
+export async function stelleKiFrage(kontext: Kontext, t: Texte, f: Formatierer, frage: string): Promise<string> {
+  const tf = t.kiFragen;
+  const grundlage = await ladeFrageGrundlage(kontext, t);
+  if (grundlage.objekte.gesellschaften.length === 0 && grundlage.objekte.haeuser.length === 0) throw new EingabeFehler(tf.keineObjekte);
+  const basis = { benutzerId: kontext.benutzer.id, frage, stichtag: alsDbDatum(grundlage.stichtag) };
+  const speichere = async (daten: Record<string, unknown>) => (await kontext.db.kiFrage.create({ data: { ...basis, ...daten } as never, select: { id: true } })).id;
+
+  if (kiModus() === "demo") {
+    const daten = fuehreAbfragenAus(grundlage, demoPlan(frage), tf.alleObjekte);
+    const antwort = demoAntwort(daten, { ...tf.pruefung, demoText: tf.demo.text, demoTitel: tf.demo.titel });
+    return speichere({ modell: tf.demo.modell, status: "ERFOLGREICH", daten, antwort });
+  }
+  let daten = null;
+  let tokensEingabe = 0;
+  let tokensAusgabe = 0;
+  try {
+    const plan = await waehleKiAbfragen(frage, grundlage.stichtag, grundlage.objekte, t);
+    tokensEingabe += plan.tokensEingabe;
+    tokensAusgabe += plan.tokensAusgabe;
+    daten = fuehreAbfragenAus(grundlage, plan.plan, tf.alleObjekte);
+    const a = await waehleKiBausteine(frage, daten, t, f);
+    tokensEingabe += a.tokensEingabe;
+    tokensAusgabe += a.tokensAusgabe;
+    return await speichere({ modell: a.modell, status: "ERFOLGREICH", daten, antwort: a.antwort, tokensEingabe, tokensAusgabe });
+  } catch (e) {
+    if (!(e instanceof KiFehler)) console.error(e);
+    const meldung = e instanceof KiFehler ? e.message : fuelle(t.ki.fehlerVerbindung, { status: "–" });
+    return speichere({ modell: KI_MODELL, status: "FEHLER", daten: daten ?? undefined, fehler: meldung, tokensEingabe, tokensAusgabe });
+  }
 }

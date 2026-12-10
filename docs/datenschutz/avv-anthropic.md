@@ -13,7 +13,7 @@ Fehlt eines davon, zeigen die KI-Seiten einen Hinweis und senden nichts. Ist nur
 
 ## Welche Daten an die KI gehen
 
-Die KI wird nur auf Knopfdruck eines angemeldeten Benutzers mit dem Recht für die jeweilige Funktion aufgerufen, nie automatisch. Sie rechnet nichts und speichert nichts in der App; jedes Ergebnis ist ein Vorschlag, den ein Mensch bestätigt.
+Die KI wird nur auf Knopfdruck eines angemeldeten Benutzers mit dem Recht für die jeweilige Funktion aufgerufen, nie automatisch (im Fenster „Daten einspielen“ ist das Einspielen der Datei der Knopfdruck). Sie rechnet nichts und speichert nichts in der App; jedes Ergebnis ist ein Vorschlag, den ein Mensch bestätigt.
 
 | Funktion | Was gesendet wird | Personenbezug |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Die KI wird nur auf Knopfdruck eines angemeldeten Benutzers mit dem Recht für d
 | Fragen an die Daten | die Frage und die dafür ausgewählten Datenbausteine | je nach Frage, auch Mieternamen möglich |
 | Export-Prüfung | Beschreibung des Exports (Spalten, Summen) | gering |
 | Dokument-Eingang erkennen | Text der hochgeladenen Datei oder Mail (erste Seiten) | **ja**, was im Dokument steht (z. B. Mietvertrag, Kontoauszug) |
+| Daten einspielen: Art, Zuordnung und Stichtag erkennen | nur wenn die Erkennung ohne KI nicht reicht: Text der Datei (gekürzt), Dateiname, Hinweis des Benutzers und eine Kandidatenliste mit Kürzel, Bezeichnung, Adresse bzw. Bank der in Frage kommenden Objekte (keine Mieternamen, keine Beträge). Mailtexte ohne Anhang gehen nie an die KI. Höchstzahl je Lauf und Tag (`KI_EINSPIELEN_MAX_LAUF`, `KI_EINSPIELEN_MAX_TAG`); darüber bleibt die Datei als „wartet“ liegen. | **ja**, was in der Datei steht |
 | Verträge auslesen, Zahlen aus Dokumenten | Text der betroffenen Seiten | **ja** |
 | Bankangebote auslesen | Text des Term Sheets | gering (Ansprechpartner der Bank) |
 | Leerstandslisten zuordnen | Haus- und Einheitenbezeichnungen | gering |

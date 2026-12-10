@@ -138,6 +138,7 @@ export const SEITEN: NavSeite[] = [
   { ebene: "dokumente", sammel: "dokumente", bereich: "dokumente", pfad: "/archiv", textSchluessel: "archiv" },
   { ebene: "dokumente", sammel: "datenraum", bereich: "dokumente", pfad: "/datenraum", textSchluessel: "datenraum", aktion: "schreiben" },
   { ebene: "dokumente", sammel: "datenraum", bereich: "dokumente", pfad: "/transaktionen", textSchluessel: "transaktionen", aktion: "schreiben" },
+  { ebene: "dokumente", bereich: "einspielen", pfad: "/einspielen", textSchluessel: "einspielen" },
   { ebene: "dokumente", bereich: "import", pfad: "/import", textSchluessel: "import", unterseiten: [{ pfad: "/importe", textSchluessel: "importprotokoll" }] },
   { ebene: "dokumente", bereich: "uebersicht", pfad: "/fehlende-daten", textSchluessel: "fehlendeDaten", auch: ["/datenhilfe"] },
   {
@@ -243,7 +244,7 @@ export const ARBEITSBEREICHE: Einteilung = [
     schluessel: "daten",
     reiter: [
       { sammel: "dokumente", pfade: ["/dokumente", "/archiv"] },
-      { pfade: ["/import"] },
+      { sammel: "einspielen", pfade: ["/einspielen", "/import"] },
       { sammel: "ki", pfade: ["/ki-assistent", "/ki-fragen"] },
       { sammel: "hilfe", pfade: ["/hilfe", "/glossar"] },
       { pfade: ["/rechte"] },
