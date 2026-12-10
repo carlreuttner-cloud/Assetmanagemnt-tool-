@@ -1,5 +1,5 @@
 import { Formular } from "@/components/formular";
-import { Auswahl, Feld, Felder, Karte, Leer, Marke, Tabelle, rechts } from "@/components/ui";
+import { Ankreuzfeld, Auswahl, Feld, Felder, Karte, Leer, Marke, Tabelle, rechts } from "@/components/ui";
 import { fuelle, type Texte } from "@/i18n";
 import { ABSENDER_ARTEN } from "@/lib/dokument-vorschlag";
 import type { Formatierer } from "@/lib/format";
@@ -18,8 +18,8 @@ export function MailEingang({
   f,
 }: {
   postfach: { kennung: string; aktiv: boolean } | null;
-  absender: Array<{ id: string; adresse: string; name: string | null; absenderArt: Art | null }>;
-  mails: Array<{ id: string; von: string; vonName: string | null; betreff: string | null; ergebnis: Ergebnis; hinweis: string | null; pruefung: string | null; anzahlAnhaenge: number; aufgenommen: number; empfangenAm: Date }>;
+  absender: Array<{ id: string; adresse: string; name: string | null; absenderArt: Art | null; weiterleiter: boolean }>;
+  mails: Array<{ id: string; von: string; vonName: string | null; weitergeleitetVon: string | null; betreff: string | null; ergebnis: Ergebnis; hinweis: string | null; pruefung: string | null; anzahlAnhaenge: number; aufgenommen: number; empfangenAm: Date }>;
   t: Texte;
   f: Formatierer;
 }) {
@@ -27,7 +27,8 @@ export function MailEingang({
   const ton = { AUFGENOMMEN: "gut", QUARANTAENE: "warnung", OHNE_ANHANG: "neutral", DOPPELT: "neutral", FEHLER: "schlecht" } as const;
   return (
     <Karte titel={tm.titel}>
-      <p className="mb-4 text-sm text-slate-600">{fuelle(tm.beschreibung, { max: MAX_ANHAENGE })}</p>
+      <p className="mb-2 text-sm text-slate-600">{fuelle(tm.beschreibung, { max: MAX_ANHAENGE })}</p>
+      <p className="mb-4 text-sm text-slate-600">{tm.pruefungOrt}</p>
 
       <div className="mb-6 rounded-lg border border-slate-200 p-4" data-postfach>
         <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{tm.adresseTitel}</div>
@@ -68,7 +69,9 @@ export function MailEingang({
               <tr key={a.id} data-mail-absender={a.adresse}>
                 <td className="font-mono text-xs">{a.adresse}</td>
                 <td>{a.name ?? "–"}</td>
-                <td>{a.absenderArt ? t.dateien.absenderArten[a.absenderArt] : "–"}</td>
+                <td>
+                  {a.absenderArt ? t.dateien.absenderArten[a.absenderArt] : "–"} {a.weiterleiter && <Marke ton="neutral">{tm.weiterleiterJa}</Marke>}
+                </td>
                 <td className={rechts}>
                   <Formular aktion={mailAbsenderLoeschen.bind(null, a.id)} absenden={tm.loeschen} inline />
                 </td>
@@ -86,6 +89,8 @@ export function MailEingang({
               <Feld name="name" label={tm.name} />
               <Auswahl name="absenderArt" label={t.dateien.absender} leerText={t.dateien.keinAbsender} optionen={ABSENDER_ARTEN.map((a) => ({ wert: a, text: t.dateien.absenderArten[a] }))} />
             </Felder>
+            <Ankreuzfeld name="weiterleiter" label={tm.weiterleiter} />
+            <p className="text-xs text-slate-500">{tm.weiterleiterHinweis}</p>
           </Formular>
         </div>
       </details>
@@ -112,6 +117,7 @@ export function MailEingang({
                 <td>
                   {m.vonName ?? m.von}
                   {m.vonName && <div className="text-xs text-slate-500">{m.von}</div>}
+                  {m.weitergeleitetVon && <div className="text-xs text-slate-500">{fuelle(tm.weitergeleitetVon, { adresse: m.weitergeleitetVon })}</div>}
                 </td>
                 <td>{m.betreff ?? "–"}</td>
                 <td>

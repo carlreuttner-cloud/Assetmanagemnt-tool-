@@ -7,7 +7,7 @@
 import "dotenv/config";
 import { SMTPServer } from "smtp-server";
 import { verarbeiteMail } from "../src/lib/daten/mail-eingang";
-import { MAX_MAIL_MB, mailDomain } from "../src/lib/mail-eingang";
+import { maxMailMb, mailDomain } from "../src/lib/mail-eingang";
 
 const port = Number(process.env.MAIL_EINGANG_PORT ?? 2525);
 const domain = mailDomain();
@@ -16,7 +16,7 @@ const server = new SMTPServer({
   name: domain,
   authOptional: true,
   disabledCommands: ["AUTH", "STARTTLS"],
-  size: MAX_MAIL_MB * 1024 * 1024,
+  size: maxMailMb() * 1024 * 1024,
   banner: "Test-Mailserver Posteingang",
   onRcptTo(adresse, _sitzung, fertig) {
     if (!adresse.address.toLowerCase().endsWith(`@${domain}`)) return fertig(new Error(`Nur Adressen @${domain}`));

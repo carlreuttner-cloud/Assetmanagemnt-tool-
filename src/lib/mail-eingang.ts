@@ -4,7 +4,7 @@
  */
 import { randomBytes } from "node:crypto";
 
-export const MAX_MAIL_MB = 40;
+export { maxMailMb } from "./mail-webhook";
 export const MAX_ANHAENGE = 20;
 export const STANDARD_MAIL_DOMAIN = "eingang.localhost";
 

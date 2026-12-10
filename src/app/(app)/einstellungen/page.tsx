@@ -1,5 +1,9 @@
 import { Formular } from "@/components/formular";
-import { Auswahl, Feld, Felder, Karte, KnopfLink, Seitenkopf } from "@/components/ui";
+import { Ankreuzfeld, Auswahl, Feld, Felder, Karte, KnopfLink, Marke, Seitenkopf } from "@/components/ui";
+import { KopierenKnopf } from "@/components/kopieren-knopf";
+import { ladeImportEinstellung } from "@/lib/daten/import-adresse";
+import { AUTOMATIK_ARTEN_WAEHLBAR } from "@/lib/einspielen/automatik";
+import { mailVersandEingerichtet } from "@/lib/mail-senden";
 import { ladeVorlauf } from "@/lib/daten/versicherungen";
 import { vorlaufSpeichern } from "../versicherungen/aktionen";
 import { fuelle, texte } from "@/i18n";
@@ -11,7 +15,7 @@ import { zaehleDesignwahl, zaehleFarbschemawahl } from "@/lib/daten/designwahl";
 import { DESIGNS, DESIGN_STANDARD, FARBSCHEMATA, FARBSCHEMA_STANDARD, farbschemaAttribut } from "@/lib/farben";
 import { DesignVorschau } from "@/components/design-vorschau";
 import { designVorschauTexte } from "@/components/design-vorschau-texte";
-import { designVoreinstellungSpeichern, farbschemaVoreinstellungSpeichern, navigationVoreinstellungSpeichern } from "./aktionen";
+import { designVoreinstellungSpeichern, farbschemaVoreinstellungSpeichern, importAutomatikSpeichern, navigationVoreinstellungSpeichern, tagesberichtSpeichern } from "./aktionen";
 
 export default async function EinstellungenSeite() {
   const kontext = await pruefeZugriff("benutzerverwaltung");
@@ -19,6 +23,9 @@ export default async function EinstellungenSeite() {
   const tn = t.navigationsart;
   const schreiben = darf(kontext.rechte, "benutzerverwaltung", "schreiben");
   const [wahl, designWahl, farbschemaWahl, vorlauf] = await Promise.all([zaehleNavigationswahl(kontext), zaehleDesignwahl(kontext), zaehleFarbschemawahl(kontext), ladeVorlauf(kontext)]);
+  const ti = t.importAdresse;
+  const imp = await ladeImportEinstellung(kontext);
+  const automatikRecht = darf(kontext.rechte, "importAutomatik", "schreiben");
   const td = t.design;
   const designVoreinstellung = kontext.design?.voreinstellung ?? DESIGN_STANDARD;
   const designOptionen = DESIGNS.map((d) => ({ wert: d, text: `${td[d]} (${td.untertitel[d]})` }));
@@ -114,6 +121,83 @@ export default async function EinstellungenSeite() {
             </Felder>
           </Formular>
         ) : null}
+      </Karte>
+
+      <Karte titel={<span id="import-adresse">{ti.titel}</span>} einklappbar={false}>
+        <p className="-mt-2 mb-4 text-sm text-slate-600">{ti.beschreibung}</p>
+        <div className="mb-4 rounded-lg border border-slate-200 p-4" data-import-adresse-karte>
+          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{ti.adresse}</div>
+          {imp.adresse ? (
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              <code className="rounded bg-slate-100 px-2 py-1 text-sm" data-import-adresse>
+                {imp.adresse}
+              </code>
+              <KopierenKnopf text={imp.adresse} texte={{ kopieren: ti.kopieren, kopiert: ti.kopiert }} />
+              {!imp.aktiv && <Marke ton="neutral">{ti.pausiert}</Marke>}
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-slate-600">{ti.keine}</p>
+          )}
+          {!imp.eingerichtet && <p className="mt-2 text-xs text-slate-500">{ti.nichtEingerichtet}</p>}
+          <p className="mt-3">
+            <KnopfLink href="/posteingang">{ti.zumPosteingang}</KnopfLink>
+          </p>
+        </div>
+        <h3 className="mb-1 text-sm font-semibold text-slate-800">{ti.anleitungTitel}</h3>
+        <ol className="mb-5 list-decimal space-y-1 pl-5 text-sm text-slate-600">
+          {ti.anleitung.map((schritt) => (
+            <li key={schritt}>{schritt}</li>
+          ))}
+        </ol>
+
+        <h3 className="mb-1 text-sm font-semibold text-slate-800">{ti.modusTitel}</h3>
+        <p className="mb-2 text-sm text-slate-600" data-import-modus={imp.modus}>
+          <span className="font-medium">{ti.modus[imp.modus]}</span>: {ti.modusHinweis[imp.modus]}
+        </p>
+        <details className="mb-3 text-sm text-slate-600">
+          <summary className="cursor-pointer font-medium text-slate-700">{ti.bedingungenTitel}</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {ti.bedingungen.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </details>
+        {automatikRecht && imp.adresse ? (
+          <Formular aktion={importAutomatikSpeichern} absenden={t.allgemein.speichern}>
+            <Felder>
+              <Auswahl name="modus" label={ti.modusTitel} optionen={(["AUTOMATISCH", "NUR_VORSCHLAGEN"] as const).map((m) => ({ wert: m, text: ti.modus[m] }))} wert={imp.modus} pflicht />
+            </Felder>
+            <fieldset className="space-y-1">
+              <legend className="mb-1 text-sm font-medium text-slate-700">{ti.artenTitel}</legend>
+              {AUTOMATIK_ARTEN_WAEHLBAR.map((a) => (
+                <Ankreuzfeld key={a} name={`art:${a}`} label={t.einspielen.arten[a]} wert={imp.arten.includes(a)} />
+              ))}
+            </fieldset>
+          </Formular>
+        ) : (
+          <p className="text-sm text-slate-600">
+            {ti.artenTitel}: {imp.arten.map((a) => t.einspielen.arten[a]).join(", ") || "–"}
+            {!automatikRecht && <span className="mt-1 block text-xs text-slate-500">{ti.keinRecht}</span>}
+          </p>
+        )}
+
+        <h3 className="mb-1 mt-6 text-sm font-semibold text-slate-800">{ti.berichtTitel}</h3>
+        <p className="mb-3 text-sm text-slate-600">{ti.berichtHinweis}</p>
+        {schreiben ? (
+          <Formular aktion={tagesberichtSpeichern} absenden={t.allgemein.speichern}>
+            <Felder>
+              <Feld name="uhrzeit" label={ti.berichtUhrzeit} wert={imp.bericht.uhrzeit} pflicht platzhalter="18:00" />
+            </Felder>
+            <fieldset className="space-y-1">
+              <legend className="mb-1 text-sm font-medium text-slate-700">{ti.berichtEmpfaenger}</legend>
+              {imp.moeglicheEmpfaenger.map((m) => (
+                <Ankreuzfeld key={m.id} name={`an:${m.id}`} label={`${m.name} (${m.email})`} wert={imp.bericht.empfaenger.includes(m.id)} />
+              ))}
+            </fieldset>
+          </Formular>
+        ) : null}
+        {!mailVersandEingerichtet() && <p className="mt-2 text-xs text-slate-500">{ti.berichtKeinVersand}</p>}
+        <p className="mt-2 text-xs text-slate-500">{ti.berichtZeitplan}</p>
       </Karte>
 
       <Karte titel={tn.weitere} einklappbar={false}>

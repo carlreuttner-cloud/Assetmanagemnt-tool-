@@ -27,7 +27,7 @@ import {
 } from "@/lib/import/stammdaten";
 import { kopfKandidat } from "@/lib/import/spalten-zuordnung";
 import { KiFehler, fuehreStammSpaltenDurch, kiModus } from "@/lib/ki-claude";
-import { zeile, type Adapter, type PlanEingabe, type Teilvorschlag } from "./einspielen-arten";
+import { herkunftVon, zeile, type Adapter, type PlanEingabe, type Teilvorschlag } from "./einspielen-arten";
 import { leseTabellenText } from "./einspielen-lesen";
 import { fuehreImportDurch, fundstelleZeile } from "./importvorgang";
 
@@ -273,7 +273,7 @@ export const stammdaten: Adapter = {
     if (anlegen.length === 0) throw new EingabeFehler(t.einspielen.fehler.nichtsGewaehlt);
     const abgewaehlt = g.plan.filter((p) => p.status === "neu").length - anlegen.length;
     const dublette = g.plan.filter((p) => p.status === "vorhanden").length;
-    const v = await fuehreImportDurch(kontext, { art: "STAMMDATEN", quelle: "FENSTER", dateiname: e.eingang.dateiname, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } }, t, async (db, h) => {
+    const v = await fuehreImportDurch(kontext, { art: "STAMMDATEN", ...herkunftVon(e), dateiname: e.eingang.dateiname, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } }, t, async (db, h) => {
       const ids = new Map<string, string>();
       const id = (p: GeplanteZeile, feld: string): string => {
         const zl = p.verweise[feld];

@@ -108,7 +108,7 @@ export async function nimmAuf(db: Db, mandant: { id: string; sprache: string }, 
   const pruefsumme = createHash("sha256").update(a.daten).digest("hex");
   const [dokument, eingang] = await Promise.all([
     db.dokument.findFirst({ where: { pruefsumme }, select: { titel: true } }),
-    db.eingang.findFirst({ where: { pruefsumme, status: { not: "ABGELEHNT" }, quelle: { not: "FENSTER" } }, select: { dateiname: true } }),
+    db.eingang.findFirst({ where: { pruefsumme, status: { not: "ABGELEHNT" }, quelle: { in: ["HOCHLADEN", "UPLOAD_LINK", "EMAIL"] } }, select: { dateiname: true } }),
   ]);
   if (dokument || eingang) return { ok: false, fehler: `${name}: ${te.doppelt.replace("{titel}", a.quelle === "HOCHLADEN" ? (dokument?.titel ?? eingang!.dateiname) : name)}` };
 
@@ -169,7 +169,7 @@ export type Uebernahme = {
   objekt: ObjektRef | null;
 };
 
-const IMPORT_QUELLE = { HOCHLADEN: "HOCHLADEN", UPLOAD_LINK: "UPLOAD_LINK", EMAIL: "IMPORT_ADRESSE", FENSTER: "FENSTER" } as const;
+const IMPORT_QUELLE = { HOCHLADEN: "HOCHLADEN", UPLOAD_LINK: "UPLOAD_LINK", EMAIL: "IMPORT_ADRESSE", FENSTER: "FENSTER", IMPORT_ADRESSE: "IMPORT_ADRESSE", TEAM_POSTFACH: "TEAM_POSTFACH" } as const;
 
 /**
  * Übernahme aus dem Posteingang als Importvorgang (alles oder nichts, im Importprotokoll, rückgängig machbar).

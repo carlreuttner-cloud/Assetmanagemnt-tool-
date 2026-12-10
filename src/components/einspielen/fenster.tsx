@@ -291,7 +291,7 @@ function DateiKarte({ n, kandidaten, schreiben, t, f }: { n: NachrichtAnsicht; k
   );
   if (!v) {
     return (
-      <article className="space-y-2 rounded-lg border border-red-200 bg-white p-4" data-einspiel-karte={n.id} data-status={n.status ?? ""}>
+      <article id={`karte-${n.id}`} className="space-y-2 rounded-lg border border-red-200 bg-white p-4" data-einspiel-karte={n.id} data-status={n.status ?? ""}>
         {kopfzeile}
         <p className="text-sm text-red-700">{n.text}</p>
       </article>
@@ -304,7 +304,7 @@ function DateiKarte({ n, kandidaten, schreiben, t, f }: { n: NachrichtAnsicht; k
   const fehlendListe = typeof v.angaben.fehlendeEinheiten === "string" && v.angaben.fehlendeEinheiten ? v.angaben.fehlendeEinheiten.split(", ") : [];
   const fehlend = fehlendListe.length ? { anzahl: fehlendListe.length, einheiten: fehlendListe.slice(0, 8).join(", ") + (fehlendListe.length > 8 ? " …" : "") } : null;
   return (
-    <article className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" data-einspiel-karte={n.id} data-status={n.status ?? ""} data-lage={kartenLage(v)}>
+    <article id={`karte-${n.id}`} className="scroll-mt-24 space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" data-einspiel-karte={n.id} data-status={n.status ?? ""} data-lage={kartenLage(v)}>
       {kopfzeile}
       <Kopf n={n} v={v} t={t} f={f} />
       {(offen || !n.importvorgang?.zusammenfassung) && (
@@ -316,6 +316,16 @@ function DateiKarte({ n, kandidaten, schreiben, t, f }: { n: NachrichtAnsicht; k
       {typeof v.angaben.stammHinweise === "string" && offen && <p className="text-xs text-slate-600">{v.angaben.stammHinweise}</p>}
       {v.angaben.stammKi === "genutzt" && offen && <p className="text-xs text-slate-600">{fuelle(t.stammdaten.kiSpalten, { modell: String(v.angaben.modell ?? "") })}</p>}
       {fehlend && <p className="text-xs text-slate-600">{fuelle(te.fehlendeEinheiten, fehlend)}</p>}
+      {offen && v.automatik && !v.automatik.sicher && (
+        <p className="text-xs text-slate-600" data-einspiel-automatik>
+          {fuelle(te.automatikNicht, { gruende: v.automatik.gruende.map((g) => (t.tagesbericht.gruende as Record<string, string>)[g] ?? g).join("; ") })}
+        </p>
+      )}
+      {n.importvorgang?.automatisch && (
+        <p className="text-xs text-slate-600" data-einspiel-automatisch>
+          <Marke ton="neutral">{te.automatisch}</Marke> {te.automatischHinweis}
+        </p>
+      )}
       {v.doppelt && offen && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {fuelle(te.doppelt, { datum: f.datum(v.doppelt.am.slice(0, 10) as never) })}{" "}
@@ -406,6 +416,14 @@ export async function EinspielFenster({ kontext, parameter, pfad }: { kontext: K
 
   return (
     <div className="space-y-4" data-einspiel-fenster>
+      {sitzung && sitzung.benutzerId === null && (
+        <p className="rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900" data-einspiel-gemeinsam>
+          {fuelle(te.gemeinsam, { quelle: (t.tagesbericht.quellen as Record<string, string>)[sitzung.quelle] ?? sitzung.quelle })}{" "}
+          <Link href="/tagesbericht" className="underline">
+            {t.tagesbericht.titel}
+          </Link>
+        </p>
+      )}
       {vorbelegung && (
         <p className="rounded-md bg-teal-50 px-3 py-2 text-sm text-teal-900" data-einspiel-vorbelegung>
           {fuelle(te.vorbelegung, { art: te.vorbelegungArten[vorbelegung.art], name: vorbelegung.name })}

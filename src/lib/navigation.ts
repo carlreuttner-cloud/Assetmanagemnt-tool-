@@ -63,6 +63,7 @@ export const SEITEN: NavSeite[] = [
   { ebene: "ueberblick", bereich: "uebersicht", pfad: "/", textSchluessel: "uebersicht" },
   { ebene: "ueberblick", bereich: "uebersicht", pfad: "/fristen", textSchluessel: "fristen" },
   { ebene: "ueberblick", bereich: "uebersicht", pfad: "/aufgaben", textSchluessel: "aufgaben", aktion: "schreiben" },
+  { ebene: "ueberblick", bereich: "einspielen", pfad: "/tagesbericht", textSchluessel: "tagesbericht" },
   { ebene: "ueberblick", bereich: "uebersicht", pfad: "/notizen", textSchluessel: "notizen" },
 
   // Portfolios: alles über mehrere Gesellschaften hinweg
@@ -178,7 +179,7 @@ export const ARBEITSBEREICHE: Einteilung = [
   // Was muss ich jetzt tun?
   {
     schluessel: "heute",
-    reiter: [{ pfade: ["/"] }, { pfade: ["/fristen"] }, { pfade: ["/aufgaben"] }, { pfade: ["/posteingang"] }, { pfade: ["/fehlende-daten"] }, { pfade: ["/notizen"] }],
+    reiter: [{ pfade: ["/"] }, { pfade: ["/fristen"] }, { pfade: ["/aufgaben"] }, { pfade: ["/posteingang"] }, { pfade: ["/tagesbericht"] }, { pfade: ["/fehlende-daten"] }, { pfade: ["/notizen"] }],
   },
   // Was besitze ich, wie hängt es zusammen?
   {

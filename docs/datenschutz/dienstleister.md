@@ -16,7 +16,7 @@
 | Dienstleister | Funktion | Daten | Ort | AVV | Stand |
 | --- | --- | --- | --- | --- | --- |
 | Anthropic | KI-Funktionen | je Funktion, siehe `avv-anthropic.md`; auch Texte hochgeladener Dokumente | USA (Drittland) | **nötig**, zusätzlich Grundlage für die Drittlandübermittlung | offen; technisch gesperrt bis `KI_AVV_BESTAETIGT=ja` |
-| Mail-Dienst für den E-Mail-Empfang | Import-Adressen | eingehende Mails mit Anhängen | EU gefordert | **nötig** | offen, Anbieter nicht gewählt; Funktion bis dahin aus |
+| Mailgun (Sinch), Region EU, als Mail-Dienst für den E-Mail-Empfang | Import-Adressen | eingehende Mails mit Anhängen (Absender, Betreff, Text, Dateien); die App speichert die Rohmail nicht | EU (Domain in der EU-Region anlegen) | **nötig** (DPA von Sinch/Mailgun) | technisch angebunden, Vertrag und AVV **offen**; Funktion bis zum Setzen des Signaturschlüssels aus. Begründung der Wahl und Alternativen: `docs/betrieb/mail-eingang-anbieter.md` |
 | Microsoft (Entra ID) oder Google | Anmeldung über Firmenkonto | Name, E-Mail-Adresse, Anmeldezeit | je nach Vertrag des Betreibers | über den bestehenden Vertrag des Betreibers mit dem Anbieter | optional |
 | Statistisches Bundesamt (GENESIS-Online) | Verbraucherpreisindex für Indexmieten | keine personenbezogenen Daten (nur Abruf öffentlicher Zahlen) | Deutschland | nicht nötig | optional |
 
