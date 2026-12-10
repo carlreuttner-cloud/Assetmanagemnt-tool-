@@ -252,7 +252,7 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
     const linie = (seite: "top" | "bottom", art: "single" | "double") => `<w:${seite} w:val="${art}" w:sz="${art === "double" ? 6 : 8}" w:space="0" w:color="${akzent}"/>`;
     const tc = (i: number, inhaltXml: string, rand = "") => `<w:tc><w:tcPr><w:tcW w:w="${b(i)}" w:type="dxa"/>${rand ? `<w:tcBorders>${rand}</w:tcBorders>` : ""}</w:tcPr>${inhaltXml}</w:tc>`;
     const rechts = (i: number, z?: Zelle) => (kopf ? istZahl(kopf[i]?.typ) : false) || istZahl(z?.typ);
-    let xml = `<w:tbl><w:tblPr><w:tblStyle w:val="${k.tabelle}"/><w:tblW w:w="${breite}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="${kopf ? 1 : 0}" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>`;
+    let xml = `<w:tbl><w:tblPr><w:tblStyle w:val="${k.tabelle}"/><w:tblW w:w="${breite}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="${kopf ? "0620" : "0600"}" w:firstRow="${kopf ? 1 : 0}" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>`;
     if (kopf)
       xml += `<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${Array.from({ length: spalten }, (_, i) => tc(i, zellAbsatz({ text: kopf[i]?.titel ?? "" }, null, { kopf: true, rechts: rechts(i) }))).join("")}</w:tr>`;
     zeilen.forEach((zeile, zi) => {

@@ -3,7 +3,7 @@
  * Server-Komponenten; Regeln in src/lib/notizen.ts, Abfragen in src/lib/daten/notizen.ts.
  */
 import Link from "next/link";
-import { notizAnlegen, notizErledigenFormular, notizLoeschenFormular } from "@/app/(app)/notizen/aktionen";
+import { notizAnlegen, notizErledigenFormular, notizFuerBerichteFormular, notizLoeschenFormular } from "@/app/(app)/notizen/aktionen";
 import { fuelle, type Texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
 import { heute } from "@/lib/datum";
@@ -37,6 +37,7 @@ export function NotizEintrag({ n, kontext, t, f, mitObjekt = false }: { n: Notiz
         )}
         {n.zahl && istNotizZahl(n.zahl) && <Marke>{fuelle(tn.zurZahl, { zahl: tn.zahlen[n.zahl] })}</Marke>}
         {intern && (n.sichtbarkeit === "INTERN" ? <Marke>{tn.intern}</Marke> : <Marke ton="warnung">{fuelle(tn.fuerGruppen, { gruppen: n.gruppen.join(", ") })}</Marke>)}
+        {n.fuerBerichte && <Marke ton="gut">{tn.fuerBerichte}</Marke>}
         {n.erwaehnt && <Marke ton={n.erwaehnt.id === kontext.benutzer.id ? "warnung" : "neutral"}>@{n.erwaehnt.name}</Marke>}
         {n.faelligAm && (
           <Marke ton={offen ? (ueberfaellig ? "schlecht" : "warnung") : "gut"}>
@@ -55,6 +56,12 @@ export function NotizEintrag({ n, kontext, t, f, mitObjekt = false }: { n: Notiz
           {offen && !n.aufgabe && (eigene || n.erwaehnt?.id === kontext.benutzer.id) && (
             <Formular aktion={notizErledigenFormular} absenden={tn.erledigen} inline>
               <input type="hidden" name="id" value={n.id} />
+            </Formular>
+          )}
+          {eigene && (n.fuerBerichte || n.art === "gesellschaft" || n.art === "haus" || n.art === "kredit") && (
+            <Formular aktion={notizFuerBerichteFormular} absenden={n.fuerBerichte ? tn.fuerBerichteEntfernen : tn.fuerBerichteMarkieren} inline>
+              <input type="hidden" name="id" value={n.id} />
+              <input type="hidden" name="an" value={n.fuerBerichte ? "0" : "1"} />
             </Formular>
           )}
           {eigene && (
@@ -83,6 +90,12 @@ export function NotizFormular({ art, id, zahl, auswahl, t }: { art: NotizArt; id
         <div className="space-y-2 pt-6">
           <Ankreuzfeld name="alsAufgabe" label={tn.alsAufgabe} />
           <p className="text-xs text-slate-500">{tn.alsAufgabeHinweis}</p>
+          {(art === "gesellschaft" || art === "haus" || art === "kredit") && (
+            <>
+              <Ankreuzfeld name="fuerBerichte" label={tn.fuerBerichteFeld} />
+              <p className="text-xs text-slate-500">{tn.fuerBerichteHinweis}</p>
+            </>
+          )}
         </div>
         <fieldset className="text-sm sm:col-span-2">
           <legend className="font-medium text-slate-700">{tn.sichtbarkeit}</legend>

@@ -3895,6 +3895,8 @@ model Notiz {
   erwaehntId      String?
   /// Aus der Notiz angelegte Aufgabe
   aufgabeId       String?
+  /// Erklärung der Geschäftsführung für Analysen: geht als Fakt N… (mit Quelle „Notiz von … am …“) an den Berichtstext
+  fuerBerichte    Boolean           @default(false)
   erstelltVonId   String?
   erstelltVonName String
   erstelltAm      DateTime          @default(now())

@@ -3,20 +3,23 @@ import { fuelle, texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
 import type { AnalyseAngaben, BerichtInhalt } from "@/lib/bericht";
 import { ANALYSEN, gliederung as pruefeGliederung, vorperiode as vorperiodeVon, VERFUEGBARE_ABSCHNITTE, type AnalyseArt, type Empfaenger, type Vergleich, type Zeitraum } from "@/lib/analyse/arten";
-import { faktenSammler } from "@/lib/analyse/fakten";
+import { faktenSammler, mitBezuegen } from "@/lib/analyse/fakten";
 import { mitTexten } from "@/lib/analyse/inhalt";
 import { analyseNachricht, demoAnalysetext } from "@/lib/analyse/ki";
+import { baueCashflow, type Abschlusszahlen } from "@/lib/analyse/cashflow";
+import { baueEreignisAbschnitt, sammleEreignisse, type Ereignis } from "@/lib/analyse/ereignisse";
 import { baueRahmen, type RisikoEintrag, type TerminEintrag } from "@/lib/analyse/rahmen";
 import type { AbschnittText } from "@/lib/analyse/text";
-import { alsDbDatum, heute, plusMonate, plusTage } from "@/lib/datum";
+import { alsDbDatum, heute, isoDatum, monatsende, monatsNummer, plusMonate, plusTage, type IsoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
 import { FRIST_GRUPPEN, sammleFristen } from "@/lib/fristen";
-import { dezimal } from "@/lib/geld";
+import { dezimal, type Decimal } from "@/lib/geld";
 import { gruppenKennzahlen } from "@/lib/kennzahlen";
 import { fuehreAnalysetextDurch, KiFehler, kiModus } from "@/lib/ki-claude";
 import { ermittleWarnungen } from "@/lib/warnungen";
 import { EingabeFehler } from "@/lib/formular";
 import { ladeFristEingabe } from "./fristen";
+import { ladeGesellschaftsKonten } from "./monatsende";
 import { ladeRechengrundlage } from "./portfolio";
 import { warnungText } from "./warnungen";
 
@@ -104,10 +107,96 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   };
   const s = faktenSammler(f, t.analysen.fakten);
   const rahmen = baueRahmen({ angaben, ist, vor, risiken, termine, mietenden, ausblick }, s, t, f);
+  const alle = new Map(rahmen.abschnitte);
+  const luecken = [...rahmen.luecken];
+  const gewaehlt = new Set(gliederung);
+
+  // Ereignisse und Notizen „für Berichte“ (für den Abschnitt „Wesentliche Ereignisse“ und den Cashflow-Rechenweg)
+  const mitCashflow = gliederung.some((id) => id.startsWith("cashflow") || id === "ausschuettungsfaehig");
+  let ereignisse: Ereignis[] = [];
+  let notizen: Array<{ text: string; quelle: string; datum: IsoDatum }> = [];
+  if (gewaehlt.has("ereignisse") || mitCashflow) {
+    const geladen = await ladeEreignisGrundlage(kontext, [...ids], w.zeitraum);
+    ereignisse = sammleEreignisse(
+      {
+        haeuser: haeuser.map((h) => ({ id: h.id, name: hausName.get(h.id) ?? "", kaufdatum: h.kaufdatum ?? null, verkehrswerte: h.verkehrswerte })),
+        kredite: kredite.map((k) => ({ id: k.id, name: k.bezeichnung, zinsbindungBis: k.zinsbindungBis, buchungen: k.buchungen })),
+        kapital: geladen.kapital,
+        mietvertraege: haeuser.flatMap((h) => h.einheiten.filter((e) => e.art !== "STELLPLATZ").flatMap((e) => e.mietverhaeltnisse.map((m) => ({ beginn: m.beginn, ende: m.ende, gewerbe: e.art === "GEWERBE" })))),
+      },
+      w.zeitraum.von,
+      w.zeitraum.bis,
+      t,
+      f,
+    );
+    notizen = geladen.notizen.map((n) => ({ text: n.text, datum: n.datum, quelle: fuelle(t.analysen.ereignisse.notizQuelle, { name: n.name, datum: f.datum(n.datum) }) }));
+  }
+  if (gewaehlt.has("ereignisse")) alle.set("ereignisse", baueEreignisAbschnitt(ereignisse, notizen, s, t, f));
+
+  if (mitCashflow) {
+    const mVon = monatsNummer(w.zeitraum.von);
+    const mBis = monatsNummer(w.zeitraum.bis);
+    const bestand: Array<{ ende: IsoDatum; k: ReturnType<typeof gruppenKennzahlen> }> = [];
+    for (let m = mVon; m <= mBis; m++) bestand.push({ ende: monatsende(m), k: gruppenKennzahlen(haeuser, kredite, grundlage.referenzwerte, monatsende(m)) });
+    const [konten, abschluesse, kapital] = await Promise.all([
+      ladeGesellschaftsKonten(kontext, {}, grundlage),
+      db.geschaeftsjahr.findMany({
+        where: { gesellschaftId: { in: [...ids] }, ende: { gte: alsDbDatum(w.zeitraum.von), lte: alsDbDatum(plusMonate(w.zeitraum.bis, 12)) }, OR: [{ cashflowLaufend: { not: null } }, { cashflowInvestition: { not: null } }, { cashflowFinanzierung: { not: null } }] },
+        orderBy: [{ jahr: "asc" }],
+        select: { gesellschaftId: true, jahr: true, beginn: true, ende: true, status: true, quelle: true, quelleText: true, cashflowLaufend: true, cashflowInvestition: true, cashflowFinanzierung: true, liquideMittel: true },
+      }),
+      db.kapitalbewegung.findMany({ where: { gesellschafter: { gesellschaftId: { in: [...ids] } }, art: { in: ["EINLAGE", "RUECKZAHLUNG"] } }, select: { art: true, datum: true, betrag: true } }),
+    ]);
+    // Rückstände gibt es nur als aktuellen Stand (jüngste Mieterliste): bekannt nur, wenn der Stichtag höchstens 45 Tage zurückliegt
+    const tc = t.analysen.cashflow;
+    const aktuell = stichtag >= plusTage(heute(), -45);
+    const rueckstand = !details ? { wert: null, fehlt: tc.fehlt.rueckstandRecht } : aktuell ? { wert: ist.rueckstand, fehlt: null } : { wert: null, fehlt: tc.fehlt.rueckstandAlt };
+    // Eingezahltes Kapital: Einlagen − Rückzahlungen bis zum Stichtag; Bewegungen ohne Datum machen es unbekannt
+    const ohneDatum = kapital.some((b) => !b.datum);
+    const bisher = kapital.filter((b) => b.datum && isoDatum(b.datum) <= stichtag);
+    const kapitalEingezahlt: Decimal | null =
+      ohneDatum || bisher.length === 0 ? null : bisher.reduce((x, b) => (b.art === "EINLAGE" ? x.plus(dezimal(b.betrag)) : x.minus(dezimal(b.betrag))), dezimal(0));
+    const cf = baueCashflow(
+      {
+        angaben,
+        bestand,
+        rueckstand,
+        gesellschaften,
+        konten: konten.liste.filter((g) => ids.has(g.id)),
+        referenzwerte: konten.referenzwerte,
+        abschluesse: abschluesse.map(
+          (a): Abschlusszahlen => ({
+            gesellschaft: gesellschaftName.get(a.gesellschaftId) ?? "",
+            jahr: a.jahr,
+            ende: isoDatum(a.ende),
+            entwurf: a.status === "ENTWURF",
+            quelle: a.quelleText || tc.abschlussQuelle[a.quelle],
+            laufend: a.cashflowLaufend === null ? null : dezimal(a.cashflowLaufend),
+            investition: a.cashflowInvestition === null ? null : dezimal(a.cashflowInvestition),
+            finanzierung: a.cashflowFinanzierung === null ? null : dezimal(a.cashflowFinanzierung),
+            liquideMittel: a.liquideMittel === null ? null : dezimal(a.liquideMittel),
+          }),
+        ),
+        ereignisse,
+        notizen,
+        kapitalEingezahlt,
+        kennzahlen: ist,
+      },
+      s,
+      t,
+      f,
+    );
+    for (const [id, a] of cf.abschnitte) alle.set(id, a);
+    luecken.push(...cf.luecken);
+  }
+
   const abschnitte = gliederung.flatMap((id) => {
-    const a = rahmen.abschnitte.get(id);
+    const a = alle.get(id);
     return a ? [a] : [];
   });
+  // Nur Fakten der gewählten Abschnitte (und die, auf die ihre Herleitungen verweisen); Lücken ebenso
+  const fakten = mitBezuegen(s.liste, gewaehlt);
+  const titel = new Set(abschnitte.map((a) => a.titel));
   const ta = t.analysen;
   return {
     version: 2,
@@ -122,10 +211,32 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
     erstelltVon: kontext.benutzer.name,
     kennzeichnung: null,
     abschnitte,
-    luecken: rahmen.luecken,
-    quellen: [...new Set(s.liste.map((x) => x.quelle).filter((q): q is string => !!q))],
+    luecken: luecken.filter((l) => titel.has(l.abschnitt)),
+    quellen: [...new Set(fakten.map((x) => x.quelle).filter((q): q is string => !!q))],
     analyse: angaben,
-    fakten: s.liste,
+    fakten,
+  };
+}
+
+/** Kapitalbewegungen (ohne Namen) und Notizen „für Berichte“ der Gesellschaften. */
+async function ladeEreignisGrundlage(kontext: Kontext, ids: string[], z: Zeitraum) {
+  const [kapital, notizen] = await Promise.all([
+    kontext.db.kapitalbewegung.findMany({
+      where: { gesellschafter: { gesellschaftId: { in: ids } }, datum: { gte: alsDbDatum(z.von), lte: alsDbDatum(z.bis) } },
+      select: { art: true, datum: true, betrag: true },
+    }),
+    // Notizen ab Beginn des Zeitraums (auch später geschriebene Erklärungen zum Zeitraum); Sichtbarkeit über kontext.db
+    kontext.db.notiz.findMany({
+      where: { fuerBerichte: true, gesellschaftId: { in: ids }, erstelltAm: { gte: alsDbDatum(z.von) } },
+      orderBy: [{ erstelltAm: "asc" }, { id: "asc" }],
+      take: 50,
+      select: { text: true, erstelltAm: true, erstelltVonName: true },
+    }),
+  ]);
+  return {
+    // Rückzahlungen zählen wie Ausschüttungen als Zahlung an die Gesellschafter
+    kapital: kapital.filter((b) => b.datum).map((b) => ({ datum: isoDatum(b.datum!), art: b.art === "EINLAGE" ? ("EINLAGE" as const) : ("AUSSCHUETTUNG" as const), betrag: dezimal(b.betrag) })),
+    notizen: notizen.map((n) => ({ text: n.text, datum: isoDatum(n.erstelltAm), name: n.erstelltVonName })),
   };
 }
 
