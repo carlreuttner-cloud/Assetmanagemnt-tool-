@@ -8,16 +8,16 @@ import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, istIsoDatum, type IsoDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { EingabeFehler, fuehreAus } from "@/lib/formular";
-import { dekodiere } from "@/lib/import/csv";
+import { dateiAngaben, holeVorschau, importDatei, leseImportTabelle, merkeZuordnung, pruefeDoppeltBestaetigt, rueckfrage, type DateiAngaben, type ImportTabelle, type TabellenRueckfrage } from "@/lib/daten/import-datei";
+import { fuehreImportDurch } from "@/lib/daten/importvorgang";
 import { leseSusa, POSTEN, standardZiel, summiere, type Kontenrahmen, type Posten, type Ziel } from "@/lib/import/datev";
 
-const MAX_MB = 5;
 const RAHMEN = ["SKR03", "SKR04"] as const;
 const ZIELE = new Set<string>([...POSTEN, "ignorieren"]);
 
 export interface DatevVorschau {
   dateiname: string;
-  text: string;
+  datei: DateiAngaben;
   gesellschaftId: string;
   gesellschaft: string;
   jahr: number;
@@ -37,9 +37,31 @@ export interface DatevVorschau {
   offen: number;
   vorhanden: "ENTWURF" | "ENDGUELTIG" | null;
 }
-export type DatevErgebnis = { fehler?: string; vorschau?: DatevVorschau };
+export type DatevErgebnis = { fehler?: string; vorschau?: DatevVorschau; rueckfrage?: TabellenRueckfrage };
 
-type Eingabe = { dateiname: string; text: string; gesellschaftId: string; jahr: string; beginn: string; ende: string; rahmen: string; zuordnung: Record<string, string> };
+/** Eingaben der Vorschau; die Datei liegt in der Vorschau-Ablage (`ablage`), `spalten` ist die Spaltenzuordnung als JSON. */
+type Eingabe = {
+  ablage: string;
+  dateiname: string;
+  blatt: string;
+  spalten: string;
+  gesellschaftId: string;
+  jahr: string;
+  beginn: string;
+  ende: string;
+  rahmen: string;
+  /** Konto → Posten */
+  zuordnung: Record<string, string>;
+};
+
+/** Liest die Datei der Vorschau-Ablage als Tabelle (Blatt und Spaltenzuordnung wie gewählt). */
+async function leseDatei(kontext: Kontext, t: Texte, e: Eingabe): Promise<{ it: ImportTabelle; fd: FormData }> {
+  const datei = await holeVorschau(kontext.db, kontext.mandant.id, e.ablage, e.dateiname, t);
+  const fd = new FormData();
+  if (e.blatt) fd.set("blatt", e.blatt);
+  if (e.spalten) fd.set("zuordnung", e.spalten);
+  return { it: await leseImportTabelle(kontext.db, datei, "DATEV", fd, t), fd };
+}
 
 async function datevKontext() {
   const kontext = await pruefeZugriff("import", "schreiben");
@@ -48,7 +70,7 @@ async function datevKontext() {
   return { kontext, t };
 }
 
-async function plane(kontext: Kontext, t: Texte, e: Eingabe): Promise<DatevVorschau> {
+async function plane(kontext: Kontext, t: Texte, e: Eingabe, gelesen: { it: ImportTabelle; fd: FormData }): Promise<DatevVorschau> {
   const td = t.datev;
   const sicht = await sichtbarkeit(kontext);
   const g = await kontext.db.gesellschaft.findFirst({ where: { id: erlaubt(sicht.gesellschaftIds, e.gesellschaftId) }, select: { id: true, name: true } });
@@ -60,7 +82,7 @@ async function plane(kontext: Kontext, t: Texte, e: Eingabe): Promise<DatevVorsc
   if (ende <= beginn) throw new EingabeFehler(fuelle(t.fehler.datum, { feld: td.ende }));
   if (!RAHMEN.includes(e.rahmen as Kontenrahmen)) throw new EingabeFehler(fuelle(t.fehler.pflichtfeld, { feld: td.rahmen }));
   const rahmen = e.rahmen as Kontenrahmen;
-  const susa = leseSusa(e.text);
+  const susa = leseSusa(gelesen.it.csv);
   if (susa.fehler) throw new EingabeFehler(td.keineTabelle);
   if (susa.konten.length === 0) throw new EingabeFehler(td.keineKonten);
   const ziel = (konto: string): Ziel => {
@@ -73,8 +95,8 @@ async function plane(kontext: Kontext, t: Texte, e: Eingabe): Promise<DatevVorsc
   const ek = summen.werte.eigenkapital;
   const vorhanden = await kontext.db.geschaeftsjahr.findFirst({ where: { gesellschaftId: g.id, jahr }, select: { status: true } });
   return {
-    dateiname: e.dateiname,
-    text: e.text,
+    dateiname: gelesen.it.datei.dateiname,
+    datei: dateiAngaben(gelesen.it, gelesen.fd),
     gesellschaftId: g.id,
     gesellschaft: g.name,
     jahr,
@@ -99,8 +121,13 @@ async function plane(kontext: Kontext, t: Texte, e: Eingabe): Promise<DatevVorsc
 function leseEingabe(fd: FormData): Eingabe | null {
   try {
     const x = JSON.parse(String(fd.get("eingabeJson") ?? "null")) as Eingabe | null;
-    if (!x || typeof x.text !== "string") return null;
-    return { ...x, zuordnung: typeof x.zuordnung === "object" && x.zuordnung ? x.zuordnung : {} };
+    if (!x || typeof x.ablage !== "string") return null;
+    return {
+      ...x,
+      blatt: typeof x.blatt === "string" ? x.blatt : "",
+      spalten: typeof x.spalten === "string" ? x.spalten : "",
+      zuordnung: typeof x.zuordnung === "object" && x.zuordnung ? x.zuordnung : {},
+    };
   } catch {
     return null;
   }
@@ -108,16 +135,17 @@ function leseEingabe(fd: FormData): Eingabe | null {
 
 export async function datevVorschau(_v: DatevErgebnis, fd: FormData): Promise<DatevErgebnis> {
   let vorschau: DatevVorschau | undefined;
+  let frage: TabellenRueckfrage | undefined;
   const ergebnis = await fuehreAus(async () => {
     const { kontext, t } = await datevKontext();
     let e = leseEingabe(fd);
     if (!e) {
-      const datei = fd.get("datei");
-      if (!(datei instanceof File) || datei.size === 0) throw new EingabeFehler(t.importe.keineDatei);
-      if (datei.size > MAX_MB * 1024 * 1024) throw new EingabeFehler(fuelle(t.importe.dateiZuGross, { mb: MAX_MB }));
+      const datei = await importDatei(kontext.db, kontext.mandant.id, fd, t);
       e = {
-        dateiname: datei.name.slice(0, 200),
-        text: dekodiere(new Uint8Array(await datei.arrayBuffer())),
+        ablage: datei.ablage,
+        dateiname: datei.dateiname,
+        blatt: String(fd.get("blatt") ?? ""),
+        spalten: String(fd.get("zuordnung") ?? ""),
         gesellschaftId: String(fd.get("gesellschaftId") ?? ""),
         jahr: String(fd.get("jahr") ?? "").trim(),
         beginn: String(fd.get("beginn") ?? ""),
@@ -126,19 +154,27 @@ export async function datevVorschau(_v: DatevErgebnis, fd: FormData): Promise<Da
         zuordnung: {},
       };
     }
-    vorschau = await plane(kontext, t, e);
+    const gelesen = await leseDatei(kontext, t, e);
+    if (leseSusa(gelesen.it.csv).fehler) {
+      frage = rueckfrage(gelesen.it, "DATEV", t.datev.spaltenNamen);
+      return;
+    }
+    vorschau = await plane(kontext, t, e, gelesen);
   });
-  return ergebnis.fehler ? { fehler: ergebnis.fehler } : { vorschau };
+  return ergebnis.fehler ? { fehler: ergebnis.fehler } : frage ? { rueckfrage: frage } : { vorschau };
 }
 
 /** Legt das Geschäftsjahr als Entwurf an oder aktualisiert einen Entwurf; endgültige Jahre bleiben unverändert. */
-export async function datevUebernehmen(_v: { fehler?: string; ok?: string }, fd: FormData) {
-  return fuehreAus(async () => {
+export async function datevUebernehmen(_v: { fehler?: string; ok?: string; importId?: string }, fd: FormData) {
+  let importId: string | undefined;
+  const ergebnis = await fuehreAus(async () => {
     const { kontext, t } = await datevKontext();
     const td = t.datev;
     const e = leseEingabe(fd);
     if (!e) throw new EingabeFehler(t.importe.keineDatei);
-    const v = await plane(kontext, t, e);
+    const gelesen = await leseDatei(kontext, t, e);
+    const v = await plane(kontext, t, e, gelesen);
+    pruefeDoppeltBestaetigt(gelesen.it.datei, fd, t);
     if (v.vorhanden === "ENDGUELTIG") throw new EingabeFehler(td.endgueltigVorhanden);
     const daten: Record<string, unknown> = {
       beginn: alsDbDatum(v.beginn),
@@ -151,19 +187,28 @@ export async function datevUebernehmen(_v: { fehler?: string; ok?: string }, fd:
       eigenkapital: v.eigenkapital,
     };
     for (const p of POSTEN) if (p !== "eigenkapital") daten[p] = v.werte[p] ?? null;
-    const bisher = await kontext.db.geschaeftsjahr.findFirst({ where: { gesellschaftId: v.gesellschaftId, jahr: v.jahr }, select: { id: true } });
-    if (bisher) await kontext.db.geschaeftsjahr.update({ where: { id: bisher.id }, data: daten as never });
-    else await kontext.db.geschaeftsjahr.create({ data: { ...daten, gesellschaftId: v.gesellschaftId, jahr: v.jahr } as never });
-    await kontext.db.importvorgang.create({
-      data: {
+    let bisher: { id: string } | null = null;
+    const vorgang = await fuehreImportDurch(
+      kontext,
+      {
         art: "DATEV",
-        stand: alsDbDatum(v.ende),
         dateiname: v.dateiname,
-        benutzerId: kontext.benutzer.id,
-        ergebnis: { konten: v.konten.length, offenKonten: v.offen, entwurfNeu: bisher ? 0 : 1, entwurfAktualisiert: bisher ? 1 : 0 },
-      } as never,
-    });
+        gesellschaftId: v.gesellschaftId,
+        stand: v.ende,
+        original: { daten: gelesen.it.datei.daten, dateiname: v.dateiname, titel: `${t.importprotokoll.arten.DATEV} ${v.gesellschaft} ${v.jahr}`, datum: v.ende, bezug: { gesellschaftId: v.gesellschaftId } },
+      },
+      t,
+      async (db) => {
+        bisher = await db.geschaeftsjahr.findFirst({ where: { gesellschaftId: v.gesellschaftId, jahr: v.jahr }, select: { id: true } });
+        if (bisher) await db.geschaeftsjahr.update({ where: { id: bisher.id }, data: daten as never });
+        else await db.geschaeftsjahr.create({ data: { ...daten, gesellschaftId: v.gesellschaftId, jahr: v.jahr } as never });
+        return { zahlen: { konten: v.konten.length, offenKonten: v.offen, entwurfNeu: bisher ? 0 : 1, entwurfAktualisiert: bisher ? 1 : 0 } };
+      },
+    );
+    await merkeZuordnung(kontext.db, gelesen.it, "DATEV");
+    importId = vorgang.vorgangId;
     refresh();
     return { ok: fuelle(bisher ? td.aktualisiert : td.angelegt, { jahr: v.jahr, gesellschaft: v.gesellschaft }) };
   });
+  return { ...ergebnis, importId };
 }

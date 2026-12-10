@@ -124,7 +124,7 @@ export interface GeleseneSusa {
   kopf: string | null;
 }
 
-const SPALTEN = {
+export const DATEV_SPALTEN = {
   konto: ["konto", "kontonummer", "kontonr", "sachkonto", "kto"],
   bezeichnung: ["beschriftung", "kontobeschriftung", "kontobezeichnung", "bezeichnung", "kontenbezeichnung"],
   saldoSoll: ["saldosoll", "endsaldosoll", "sollsaldo"],
@@ -136,7 +136,7 @@ const SPALTEN = {
 /** Liest eine Summen- und Saldenliste: Konto, Beschriftung und Saldo (als Soll/Haben-Spalten oder Saldo mit S/H). */
 export function leseSusa(text: string): GeleseneSusa {
   const zeilen = leseCsv(text);
-  const tabelle = findeTabelle(zeilen, SPALTEN, (s) => s.konto !== undefined && (s.saldo !== undefined || (s.saldoSoll !== undefined && s.saldoHaben !== undefined)));
+  const tabelle = findeTabelle(zeilen, DATEV_SPALTEN, (s) => s.konto !== undefined && (s.saldo !== undefined || (s.saldoSoll !== undefined && s.saldoHaben !== undefined)));
   if (!tabelle) return { konten: [], fehler: "keineTabelle", unlesbar: [], kopf: null };
   const sp = tabelle.spalten;
   const kopf = zeilen.slice(0, tabelle.index).map((z) => z.filter(Boolean).join(" ")).filter(Boolean).join(" · ").slice(0, 300) || null;

@@ -8,40 +8,44 @@ import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, isoDatum, istIsoDatum, type IsoDatum } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { ladeMieterBestand } from "@/lib/daten/import";
-import { legeStandAn, standZeilenAusListe } from "@/lib/daten/mieterstand";
+import {
+  dateiAngaben,
+  hausverwaltungZum,
+  holeVorschau,
+  importDatei,
+  legeVorschauAb,
+  leseImportTabelle,
+  merkeZuordnung,
+  pruefeDoppeltBestaetigt,
+  rueckfrage,
+  type DateiAngaben,
+  type ImportTabelle,
+  type TabellenRueckfrage,
+} from "@/lib/daten/import-datei";
+import { fuehreImportDurch, fundstelleZeile } from "@/lib/daten/importvorgang";
+import { uebernehmeMieterliste, zaehlePlan } from "@/lib/daten/mieterliste-import";
 import { dezimal, zuText } from "@/lib/geld";
 import { EingabeFehler, fuehreAus } from "@/lib/formular";
-import { dekodiere } from "@/lib/import/csv";
 import { buchungsSchluessel, leseKreditbuchungen } from "@/lib/import/kreditbuchungen";
 import { leseMieterliste, planeMieterImport, type ListenFeld, type PlanAktion, type PlanZeile } from "@/lib/import/mieterliste";
 import type { BuchungsArt } from "@/lib/kredit";
-
-const MAX_MB = 2;
 
 export interface MieterVorschau {
   hausId: string;
   hausName: string;
   stand: IsoDatum;
-  dateiname: string;
-  text: string;
+  datei: DateiAngaben;
   spalten: ListenFeld[];
   zeilen: PlanZeile[];
   fehlendeEinheiten: string[];
   anzahl: Record<PlanAktion, number>;
 }
 
-export type MieterVorschauErgebnis = { fehler?: string; vorschau?: MieterVorschau };
+export type MieterVorschauErgebnis = { fehler?: string; vorschau?: MieterVorschau; rueckfrage?: TabellenRueckfrage };
 
 async function importKontext() {
   const kontext = await pruefeZugriff("import", "schreiben");
   return { kontext, db: kontext.db, t: texte(kontext.mandant.sprache) };
-}
-
-async function leseDatei(fd: FormData, name: string, t: ReturnType<typeof texte>) {
-  const datei = fd.get(name);
-  if (!(datei instanceof File) || datei.size === 0) throw new EingabeFehler(t.importe.keineDatei);
-  if (datei.size > MAX_MB * 1024 * 1024) throw new EingabeFehler(fuelle(t.importe.dateiZuGross, { mb: MAX_MB }));
-  return { dateiname: datei.name, text: dekodiere(new Uint8Array(await datei.arrayBuffer())) };
 }
 
 function leseStand(fd: FormData, t: ReturnType<typeof texte>): IsoDatum {
@@ -63,110 +67,62 @@ async function planeMieterliste(kontext: Awaited<ReturnType<typeof importKontext
   return { haus, liste, plan };
 }
 
-function zaehle(zeilen: PlanZeile[]): Record<PlanAktion, number> {
-  const anzahl: Record<PlanAktion, number> = { neu: 0, aendern: 0, mieterwechsel: 0, auszug: 0, unveraendert: 0, fehler: 0 };
-  for (const z of zeilen) anzahl[z.aktion]++;
-  return anzahl;
+/** Liest die Datei (CSV oder Excel, mit Blatt und Spaltenzuordnung) und plant den Import. */
+async function mieterlisteLesen(kontext: Awaited<ReturnType<typeof importKontext>>["kontext"], fd: FormData) {
+  const t = texte(kontext.mandant.sprache);
+  const hausId = String(fd.get("hausId") ?? "");
+  const stand = leseStand(fd, t);
+  const datei = await importDatei(kontext.db, kontext.mandant.id, fd, t);
+  const it = await leseImportTabelle(kontext.db, datei, "MIETERLISTE", fd, t, { hausverwaltungId: await hausverwaltungZum(kontext.db, hausId, stand) });
+  const liste = leseMieterliste(it.csv);
+  if (liste.fehler) return { it, stand, plan: null };
+  return { it, stand, hausId, ...(await planeMieterliste(kontext, hausId, it.csv, stand)) };
 }
 
 export async function mieterlisteVorschau(_v: MieterVorschauErgebnis, fd: FormData): Promise<MieterVorschauErgebnis> {
   let vorschau: MieterVorschau | undefined;
+  let frage: TabellenRueckfrage | undefined;
   const ergebnis = await fuehreAus(async () => {
     const { kontext, t } = await importKontext();
-    const hausId = String(fd.get("hausId") ?? "");
-    const stand = leseStand(fd, t);
-    const { dateiname, text } = await leseDatei(fd, "datei", t);
-    const { haus, liste, plan } = await planeMieterliste(kontext, hausId, text, stand);
+    const gelesen = await mieterlisteLesen(kontext, fd);
+    if (!gelesen.plan) {
+      frage = rueckfrage(gelesen.it, "MIETERLISTE", t.importe.spalten);
+      return;
+    }
+    const { haus, liste, plan, it, stand } = gelesen;
     vorschau = {
-      hausId: haus.id,
-      hausName: haus.bezeichnung,
+      hausId: haus!.id,
+      hausName: haus!.bezeichnung,
       stand,
-      dateiname,
-      text,
-      spalten: liste.spalten,
+      datei: dateiAngaben(it, fd),
+      spalten: liste!.spalten,
       zeilen: plan.zeilen,
       fehlendeEinheiten: plan.fehlendeEinheiten,
-      anzahl: zaehle(plan.zeilen),
+      anzahl: zaehlePlan(plan.zeilen),
     };
   });
-  return ergebnis.fehler ? { fehler: ergebnis.fehler } : { vorschau };
+  return ergebnis.fehler ? { fehler: ergebnis.fehler } : frage ? { rueckfrage: frage } : { vorschau };
 }
 
-/** Übernimmt eine Mieterliste. Der Plan wird aus der Datei neu berechnet, nicht aus dem Browser übernommen. */
-export async function mieterlisteUebernehmen(_v: { fehler?: string; ok?: string }, fd: FormData) {
-  return fuehreAus(async () => {
-    const { kontext, db, t } = await importKontext();
-    const stand = leseStand(fd, t);
-    const text = String(fd.get("text") ?? "");
-    const dateiname = String(fd.get("dateiname") ?? "mieterliste.csv").slice(0, 200);
-    if (!text) throw new EingabeFehler(t.importe.keineDatei);
-    const { haus, liste, plan } = await planeMieterliste(kontext, String(fd.get("hausId") ?? ""), text, stand);
-
-    // Mehrfach genannte neue Mieter (z. B. Wohnung und Stellplatz) nur einmal anlegen
-    const neueMieter = new Map<string, string>();
-    const mieterId = async (name: string, vorhanden: string | null) => {
-      if (vorhanden) return vorhanden;
-      const key = name.toLowerCase();
-      if (!neueMieter.has(key)) neueMieter.set(key, (await db.mieter.create({ data: { name } as never })).id);
-      return neueMieter.get(key)!;
-    };
-
-    for (const z of plan.zeilen) {
-      if (z.aktion === "fehler" || z.aktion === "unveraendert") continue;
-      let einheitId = z.einheitId;
-      if (!einheitId && z.neueEinheit) {
-        const erwartet = z.einheitAenderungen.find((a) => a.feld === "erwarteteMiete")?.neu ?? null;
-        einheitId = (
-          await db.einheit.create({
-            data: { hausId: haus.id, bezeichnung: z.einheit, art: z.neueEinheit.art, flaeche: z.neueEinheit.flaeche, erwarteteMiete: erwartet } as never,
-          })
-        ).id;
-      } else if (einheitId && z.einheitAenderungen.length > 0) {
-        const daten: Record<string, string | null> = {};
-        for (const a of z.einheitAenderungen) daten[a.feld] = a.neu;
-        await db.einheit.update({ where: { id: einheitId }, data: daten });
-      }
-      if (z.beenden) await db.mietverhaeltnis.update({ where: { id: z.beenden.id }, data: { ende: alsDbDatum(z.beenden.ende) } });
-      if (z.aktualisieren) {
-        const daten: Record<string, unknown> = {};
-        for (const a of z.aktualisieren.aenderungen) {
-          if (a.feld === "beginn" || a.feld === "ende" || a.feld === "letzteMieterhoehung") daten[a.feld] = a.neu ? alsDbDatum(a.neu) : null;
-          else if (a.feld === "rueckstand") {
-            daten.rueckstand = a.neu;
-            daten.rueckstandStichtag = alsDbDatum(stand);
-          } else daten[a.feld] = a.neu;
-        }
-        await db.mietverhaeltnis.update({ where: { id: z.aktualisieren.id }, data: daten });
-      }
-      if (z.anlegen && einheitId) {
-        const n = z.anlegen;
-        await db.mietverhaeltnis.create({
-          data: {
-            einheitId,
-            mieterId: await mieterId(n.mieterName, n.mieterId),
-            beginn: alsDbDatum(n.beginn),
-            ende: n.ende ? alsDbDatum(n.ende) : null,
-            sollMiete: n.sollMiete,
-            istMiete: n.istMiete,
-            rueckstand: n.rueckstand,
-            rueckstandStichtag: dezimal(n.rueckstand).greaterThan(0) ? alsDbDatum(stand) : null,
-            letzteMieterhoehung: n.letzteMieterhoehung ? alsDbDatum(n.letzteMieterhoehung) : null,
-          } as never,
-        });
-      }
-    }
-
-    const anzahl = zaehle(plan.zeilen);
-    const vorgang = await db.importvorgang.create({
-      data: { art: "MIETERLISTE", dateiname, benutzerId: kontext.benutzer.id, hausId: haus.id, stand: alsDbDatum(stand), ergebnis: anzahl } as never,
-    });
-    // Jede übernommene Liste wird zusätzlich als eigener Stand gespeichert (nie überschrieben).
-    const fehlerZeilen = new Set(plan.zeilen.filter((z) => z.aktion === "fehler").map((z) => z.zeile));
-    const zeilen = await standZeilenAusListe(db, haus.id, liste.zeilen.filter((z) => !fehlerZeilen.has(z.zeile)), stand, liste.spalten.includes("rueckstand"));
-    await legeStandAn(db, { hausId: haus.id, stichtag: stand, art: "VOLLSTAENDIG", quelle: dateiname, importvorgangId: vorgang.id, erstelltVon: kontext.benutzer.name }, zeilen);
+/**
+ * Übernimmt eine Mieterliste als ein Importvorgang (alles oder nichts, Originaldatei als Dokument, jede Änderung mit
+ * Zeile im Protokoll). Der Plan wird aus der Datei neu berechnet, nicht aus dem Browser übernommen.
+ */
+export async function mieterlisteUebernehmen(_v: { fehler?: string; ok?: string; importId?: string }, fd: FormData) {
+  let importId: string | undefined;
+  const ergebnis = await fuehreAus(async () => {
+    const { kontext, t } = await importKontext();
+    const gelesen = await mieterlisteLesen(kontext, fd);
+    if (!gelesen.plan) throw new EingabeFehler(t.importe.keineTabelle);
+    const { haus, liste, plan, it, stand } = gelesen;
+    pruefeDoppeltBestaetigt(it.datei, fd, t);
+    const vorgang = await uebernehmeMieterliste({ ...kontext, benutzerName: kontext.benutzer.name }, t, { haus: haus!, stand, liste: liste!, plan, datei: it.datei, blatt: it.tabelle.blatt });
+    await merkeZuordnung(kontext.db, it, "MIETERLISTE", await hausverwaltungZum(kontext.db, haus!.id, stand));
+    importId = vorgang.vorgangId;
     refresh();
-    return { ok: fuelle(t.importe.uebernommen, { zusammenfassung: zusammenfassung(anzahl, t) }) };
+    return { ok: fuelle(t.importe.uebernommen, { zusammenfassung: vorgang.zusammenfassung }) };
   });
+  return { ...ergebnis, importId };
 }
 
 function zusammenfassung(anzahl: Partial<Record<string, number>>, t: ReturnType<typeof texte>) {
@@ -192,7 +148,7 @@ export interface BuchungVorschau {
 
 export interface DateiVorschau {
   dateiname: string;
-  text: string;
+  datei: DateiAngaben;
   aufbau: string;
   iban: string | null;
   kreditnummer: string | null;
@@ -202,13 +158,15 @@ export interface DateiVorschau {
   unlesbar: number[];
   neu: number;
   doppelt: number;
-  /** Datei ohne erkennbare Tabelle */
+  /** Datei ohne erkennbare Tabelle: Angaben für „Spalten zuordnen“ */
   ohneTabelle: boolean;
+  rueckfrage: TabellenRueckfrage | null;
 }
 
 export type KreditVorschauErgebnis = { fehler?: string; dateien?: DateiVorschau[] };
 
-type Eingang = { dateiname: string; text: string; kreditId: string | null };
+/** Eine Datei der Vorschau, wie der Browser sie zurückschickt (die Datei selbst liegt in der Vorschau-Ablage). */
+type Eingang = { ablage: string; dateiname: string; kreditId: string | null; blatt: string; zuordnung: string; doppeltBestaetigt: boolean };
 
 async function kreditKontext() {
   const { kontext, db, t } = await importKontext();
@@ -223,11 +181,30 @@ async function kreditKontext() {
 
 const ibanKey = (iban: string | null) => (iban ? iban.replace(/\s/g, "").toUpperCase() : null);
 
+/** FormData je Datei (Blatt und Zuordnung), damit der gemeinsame Tabellenleser sie wie ein Formular liest. */
+function dateiFormular(e: Eingang) {
+  const fd = new FormData();
+  if (e.blatt) fd.set("blatt", e.blatt);
+  if (e.zuordnung) fd.set("zuordnung", e.zuordnung);
+  return fd;
+}
+
+type KreditDatei = { e: Eingang; it: ImportTabelle; gelesen: ReturnType<typeof leseKreditbuchungen>; vorschau: DateiVorschau };
+
 /** Liest Dateien, ordnet Kredite zu und vergleicht mit vorhandenen Buchungen. */
-async function pruefeDateien(eingaenge: Eingang[], db: Awaited<ReturnType<typeof kreditKontext>>["db"], kredite: Array<{ id: string; iban: string | null; kreditnummer: string | null }>) {
-  const ergebnis: DateiVorschau[] = [];
+async function pruefeDateien(
+  kontext: Awaited<ReturnType<typeof kreditKontext>>["kontext"],
+  eingaenge: Eingang[],
+  kredite: Array<{ id: string; iban: string | null; kreditnummer: string | null }>,
+  t: ReturnType<typeof texte>,
+): Promise<KreditDatei[]> {
+  const db = kontext.db;
+  const ergebnis: KreditDatei[] = [];
   for (const e of eingaenge) {
-    const gelesen = leseKreditbuchungen(e.text);
+    const datei = await holeVorschau(db, kontext.mandant.id, e.ablage, e.dateiname, t);
+    const fd = dateiFormular(e);
+    const it = await leseImportTabelle(db, datei, "KREDITBUCHUNGEN", fd, t);
+    const gelesen = leseKreditbuchungen(it.csv);
     let kreditId: string | null = null;
     let erkanntUeber: DateiVorschau["erkanntUeber"] = null;
     if (e.kreditId && kredite.some((k) => k.id === e.kreditId)) {
@@ -265,19 +242,26 @@ async function pruefeDateien(eingaenge: Eingang[], db: Awaited<ReturnType<typeof
         neu: rest === 0,
       };
     });
+    const ohneTabelle = gelesen.fehler.some((f) => f.grund === "kopfzeile");
     ergebnis.push({
-      dateiname: e.dateiname,
-      text: e.text,
-      aufbau: gelesen.aufbau,
-      iban: gelesen.iban,
-      kreditnummer: gelesen.kreditnummer,
-      kreditId,
-      erkanntUeber,
-      buchungen,
-      unlesbar: gelesen.fehler.filter((f) => f.zeile > 0).map((f) => f.zeile),
-      neu: buchungen.filter((b) => b.neu).length,
-      doppelt: buchungen.filter((b) => !b.neu).length,
-      ohneTabelle: gelesen.fehler.some((f) => f.grund === "kopfzeile"),
+      e,
+      it,
+      gelesen,
+      vorschau: {
+        dateiname: datei.dateiname,
+        datei: dateiAngaben(it, fd),
+        aufbau: gelesen.aufbau,
+        iban: gelesen.iban,
+        kreditnummer: gelesen.kreditnummer,
+        kreditId,
+        erkanntUeber,
+        buchungen,
+        unlesbar: gelesen.fehler.filter((f) => f.zeile > 0).map((f) => f.zeile),
+        neu: buchungen.filter((b) => b.neu).length,
+        doppelt: buchungen.filter((b) => !b.neu).length,
+        ohneTabelle,
+        rueckfrage: ohneTabelle ? rueckfrage(it, "KREDITBUCHUNGEN", t.importe.kreditSpalten) : null,
+      },
     });
   }
   return ergebnis;
@@ -288,8 +272,15 @@ function leseEingaenge(fd: FormData): Eingang[] {
     const liste = JSON.parse(String(fd.get("dateienJson") ?? "[]")) as unknown;
     if (!Array.isArray(liste)) return [];
     return liste
-      .filter((x): x is Eingang => typeof x?.dateiname === "string" && typeof x?.text === "string")
-      .map((x) => ({ dateiname: x.dateiname.slice(0, 200), text: x.text, kreditId: typeof x.kreditId === "string" ? x.kreditId : null }));
+      .filter((x): x is Eingang => typeof x?.dateiname === "string" && typeof x?.ablage === "string")
+      .map((x) => ({
+        ablage: x.ablage,
+        dateiname: x.dateiname.slice(0, 200),
+        kreditId: typeof x.kreditId === "string" ? x.kreditId : null,
+        blatt: typeof x.blatt === "string" ? x.blatt : "",
+        zuordnung: typeof x.zuordnung === "string" ? x.zuordnung : "",
+        doppeltBestaetigt: x.doppeltBestaetigt === true,
+      }));
   } catch {
     return [];
   }
@@ -298,58 +289,74 @@ function leseEingaenge(fd: FormData): Eingang[] {
 export async function kreditbuchungenVorschau(_v: KreditVorschauErgebnis, fd: FormData): Promise<KreditVorschauErgebnis> {
   let dateien: DateiVorschau[] | undefined;
   const ergebnis = await fuehreAus(async () => {
-    const { db, t, kredite } = await kreditKontext();
+    const { kontext, db, t, kredite } = await kreditKontext();
     let eingaenge = leseEingaenge(fd);
     if (eingaenge.length === 0) {
       const hochgeladen = fd.getAll("dateien").filter((d): d is File => d instanceof File && d.size > 0);
       if (hochgeladen.length === 0) throw new EingabeFehler(t.importe.keineDatei);
-      if (hochgeladen.some((d) => d.size > MAX_MB * 1024 * 1024)) throw new EingabeFehler(fuelle(t.importe.dateiZuGross, { mb: MAX_MB }));
-      eingaenge = await Promise.all(
-        hochgeladen.map(async (d) => ({ dateiname: d.name, text: dekodiere(new Uint8Array(await d.arrayBuffer())), kreditId: null })),
-      );
+      eingaenge = [];
+      for (const d of hochgeladen) {
+        const abgelegt = await legeVorschauAb(db, kontext.mandant.id, d, t);
+        eingaenge.push({ ablage: abgelegt.ablage, dateiname: abgelegt.dateiname, kreditId: null, blatt: "", zuordnung: "", doppeltBestaetigt: false });
+      }
     }
-    dateien = await pruefeDateien(eingaenge, db, kredite);
+    dateien = (await pruefeDateien(kontext, eingaenge, kredite, t)).map((d) => d.vorschau);
   });
   return ergebnis.fehler ? { fehler: ergebnis.fehler } : { dateien };
 }
 
-export async function kreditbuchungenUebernehmen(_v: { fehler?: string; ok?: string }, fd: FormData) {
-  return fuehreAus(async () => {
-    const { kontext, db, t, kredite } = await kreditKontext();
+/** Übernimmt die neuen Buchungen: je Datei ein Importvorgang (alles oder nichts je Datei, Original als Dokument). */
+export async function kreditbuchungenUebernehmen(_v: { fehler?: string; ok?: string; importIds?: string[] }, fd: FormData) {
+  const importIds: string[] = [];
+  const ergebnis = await fuehreAus(async () => {
+    const { kontext, t, kredite } = await kreditKontext();
     const eingaenge = leseEingaenge(fd);
     if (eingaenge.length === 0) throw new EingabeFehler(t.importe.keineDatei);
-    const dateien = await pruefeDateien(eingaenge, db, kredite);
-    const ohneKredit = dateien.find((d) => !d.kreditId && d.neu > 0);
-    if (ohneKredit) throw new EingabeFehler(fuelle(t.importe.kreditFehlt, { datei: ohneKredit.dateiname }));
+    const dateien = await pruefeDateien(kontext, eingaenge, kredite, t);
+    const ohneKredit = dateien.find((d) => !d.vorschau.kreditId && d.vorschau.neu > 0);
+    if (ohneKredit) throw new EingabeFehler(fuelle(t.importe.kreditFehlt, { datei: ohneKredit.vorschau.dateiname }));
+    const doppelt = dateien.find((d) => d.vorschau.neu > 0 && d.it.datei.doppelt && !d.e.doppeltBestaetigt);
+    if (doppelt) throw new EingabeFehler(`${doppelt.vorschau.dateiname}: ${t.importprotokoll.doppeltBestaetigen}`);
 
     let neu = 0;
-    let doppelt = 0;
+    let schonDa = 0;
     for (const d of dateien) {
-      const zeilen = d.buchungen.filter((b) => b.neu);
-      doppelt += d.doppelt;
-      if (zeilen.length === 0 || !d.kreditId) continue;
-      await db.kreditbuchung.createMany({
-        data: zeilen.map((b) => ({
-          kreditId: d.kreditId,
-          datum: alsDbDatum(b.datum),
-          art: b.art,
-          betrag: zuText(b.betrag),
-          saldoNach: b.saldoNach,
-          notiz: b.text ? b.text.slice(0, 500) : null,
-        })) as never,
-      });
-      neu += zeilen.length;
-      await db.importvorgang.create({
-        data: {
+      const v = d.vorschau;
+      const zeilen = v.buchungen.filter((b) => b.neu);
+      schonDa += v.doppelt;
+      if (zeilen.length === 0 || !v.kreditId) continue;
+      const vorgang = await fuehreImportDurch(
+        kontext,
+        {
           art: "KREDITBUCHUNGEN",
-          dateiname: d.dateiname.slice(0, 200),
-          benutzerId: kontext.benutzer.id,
-          kreditId: d.kreditId,
-          ergebnis: { neu: zeilen.length, dublette: d.doppelt },
-        } as never,
-      });
+          dateiname: v.dateiname,
+          kreditId: v.kreditId,
+          original: { daten: d.it.datei.daten, dateiname: v.dateiname, titel: `${t.importprotokoll.arten.KREDITBUCHUNGEN} ${v.dateiname}`, bezug: { kreditId: v.kreditId } },
+        },
+        t,
+        async (db, h) => {
+          for (const b of zeilen) {
+            h.fundstelle(fundstelleZeile(t, d.it.tabelle.blatt, b.zeile));
+            await db.kreditbuchung.create({
+              data: {
+                kreditId: v.kreditId,
+                datum: alsDbDatum(b.datum),
+                art: b.art,
+                betrag: zuText(b.betrag),
+                saldoNach: b.saldoNach,
+                notiz: b.text ? b.text.slice(0, 500) : null,
+              } as never,
+            });
+          }
+          return { zahlen: { neu: zeilen.length, dublette: v.doppelt } };
+        },
+      );
+      await merkeZuordnung(kontext.db, d.it, "KREDITBUCHUNGEN");
+      importIds.push(vorgang.vorgangId);
+      neu += zeilen.length;
     }
     refresh();
-    return { ok: fuelle(t.importe.uebernommen, { zusammenfassung: zusammenfassung({ neu, dublette: doppelt }, t) || t.importe.nichtsZuTun }) };
+    return { ok: fuelle(t.importe.uebernommen, { zusammenfassung: zusammenfassung({ neu, dublette: schonDa }, t) || t.importe.nichtsZuTun }) };
   });
+  return { ...ergebnis, importIds };
 }

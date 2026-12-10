@@ -9,16 +9,15 @@ import { legeStandAn, type NeueStandZeile } from "@/lib/daten/mieterstand";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { EingabeFehler, fuehreAus } from "@/lib/formular";
 import { dezimal, zuText } from "@/lib/geld";
-import { dekodiere } from "@/lib/import/csv";
+import { dateiAngaben, importDatei, leseImportTabelle, merkeZuordnung, pruefeDoppeltBestaetigt, rueckfrage, type DateiAngaben, type TabellenRueckfrage } from "@/lib/daten/import-datei";
+import { fuehreImportDurch, fundstelleZeile } from "@/lib/daten/importvorgang";
 import { gruppiere, leseLeerstandsliste, planeLeerstandImport, type HausKandidat, type LeerstandFeld, type ZeilenStatus, type Zuordnungen } from "@/lib/import/leerstandsliste";
 import { fuehreLeerstandZuordnungDurch, KiFehler, kiModus } from "@/lib/ki-claude";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 
-const MAX_MB = 2;
-
 export interface LeerstandVorschau {
   dateiname: string;
-  text: string;
+  datei: DateiAngaben;
   spalten: LeerstandFeld[];
   zeilen: Array<{ zeile: number; hausText: string | null; einheit: string; stichtag: IsoDatum | null; status: ZeilenStatus; haus: string | null; einheitName: string | null; flaeche: string | null; erwarteteMiete: string | null }>;
   gruppen: Array<{ schluessel: string; haus: string; stichtag: IsoDatum; anzahl: number; konflikt: "vollstaendig" | "bereits" | null }>;
@@ -28,7 +27,7 @@ export interface LeerstandVorschau {
   ki: "genutzt" | "nichtGefragt" | "aus" | "fehler" | "nichtsOffen";
   kiHinweis: string | null;
 }
-export type LeerstandVorschauErgebnis = { fehler?: string; vorschau?: LeerstandVorschau };
+export type LeerstandVorschauErgebnis = { fehler?: string; vorschau?: LeerstandVorschau; rueckfrage?: TabellenRueckfrage };
 
 async function kontextUndBestand() {
   const kontext = await pruefeZugriff("import", "schreiben");
@@ -82,21 +81,17 @@ async function konflikte(kontext: Awaited<ReturnType<typeof pruefeZugriff>>, gru
 /** Liest die Datei (oder den Text einer früheren Vorschau) und zeigt die Zuordnung je Zeile. */
 export async function leerstandVorschau(_v: LeerstandVorschauErgebnis, fd: FormData): Promise<LeerstandVorschauErgebnis> {
   let vorschau: LeerstandVorschau | undefined;
+  let frage: TabellenRueckfrage | undefined;
   const ergebnis = await fuehreAus(async () => {
     const { kontext, t, liste: bestand, kandidaten } = await kontextUndBestand();
-    const ti = t.importe;
     const tl = t.leerstandImport;
-    let dateiname = String(fd.get("dateiname") ?? "");
-    let text = String(fd.get("text") ?? "");
-    const datei = fd.get("datei");
-    if (datei instanceof File && datei.size > 0) {
-      if (datei.size > MAX_MB * 1024 * 1024) throw new EingabeFehler(fuelle(ti.dateiZuGross, { mb: MAX_MB }));
-      dateiname = datei.name.slice(0, 200);
-      text = dekodiere(new Uint8Array(await datei.arrayBuffer()));
+    const it = await leseImportTabelle(kontext.db, await importDatei(kontext.db, kontext.mandant.id, fd, t), "LEERSTANDSLISTE", fd, t);
+    const dateiname = it.datei.dateiname;
+    const liste = leseLeerstandsliste(it.csv);
+    if (liste.fehler) {
+      frage = rueckfrage(it, "LEERSTANDSLISTE", tl.spaltenNamen);
+      return;
     }
-    if (!text) throw new EingabeFehler(ti.keineDatei);
-    const liste = leseLeerstandsliste(text);
-    if (liste.fehler) throw new EingabeFehler(tl.keineTabelle);
     if (liste.zeilen.length === 0) throw new EingabeFehler(tl.keineZeilen);
     const zuordnungen = leseZuordnungen(fd, kandidaten);
     let plan = planeLeerstandImport(liste, kandidaten, zuordnungen);
@@ -135,7 +130,7 @@ export async function leerstandVorschau(_v: LeerstandVorschauErgebnis, fd: FormD
     const texteHaus = [...new Set(liste.zeilen.map((z) => z.hausText).filter((x): x is string => !!x))];
     vorschau = {
       dateiname,
-      text,
+      datei: dateiAngaben(it, fd),
       spalten: liste.spalten,
       zeilen: plan.map((z) => {
         const e = z.einheitId ? einheitName.get(z.einheitId) : undefined;
@@ -162,7 +157,7 @@ export async function leerstandVorschau(_v: LeerstandVorschauErgebnis, fd: FormD
       kiHinweis,
     };
   });
-  return vorschau ? { vorschau } : ergebnis;
+  return vorschau ? { vorschau } : frage ? { rueckfrage: frage } : ergebnis;
 }
 
 /**
@@ -170,15 +165,16 @@ export async function leerstandVorschau(_v: LeerstandVorschauErgebnis, fd: FormD
  * enthält alle Einheiten des Hauses: genannte als leer, die übrigen als unbekannt (oder als
  * vermietet, wenn die Liste ausdrücklich vollständig ist). Mieten bleiben unbekannt.
  */
-export async function leerstandUebernehmen(_v: { fehler?: string; ok?: string }, fd: FormData) {
-  return fuehreAus(async () => {
+export async function leerstandUebernehmen(_v: { fehler?: string; ok?: string; importId?: string }, fd: FormData) {
+  let importId: string | undefined;
+  const ergebnis = await fuehreAus(async () => {
     const { kontext, t, liste: bestand, kandidaten } = await kontextUndBestand();
     const tl = t.leerstandImport;
-    const text = String(fd.get("text") ?? "");
-    const dateiname = String(fd.get("dateiname") ?? "leerstandsliste.csv").slice(0, 200);
-    if (!text) throw new EingabeFehler(t.importe.keineDatei);
-    const liste = leseLeerstandsliste(text);
+    const it = await leseImportTabelle(kontext.db, await importDatei(kontext.db, kontext.mandant.id, fd, t), "LEERSTANDSLISTE", fd, t);
+    const dateiname = it.datei.dateiname;
+    const liste = leseLeerstandsliste(it.csv);
     if (liste.fehler) throw new EingabeFehler(tl.keineTabelle);
+    pruefeDoppeltBestaetigt(it.datei, fd, t);
     const plan = planeLeerstandImport(liste, kandidaten, leseZuordnungen(fd, kandidaten));
     const gewaehlt = new Set(fd.getAll("gruppe").map(String));
     // Nicht genannte Einheiten gelten als vermietet (Carl, 29.11.); nur mit Haken „Liste unvollständig“ bleiben sie unbekannt.
@@ -187,43 +183,52 @@ export async function leerstandUebernehmen(_v: { fehler?: string; ok?: string },
     if (gruppen.length === 0) throw new EingabeFehler(tl.keineAuswahl);
     const k = await konflikte(kontext, gruppen, dateiname);
     const nachHaus = new Map(bestand.map((h) => [h.id, h]));
-    const vorgang = await kontext.db.importvorgang.create({
-      data: { art: "LEERSTANDSLISTE", dateiname, benutzerId: kontext.benutzer.id, hausId: null, ergebnis: {} } as never,
-    });
-    let staende = 0;
-    let leer = 0;
-    let uebersprungen = 0;
-    for (const g of gruppen) {
-      if (k.has(`${g.hausId}|${g.stichtag}`)) {
-        uebersprungen++;
-        continue;
-      }
-      const h = nachHaus.get(g.hausId)!;
-      const genannt = new Map(g.zeilen.map((z) => [z.einheitId!, z]));
-      const zeilen: NeueStandZeile[] = h.einheiten.map((e) => {
-        const z = genannt.get(e.id);
-        return {
-          einheitId: e.id,
-          einheit: e.bezeichnung,
-          art: e.art as Nutzungsart,
-          flaeche: z?.flaeche ?? dezimal(e.flaeche),
-          leer: z ? true : unvollstaendig ? null : false,
-          mieter: null,
-          beginn: null,
-          ende: null,
-          sollMiete: null,
-          istMiete: null,
-          nebenkosten: null,
-          erwarteteMiete: z ? (z.erwarteteMiete ?? (e.erwarteteMiete ? dezimal(e.erwarteteMiete) : null)) : null,
-        };
-      });
-      await legeStandAn(kontext.db, { hausId: g.hausId, stichtag: g.stichtag, art: "NUR_LEERSTAND", quelle: dateiname, importvorgangId: vorgang.id, erstelltVon: kontext.benutzer.name }, zeilen);
-      staende++;
-      leer += g.zeilen.length;
-    }
-    const offen = plan.filter((z) => z.status !== "zugeordnet" && z.status !== "ki").length;
-    await kontext.db.importvorgang.update({ where: { id: vorgang.id }, data: { ergebnis: { staende, leerstaende: leer, uebersprungen, offen } } });
+    const vorgang = await fuehreImportDurch(
+      kontext,
+      { art: "LEERSTANDSLISTE", dateiname, original: { daten: it.datei.daten, dateiname, titel: `${t.importprotokoll.arten.LEERSTANDSLISTE} ${dateiname}` } },
+      t,
+      async (db, h) => {
+        let staende = 0;
+        let leer = 0;
+        let uebersprungen = 0;
+        for (const g of gruppen) {
+          if (k.has(`${g.hausId}|${g.stichtag}`)) {
+            uebersprungen++;
+            continue;
+          }
+          const haus = nachHaus.get(g.hausId)!;
+          const genannt = new Map(g.zeilen.map((z) => [z.einheitId!, z]));
+          const nummern = g.zeilen.map((z) => z.zeile);
+          h.fundstelle(fundstelleZeile(t, it.tabelle.blatt, Math.min(...nummern)) + (nummern.length > 1 ? `–${Math.max(...nummern)}` : ""));
+          const zeilen: NeueStandZeile[] = haus.einheiten.map((e) => {
+            const z = genannt.get(e.id);
+            return {
+              einheitId: e.id,
+              einheit: e.bezeichnung,
+              art: e.art as Nutzungsart,
+              flaeche: z?.flaeche ?? dezimal(e.flaeche),
+              leer: z ? true : unvollstaendig ? null : false,
+              mieter: null,
+              beginn: null,
+              ende: null,
+              sollMiete: null,
+              istMiete: null,
+              nebenkosten: null,
+              erwarteteMiete: z ? (z.erwarteteMiete ?? (e.erwarteteMiete ? dezimal(e.erwarteteMiete) : null)) : null,
+            };
+          });
+          await legeStandAn(db, { hausId: g.hausId, stichtag: g.stichtag, art: "NUR_LEERSTAND", quelle: dateiname, importvorgangId: h.vorgangId, erstelltVon: kontext.benutzer.name }, zeilen);
+          staende++;
+          leer += g.zeilen.length;
+        }
+        const offen = plan.filter((z) => z.status !== "zugeordnet" && z.status !== "ki").length;
+        return { zahlen: { staende, leerstaende: leer, uebersprungen, offen }, wert: { staende, leer, uebersprungen } };
+      },
+    );
+    await merkeZuordnung(kontext.db, it, "LEERSTANDSLISTE");
+    importId = vorgang.vorgangId;
     refresh();
-    return { ok: fuelle(tl.uebernommen, { staende, leer, uebersprungen }) };
+    return { ok: fuelle(tl.uebernommen, { staende: vorgang.wert!.staende, leer: vorgang.wert!.leer, uebersprungen: vorgang.wert!.uebersprungen }) };
   });
+  return { ...ergebnis, importId };
 }

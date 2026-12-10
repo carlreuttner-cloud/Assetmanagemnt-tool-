@@ -12,7 +12,8 @@
  * - Anderer Mieter: Mieterwechsel. Das alte Mietverhältnis endet am Tag vor dem neuen Beginn.
  * - Kein Mieter (leer): ein laufendes Mietverhältnis endet am angegebenen Ende, sonst am Tag
  *   vor dem Stand der Liste.
- * - Leere Zellen ändern nichts, außer beim Rückstand (leer = 0).
+ * - Leere Zellen ändern nichts, auch beim Rückstand: leer = unbekannt (bleibt wie im Bestand), nur eine
+ *   ausdrückliche 0 setzt den Rückstand auf 0 €.
  * - Einheiten, die in der Liste fehlen, bleiben unverändert und werden gemeldet.
  */
 import { Decimal } from "../geld";
@@ -312,8 +313,8 @@ export function planeMieterImport(bestand: BestandEinheit[], liste: Mieterliste,
       if (z.ende && z.ende !== gleich.ende) a.push({ feld: "ende", alt: gleich.ende, neu: z.ende });
       if (z.sollMiete && !z.sollMiete.equals(gleich.sollMiete)) a.push({ feld: "sollMiete", alt: betrag(gleich.sollMiete), neu: betrag(z.sollMiete) });
       if (z.istMiete && !z.istMiete.equals(gleich.istMiete)) a.push({ feld: "istMiete", alt: betrag(gleich.istMiete), neu: betrag(z.istMiete) });
-      if (liste.spalten.includes("rueckstand")) {
-        const r = z.rueckstand ?? new Decimal(0);
+      if (liste.spalten.includes("rueckstand") && z.rueckstand !== null) {
+        const r = z.rueckstand;
         if (!r.equals(gleich.rueckstand) || (r.greaterThan(0) && gleich.rueckstandStichtag !== o.stand)) {
           a.push({ feld: "rueckstand", alt: betrag(gleich.rueckstand), neu: betrag(r) });
         }

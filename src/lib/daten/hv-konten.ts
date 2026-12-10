@@ -11,6 +11,7 @@ import { EingabeFehler } from "@/lib/formular";
 import { dezimal, zuText, type Decimal, type DezimalEingabe } from "@/lib/geld";
 import { HV_BERICHT_KATEGORIE, demoHvBericht, istVermutlichHvBericht, ordneEinheitZu, ordneHausZu, pruefeHvBericht, type GeprufterHvBericht } from "@/lib/hv-bericht";
 import { ibanKompakt } from "@/lib/hv-konto";
+import { fuehreImportDurch, protokolliereAblehnung } from "./importvorgang";
 import { KI_MODELL, KiFehler, fuehreHvBerichtAusleseDurch, kiModus } from "@/lib/ki-claude";
 import type { LeerstandStatus } from "@/lib/leerstand";
 
@@ -225,10 +226,10 @@ export type HvUebernahme = { kontostand: boolean; ueberweisungen: string[]; leer
  * Überweisung wird nicht doppelt angelegt) und Leerstandsmeldungen für erkannte Einheiten.
  * Werte kommen nur aus dem gespeicherten, geprüften Ergebnis, nie aus dem Formular.
  */
-export async function uebernehmeHvBericht(kontext: Kontext, ausleseId: string, hausId: string, wahl: HvUebernahme, t: Texte, f: Formatierer): Promise<{ angelegt: number }> {
+export async function uebernehmeHvBericht(kontext: Kontext, ausleseId: string, hausId: string, wahl: HvUebernahme, t: Texte, f: Formatierer): Promise<{ angelegt: number; importId: string }> {
   const a = await kontext.db.hvBerichtAuslese.findFirst({
     where: { id: ausleseId },
-    select: { id: true, status: true, ergebnis: true, uebernommenAm: true, dokumentId: true, dokument: { select: { titel: true } }, eingang: { select: { dateiname: true } } },
+    select: { id: true, status: true, ergebnis: true, uebernommenAm: true, dokumentId: true, eingangId: true, dokument: { select: { titel: true } }, eingang: { select: { dateiname: true } } },
   });
   if (!a) throw new EingabeFehler(t.bearbeiten.nichtGefunden);
   if (a.uebernommenAm) throw new EingabeFehler(t.hvKonten.schonUebernommen);
@@ -242,64 +243,95 @@ export async function uebernehmeHvBericht(kontext: Kontext, ausleseId: string, h
   const wer = kontext.benutzer.name;
   const gemeinsam = { dokumentId: a.dokumentId, hvAusleseId: a.id, erfasstVonName: wer };
 
-  // Konto: IBAN, sonst das einzige aktive Konto, sonst neu
-  const aktiv = haus.hvKonten.filter((k) => !k.aufgeloestAm);
-  let kontoId = (e.iban && haus.hvKonten.find((k) => k.iban && ibanKompakt(k.iban) === e.iban)?.id) || (aktiv.length === 1 ? aktiv[0].id : null);
-  const brauchtKonto = (wahl.kontostand && e.werte.kontostand) || wahl.ueberweisungen.length > 0;
-  if (!kontoId && brauchtKonto) {
-    if (aktiv.length > 1 && !e.iban) throw new EingabeFehler(t.hvKonten.kontoUnklar);
-    const neu = await kontext.db.hvKonto.create({ data: { hausId, iban: e.iban, bezeichnung: t.hvKonten.kontoAusBericht } as never, select: { id: true } });
-    kontoId = neu.id;
-  }
-  let angelegt = 0;
-  if (wahl.kontostand && e.werte.kontostand && kontoId) {
-    const w = e.werte;
-    await kontext.db.hvKontostand.create({
-      data: {
-        hvKontoId: kontoId,
-        stichtag: alsDbDatum(e.stichtag.wert),
-        betrag: w.kontostand!.wert,
-        mietrueckstaende: w.mietrueckstaende?.wert ?? null,
-        kautionen: w.kautionen?.wert ?? null,
-        quelle: quelle(w.kontostand!.seite),
-        seite: w.kontostand!.seite,
-        ...gemeinsam,
-      } as never,
-    });
-    angelegt++;
-  }
-  if (kontoId) {
-    const vorhanden = await kontext.db.hvUeberweisung.findMany({ where: { hvKontoId: kontoId }, select: { datum: true, betrag: true } });
-    const schon = new Set(vorhanden.map((v) => `${isoDatum(v.datum)}|${dezimal(v.betrag).toFixed(2)}`));
-    for (const u of e.ueberweisungen) {
-      const schluessel = `${u.datum}|${dezimal(u.betrag).toFixed(2)}`;
-      if (!wahl.ueberweisungen.includes(`${u.datum}|${u.betrag}`) || schon.has(schluessel)) continue;
-      schon.add(schluessel);
-      await kontext.db.hvUeberweisung.create({
-        data: { hvKontoId: kontoId, gesellschaftId: haus.gesellschaftId, datum: alsDbDatum(u.datum), betrag: zuText(dezimal(u.betrag)), quelle: quelle(u.seite), seite: u.seite, ...gemeinsam } as never,
-      });
-      angelegt++;
-    }
-  }
-  for (const l of e.leerstaende) {
-    if (!wahl.leerstaende.includes(l.einheit) || !l.status) continue;
-    const einheit = ordneEinheitZu(l.einheit, haus.einheiten);
-    if (!einheit) continue;
-    await kontext.db.leerstandsmeldung.create({
-      data: {
-        einheitId: einheit.id,
-        gemeldetAm: alsDbDatum(e.stichtag.wert),
-        status: l.status as LeerstandStatus,
-        freigegebenAb: l.freigegebenAb ? alsDbDatum(l.freigegebenAb) : null,
-        einzugAb: l.einzugAb ? alsDbDatum(l.einzugAb) : null,
-        quelle: quelle(l.seite),
-        ...gemeinsam,
-      } as never,
-    });
-    angelegt++;
-  }
-  await kontext.db.hvBerichtAuslese.update({ where: { id: a.id }, data: { uebernommenAm: new Date(), uebernommenVon: wer, hausId } });
-  return { angelegt };
+  const seiteText = (seite: number) => fuelle(t.importprotokoll.fundstelleSeite, { seite });
+  // Ein Vorgang, alles oder nichts: Konto, Kontostand, Überweisungen und Leerstandsmeldungen samt Protokoll.
+  const vorgang = await fuehreImportDurch(
+    kontext,
+    { art: "HV_BERICHT", dateiname: titel, hausId, gesellschaftId: haus.gesellschaftId, stand: e.stichtag.wert, eingangId: a.eingangId, original: a.dokumentId ? { dokumentId: a.dokumentId } : null },
+    t,
+    async (db, h) => {
+      const stichtag = e.stichtag!;
+      // Konto: IBAN, sonst das einzige aktive Konto, sonst neu
+      const aktiv = haus.hvKonten.filter((k) => !k.aufgeloestAm);
+      let kontoId = (e.iban && haus.hvKonten.find((k) => k.iban && ibanKompakt(k.iban) === e.iban)?.id) || (aktiv.length === 1 ? aktiv[0].id : null);
+      const brauchtKonto = (wahl.kontostand && e.werte.kontostand) || wahl.ueberweisungen.length > 0;
+      if (!kontoId && brauchtKonto) {
+        if (aktiv.length > 1 && !e.iban) throw new EingabeFehler(t.hvKonten.kontoUnklar);
+        const neu = await db.hvKonto.create({ data: { hausId, iban: e.iban, bezeichnung: t.hvKonten.kontoAusBericht } as never, select: { id: true } });
+        kontoId = neu.id;
+      }
+      let angelegt = 0;
+      if (wahl.kontostand && e.werte.kontostand && kontoId) {
+        const w = e.werte;
+        h.fundstelle(seiteText(w.kontostand!.seite));
+        await db.hvKontostand.create({
+          data: {
+            hvKontoId: kontoId,
+            stichtag: alsDbDatum(stichtag.wert),
+            betrag: w.kontostand!.wert,
+            mietrueckstaende: w.mietrueckstaende?.wert ?? null,
+            kautionen: w.kautionen?.wert ?? null,
+            quelle: quelle(w.kontostand!.seite),
+            seite: w.kontostand!.seite,
+            ...gemeinsam,
+          } as never,
+        });
+        angelegt++;
+      }
+      if (kontoId) {
+        const vorhanden = await db.hvUeberweisung.findMany({ where: { hvKontoId: kontoId }, select: { datum: true, betrag: true } });
+        const schon = new Set(vorhanden.map((v) => `${isoDatum(v.datum)}|${dezimal(v.betrag).toFixed(2)}`));
+        for (const u of e.ueberweisungen) {
+          const schluessel = `${u.datum}|${dezimal(u.betrag).toFixed(2)}`;
+          if (!wahl.ueberweisungen.includes(`${u.datum}|${u.betrag}`) || schon.has(schluessel)) continue;
+          schon.add(schluessel);
+          h.fundstelle(seiteText(u.seite));
+          await db.hvUeberweisung.create({
+            data: { hvKontoId: kontoId, gesellschaftId: haus.gesellschaftId, datum: alsDbDatum(u.datum), betrag: zuText(dezimal(u.betrag)), quelle: quelle(u.seite), seite: u.seite, ...gemeinsam } as never,
+          });
+          angelegt++;
+        }
+      }
+      for (const l of e.leerstaende) {
+        if (!wahl.leerstaende.includes(l.einheit) || !l.status) continue;
+        const einheit = ordneEinheitZu(l.einheit, haus.einheiten);
+        if (!einheit) continue;
+        h.fundstelle(seiteText(l.seite));
+        await db.leerstandsmeldung.create({
+          data: {
+            einheitId: einheit.id,
+            gemeldetAm: alsDbDatum(stichtag.wert),
+            status: l.status as LeerstandStatus,
+            freigegebenAb: l.freigegebenAb ? alsDbDatum(l.freigegebenAb) : null,
+            einzugAb: l.einzugAb ? alsDbDatum(l.einzugAb) : null,
+            quelle: quelle(l.seite),
+            ...gemeinsam,
+          } as never,
+        });
+        angelegt++;
+      }
+      h.fundstelle(null);
+      await db.hvBerichtAuslese.update({ where: { id: a.id }, data: { uebernommenAm: new Date(), uebernommenVon: wer, hausId } });
+      return { zahlen: { werte: angelegt }, wert: angelegt };
+    },
+  );
+  return { angelegt: vorgang.wert ?? 0, importId: vorgang.vorgangId };
+}
+
+/** Verwirft einen Vorschlag; die Ablehnung steht im Importprotokoll (es werden keine Daten geändert). */
+export async function verwerfeHvBericht(kontext: Kontext, ausleseId: string, t: Texte): Promise<void> {
+  const a = await kontext.db.hvBerichtAuslese.findFirst({
+    where: { id: ausleseId },
+    select: { id: true, hausId: true, dokumentId: true, eingangId: true, verworfenAm: true, uebernommenAm: true, dokument: { select: { titel: true } }, eingang: { select: { dateiname: true } } },
+  });
+  if (!a) throw new EingabeFehler(t.bearbeiten.nichtGefunden);
+  if (a.verworfenAm || a.uebernommenAm) return;
+  await kontext.db.hvBerichtAuslese.update({ where: { id: a.id }, data: { verworfenAm: new Date() } });
+  await protokolliereAblehnung(
+    kontext,
+    { art: "HV_BERICHT", dateiname: a.dokument?.titel ?? a.eingang?.dateiname ?? HV_BERICHT_KATEGORIE, hausId: a.hausId, eingangId: a.eingangId, original: a.dokumentId ? { dokumentId: a.dokumentId } : null },
+    t.importprotokoll.verworfenVonHand,
+  );
 }
 
 /** Offene (nicht übernommene, nicht verworfene) Auslesen eines Hauses bzw. eines Posteingangs-Eintrags. */

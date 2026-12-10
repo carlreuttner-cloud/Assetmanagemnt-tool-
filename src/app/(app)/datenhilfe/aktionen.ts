@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
+import { fuehreImportDurch } from "@/lib/daten/importvorgang";
 import { darf } from "@/lib/auth/rechte";
 import { eingabeQuelle } from "@/lib/bearbeiten";
 import { DOKUMENT_TYPEN, MAX_DOKUMENT_MB, dokumentTypAusInhalt, pfadAufDisk, speichere } from "@/lib/dateispeicher";
@@ -176,10 +177,21 @@ export async function vorschlagUebernehmen(ausleseId: string): Promise<AktionsEr
     const laut = fuelle(th.quelleDokument, { titel: a.dokument.titel, seite: e.seite });
     const jetzt = new Date();
     const quelle = fuelle(th.quelleDokumentUebernommen, { titel: a.dokument.titel, seite: e.seite, zeit: f.datumZeit(jetzt), name: kontext.benutzer.name });
-    await speichereNachtrag(kontext, ziel, { wert, stichtag: e.stichtag, quelle, quelleDokument: laut, dokumentId: a.dokumentId, beleg: saldoBelegAus(a.dokument.kategorie) });
-    await kontext.db.zahlauslese.update({ where: { id: a.id }, data: { uebernommenAm: jetzt, uebernommenVon: kontext.benutzer.name } });
-    // Dokumentdatum aus dem Stichtag, falls noch leer (für Checkliste und Archiv)
-    if (e.stichtag) await kontext.db.dokument.updateMany({ where: { id: a.dokumentId, dokumentDatum: null }, data: { dokumentDatum: alsDbDatum(e.stichtag) } });
+    // Ein Vorgang, alles oder nichts; steht im Importprotokoll und lässt sich rückgängig machen.
+    await fuehreImportDurch(
+      kontext,
+      { art: "EINZELWERT", dateiname: a.dokument.titel, hausId: a.hausId, kreditId: a.kreditId, stand: e.stichtag, original: { dokumentId: a.dokumentId } },
+      t,
+      async (db, h) => {
+        h.fundstelle(fuelle(t.importprotokoll.fundstelleSeite, { seite: e.seite }));
+        await speichereNachtrag(kontext, ziel, { wert, stichtag: e.stichtag, quelle, quelleDokument: laut, dokumentId: a.dokumentId, beleg: saldoBelegAus(a.dokument.kategorie) });
+        h.fundstelle(null);
+        await db.zahlauslese.update({ where: { id: a.id }, data: { uebernommenAm: jetzt, uebernommenVon: kontext.benutzer.name } });
+        // Dokumentdatum aus dem Stichtag, falls noch leer (für Checkliste und Archiv)
+        if (e.stichtag) await db.dokument.updateMany({ where: { id: a.dokumentId, dokumentDatum: null }, data: { dokumentDatum: alsDbDatum(e.stichtag) } });
+        return { zahlen: { werte: 1 } };
+      },
+    );
     refresh();
     return { ok: th.gespeichert };
   });

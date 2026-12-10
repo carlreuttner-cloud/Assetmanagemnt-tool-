@@ -111,7 +111,8 @@ describe("Navigation aus einer Liste (Reiter und Seitenleiste)", () => {
       }
     }
     const hv = erlaubteEbenen((b) => darf("HAUSVERWALTUNG", b));
-    expect(pfadeNeu(hv)).toEqual(["/import"]);
+    // Hausverwaltung: Import und das Importprotokoll (dort nur die eigenen Mieterlisten)
+    expect(pfadeNeu(hv)).toEqual(["/import", "/importe"]);
     const investor = pfadeNeu(erlaubteEbenen((b) => darf("INVESTOR", b)));
     expect(investor).toEqual(expect.arrayContaining(["/portal", "/portfolios", "/kredite", "/einheiten", "/investitionen"]));
     expect(investor).not.toContain("/import");

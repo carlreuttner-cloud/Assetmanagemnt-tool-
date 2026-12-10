@@ -34,7 +34,7 @@ export interface KreditImport {
   fehler: Array<{ zeile: number; grund: string }>;
 }
 
-const SPALTEN = {
+export const KREDITBUCHUNG_SPALTEN = {
   datum: ["buchungstag", "buchungsdatum", "datum", "bookingdate", "date", "valutadatum"],
   art: ["buchungstext", "umsatzart", "transactiontype", "art", "typ", "buchungsart", "type"],
   zweck: ["verwendungszweck", "bemerkung", "description", "text", "beschreibung"],
@@ -46,7 +46,7 @@ const SPALTEN = {
   kreditnummer: ["loanid", "darlehensnummer", "kreditnummer", "vertragsnummer"],
 } as const;
 
-type Feld = keyof typeof SPALTEN;
+type Feld = keyof typeof KREDITBUCHUNG_SPALTEN;
 
 /** Ordnet eine Buchungsbezeichnung einer Buchungsart zu. */
 export function erkenneArt(text: string): BuchungsArt {
@@ -62,7 +62,7 @@ export function erkenneArt(text: string): BuchungsArt {
 /** Werte aus dem Kopfblock wie `"IBAN:";"DE19 …"` oder `Darlehensnummer;TN-…`. */
 function ausKopfblock(zeilen: string[][], bis: number, feld: "iban" | "kreditnummer"): string | null {
   for (const z of zeilen.slice(0, bis)) {
-    if (z.length >= 2 && (SPALTEN[feld] as readonly string[]).includes(normalisiere(z[0]))) return z[1] || null;
+    if (z.length >= 2 && (KREDITBUCHUNG_SPALTEN[feld] as readonly string[]).includes(normalisiere(z[0]))) return z[1] || null;
   }
   return null;
 }
@@ -72,7 +72,7 @@ export function leseKreditbuchungen(daten: Uint8Array | string): KreditImport {
   const zeilen = leseCsv(typeof daten === "string" ? daten : dekodiere(daten));
   const kopf = findeTabelle(
     zeilen,
-    SPALTEN,
+    KREDITBUCHUNG_SPALTEN,
     (s) => s.datum !== undefined && (s.betrag !== undefined || (s.soll !== undefined && s.haben !== undefined)),
   );
   if (!kopf) return { aufbau: "", iban: null, kreditnummer: null, buchungen: [], fehler: [{ zeile: 0, grund: "kopfzeile" }] };

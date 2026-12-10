@@ -5,23 +5,73 @@ import { sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
 import { BEARBEITBAR, BEARBEITEN_BEREICHE, type BearbeitbareTabelle, type UeberschreibBezug } from "@/lib/bearbeiten";
 import { dezimal, type Decimal } from "@/lib/geld";
 
-export type WertquelleEintrag = { alterWert: string | null; neuerWert: string | null; benutzerName: string; zeitpunkt: Date; quelleText?: string | null };
+/** Herkunft eines Werts aus einem Import: Vorgang, Originaldatei und Stelle in der Datei. */
+export type ImportHerkunft = { id: string; dateiname: string; dokumentId: string | null; fundstelle: string | null };
+export type WertquelleEintrag = { alterWert: string | null; neuerWert: string | null; benutzerName: string; zeitpunkt: Date; quelleText?: string | null; import?: ImportHerkunft };
 /** Schlüssel `${datensatzId}:${feld}` → Einträge, jüngster zuerst */
 export type Wertquellen = Map<string, WertquelleEintrag[]>;
 
-/** Quellen und Verlauf der im Bearbeiten-Modus geänderten Felder einer Tabelle. */
+/** Wert aus dem Änderungsprotokoll in Rohform (Dezimalzahl mit Punkt, Datum JJJJ-MM-TT, Text; null = leer). */
+function rohAusProtokoll(wert: unknown): string | null {
+  if (wert === null || wert === undefined || wert === "") return null;
+  if (typeof wert === "string") return /^\d{4}-\d{2}-\d{2}T/.test(wert) ? wert.slice(0, 10) : wert;
+  if (typeof wert === "number" || typeof wert === "boolean") return String(wert);
+  return null;
+}
+
+/**
+ * Quellen und Verlauf der Felder einer Tabelle: im Bearbeiten-Modus geänderte Werte („Eingabe am … durch …“)
+ * und Werte aus Importen (Datei, Stelle in der Datei, Importvorgang).
+ */
 export async function ladeWertquellen(kontext: Kontext, tabelle: BearbeitbareTabelle, ids: string[]): Promise<Wertquellen> {
   const karte: Wertquellen = new Map();
   if (ids.length === 0) return karte;
-  const liste = await kontext.db.wertquelle.findMany({
-    where: { tabelle, datensatzId: { in: ids } },
-    orderBy: { zeitpunkt: "desc" },
-    select: { datensatzId: true, feld: true, alterWert: true, neuerWert: true, benutzerName: true, zeitpunkt: true, quelleText: true },
-  });
-  for (const w of liste) {
-    const k = `${w.datensatzId}:${w.feld}`;
-    karte.set(k, [...(karte.get(k) ?? []), w]);
+  const [liste, importiert] = await Promise.all([
+    kontext.db.wertquelle.findMany({
+      where: { tabelle, datensatzId: { in: ids } },
+      orderBy: { zeitpunkt: "desc" },
+      select: { datensatzId: true, feld: true, alterWert: true, neuerWert: true, benutzerName: true, zeitpunkt: true, quelleText: true },
+    }),
+    kontext.db.aenderungsprotokoll.findMany({
+      where: { tabelle, datensatzId: { in: ids }, importvorgangId: { not: null }, aktion: { in: ["ERSTELLT", "GEAENDERT"] } },
+      orderBy: { zeitpunkt: "desc" },
+      select: {
+        datensatzId: true,
+        aktion: true,
+        alteWerte: true,
+        neueWerte: true,
+        zeitpunkt: true,
+        fundstelle: true,
+        benutzer: { select: { name: true } },
+        importvorgang: { select: { id: true, dateiname: true, dokumentId: true } },
+      },
+    }),
+  ]);
+  const eintraege: Array<{ schluessel: string; eintrag: WertquelleEintrag }> = liste.map(({ datensatzId, feld, ...w }) => ({ schluessel: `${datensatzId}:${feld}`, eintrag: w }));
+  const felder = Object.keys(BEARBEITBAR[tabelle].felder);
+  for (const p of importiert) {
+    if (!p.importvorgang) continue;
+    const alt = (p.alteWerte ?? {}) as Record<string, unknown>;
+    const neu = (p.neueWerte ?? {}) as Record<string, unknown>;
+    for (const feld of felder) {
+      const vorher = p.aktion === "ERSTELLT" ? null : rohAusProtokoll(alt[feld]);
+      const nachher = rohAusProtokoll(neu[feld]);
+      // Neu angelegt: nur Felder mit Wert; geändert: nur Felder, die sich geändert haben.
+      if (nachher === vorher || (p.aktion === "GEAENDERT" && !(feld in neu))) continue;
+      eintraege.push({
+        schluessel: `${p.datensatzId}:${feld}`,
+        eintrag: {
+          alterWert: vorher,
+          neuerWert: nachher,
+          benutzerName: p.benutzer?.name ?? "–",
+          zeitpunkt: p.zeitpunkt,
+          import: { id: p.importvorgang.id, dateiname: p.importvorgang.dateiname, dokumentId: p.importvorgang.dokumentId, fundstelle: p.fundstelle },
+        },
+      });
+    }
   }
+  if (importiert.length > 0) eintraege.sort((a, b) => b.eintrag.zeitpunkt.getTime() - a.eintrag.zeitpunkt.getTime());
+  for (const { schluessel, eintrag } of eintraege) karte.set(schluessel, [...(karte.get(schluessel) ?? []), eintrag]);
   return karte;
 }
 

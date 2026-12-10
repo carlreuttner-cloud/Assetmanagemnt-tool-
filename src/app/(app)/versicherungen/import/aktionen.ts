@@ -5,22 +5,49 @@ import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum } from "@/lib/datum";
+import { importDatei, pruefeDoppeltBestaetigt } from "@/lib/daten/import-datei";
+import { fuehreImportDurch, fundstelleZeile } from "@/lib/daten/importvorgang";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { importTexte, leseExcelTabelle } from "@/lib/excel/versicherungen";
 import { EingabeFehler, fuehreAus } from "@/lib/formular";
 import { formatierer } from "@/lib/format";
+import { policeDaten, policenAenderung, policenSchluessel, type PoliceDaten } from "@/lib/import/versicherung-abgleich";
 import { leseVersicherungsImport, type ImportFehler, type ImportTexte } from "@/lib/import/versicherungen";
 
-const MAX_MB = 5;
+/** neu: wird angelegt; geaendert: vorhandene Police (gleicher Versicherer + Policennummer) wird aktualisiert; unveraendert: nichts zu tun. */
+export type PolicenStatus = "neu" | "geaendert" | "unveraendert";
 
 export interface ImportVorschau {
   dateiname: string;
-  /** Datei als Base64, damit „Übernehmen“ dieselbe Datei erneut prüft (nichts wird zwischengespeichert) */
-  daten: string;
-  zeilen: Array<{ zeile: number; haus: string | null; gesellschaft: string | null; art: string | null; versicherer: string | null; ablauf: string | null; praemie: string | null; fehler: string[] }>;
+  /** Name der Vorschau-Ablage: „Übernehmen“ liest dieselbe Datei erneut vom Server und prüft sie neu */
+  ablage: string;
+  /** Gleiche Datei schon eingespielt (Zeitpunkt als Text) */
+  doppelt: { importId: string; am: string } | null;
+  zeilen: Array<{
+    zeile: number;
+    haus: string | null;
+    gesellschaft: string | null;
+    art: string | null;
+    versicherer: string | null;
+    ablauf: string | null;
+    praemie: string | null;
+    fehler: string[];
+    status: PolicenStatus | null;
+    /** Namen der Felder, die sich ändern */
+    aenderungen: string[];
+  }>;
   gueltig: number;
+  neu: number;
+  geaendert: number;
+  unveraendert: number;
 }
-export type ImportErgebnis = { fehler?: string; ok?: string; vorschau?: ImportVorschau };
+export type ImportErgebnis = { fehler?: string; ok?: string; importId?: string; vorschau?: ImportVorschau };
+
+const DATUMSFELDER = new Set(["beginn", "ablauf", "stand"]);
+/** Speicherform → Prisma (Datum als Date). */
+function fuerDb(daten: PoliceDaten): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(daten).map(([k, v]) => [k, DATUMSFELDER.has(k) && typeof v === "string" ? alsDbDatum(v) : v]));
+}
 
 function fehlerText(x: ImportFehler, t: Texte, it: ImportTexte): string {
   const ti = t.versicherungen.import;
@@ -55,69 +82,75 @@ export async function versicherungImport(_v: ImportErgebnis, fd: FormData): Prom
       kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, select: { id: true, name: true } }),
     ]);
 
-    let dateiname = String(fd.get("dateiname") ?? "");
-    let bytes: Uint8Array | null = null;
-    const datei = fd.get("datei");
-    if (datei instanceof File && datei.size > 0) {
-      if (datei.size > MAX_MB * 1024 * 1024) throw new EingabeFehler(fuelle(t.importe.dateiZuGross, { mb: MAX_MB }));
-      dateiname = datei.name.slice(0, 200);
-      bytes = new Uint8Array(await datei.arrayBuffer());
-    } else if (fd.get("daten")) {
-      bytes = new Uint8Array(Buffer.from(String(fd.get("daten")), "base64"));
-    }
-    if (!bytes || !dateiname.toLowerCase().endsWith(".xlsx")) throw new EingabeFehler(ti.dateiFehlt);
+    const datei = await importDatei(kontext.db, kontext.mandant.id, fd, t);
+    const dateiname = datei.dateiname;
+    if (!dateiname.toLowerCase().endsWith(".xlsx")) throw new EingabeFehler(ti.dateiFehlt);
     let tabelle;
     try {
-      tabelle = await leseExcelTabelle(bytes);
+      tabelle = await leseExcelTabelle(datei.daten);
     } catch {
       throw new EingabeFehler(ti.dateiFehlt);
     }
     const { zeilen, fehlendeSpalten } = leseVersicherungsImport(tabelle, { haeuser, gesellschaften }, it);
     if (fehlendeSpalten.length) throw new EingabeFehler(fuelle(ti.spaltenFehlen, { spalten: fehlendeSpalten.map((s) => it.spalten[s]).join(", ") }));
     if (zeilen.length === 0) throw new EingabeFehler(ti.keineZeilen);
-    const gueltig = zeilen.filter((z) => z.police);
+    const quelle = fuelle(ti.quelle, { datei: dateiname }).slice(0, 300);
+    // Bestand in einem Zug laden: dieselbe Police (Versicherer + Policennummer + Bezug) wird aktualisiert, nicht doppelt angelegt.
+    const bestand = await kontext.db.versicherung.findMany({ where: { gesellschaftId: erlaubt(sicht.gesellschaftIds), policennummer: { not: null } } });
+    const nachSchluessel = new Map<string, (typeof bestand)[number]>();
+    for (const b of bestand) {
+      const k = policenSchluessel(b);
+      if (k && !nachSchluessel.has(k)) nachSchluessel.set(k, b);
+    }
+    const inDatei = new Set<string>();
+    const plan = zeilen.map((z) => {
+      if (!z.police) return { z, status: null, daten: null, vorhandenId: null, aenderung: null, zusatzFehler: [] as string[] };
+      const daten = policeDaten(z.police, quelle);
+      const k = policenSchluessel(z.police);
+      if (k && inDatei.has(k)) return { z, status: null, daten: null, vorhandenId: null, aenderung: null, zusatzFehler: [ti.doppeltInDatei] };
+      if (k) inDatei.add(k);
+      const vorhanden = k ? nachSchluessel.get(k) : undefined;
+      if (!vorhanden) return { z, status: "neu" as PolicenStatus, daten, vorhandenId: null, aenderung: null, zusatzFehler: [] };
+      const aenderung = policenAenderung(daten, vorhanden as unknown as Record<string, unknown>);
+      const status: PolicenStatus = Object.keys(aenderung).length > 0 ? "geaendert" : "unveraendert";
+      return { z, status, daten, vorhandenId: vorhanden.id, aenderung, zusatzFehler: [] };
+    });
+    const gueltig = plan.filter((p) => p.status);
+    const anzahl = (s: PolicenStatus) => plan.filter((p) => p.status === s).length;
 
     if (fd.get("modus") === "uebernehmen") {
-      const quelle = fuelle(ti.quelle, { datei: dateiname }).slice(0, 300);
-      await kontext.db.$transaction(
-        gueltig.map(({ police: p }) =>
-          kontext.db.versicherung.create({
-            data: {
-              hausId: p!.hausId,
-              gesellschaftId: p!.gesellschaftId,
-              art: p!.art,
-              bezeichnung: p!.bezeichnung?.slice(0, 200) ?? null,
-              versicherer: p!.versicherer.slice(0, 200),
-              makler: p!.makler?.slice(0, 200) ?? null,
-              policennummer: p!.policennummer?.slice(0, 100) ?? null,
-              versicherungsnehmer: p!.versicherungsnehmer?.slice(0, 200) ?? null,
-              beginn: p!.beginn ? alsDbDatum(p!.beginn) : null,
-              ablauf: p!.ablauf ? alsDbDatum(p!.ablauf) : null,
-              kuendigungsfristMonate: p!.kuendigungsfristMonate,
-              automatischeVerlaengerung: p!.automatischeVerlaengerung,
-              versicherungssumme: p!.versicherungssumme?.toFixed(2) ?? null,
-              wert1914: p!.wert1914?.toFixed(2) ?? null,
-              anpassungsfaktor: p!.anpassungsfaktor?.toFixed(4) ?? null,
-              selbstbehalt: p!.selbstbehalt?.toFixed(2) ?? null,
-              jahrespraemie: p!.jahrespraemie?.toFixed(2) ?? null,
-              zahlweise: p!.zahlweise,
-              mietausfallMonate: p!.mietausfallMonate,
-              ...p!.risiken,
-              quelle: p!.quelle?.slice(0, 300) ?? quelle,
-              stand: p!.stand ? alsDbDatum(p!.stand) : null,
-            } as never,
-          }),
-        ),
+      pruefeDoppeltBestaetigt(datei, fd, t);
+      const fehlerZeilen = plan.length - gueltig.length;
+      const vorgang = await fuehreImportDurch(
+        kontext,
+        { art: "VERSICHERUNGEN", dateiname, original: { daten: datei.daten, dateiname, titel: `${t.importprotokoll.arten.VERSICHERUNGEN} ${dateiname}` } },
+        t,
+        async (db, h) => {
+          for (const p of gueltig) {
+            h.fundstelle(fundstelleZeile(t, ti.blattPolicen, p.z.zeile));
+            if (p.status === "neu") await db.versicherung.create({ data: fuerDb(p.daten!) as never });
+            else if (p.status === "geaendert") await db.versicherung.update({ where: { id: p.vorhandenId! }, data: fuerDb(p.aenderung!) as never });
+          }
+          return {
+            zahlen: { neu: anzahl("neu"), geaendert: anzahl("geaendert"), unveraendert: anzahl("unveraendert"), fehler: fehlerZeilen },
+            status: fehlerZeilen > 0 ? "TEILWEISE_ABGELEHNT" : "UEBERNOMMEN",
+          };
+        },
       );
       refresh();
-      return { ok: fuelle(ti.uebernommen, { anzahl: gueltig.length }) };
+      return { ok: fuelle(ti.uebernommenAbgleich, { neu: anzahl("neu"), geaendert: anzahl("geaendert"), unveraendert: anzahl("unveraendert") }), importId: vorgang.vorgangId };
     }
 
+    const spaltenName = (feld: string) => (it.spalten as Record<string, string>)[feld] ?? feld;
     vorschau = {
       dateiname,
-      daten: Buffer.from(bytes).toString("base64"),
-      gueltig: gueltig.length,
-      zeilen: zeilen.map((z) => ({
+      ablage: datei.ablage,
+      doppelt: datei.doppelt ? { importId: datei.doppelt.importId, am: f.datum(datei.doppelt.erstelltAm.slice(0, 10)) } : null,
+      gueltig: anzahl("neu") + anzahl("geaendert"),
+      neu: anzahl("neu"),
+      geaendert: anzahl("geaendert"),
+      unveraendert: anzahl("unveraendert"),
+      zeilen: plan.map(({ z, status, aenderung, zusatzFehler }) => ({
         zeile: z.zeile,
         haus: z.haus,
         gesellschaft: z.gesellschaft,
@@ -125,7 +158,9 @@ export async function versicherungImport(_v: ImportErgebnis, fd: FormData): Prom
         versicherer: z.police?.versicherer ?? null,
         ablauf: z.police?.ablauf ? f.datum(z.police.ablauf) : null,
         praemie: z.police?.jahrespraemie ? f.betrag(z.police.jahrespraemie) : null,
-        fehler: z.fehler.map((x) => fehlerText(x, t, it)),
+        fehler: [...z.fehler.map((x) => fehlerText(x, t, it)), ...zusatzFehler],
+        status,
+        aenderungen: aenderung ? Object.keys(aenderung).filter((k) => k !== "quelle").map(spaltenName) : [],
       })),
     };
   });

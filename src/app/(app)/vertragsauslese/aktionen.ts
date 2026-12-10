@@ -3,6 +3,7 @@
 import { notFound, redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { fuehreImportDurch } from "@/lib/daten/importvorgang";
 import { alsDbDatum, type IsoDatum } from "@/lib/datum";
 import { AUSLESE_BEREICH, bezugFeld, darfAuslesen, dokumentBezug, ladeAuslese, ladeVertrag, type Vertragsziel } from "@/lib/daten/vertragsauslese";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
@@ -82,43 +83,62 @@ export async function angabenUebernehmen(id: string, _v: AktionsErgebnis, fd: Fo
     const covenants = daten.auslese.ergebnis.covenants.filter((_, i) => covenantNummern.has(i));
     if (vorschlaege.length + covenants.length === 0) throw new EingabeFehler(tv.nichtsAusgewaehlt);
 
-    const { db } = kontext;
-    const bezug = bezugFeld(daten.ziel);
-    const spalten: Record<string, unknown> = {};
-    for (const v of vorschlaege) {
-      const def = feldDefinition(art, v.feld);
-      if (!def) continue;
-      if (def.spalte) {
-        const w = spaltenWert(def.typ, v.wert);
-        spalten[def.spalte] = def.typ === "datum" ? alsDbDatum(w as IsoDatum) : def.typ === "text" ? w : def.ganzzahl ? Number(String(w)) : String(w);
+    // Ein Vorgang, alles oder nichts; steht mit allen Einzeländerungen im Importprotokoll und lässt sich rückgängig machen.
+    await fuehreImportDurch(
+      kontext,
+      {
+        art: "VERTRAG",
+        dateiname: daten.dokument.titel,
+        kreditId: art === "KREDITVERTRAG" ? daten.ziel.id : null,
+        hausId: daten.vertrag.hausId ?? null,
+        original: { dokumentId: daten.dokument.id },
+      },
+      t,
+      async (db, h) => {
+        let neueCovenants = 0;
+      const bezug = bezugFeld(daten.ziel);
+      const spalten: Record<string, unknown> = {};
+      for (const v of vorschlaege) {
+        const def = feldDefinition(art, v.feld);
+        if (!def) continue;
+        if (def.spalte) {
+          const w = spaltenWert(def.typ, v.wert);
+          spalten[def.spalte] = def.typ === "datum" ? alsDbDatum(w as IsoDatum) : def.typ === "text" ? w : def.ganzzahl ? Number(String(w)) : String(w);
+        }
+        h.fundstelle(fuelle(t.importprotokoll.fundstelleSeite, { seite: v.seite }));
+        const angabe = { feld: v.feld, wert: v.wert, dokumentId: daten.dokument.id, seite: v.seite, zitat: v.zitat, ausleseId: id, bestaetigtVonId: kontext.benutzer.id, bestaetigtAm: new Date() };
+        const vorhanden = await db.vertragsangabe.findFirst({ where: { ...bezug, feld: v.feld }, select: { id: true } });
+        if (vorhanden) await db.vertragsangabe.update({ where: { id: vorhanden.id }, data: angabe });
+        else await db.vertragsangabe.create({ data: { ...bezug, ...angabe } as never });
       }
-      const angabe = { feld: v.feld, wert: v.wert, dokumentId: daten.dokument.id, seite: v.seite, zitat: v.zitat, ausleseId: id, bestaetigtVonId: kontext.benutzer.id, bestaetigtAm: new Date() };
-      const vorhanden = await db.vertragsangabe.findFirst({ where: { ...bezug, feld: v.feld }, select: { id: true } });
-      if (vorhanden) await db.vertragsangabe.update({ where: { id: vorhanden.id }, data: angabe });
-      else await db.vertragsangabe.create({ data: { ...bezug, ...angabe } as never });
-    }
-    if (Object.keys(spalten).length > 0) {
-      if (art === "MIETVERTRAG") await db.mietverhaeltnis.update({ where: { id: daten.ziel.id }, data: spalten });
-      else if (art === "KREDITVERTRAG") await db.kredit.update({ where: { id: daten.ziel.id }, data: spalten });
-      // Police bzw. Nachtrag: Werte gelten danach „laut Police“ (Quelle je Feld in der Vertragsangabe)
-      else if (art === "VERSICHERUNG") await db.versicherung.update({ where: { id: daten.ziel.id }, data: spalten });
-      // Gutachten: Werte gelten danach als „laut Gutachten“ (Quelle in der Vertragsangabe); der Gebäudewert
-      // ersetzt damit die Ableitung Verkehrswert − Bodenwert.
-      else await db.gutachten.update({ where: { id: daten.ziel.id }, data: spalten });
-    }
-    for (const c of covenants) {
-      const gleich = daten.covenants.some((x) => x.kennzahl === c.kennzahl && x.vergleich === c.vergleich && x.schwellenwert === c.schwellenwert);
-      if (gleich) continue;
-      await db.covenant.create({
-        data: {
-          kreditId: daten.ziel.id,
-          kennzahl: c.kennzahl,
-          vergleich: c.vergleich,
-          schwellenwert: c.schwellenwert,
-          beschreibung: fuelle(tv.covenantBeschreibung, { titel: daten.dokument.titel, seite: c.seite, zitat: c.zitat }).slice(0, 1000),
-        } as never,
-      });
-    }
+      h.fundstelle(null);
+      if (Object.keys(spalten).length > 0) {
+        if (art === "MIETVERTRAG") await db.mietverhaeltnis.update({ where: { id: daten.ziel.id }, data: spalten });
+        else if (art === "KREDITVERTRAG") await db.kredit.update({ where: { id: daten.ziel.id }, data: spalten });
+        // Police bzw. Nachtrag: Werte gelten danach „laut Police“ (Quelle je Feld in der Vertragsangabe)
+        else if (art === "VERSICHERUNG") await db.versicherung.update({ where: { id: daten.ziel.id }, data: spalten });
+        // Gutachten: Werte gelten danach als „laut Gutachten“ (Quelle in der Vertragsangabe); der Gebäudewert
+        // ersetzt damit die Ableitung Verkehrswert − Bodenwert.
+        else await db.gutachten.update({ where: { id: daten.ziel.id }, data: spalten });
+      }
+      for (const c of covenants) {
+        const gleich = daten.covenants.some((x) => x.kennzahl === c.kennzahl && x.vergleich === c.vergleich && x.schwellenwert === c.schwellenwert);
+        if (gleich) continue;
+        h.fundstelle(fuelle(t.importprotokoll.fundstelleSeite, { seite: c.seite }));
+        neueCovenants++;
+        await db.covenant.create({
+          data: {
+            kreditId: daten.ziel.id,
+            kennzahl: c.kennzahl,
+            vergleich: c.vergleich,
+            schwellenwert: c.schwellenwert,
+            beschreibung: fuelle(tv.covenantBeschreibung, { titel: daten.dokument.titel, seite: c.seite, zitat: c.zitat }).slice(0, 1000),
+          } as never,
+        });
+      }
+        return { zahlen: { werte: vorschlaege.length + neueCovenants } };
+      },
+    );
     return { ok: fuelle(tv.erfolg, { anzahl: vorschlaege.length + covenants.length }) };
   });
 }

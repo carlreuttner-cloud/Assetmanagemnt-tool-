@@ -6,6 +6,7 @@ import { Auswahl, Feld, Felder, Marke, Tabelle, knopfKlasse, type Ton } from "@/
 import { formatierer } from "@/lib/format";
 import type { Aenderung, PlanAktion, PlanZeile } from "@/lib/import/mieterliste";
 import { mieterlisteUebernehmen, mieterlisteVorschau, type MieterVorschau, type MieterVorschauErgebnis } from "./aktionen";
+import { DateiFelder, DateiHinweise, DoppeltBestaetigung, ImportLink, TabellenRueckfrageFelder } from "./datei-rueckfrage";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 
 export const AKTION_TON: Record<PlanAktion, Ton> = {
@@ -58,7 +59,7 @@ function Details({ z, f, t }: { z: PlanZeile; f: Formatierer; t: Texte }) {
 function Vorschau({ v, t, mandant, verwerfen }: { v: MieterVorschau; t: Texte; mandant: { waehrung: string; sprache: string }; verwerfen: () => void }) {
   const f = formatierer(mandant);
   const ti = t.importe;
-  const [ergebnis, uebernehmen, laeuft] = useActionState(mieterlisteUebernehmen, {});
+  const [ergebnis, uebernehmen, laeuft] = useActionState<{ fehler?: string; ok?: string; importId?: string }, FormData>(mieterlisteUebernehmen, {});
   const [nurAenderungen, setNurAenderungen] = useState(true);
   const aenderungen = v.anzahl.neu + v.anzahl.aendern + v.anzahl.mieterwechsel + v.anzahl.auszug;
   const sichtbar = nurAenderungen ? v.zeilen.filter((z) => z.aktion !== "unveraendert") : v.zeilen;
@@ -67,7 +68,7 @@ function Vorschau({ v, t, mandant, verwerfen }: { v: MieterVorschau; t: Texte; m
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">
-          {v.hausName} · {v.dateiname} · {ti.stand} {f.datum(v.stand)}
+          {v.hausName} · {v.datei.dateiname} · {ti.stand} {f.datum(v.stand)}
         </span>
         {(Object.keys(v.anzahl) as PlanAktion[])
           .filter((a) => v.anzahl[a] > 0)
@@ -80,6 +81,7 @@ function Vorschau({ v, t, mandant, verwerfen }: { v: MieterVorschau; t: Texte; m
       <p className="text-xs text-slate-500">
         {ti.erkannteSpalten}: {v.spalten.map((s) => ti.spalten[s]).join(", ")}
       </p>
+      <DateiHinweise d={v.datei} t={t} sprache={mandant.sprache} />
       {v.fehlendeEinheiten.length > 0 && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fuelle(ti.fehlendeEinheiten, { einheiten: v.fehlendeEinheiten.join(", ") })}</p>
       )}
@@ -119,6 +121,7 @@ function Vorschau({ v, t, mandant, verwerfen }: { v: MieterVorschau; t: Texte; m
       {ergebnis.ok ? (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-emerald-700">{ergebnis.ok}</span>
+          <ImportLink id={ergebnis.importId} t={t} />
           <button type="button" onClick={verwerfen} className={knopfKlasse("sekundaer")}>
             {ti.verwerfen}
           </button>
@@ -134,8 +137,8 @@ function Vorschau({ v, t, mandant, verwerfen }: { v: MieterVorschau; t: Texte; m
         >
           <input type="hidden" name="hausId" value={v.hausId} />
           <input type="hidden" name="stand" value={v.stand} />
-          <input type="hidden" name="dateiname" value={v.dateiname} />
-          <input type="hidden" name="text" value={v.text} />
+          <DateiFelder d={v.datei} />
+          <DoppeltBestaetigung d={v.datei} t={t} />
           {aenderungen > 0 ? (
             <button type="submit" disabled={laeuft} className={knopfKlasse("primaer")}>
               {fuelle(ti.uebernehmen, { anzahl: aenderungen })}
@@ -192,11 +195,15 @@ function Hochladen({
           <Auswahl name="hausId" label={ti.haus} optionen={haeuser.map((h) => ({ wert: h.id, text: h.bezeichnung }))} wert={hausId} pflicht />
         </div>
         <Feld name="stand" label={ti.stand} typ="date" wert={heute} pflicht hinweis={ti.standHinweis} />
-        <Feld name="datei" label={ti.datei} typ="file" accept=".csv,text/csv,text/plain" pflicht breit />
+        {aktiv && ergebnis.rueckfrage && !laeuft ? (
+          <TabellenRueckfrageFelder key={schluessel} r={ergebnis.rueckfrage} t={t} />
+        ) : (
+          <Feld name="datei" label={ti.dateiTabelle} typ="file" accept=".csv,.xlsx,.xls,text/csv,text/plain" pflicht breit />
+        )}
       </Felder>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={laeuft} className={knopfKlasse("primaer")}>
-          {ti.vorschau}
+          {aktiv && ergebnis.rueckfrage ? t.importprotokoll.zuordnungPruefen : ti.vorschau}
         </button>
         {hausId && (
           <a href={`/api/import/mieterliste?haus=${encodeURIComponent(hausId)}`} className="text-sm text-slate-700 underline hover:text-slate-900">

@@ -337,8 +337,8 @@ export async function standZeilenAusListe(db: Db, hausId: string, zeilen: Listen
       istMiete: leer ? null : z.istMiete,
       nebenkosten: leer ? null : z.nebenkosten,
       erwarteteMiete: leer ? (z.erwarteteMiete ?? zahl(e?.erwarteteMiete ?? null)) : null,
-      // Mit Rückstandsspalte gilt eine leere Zelle als 0 (wie beim Übernehmen ins Mietverhältnis), ohne Spalte unbekannt.
-      rueckstand: leer || !mitRueckstand ? null : (z.rueckstand ?? dezimal(0)),
+      // Eine leere Rückstandszelle ist unbekannt, nicht 0 €; nur eine ausdrückliche 0 ist 0 (seit 10.12.2026).
+      rueckstand: leer || !mitRueckstand ? null : (z.rueckstand ?? null),
     });
   }
   return ergebnis;
