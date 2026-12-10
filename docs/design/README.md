@@ -12,6 +12,7 @@ Dieser Ordner sammelt alles, was im Claude-Projekt „website design“ zum Auss
 | [prompts/4-reiter-mit-symbolleiste.md](prompts/4-reiter-mit-symbolleiste.md) | Navigation „Reiter“ mit Symbolleiste links, Aufklapp-Menü je Ebene, Reiter oben | umgesetzt in PR #136 |
 | [prompts/6-navigation-arbeitsbereiche.md](prompts/6-navigation-arbeitsbereiche.md) | Dritte Navigation „Arbeitsbereiche“: dieselben 70 Seiten nach der Arbeit geordnet (Heute, Bestand, Betrieb, Finanzierung, Entscheidungen, Investoren, Daten), „Im Blick“ und Objekt-Drehscheiben für Haus, Gesellschaft und Kredit | umgesetzt in PR #143 |
 | [prompts/8-excel-exporte-klassisch.md](prompts/8-excel-exporte-klassisch.md) | Excel-Exporte: ein Blatt je Seite im Stil „Klassisch“, Aufbau von oben nach unten mit Herleitung, Katalog aller Export-Arten, native Diagramme | offen (9.12.2026) |
+| [prompts/10-analysen-word.md](prompts/10-analysen-word.md) | Fenster „Analysen“: Jahresbericht, Halbjahresbericht, Cashflow-Analyse, Gesellschafterbericht als bearbeitbare Word-Dateien; Texte von der KI, jede Zahl aus dem Tool | offen (10.12.2026) |
 
 Einen Prompt verwendet man so: den ganzen Inhalt der Datei an Claude Code geben. Jeder Prompt verweist auf die Regeln in `CLAUDE.md`. Vor allem gilt dort: Design-Änderungen ändern keine Zahlen.
 
