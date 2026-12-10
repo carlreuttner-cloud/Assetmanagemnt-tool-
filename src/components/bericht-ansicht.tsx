@@ -23,7 +23,7 @@ function sortwert(z: Zelle): string | undefined {
   return z.roh ?? undefined;
 }
 
-function BlockAnsicht({ b, t, f }: { b: Block; t: Texte; f: Formatierer }) {
+export function BlockAnsicht({ b, t, f }: { b: Block; t: Texte; f: Formatierer }) {
   const tw = t.berichtswesen;
   if (b.art === "diagramm") return <BlockAnsicht b={diagrammAlsTabelle(b.diagramm, f, tw.unbekanntWert)} t={t} f={f} />;
   if (b.art === "text") return <p className={`text-sm ${b.ton === "warnung" ? "text-amber-700" : "text-slate-600"}`}>{b.text}</p>;

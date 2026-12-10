@@ -6,7 +6,9 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { freigabeMoeglich, type Abschnitt, type BerichtInhalt } from "@/lib/bericht";
+import { freigabeMoeglich, pruefstellen, type Abschnitt, type BerichtInhalt } from "@/lib/bericht";
+import { offeneTextpunkte } from "@/lib/analyse/inhalt";
+import { ladeMitTexten } from "@/lib/daten/analyse";
 import { TEXT_ARTEN, pruefeBerichtstext, berichtstextNachricht, demoBerichtstext, type GeprueftesTextErgebnis } from "@/lib/berichtstext";
 import { baueBankbericht } from "@/lib/daten/bankbericht";
 import { baueJahresabschluss } from "@/lib/daten/jahresabschluss";
@@ -101,11 +103,23 @@ export async function berichtArchivieren(_v: AktionsErgebnis, fd: FormData): Pro
   return ergebnis;
 }
 
-/** Vier-Augen-Freigabe: nur eine andere Person als der Ersteller; danach unveränderlich und exportierbar. */
-export async function archivFreigeben(id: string): Promise<AktionsErgebnis> {
+/**
+ * Vier-Augen-Freigabe: nur eine andere Person als der Ersteller; danach unveränderlich und exportierbar.
+ * Analysen (Version 2) erst, wenn fremde Zahlen bestätigt oder entfernt und unbekannte Verweise
+ * korrigiert sind und die Person bestätigt, Lücken und Prüfstellen gesehen zu haben.
+ */
+export async function archivFreigeben(id: string, _v?: AktionsErgebnis, fd?: FormData): Promise<AktionsErgebnis> {
   return fuehreAus(async () => {
     const { kontext, db, t, bericht } = await entwurf(id);
     if (freigabeMoeglich(bericht, kontext.benutzer.id) === "selbst") throw new EingabeFehler(t.berichtswesen.selbstFreigabe);
+    const inhalt = bericht.inhalt as unknown as BerichtInhalt;
+    if (inhalt.version === 2 && inhalt.analyse) {
+      const mitTexten = await ladeMitTexten(kontext, id, inhalt);
+      const offen = offeneTextpunkte(mitTexten);
+      if (offen.fremd > 0 || offen.verweise > 0) throw new EingabeFehler(t.analysen.vorschau.freigabeGesperrt);
+      const zuSehen = inhalt.luecken.length + pruefstellen(inhalt).length;
+      if (zuSehen > 0 && fd?.get("gesehen") !== "ja") throw new EingabeFehler(t.analysen.vorschau.gesehenPflicht);
+    }
     const { count } = await db.bericht.updateMany({
       where: { id, status: "ENTWURF", erstelltVonId: { not: kontext.benutzer.id } },
       data: { status: "FREIGEGEBEN", freigegebenVonId: kontext.benutzer.id, freigegebenVonName: kontext.benutzer.name, freigegebenAm: new Date() },

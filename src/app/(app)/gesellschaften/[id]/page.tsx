@@ -133,6 +133,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
           <>
             <Merken kontext={kontext} t={t} art="gesellschaft" pfad={`/gesellschaften/${id}`} titel={g.name} />
             <KnopfLink href={`/auswertungen?g=${id}`}>{t.navigation.auswertungen}</KnopfLink>
+            {darf(kontext.rechte, "berichte", "schreiben") && <KnopfLink href={`/analysen?g=${id}`}>{t.analysen.fenster.ausGesellschaft}</KnopfLink>}
             <a href={`/api/onepager/gesellschaft/${id}`} target="_blank" rel="noopener" title={t.auswertungen.onepager.titel} className={knopfKlasse("sekundaer")} data-onepager>
               {t.auswertungen.onepager.knopf}
             </a>

@@ -16,6 +16,9 @@ import { ZAHLAUSLESE_SCHEMA, pruefeZahl, type GepruefteZahl } from "./zahlausles
 import type { HilfeFeld } from "./datenhilfe";
 import { ANWEISUNG_BERICHTSTEXT, BERICHTSTEXT_SCHEMA, berichtstextNachricht, pruefeBerichtstext, type GeprueftesTextErgebnis, type TextArt } from "./berichtstext";
 import type { BerichtInhalt } from "./bericht";
+import { ANALYSE_TEXT_SCHEMA, ANWEISUNG_ANALYSE, pruefeAnalyseAntwort } from "./analyse/ki";
+import type { Fakt } from "./analyse/fakten";
+import type { AbschnittText } from "./analyse/text";
 import { ANALYSE_SCHEMA, ANWEISUNG_VORLAGE, analyseNachricht, pruefeAnalyse, type Datenpunkt, type VorlagenFormat } from "./vorlagen";
 import { ANWEISUNG_AUSWERTUNG, ANWEISUNG_RECHERCHE, GESPERRTE_DOMAINS, RECHERCHE_SCHEMA, auswertungNachricht, pruefeRecherche, rechercheNachricht, type GepruefteRecherche } from "./marktrecherche";
 import { ANWEISUNG_HV_BERICHT, HV_BERICHT_SCHEMA, pruefeHvBericht, type GeprufterHvBericht } from "./hv-bericht";
@@ -466,6 +469,12 @@ export async function fuehreBerichtstextDurch(art: TextArt, inhalt: BerichtInhal
   const { nachricht, fakten } = berichtstextNachricht(art, inhalt);
   const { json, ...rest } = await frageClaude(ANWEISUNG_BERICHTSTEXT, nachricht, BERICHTSTEXT_SCHEMA, t, "medium");
   return { ergebnis: geprueft(() => pruefeBerichtstext(json, art, fakten), t), ...rest };
+}
+
+/** Text eines Abschnitts einer Analyse: Zahlen nur als Verweis [[F…]] auf die eingefrorenen Fakten. */
+export async function fuehreAnalysetextDurch(nachricht: string, fakten: readonly Fakt[], t: Texte): Promise<{ ergebnis: AbschnittText; modell: string; tokensEingabe: number; tokensAusgabe: number }> {
+  const { json, ...rest } = await frageClaude(ANWEISUNG_ANALYSE, nachricht, ANALYSE_TEXT_SCHEMA, t, "medium");
+  return { ergebnis: geprueft(() => pruefeAnalyseAntwort(json, fakten, rest.modell, new Date()), t), ...rest };
 }
 
 /** Strukturanalyse einer Berichtsvorlage mit Zuordnungsvorschlägen; die KI sieht keine Werte aus der Datenbank. */

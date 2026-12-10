@@ -123,6 +123,7 @@ export const SEITEN: NavSeite[] = [
   { ebene: "finanzierung", sammel: "sicherheiten", bereich: "gesellschaften", pfad: "/beleihungsreserve", textSchluessel: "beleihungsreserve" },
 
   // Analyse
+  { ebene: "analyse", bereich: "berichte", pfad: "/analysen", textSchluessel: "analysen" },
   { ebene: "analyse", bereich: "gesellschaften", pfad: "/auswertungen", textSchluessel: "auswertungen" },
   { ebene: "analyse", bereich: "szenarien", pfad: "/szenarien", textSchluessel: "szenarien" },
   { ebene: "analyse", bereich: "haeuser", pfad: "/maerkte", textSchluessel: "maerkte" },
@@ -237,6 +238,7 @@ export const ARBEITSBEREICHE: Einteilung = [
     reiter: [
       { pfade: ["/investoren"] },
       { sammel: "kapital", pfade: ["/kapitalkonten", "/kapitalabrufe", "/ausschuettungen"] },
+      { pfade: ["/analysen"] },
       { pfade: ["/berichte"] },
       { pfade: ["/portal"] },
       { sammel: "datenraum", pfade: ["/datenraum", "/transaktionen"] },

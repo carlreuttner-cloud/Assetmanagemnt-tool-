@@ -26,7 +26,7 @@ export interface AbschnittText {
   /** Beispieltext ohne KI (Demo-Modus) */
   demo?: boolean;
   /** Ergebnis der Prüfung beim Erzeugen bzw. Speichern */
-  geprueft: { unbekannteVerweise: string[]; fremdeZahlen: string[] };
+  geprueft: { unbekannteVerweise: string[]; fremdeZahlen: string[]; laenge?: "leer" | "zuLang" };
   /** Fremde Zahlen, die eine Person ausdrücklich bestätigt hat */
   bestaetigt?: string[];
   bearbeitetVon?: string;
@@ -93,7 +93,19 @@ export function fremdeZahlenImText(text: string, fakten: readonly Fakt[]): strin
   return [...new Set(gefunden.filter((x) => !erlaubt.has(x)))];
 }
 
-/** Prüfung eines Abschnittstexts (beim Erzeugen und nach dem Bearbeiten). */
+/** Höchstlänge eines Abschnittstexts in Zeichen (Prüfung „zu lang“; gespeichert wird höchstens das Doppelte). */
+export const MAX_TEXT_ZEICHEN = 4000;
+
+/** Prüfung eines Abschnittstexts (beim Erzeugen und nach dem Bearbeiten): Verweise, fremde Zahlen, Länge. */
 export function pruefeAbschnittText(text: string, fakten: readonly Fakt[]): AbschnittText["geprueft"] {
-  return { unbekannteVerweise: unbekannteVerweise(text, fakten), fremdeZahlen: fremdeZahlenImText(text, fakten) };
+  const g: AbschnittText["geprueft"] = { unbekannteVerweise: unbekannteVerweise(text, fakten), fremdeZahlen: fremdeZahlenImText(text, fakten) };
+  if (!text.trim()) g.laenge = "leer";
+  else if (text.length > MAX_TEXT_ZEICHEN) g.laenge = "zuLang";
+  return g;
+}
+
+/** Offene Prüfpunkte eines Texts, die eine Freigabe sperren: unbekannte Verweise und nicht bestätigte fremde Zahlen. */
+export function offenePruefpunkte(text: Pick<AbschnittText, "geprueft" | "bestaetigt">): { verweise: string[]; fremd: string[] } {
+  const ok = new Set(text.bestaetigt ?? []);
+  return { verweise: text.geprueft.unbekannteVerweise, fremd: text.geprueft.fremdeZahlen.filter((z) => !ok.has(z)) };
 }

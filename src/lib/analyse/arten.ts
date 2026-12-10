@@ -24,6 +24,12 @@ export type ZeitraumArt = "geschaeftsjahr" | "halbjahr" | "frei";
 export const RAHMEN_VORNE = ["aufEinenBlick"] as const;
 export const RAHMEN_HINTEN = ["risiken", "ausblick", "datenluecken", "anhang"] as const;
 
+/**
+ * Abschnitte, die schon gebaut sind. Fachliche Abschnitte kommen mit den Schritten 4–6 dazu; bis dahin
+ * zeigt das Fenster sie als „folgt“ und lässt sie beim Erstellen weg.
+ */
+export const VERFUEGBARE_ABSCHNITTE: ReadonlySet<string> = new Set(["aufEinenBlick", "risiken", "ausblick", "datenluecken", "anhang"]);
+
 export interface AnalyseDefinition {
   art: AnalyseArt;
   empfaenger: Empfaenger;

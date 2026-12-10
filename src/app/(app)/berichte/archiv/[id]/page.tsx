@@ -12,10 +12,17 @@ import { TEXT_ARTEN, type GeprueftesTextErgebnis } from "@/lib/berichtstext";
 import { berichtFilter } from "@/lib/daten/quartalsbericht";
 import { formatierer } from "@/lib/format";
 import { archivFreigeben, archivVerwerfen, textUebernehmen, textVerwerfen, textVorschlagen } from "../aktionen";
+import { endfassungHochladen } from "@/app/(app)/analysen/aktionen";
+import { AnalyseVorschau } from "@/components/analyse-vorschau";
+import { offeneTextpunkte } from "@/lib/analyse/inhalt";
+import { ladeMitTexten } from "@/lib/daten/analyse";
+import { kiModus } from "@/lib/ki-claude";
+import { pruefstellen } from "@/lib/bericht";
 
 /** Vorschau eines archivierten Berichts mit Vier-Augen-Freigabe und Export (erst nach Freigabe). */
-export default async function ArchivBerichtSeite({ params }: PageProps<"/berichte/archiv/[id]">) {
+export default async function ArchivBerichtSeite({ params, searchParams }: PageProps<"/berichte/archiv/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
   const kontext = await pruefeZugriff("berichte");
   const sicht = await sichtbarkeit(kontext);
   const t = texte(kontext.mandant.sprache);
@@ -23,8 +30,14 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
   const f = formatierer(kontext.mandant);
   const b = await kontext.db.bericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
   if (!b) notFound();
-  const inhalt = b.inhalt as unknown as BerichtInhalt;
+  const inhalt = await ladeMitTexten(kontext, b.id, b.inhalt as unknown as BerichtInhalt);
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
+  const analyse = inhalt.version === 2 && !!inhalt.analyse;
+  const tv = t.analysen.vorschau;
+  const fassungen = analyse ? await kontext.db.berichtsfassung.findMany({ where: { berichtId: b.id }, orderBy: { version: "desc" }, select: { id: true, version: true, dateiname: true, hochgeladenVon: true, hochgeladenAm: true, vergleich: true } }) : [];
+  const offen = analyse ? offeneTextpunkte(inhalt) : { fremd: 0, verweise: 0 };
+  const zuSehen = analyse ? { luecken: inhalt.luecken.length, pruefstellen: pruefstellen(inhalt).length } : { luecken: 0, pruefstellen: 0 };
+  const endfassungLink = fassungen[0] && (exportErlaubt(b.status) || schreiben) ? `/api/berichte/${b.id}/endfassung` : null;
   const freigabe = freigabeMoeglich(b, kontext.benutzer.id);
   const exportiert = exportErlaubt(b.status);
   const tt = t.jahresabschluss.text;
@@ -39,6 +52,7 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
         aktionen={
           exportiert ? (
             <div className="flex gap-2">
+              {endfassungLink && <KnopfLink href={endfassungLink} art="primaer">{fuelle(tv.endfassungHerunterladen, { version: fassungen[0].version })}</KnopfLink>}
               <KnopfLink href={`/api/berichte/${b.id}/word`}>{tw.word}</KnopfLink>
               <KnopfLink href={`/api/berichte/${b.id}/pdf`}>{tw.pdf}</KnopfLink>
               <KnopfLink href={`/api/berichte/${b.id}/excel`}>{tw.excel}</KnopfLink>
@@ -52,6 +66,7 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
                   {tw.wordEntwurf}
                 </KnopfLink>
               )}
+              {schreiben && b.status === "ENTWURF" && endfassungLink && <KnopfLink href={endfassungLink}>{fuelle(tv.endfassungHerunterladen, { version: fassungen[0].version })}</KnopfLink>}
               <span className="text-sm text-slate-500" data-export-gesperrt>
                 {tw.exportGesperrt}
               </span>
@@ -80,8 +95,19 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
         )}
         {schreiben && b.status === "ENTWURF" && (
           <div className="mt-4 flex flex-wrap items-start gap-6">
-            {freigabe === "ja" ? (
-              <Formular aktion={archivFreigeben.bind(null, b.id)} absenden={tw.freigeben} bestaetigen={tw.freigebenFrage} />
+            {freigabe === "ja" && analyse && (offen.fremd > 0 || offen.verweise > 0) ? (
+              <p className="max-w-md text-sm text-red-700" data-freigabe-gesperrt>
+                {tv.freigabeGesperrt}
+              </p>
+            ) : freigabe === "ja" ? (
+              <Formular aktion={archivFreigeben.bind(null, b.id)} absenden={tw.freigeben} bestaetigen={tw.freigebenFrage}>
+                {analyse && zuSehen.luecken + zuSehen.pruefstellen > 0 && (
+                  <label className="flex items-start gap-2 text-sm text-slate-700">
+                    <input type="checkbox" name="gesehen" value="ja" required className="mt-1" />
+                    {fuelle(tv.gesehen, zuSehen)}
+                  </label>
+                )}
+              </Formular>
             ) : (
               <p className="max-w-md text-sm text-amber-700" data-selbst-freigabe>
                 {tw.selbstFreigabe}
@@ -126,7 +152,42 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
         </Karte>
       )}
 
-      <BerichtAnsicht inhalt={inhalt} t={t} f={f} mitPruefstellen={b.status === "ENTWURF"} />
+      {analyse && (fassungen.length > 0 || (schreiben && b.status === "ENTWURF")) && (
+        <Karte titel={tv.endfassung}>
+          <div className="space-y-3" data-endfassung>
+            <p className="text-sm text-slate-600">{tv.endfassungHinweis}</p>
+            {schreiben && b.status === "ENTWURF" && (
+              <Formular aktion={endfassungHochladen.bind(null, b.id)} absenden={tv.endfassungHochladen} zuruecksetzen>
+                <label className="block text-sm font-medium text-slate-700">
+                  {tv.endfassungDatei}
+                  <input type="file" name="datei" required accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="mt-1 block text-sm" />
+                </label>
+              </Formular>
+            )}
+            {fassungen.length > 0 && (
+              <ul className="space-y-2 text-sm">
+                {fassungen.map((x) => {
+                  const v = x.vergleich as { fremd?: string[]; fehlend?: string[] };
+                  return (
+                    <li key={x.id} data-fassung={x.version}>
+                      <span className="font-medium">{fuelle(tv.endfassungVersion, { version: x.version, datei: x.dateiname, datum: f.datumZeit(x.hochgeladenAm), name: x.hochgeladenVon })}</span>
+                      {(v.fremd ?? []).length > 0 && <p className="text-amber-800">{fuelle(tv.endfassungFremd, { zahlen: v.fremd!.join(", ") })}</p>}
+                      {(v.fehlend ?? []).length > 0 && <p className="text-amber-800">{fuelle(tv.endfassungFehlend, { werte: v.fehlend!.join(", ") })}</p>}
+                      {!(v.fremd ?? []).length && !(v.fehlend ?? []).length && <p className="text-emerald-700">{tv.endfassungGleich}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </Karte>
+      )}
+
+      {analyse ? (
+        <AnalyseVorschau id={b.id} inhalt={inhalt} bearbeiten={schreiben && b.status === "ENTWURF"} kiModus={kiModus()} auto={sp.texte === "neu"} t={t} f={f} />
+      ) : (
+        <BerichtAnsicht inhalt={inhalt} t={t} f={f} mitPruefstellen={b.status === "ENTWURF"} />
+      )}
 
       <Glossar begriffe={["VierAugen", "JNKM", "LTV", "DSCR", "ICR", "DebtYield", "Headroom", "Restschuld", "Kapitaldienst", "Covenant", "EBITDA", "EBIT", "EBT", "Eigenkapitalquote", "EBITDAMarge", "Zinsdeckung", "Nettoverschuldung"]} t={t} />
     </div>
