@@ -62,6 +62,8 @@ services:
       EINGANG_MAIL_SCHLUESSEL: ${EINGANG_MAIL_SCHLUESSEL:-}
       EINGANG_MAIL_SIGNATURSCHLUESSEL: ${EINGANG_MAIL_SIGNATURSCHLUESSEL:-}
       MAX_MAIL_MB: ${MAX_MAIL_MB:-}
+      # Team-Postfach: Schlüssel für die Verschlüsselung der Zugangsdaten (openssl rand -hex 32)
+      ZUGANGSDATEN_SCHLUESSEL: ${ZUGANGSDATEN_SCHLUESSEL:-}
       # Mailversand (Anfragen an Hausverwaltungen, nur auf Klick „Senden“). Lokal: Testpostfach Mailpit
       # unter http://localhost:8025, nichts verlässt den Rechner. Echter Versand: Werte in .env setzen.
       MAIL_VERSAND_HOST: ${MAIL_VERSAND_HOST:-mailpit}
@@ -72,6 +74,36 @@ services:
       MAIL_VERSAND_ABSENDER: ${MAIL_VERSAND_ABSENDER:-demo@cr-demo.local}
     ports:
       - "3000:3000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Hintergrunddienst: Tagesabgleich der Team-Postfächer (nur lesend), Tagesbericht per Mail, Löschen nicht
+  # übernommener Einspieldateien. Warteschlange in PostgreSQL (pg-boss), kein Redis.
+  worker:
+    build:
+      context: .
+      target: builder
+    command: npm run worker
+    user: app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://immo:${POSTGRES_PASSWORD}@db:5432/immo?schema=public
+      UPLOAD_DIR: /app/uploads
+      ZUGANGSDATEN_SCHLUESSEL: ${ZUGANGSDATEN_SCHLUESSEL:-}
+      MAX_MAIL_MB: ${MAX_MAIL_MB:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      KI_MODELL: ${KI_MODELL:-}
+      KI_EINSPIELEN_MAX_LAUF: ${KI_EINSPIELEN_MAX_LAUF:-}
+      KI_EINSPIELEN_MAX_TAG: ${KI_EINSPIELEN_MAX_TAG:-}
+      MAIL_VERSAND_HOST: ${MAIL_VERSAND_HOST:-mailpit}
+      MAIL_VERSAND_PORT: ${MAIL_VERSAND_PORT:-1025}
+      MAIL_VERSAND_TLS: ${MAIL_VERSAND_TLS:-aus}
+      MAIL_VERSAND_BENUTZER: ${MAIL_VERSAND_BENUTZER:-}
+      MAIL_VERSAND_PASSWORT: ${MAIL_VERSAND_PASSWORT:-}
+      MAIL_VERSAND_ABSENDER: ${MAIL_VERSAND_ABSENDER:-demo@cr-demo.local}
     volumes:
       - uploads:/app/uploads
     depends_on:

@@ -28,6 +28,7 @@ Ein HV-Bericht wird über die IBAN des HV-Kontos, sonst über Objekt bzw. Adress
 
 ## Grenzen
 
-- Der Versand des Tagesberichts zur eingestellten Uhrzeit läuft über den Hintergrunddienst, der mit dem Team-Postfach kommt. Bis dahin: Knopf „Bericht jetzt per Mail senden“.
+- Der Versand des Tagesberichts zur eingestellten Uhrzeit läuft über den Hintergrunddienst (`worker`, siehe `team-postfach.md`); zusätzlich gibt es den Knopf „Bericht jetzt per Mail senden“.
+- Dieselbe Erkennung und dieselben Bedingungen gelten für Anhänge aus dem Team-Postfach.
 - Die Kostenbremse (Höchstzahl KI-Aufrufe je Lauf und Tag) gilt auch hier; darüber bleiben Anhänge als „wartet“ liegen.
 - Links in Mails werden nicht abgerufen.

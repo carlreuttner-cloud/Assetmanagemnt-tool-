@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fuelle, type Texte } from "@/i18n";
 import { MAX_DOKUMENT_MB, entferne, importTypAusInhalt, lese, pfadAufDisk, speichere } from "@/lib/dateispeicher";
 import type { MandantDb } from "@/lib/db/mandant";
-import { EingabeFehler } from "@/lib/formular";
+import { EingabeFehler } from "@/lib/eingabe-fehler";
 import { leseTabelle, alsCsv, type GeleseneTabelle } from "@/lib/import/tabelle-lesen";
 import {
   ZUORDNUNG_ARTEN,

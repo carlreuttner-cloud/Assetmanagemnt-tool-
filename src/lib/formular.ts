@@ -5,11 +5,12 @@
 import { unstable_rethrow } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { istIsoDatum } from "./datum";
+import { EingabeFehler } from "./eingabe-fehler";
 import { parseBetrag, type Decimal } from "./geld";
 
 export type AktionsErgebnis = { fehler?: string; ok?: string };
 
-export class EingabeFehler extends Error {}
+export { EingabeFehler };
 
 const t = texte();
 

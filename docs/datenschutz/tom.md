@@ -39,7 +39,9 @@
 | **Kostenbremse KI beim Einspielen:** Höchstzahl KI-Aufrufe je Lauf und je Tag und Mandant, einstellbar; darüber bleiben Dateien als „wartet“ liegen | umgesetzt |
 | **Import-Adresse:** Webhook nur mit Signatur des Mail-Dienstes (HMAC-SHA256, höchstens 15 Minuten alt, jedes Token nur einmal) oder mit Schlüssel; Größenbegrenzung `MAX_MAIL_MB`; fremde Absender und Mails mit auffälliger Echtheitsprüfung in Quarantäne; Links werden nicht abgerufen; Rohmails werden nicht gespeichert | umgesetzt |
 | **Automatische Übernahme aus Mails:** nur wenn alle Bedingungen für „sicher“ erfüllt sind (jede einzelne verhindert die Automatik, per Test belegt); Einschalten ist ein eigenes Einzelrecht; jede Übernahme markiert, im Tagesbericht und mit einem Klick rückgängig | umgesetzt |
-| **Nichts geht automatisch nach außen:** kein automatischer Versand von Mails, Berichten oder Nachrichten an Investoren oder Dritte | umgesetzt |
+| **Team-Postfach nur lesend:** Berechtigung beim Anbieter nur Lesen; im Code keine schreibende Funktion (Test durchsucht den Quelltext, bei IMAP zusätzlich Prüfung jedes Befehls vor dem Senden); Vorher-Nachher-Vergleich des Gelesen-Status je Mail, bei Abweichung wird das Postfach angehalten und die Admins werden benachrichtigt; Einrichten nur für Admins | umgesetzt (mit Test-IMAP-Server geprüft, mit echten Konten noch nicht) |
+| **Zugangsdaten des Team-Postfachs:** verschlüsselt mit AES-256-GCM, Schlüssel nur in der Umgebung (`ZUGANGSDATEN_SCHLUESSEL`), nie in der Datenbank, nie angezeigt, nie geloggt | umgesetzt |
+| **Nichts geht automatisch nach außen:** kein automatischer Versand von Mails, Berichten oder Nachrichten an Investoren oder Dritte (einzige zeitgesteuerte Mails: Tagesbericht und Hinweis „Postfach angehalten“ an ausgewählte Admins und Mitarbeiter des eigenen Mandanten) | umgesetzt |
 
 ## 3. Verfügbarkeit und Belastbarkeit
 

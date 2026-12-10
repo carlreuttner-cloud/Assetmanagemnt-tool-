@@ -153,6 +153,7 @@ export const SEITEN: NavSeite[] = [
   // Verwaltung
   { ebene: "verwaltung", bereich: "benutzerverwaltung", pfad: "/rechte", textSchluessel: "rechte" },
   { ebene: "verwaltung", bereich: "benutzerverwaltung", pfad: "/aenderungen", textSchluessel: "aenderungen" },
+  { ebene: "verwaltung", bereich: "teamPostfach", pfad: "/team-postfach", textSchluessel: "teamPostfach" },
   {
     ebene: "verwaltung",
     bereich: "benutzerverwaltung",
@@ -245,7 +246,7 @@ export const ARBEITSBEREICHE: Einteilung = [
     schluessel: "daten",
     reiter: [
       { sammel: "dokumente", pfade: ["/dokumente", "/archiv"] },
-      { sammel: "einspielen", pfade: ["/einspielen", "/import"] },
+      { sammel: "einspielen", pfade: ["/einspielen", "/import", "/team-postfach"] },
       { sammel: "ki", pfade: ["/ki-assistent", "/ki-fragen"] },
       { sammel: "hilfe", pfade: ["/hilfe", "/glossar"] },
       { pfade: ["/rechte"] },

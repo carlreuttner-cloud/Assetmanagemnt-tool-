@@ -14,7 +14,7 @@ import { erkenneFormat, type DateiFormat } from "@/lib/einspielen/format";
 import { findeStichtag } from "@/lib/einspielen/stichtag";
 import { hindernisAus, zaehle, type Erkennung, type Hindernis, type Vorschlag } from "@/lib/einspielen/vorschlag";
 import type { Formatierer } from "@/lib/format";
-import { EingabeFehler } from "@/lib/formular";
+import { EingabeFehler } from "@/lib/eingabe-fehler";
 import { KiFehler, fuehreEinspielErkennungDurch, kiModus } from "@/lib/ki-claude";
 import { eingangsText, ladeRegeln, lerneAusBestaetigung } from "./eingang";
 import { ADAPTER, type EingangDaten, type Herkunft, type PlanEingabe, type Wahl } from "./einspielen-arten";

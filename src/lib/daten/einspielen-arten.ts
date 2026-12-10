@@ -8,7 +8,7 @@ import { beurteile, wendeAn, type Beurteilung, type FassungEntscheidung, type Fa
 import type { EinspielArt } from "@/lib/einspielen/arten";
 import { entscheidungFuer, type Erkennung, type Hindernis, type VorschlagZeile, type ZeilenGruppe } from "@/lib/einspielen/vorschlag";
 import type { Formatierer } from "@/lib/format";
-import { EingabeFehler } from "@/lib/formular";
+import { EingabeFehler } from "@/lib/eingabe-fehler";
 import { dezimal, zuText } from "@/lib/geld";
 import { dekodiere } from "@/lib/import/csv";
 import { zinsArtAus } from "@/lib/import/stammdaten";

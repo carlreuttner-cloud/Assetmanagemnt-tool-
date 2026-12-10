@@ -337,12 +337,13 @@ export function Feld({
   name: string;
   label: ReactNode;
   hinweis?: ReactNode;
-  typ?: "text" | "date" | "month" | "email" | "number" | "file" | "color";
+  typ?: "text" | "date" | "month" | "email" | "number" | "file" | "color" | "password" | "time";
   wert?: string | null;
   pflicht?: boolean;
   platzhalter?: string;
   breit?: boolean;
   inputMode?: "decimal" | "numeric" | "text";
+  autoComplete?: string;
   accept?: string;
   multiple?: boolean;
 }) {

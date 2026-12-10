@@ -1,7 +1,7 @@
 import "server-only";
 import { fuelle, type Texte } from "@/i18n";
 import type { Formatierer } from "@/lib/format";
-import { EingabeFehler } from "@/lib/formular";
+import { EingabeFehler } from "@/lib/eingabe-fehler";
 import { KI_MODELL, KiFehler, kiModus, waehleKiAbfragen, waehleKiBausteine } from "@/lib/ki-claude";
 import type { Kontext } from "@/lib/auth/kontext";
 import { ansichtStichtag } from "@/lib/stand";

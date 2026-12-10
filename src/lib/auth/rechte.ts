@@ -26,6 +26,8 @@ export const BEREICHE = [
   "einspielen",
   /** „Automatisch übernehmen, wenn sicher“ für Import-Adresse und Team-Postfach ein- und ausschalten (eigenes Einzelrecht) */
   "importAutomatik",
+  /** Team-Postfach einrichten (Zugangsdaten, Zeitplan); zusätzlich nur für die Grundrolle ADMIN */
+  "teamPostfach",
   "kiAssistent",
   "suche",
   "benutzerverwaltung",
@@ -108,7 +110,7 @@ export const BANK_DOKUMENTTYPEN = [
 export const VORLAGE_RECHTE: Record<Vorlage, GruppenRechte> = {
   ADMIN: { bereiche: alle("schreiben"), reiterAus: [], hausverwaltungsdetails: true, dokumenttypen: null, alleDaten: true },
   MITARBEITER: {
-    bereiche: { ...alle("schreiben", ["benutzerverwaltung", "suche", "investorenportal", "importAutomatik"]), suche: "lesen", investorenportal: "lesen" },
+    bereiche: { ...alle("schreiben", ["benutzerverwaltung", "suche", "investorenportal", "importAutomatik", "teamPostfach"]), suche: "lesen", investorenportal: "lesen" },
     reiterAus: [],
     hausverwaltungsdetails: true,
     dokumenttypen: null,
@@ -119,7 +121,7 @@ export const VORLAGE_RECHTE: Record<Vorlage, GruppenRechte> = {
   // Liest alles der freigegebenen Gesellschaften, auch Einheiten und Mieter (Carl, 29.11.).
   // Investoren-CRM (Kontaktdaten anderer Investoren) bleibt für Investoren aus.
   INVESTOR: {
-    bereiche: alle("lesen", ["import", "einspielen", "importAutomatik", "benutzerverwaltung", "investoren"]),
+    bereiche: alle("lesen", ["import", "einspielen", "importAutomatik", "teamPostfach", "benutzerverwaltung", "investoren"]),
     reiterAus: [],
     hausverwaltungsdetails: true,
     dokumenttypen: null,

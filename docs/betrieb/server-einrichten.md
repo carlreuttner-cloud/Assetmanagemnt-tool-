@@ -129,7 +129,11 @@ Die App nimmt Mails über einen Webhook an. Vorgesehen ist Mailgun in der Region
 
 Der Empfang ist aus, solange weder `EINGANG_MAIL_SIGNATURSCHLUESSEL` noch `EINGANG_MAIL_SCHLUESSEL` (Rohmail eines eigenen Mailservers an `/api/eingang/mail` mit `Authorization: Bearer …`) gesetzt ist. Die App selbst prüft Signatur, Alter und Einmaligkeit des Aufrufs, Absender (bekannt, vertrauter Weiterleiter oder Quarantäne), Größe und Dateityp.
 
-## 10. Aktualisieren
+## 10. Team-Postfach und Hintergrunddienst
+
+Der Dienst `worker` gleicht eingerichtete Team-Postfächer einmal am Tag nur lesend ab, verschickt den Tagesbericht und löscht alte, nicht übernommene Einspieldateien. Er braucht `ZUGANGSDATEN_SCHLUESSEL` (`openssl rand -hex 32`, auch für die App) und Zugang nach außen zum Postfach-Server. Einrichtung, Berechtigungen und die Sicherung des Gelesen-Status: `docs/betrieb/team-postfach.md`.
+
+## 11. Aktualisieren
 
 ```bash
 cd /opt/immo && git pull

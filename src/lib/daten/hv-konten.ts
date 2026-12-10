@@ -8,7 +8,7 @@ import { erkenneText } from "@/lib/dokument-text";
 import { leseExcelVorlage } from "@/lib/excel/vorlage";
 import type { Formatierer } from "@/lib/format";
 import type { ImportQuelle } from "@/generated/prisma/enums";
-import { EingabeFehler } from "@/lib/formular";
+import { EingabeFehler } from "@/lib/eingabe-fehler";
 import { dezimal, zuText, type Decimal, type DezimalEingabe } from "@/lib/geld";
 import { HV_BERICHT_KATEGORIE, demoHvBericht, istVermutlichHvBericht, ordneEinheitZu, ordneHausZu, pruefeHvBericht, type GeprufterHvBericht } from "@/lib/hv-bericht";
 import { ibanKompakt } from "@/lib/hv-konto";
