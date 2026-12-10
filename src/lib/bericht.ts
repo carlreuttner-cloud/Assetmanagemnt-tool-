@@ -11,7 +11,7 @@
 import type { VorlageWert, VorlagenFormat } from "./vorlagen";
 import type { IsoDatum } from "./datum";
 import type { Formatierer } from "./format";
-import type { Decimal } from "./geld";
+import { Decimal as DecimalKlasse, type Decimal } from "./geld";
 import type { AnalyseArt, Empfaenger, Vergleich, Zeitraum } from "./analyse/arten";
 import type { Fakt } from "./analyse/fakten";
 import type { AbschnittText } from "./analyse/text";
@@ -37,8 +37,29 @@ export interface Zelle {
   pruefen?: string;
 }
 
+/**
+ * Diagramm im Bericht (Analysen): Daten als Dezimal-Text, null = unbekannt (Lücke im Diagramm, nie 0).
+ * Word zeigt ein echtes, bearbeitbares Diagramm; PDF, Excel und Ansicht zeigen die Daten als Tabelle.
+ */
+export interface BerichtDiagramm {
+  /** Titel ohne Einheit („EBITDA je Geschäftsjahr“) */
+  titel: string;
+  /** Einheit („€“, „%“), wird an den Titel angehängt */
+  einheit: string;
+  art: "linie" | "saeulen" | "balken" | "wasserfall" | "ring";
+  typ?: "betrag" | "prozent" | "faktor" | "zahl" | "flaeche";
+  /** Beschriftungen der x-Achse bzw. Teile des Rings */
+  x: string[];
+  reihen: Array<{ name: string; werte: Array<string | null>; gestrichelt?: boolean; art?: "linie" | "saeulen" }>;
+  /** Wasserfall: Indizes der Summen-Säulen (stehen auf 0) */
+  summen?: number[];
+  quelle?: string;
+  stand?: IsoDatum;
+}
+
 export type Block =
   | { art: "text"; text: string; ton?: "hinweis" | "warnung" }
+  | { art: "diagramm"; diagramm: BerichtDiagramm }
   | { art: "angaben"; zeilen: Array<{ label: string; wert: Zelle }> }
   | {
       art: "tabelle";
@@ -180,6 +201,37 @@ export function pruefstellen(inhalt: Pick<BerichtInhalt, "abschnitte">): Array<{
     }
   return liste;
 }
+
+/** Diagrammdaten als Tabelle (für PDF, Excel und die Ansicht; Word zeigt das Diagramm selbst). */
+export function diagrammAlsTabelle(d: BerichtDiagramm, f: Formatierer, unbekannt: string): Extract<Block, { art: "tabelle" }> {
+  const z = zellen(f, unbekannt);
+  const zelle = (w: string | null): Zelle => {
+    const dz = w == null ? null : new DecimalKlasse(w);
+    switch (d.typ ?? "betrag") {
+      case "prozent":
+        return z.prozent(dz, 1);
+      case "faktor":
+        return z.faktor(dz);
+      case "flaeche":
+        return z.flaeche(dz);
+      case "zahl":
+        return dz == null ? z.unbekannt("zahl") : { text: f.zahl(dz, 0), typ: "zahl", roh: dz.toString() };
+      default:
+        return z.betrag(dz);
+    }
+  };
+  const titel = d.einheit ? `${d.titel} in ${d.einheit}` : d.titel;
+  return {
+    art: "tabelle",
+    titel,
+    spalten: [{ titel: "" }, ...d.reihen.map((r) => ({ titel: r.name, typ: d.typ ?? ("betrag" as ZellTyp) }))],
+    zeilen: d.x.map((x, i) => [{ text: x }, ...d.reihen.map((r) => ({ ...zelle(r.werte[i] ?? null), ...(d.quelle ? { quelle: d.quelle } : {}), ...(d.stand ? { stichtag: d.stand } : {}) }))]),
+  };
+}
+
+/** Blöcke für Ausgaben ohne Diagramme: Diagramme werden zu Tabellen. */
+export const ohneDiagramme = (bloecke: Block[], f: Formatierer, unbekannt: string): Array<Exclude<Block, { art: "diagramm" }>> =>
+  bloecke.map((b) => (b.art === "diagramm" ? diagrammAlsTabelle(b.diagramm, f, unbekannt) : b));
 
 /** Vier-Augen-Prinzip: Freigabe nur durch eine andere Person als den Ersteller, nur im Entwurf. */
 export function freigabeMoeglich(bericht: { status: string; erstelltVonId: string }, benutzerId: string): "ja" | "selbst" | "status" {

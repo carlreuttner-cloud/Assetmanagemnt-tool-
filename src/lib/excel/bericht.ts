@@ -7,7 +7,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import { fuelle, type Texte } from "@/i18n";
-import type { BerichtInhalt, BerichtStatusAngabe, Zelle } from "@/lib/bericht";
+import { ohneDiagramme, type BerichtInhalt, type BerichtStatusAngabe, type Zelle } from "@/lib/bericht";
 import type { Formatierer } from "@/lib/format";
 import { DESIGN_PALETTE, DESIGN_STANDARD, type Design } from "@/lib/farben";
 import { dezimal } from "@/lib/geld";
@@ -88,7 +88,7 @@ export async function berichtExcel(inhalt: BerichtInhalt, status: BerichtStatusA
     blatt.addRow([a.titel]).font = { bold: true, size: 13, color: { argb: argb(farben.akzent) } };
     const breiten: number[] = [];
     const breite = (i: number, w: number) => (breiten[i] = Math.min(60, Math.max(breiten[i] ?? 10, w)));
-    for (const b of a.bloecke) {
+    for (const b of ohneDiagramme(a.bloecke, f, t.berichtswesen.unbekanntWert)) {
       blatt.addRow([]);
       if (b.art === "text") {
         blatt.addRow([b.text]).font = { italic: true, color: { argb: b.ton === "warnung" ? GELB : "FF475569" } };

@@ -6,7 +6,7 @@
 import "server-only";
 import { rgb } from "pdf-lib";
 import { fuelle, type Texte } from "@/i18n";
-import type { BerichtInhalt, BerichtStatusAngabe, Block, Zelle, ZellTyp } from "@/lib/bericht";
+import { ohneDiagramme, type BerichtInhalt, type BerichtStatusAngabe, type Block, type Zelle, type ZellTyp } from "@/lib/bericht";
 import type { Marke } from "@/lib/daten/branding";
 import type { Formatierer } from "@/lib/format";
 import { A4, DUNKEL, GRAU, GRUEN, RAND, ROT, fusszeilen, markenKopf, neuesPdf, pdfText, type Schreiber, type Spalte } from "./schreiber";
@@ -20,7 +20,7 @@ function farbe(z: Zelle) {
   return z.ton === "schlecht" ? ROT : z.ton === "gut" ? GRUEN : z.ton === "warnung" ? GELB : undefined;
 }
 
-function block(s: Schreiber, b: Block, tw: Texte["berichtswesen"], f: Formatierer) {
+function block(s: Schreiber, b: Exclude<Block, { art: "diagramm" }>, tw: Texte["berichtswesen"], f: Formatierer) {
   if (b.art === "text") {
     s.text(b.text, { groesse: 8.5, farbe: b.ton === "warnung" ? GELB : GRAU, abstand: 4 });
     return;
@@ -90,7 +90,7 @@ export async function berichtPdf(inhalt: BerichtInhalt, status: BerichtStatusAng
     s.platz(120);
     eintraege.push({ titel: a.titel, seite: s.seiten.length });
     s.ueberschrift(`${eintraege.length}. ${a.titel}`);
-    for (const b of a.bloecke) block(s, b, tw, f);
+    for (const b of ohneDiagramme(a.bloecke, f, tw.unbekanntWert)) block(s, b, tw, f);
   }
 
   s.platz(80);
