@@ -33,9 +33,9 @@ export default async function PosteingangSeite({ searchParams }: PageProps<"/pos
 
   const [zahlen, eintraege, regeln, links, postfach, mailAbsender, mails] = await Promise.all([
     // Dateien aus dem Fenster „Daten einspielen“ werden dort geprüft, nicht im Posteingang.
-    kontext.db.eingang.groupBy({ by: ["status"], where: { quelle: { not: "FENSTER" } }, _count: { _all: true } }),
+    kontext.db.eingang.groupBy({ by: ["status"], where: { OR: [{ quelle: { in: ["HOCHLADEN", "UPLOAD_LINK", "EMAIL"] } }, { status: "QUARANTAENE" }] }, _count: { _all: true } }),
     kontext.db.eingang.findMany({
-      where: { status: { in: [...ANSICHTEN[ansicht]] }, quelle: { not: "FENSTER" } },
+      where: { status: { in: [...ANSICHTEN[ansicht]] }, OR: [{ quelle: { in: ["HOCHLADEN", "UPLOAD_LINK", "EMAIL"] } }, { status: "QUARANTAENE" }] },
       orderBy: { erstelltAm: "desc" },
       take: 200,
       select: { id: true, dateiname: true, quelle: true, status: true, vorschlag: true, absenderAdresse: true, absenderHinweis: true, erstelltAm: true, dokumentId: true },
@@ -51,11 +51,11 @@ export default async function PosteingangSeite({ searchParams }: PageProps<"/pos
       select: { id: true, name: true, absenderArt: true, schluesselEnde: true, gueltigBis: true, widerrufenAm: true, zuletztGenutzt: true, anzahlDateien: true, erstelltAm: true },
     }),
     kontext.db.mailPostfach.findFirst({ select: { kennung: true, aktiv: true } }),
-    kontext.db.mailAbsender.findMany({ orderBy: { adresse: "asc" }, select: { id: true, adresse: true, name: true, absenderArt: true } }),
+    kontext.db.mailAbsender.findMany({ orderBy: { adresse: "asc" }, select: { id: true, adresse: true, name: true, absenderArt: true, weiterleiter: true } }),
     kontext.db.eingangMail.findMany({
       orderBy: { empfangenAm: "desc" },
       take: 25,
-      select: { id: true, von: true, vonName: true, betreff: true, ergebnis: true, hinweis: true, pruefung: true, anzahlAnhaenge: true, aufgenommen: true, empfangenAm: true },
+      select: { id: true, von: true, vonName: true, weitergeleitetVon: true, betreff: true, ergebnis: true, hinweis: true, pruefung: true, anzahlAnhaenge: true, aufgenommen: true, empfangenAm: true },
     }),
   ]);
   const anzahl = (a: Ansicht) => zahlen.filter((z) => (ANSICHTEN[a] as readonly string[]).includes(z.status)).reduce((s, z) => s + z._count._all, 0);

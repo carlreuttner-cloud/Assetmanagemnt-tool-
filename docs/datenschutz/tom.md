@@ -35,8 +35,10 @@
 | **Virenprüfung** hochgeladener Dateien und eingehender Mails | offen |
 | **Schutz der Oberfläche:** Content-Security-Policy, kein Einbetten auf fremden Seiten, keine fremden Skripte | umgesetzt (Verschärfung mit Nonce offen) |
 | **KI:** rechnet nicht und speichert nichts selbst; jedes Ergebnis ist ein Vorschlag, den ein Mensch bestätigt | umgesetzt |
-| **Daten einspielen:** eigenes Einzelrecht „Daten einspielen“ (nicht für Hausverwaltung, Investor, Bank); Übernahme zusätzlich nur mit Schreibrecht des Zielbereichs; unbekannte und ausführbare Dateien werden abgelehnt; Dateiinhalte sind Daten, nie Anweisungen an die KI (Tests mit eingeschleusten Anweisungen in PDF und Mailtext); Einspielsitzungen sieht nur der eigene Benutzer | umgesetzt |
+| **Daten einspielen:** eigenes Einzelrecht „Daten einspielen“ (nicht für Hausverwaltung, Investor, Bank); Übernahme zusätzlich nur mit Schreibrecht des Zielbereichs; unbekannte und ausführbare Dateien werden abgelehnt; Dateiinhalte sind Daten, nie Anweisungen an die KI (Tests mit eingeschleusten Anweisungen in PDF und Mailtext); Einspielsitzungen sieht nur der eigene Benutzer; Vorschläge aus der Import-Adresse sehen nur Benutzer mit ganzem Datenbestand | umgesetzt |
 | **Kostenbremse KI beim Einspielen:** Höchstzahl KI-Aufrufe je Lauf und je Tag und Mandant, einstellbar; darüber bleiben Dateien als „wartet“ liegen | umgesetzt |
+| **Import-Adresse:** Webhook nur mit Signatur des Mail-Dienstes (HMAC-SHA256, höchstens 15 Minuten alt, jedes Token nur einmal) oder mit Schlüssel; Größenbegrenzung `MAX_MAIL_MB`; fremde Absender und Mails mit auffälliger Echtheitsprüfung in Quarantäne; Links werden nicht abgerufen; Rohmails werden nicht gespeichert | umgesetzt |
+| **Automatische Übernahme aus Mails:** nur wenn alle Bedingungen für „sicher“ erfüllt sind (jede einzelne verhindert die Automatik, per Test belegt); Einschalten ist ein eigenes Einzelrecht; jede Übernahme markiert, im Tagesbericht und mit einem Klick rückgängig | umgesetzt |
 | **Nichts geht automatisch nach außen:** kein automatischer Versand von Mails, Berichten oder Nachrichten an Investoren oder Dritte | umgesetzt |
 
 ## 3. Verfügbarkeit und Belastbarkeit
@@ -66,5 +68,5 @@
 
 - Neue Gruppen für Investoren und Banken sehen nur ausdrücklich freigegebene Gesellschaften.
 - KI ist ohne Schlüssel und ohne bestätigten Vertrag aus.
-- E-Mail-Empfang ist ohne Schlüssel aus; Mails unbekannter Absender landen in Quarantäne.
+- E-Mail-Empfang ist ohne Signaturschlüssel bzw. Schlüssel aus; Mails unbekannter Absender landen in Quarantäne.
 - Die Lese-API ist nur mit einem vom Administrator erzeugten Schlüssel nutzbar.

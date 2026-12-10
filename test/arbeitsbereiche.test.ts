@@ -33,7 +33,7 @@ describe("Einteilung „Arbeitsbereiche“", () => {
 
   it("enthält jede Seite aus SEITEN genau einmal und keine fremden Pfade", () => {
     const eingeteilt = ARBEITSBEREICHE.flatMap((b) => b.reiter.flatMap((r) => r.pfade));
-    expect(SEITEN.length).toBe(71);
+    expect(SEITEN.length).toBe(72);
     expect(new Set(eingeteilt).size).toBe(eingeteilt.length);
     expect([...eingeteilt].sort()).toEqual(SEITEN.map((s) => s.pfad).sort());
     // Unterseiten (Vorlagen, Einstellungen …) kommen mit ihrer Seite mit
@@ -60,7 +60,7 @@ describe("Einteilung „Arbeitsbereiche“", () => {
 
   it("ordnet die Reiter wie vorgegeben, die erste Seite ist das Ziel", () => {
     const erste = (k: string) => alle.find((e) => e.schluessel === k)!.reiter.map((r) => r.ziele[0].pfad);
-    expect(erste("heute")).toEqual(["/", "/fristen", "/aufgaben", "/posteingang", "/fehlende-daten", "/notizen"]);
+    expect(erste("heute")).toEqual(["/", "/fristen", "/aufgaben", "/posteingang", "/tagesbericht", "/fehlende-daten", "/notizen"]);
     expect(erste("finanzen")[0]).toBe("/kreditspiegel");
     expect(erste("investoren")).toEqual(["/investoren", "/kapitalkonten", "/berichte", "/portal", "/datenraum"]);
   });

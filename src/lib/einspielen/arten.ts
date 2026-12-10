@@ -55,7 +55,7 @@ export const ART_INFO: Record<EinspielArt, ArtInfo> = {
   MIETERLISTE: { importArt: "MIETERLISTE", form: "tabelle", ziel: ["haus"], weg: "werte", zeitreihe: true, kategorie: null, stichtagNoetig: true },
   KREDITBUCHUNGEN: { importArt: "KREDITBUCHUNGEN", form: "tabelle", ziel: ["kredit"], weg: "werte", zeitreihe: true, kategorie: null, stichtagNoetig: false },
   KONTOAUSZUG: { importArt: "KONTOAUSZUG", form: "auszug", ziel: [], weg: "werte", zeitreihe: true, kategorie: "Kontoauszug", stichtagNoetig: false },
-  LEERSTANDSLISTE: { importArt: "LEERSTANDSLISTE", form: "tabelle", ziel: [], weg: "seite", zeitreihe: true, kategorie: null, stichtagNoetig: true },
+  LEERSTANDSLISTE: { importArt: "LEERSTANDSLISTE", form: "tabelle", ziel: [], weg: "werte", zeitreihe: true, kategorie: null, stichtagNoetig: false },
   DATEV: { importArt: "DATEV", form: "tabelle", ziel: ["gesellschaft"], weg: "seite", zeitreihe: true, kategorie: null, stichtagNoetig: false },
   VERSICHERUNGSLISTE: { importArt: "VERSICHERUNGEN", form: "tabelle", ziel: [], weg: "seite", zeitreihe: false, kategorie: null, stichtagNoetig: false },
   HV_BERICHT: { importArt: "HV_BERICHT", form: "dokument", ziel: ["haus"], weg: "werte", zeitreihe: true, kategorie: "HV-Bericht", stichtagNoetig: false },
@@ -72,7 +72,6 @@ export const ART_INFO: Record<EinspielArt, ArtInfo> = {
 
 /** Seite, auf der eine Art mit eigenem Formular übernommen wird (für Arten mit `weg: "seite"`). */
 export const ART_SEITE: Partial<Record<EinspielArt, string>> = {
-  LEERSTANDSLISTE: "/import?art=leerstand",
   DATEV: "/import?art=datev",
   VERSICHERUNGSLISTE: "/versicherungen/import",
   BANKANGEBOT: "/kredite/angebote",

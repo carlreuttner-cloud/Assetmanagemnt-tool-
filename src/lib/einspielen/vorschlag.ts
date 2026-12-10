@@ -49,6 +49,8 @@ export interface VorschlagZeile {
   waehlbar: boolean;
   /** Vorauswahl: angehakt = wird bei „Übernehmen“ geschrieben bzw. abgelegt */
   gewaehlt: boolean;
+  /** Besondere Wirkung der Zeile: legt Stammdaten an (z. B. neue Einheit) oder löscht etwas; solche Zeilen werden nie automatisch übernommen */
+  wirkung?: "stammdaten" | "loeschung";
 }
 
 /** Was der Übernahme im Weg steht (i18n `t.einspielen.hindernisse`). */
@@ -68,6 +70,8 @@ export interface Vorschlag {
   seite: string | null;
   /** Geprüftes Ergebnis einer KI-Auslese; bleibt auf dem Server und wird beim Übernehmen wieder verwendet */
   auslese?: unknown;
+  /** Nur bei Import-Adresse und Team-Postfach: Ergebnis der Prüfung „Automatisch übernehmen, wenn sicher“ (Schlüssel der nicht erfüllten Bedingungen) */
+  automatik?: { sicher: boolean; gruende: string[] } | null;
 }
 
 export type Zaehlung = Record<ZeilenGruppe, number>;

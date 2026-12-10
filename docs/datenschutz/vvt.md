@@ -49,7 +49,8 @@ Für alle Tätigkeiten gilt, soweit nicht anders angegeben: **Empfänger** sind 
 | --- | --- |
 | Zweck | Ablage und Zuordnung von Verträgen, Abschlüssen, Gutachten, Kontoauszügen; Texterkennung für die Suche; Empfang per Upload, Upload-Link oder E-Mail |
 | Betroffene | alle in den Dokumenten genannten Personen (Mieter, Gesellschafter, Ansprechpartner, Dritte) |
-| Daten | Inhalt der Dokumente; bei E-Mails Absender, Betreff, Text |
+| Daten | Inhalt der Dokumente; bei E-Mails Absender, Betreff, Text. Bei der Import-Adresse wird die Rohmail nicht gespeichert, nur die Protokollzeile (Absender, ggf. Weiterleiter, Betreff, Zeit, Message-ID, Ergebnis) und die Anhänge; der Mailtext dient nur als Hinweis für die Erkennung |
+| Automatik | Anhänge bekannter Absender und vertrauter Weiterleiter können ohne Klick übernommen werden, wenn alle Bedingungen für „sicher“ erfüllt sind (einstellbar je Mandant, eigenes Einzelrecht). Jede Übernahme ist im Importprotokoll als „automatisch“ markiert, rückgängig zu machen und steht im Tagesbericht. Keine Entscheidung gegenüber Personen im Sinne von Art. 22 |
 | Rechtsgrundlage | wie die jeweilige fachliche Tätigkeit; Art. 6 Abs. 1 c für aufbewahrungspflichtige Unterlagen |
 | Hinweis | Dokumente können mehr Daten enthalten als nötig (z. B. Ausweiskopien in alten Akten). Empfehlung: vor dem Hochladen prüfen und schwärzen. |
 

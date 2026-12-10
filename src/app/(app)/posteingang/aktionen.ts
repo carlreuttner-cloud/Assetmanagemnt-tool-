@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeBezug } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { gibAusQuarantaeneFrei } from "@/lib/daten/einspielen";
+import { formatierer } from "@/lib/format";
 import { ladeEingangKandidaten, nimmAuf, uebernimmAlsImport, lehneEingangAb, type Uebernahme } from "@/lib/daten/eingang";
 import { ABSENDER_ARTEN, DOKUMENT_KATEGORIEN, type AbsenderArt } from "@/lib/dokument-vorschlag";
 import type { EingangVorschlag } from "@/lib/eingang";
@@ -109,12 +111,15 @@ export async function eingangAblehnen(id: string): Promise<AktionsErgebnis> {
 /** Gibt eine Mail aus der Quarantäne zur Prüfung frei. */
 /** Gibt einen Eintrag aus der Quarantäne frei; auf Wunsch wird der Absender künftig erlaubt. */
 export async function eingangFreigeben(id: string, erlauben = false): Promise<AktionsErgebnis> {
-  return fuehreAus(async () => {
+  let ziel: string | null = null;
+  const ergebnis = await fuehreAus(async () => {
     const { kontext, db, t } = await schreibKontext();
-    const e = await db.eingang.findFirst({ where: { id }, select: { status: true, vorschlag: true, absenderAdresse: true, absenderHinweis: true } });
+    const e = await db.eingang.findFirst({ where: { id }, select: { status: true, quelle: true, vorschlag: true, absenderAdresse: true, absenderHinweis: true } });
     if (!e || e.status !== "QUARANTAENE") throw new EingabeFehler(t.fehler.unbekannt);
     const v = e.vorschlag as unknown as EingangVorschlag | null;
-    await db.eingang.update({ where: { id }, data: { status: v && v.sicherheit !== "niedrig" ? "ZU_PRUEFEN" : "UNSICHER" } });
+    // Anhänge der Import-Adresse laufen nach der Freigabe durch die Einspiel-Pipeline und warten dort als Vorschlag.
+    if (e.quelle === "IMPORT_ADRESSE" || e.quelle === "TEAM_POSTFACH") ziel = (await gibAusQuarantaeneFrei(kontext, t, formatierer(kontext.mandant), id))?.sitzungId ?? null;
+    else await db.eingang.update({ where: { id }, data: { status: v && v.sicherheit !== "niedrig" ? "ZU_PRUEFEN" : "UNSICHER" } });
     if (erlauben && e.absenderAdresse && istAbsenderMuster(e.absenderAdresse)) {
       const adresse = normalisiereAdresse(e.absenderAdresse);
       if (!(await db.mailAbsender.findFirst({ where: { adresse }, select: { id: true } })))
@@ -122,6 +127,8 @@ export async function eingangFreigeben(id: string, erlauben = false): Promise<Ak
     }
     refresh();
   });
+  if (!ergebnis.fehler && ziel) redirect(`/einspielen?sitzung=${ziel}`);
+  return ergebnis;
 }
 
 /** Legt die Import-Adresse an oder erneuert sie (die alte Adresse nimmt danach nichts mehr an). */
@@ -154,7 +161,7 @@ export async function mailAbsenderAnlegen(_v: AktionsErgebnis, fd: FormData): Pr
     const absenderArt = f.text("absenderArt") as AbsenderArt | null;
     if (absenderArt && !ABSENDER_ARTEN.includes(absenderArt)) throw new EingabeFehler(fuelle(t.fehler.pflichtfeld, { feld: t.dateien.absender }));
     if (await db.mailAbsender.findFirst({ where: { adresse }, select: { id: true } })) throw new EingabeFehler(tm.schonBekannt);
-    await db.mailAbsender.create({ data: { adresse, name: f.text("name")?.slice(0, 200) ?? null, absenderArt, erstelltVonId: kontext.benutzer.id } as never });
+    await db.mailAbsender.create({ data: { adresse, name: f.text("name")?.slice(0, 200) ?? null, absenderArt, weiterleiter: fd.get("weiterleiter") === "on", erstelltVonId: kontext.benutzer.id } as never });
     refresh();
     return { ok: tm.angelegt };
   });

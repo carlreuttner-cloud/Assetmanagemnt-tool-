@@ -7,16 +7,17 @@ import { DOKUMENT_TYPEN, MAX_DOKUMENT_MB, dokumentTypAusInhalt, lese, pfadAufDis
 import { alsDbDatum, heute, istIsoDatum, type IsoDatum } from "@/lib/datum";
 import { erkenneText } from "@/lib/dokument-text";
 import type { FassungEntscheidung } from "@/lib/einspielen/aktualitaet";
+import { automatikWahl, type AutomatikErgebnis } from "@/lib/einspielen/automatik";
 import { ART_INFO, ART_SEITE, istEinspielArt, type EinspielArt, type ZielArt } from "@/lib/einspielen/arten";
 import { erkenneArt, kombiniereArt, kombiniereObjekt, ordneZu, type ArtErkennung, type GelernteRegel, type Kandidat, type ObjektBezug, type ObjektErkennung, type TabellenBlatt } from "@/lib/einspielen/erkennung";
-import type { DateiFormat } from "@/lib/einspielen/format";
+import { erkenneFormat, type DateiFormat } from "@/lib/einspielen/format";
 import { findeStichtag } from "@/lib/einspielen/stichtag";
 import { hindernisAus, zaehle, type Erkennung, type Hindernis, type Vorschlag } from "@/lib/einspielen/vorschlag";
 import type { Formatierer } from "@/lib/format";
 import { EingabeFehler } from "@/lib/formular";
 import { KiFehler, fuehreEinspielErkennungDurch, kiModus } from "@/lib/ki-claude";
 import { eingangsText, ladeRegeln, lerneAusBestaetigung } from "./eingang";
-import { ADAPTER, type EingangDaten, type PlanEingabe, type Wahl } from "./einspielen-arten";
+import { ADAPTER, type EingangDaten, type Herkunft, type PlanEingabe, type Wahl } from "./einspielen-arten";
 import { FORMAT_TYP, MAX_DATEIEN_JE_ABLAGE, leseTabellenText, packeAus, textSeite, type EinspielDatei } from "./einspielen-lesen";
 import { IMPORT_KATEGORIE, frueherEingespielt, fuehreImportDurch, protokolliereAblehnung, pruefsummeVon } from "./importvorgang";
 import { erlaubt } from "./portfolio";
@@ -101,7 +102,10 @@ export const ladeGrundlage = async (kontext: Kontext): Promise<Grundlage> => ({ 
 
 type Aufgenommen = { eingang: EingangDaten; format: DateiFormat; blaetter: TabellenBlatt[]; mailtext: string | null };
 
-async function nimmAuf(kontext: Kontext, d: EinspielDatei): Promise<Aufgenommen> {
+/** Herkunft einer Datei, die nicht aus dem Fenster kommt (Import-Adresse, Team-Postfach). */
+export type MailHerkunft = { quelle: "IMPORT_ADRESSE" | "TEAM_POSTFACH"; eingangMailId: string | null; absenderAdresse: string | null; betreff: string | null; /** fremder oder verdächtiger Absender: nur aufbewahren */ quarantaene?: boolean };
+
+async function nimmAuf(kontext: Kontext, d: EinspielDatei, mail: MailHerkunft | null = null): Promise<Aufgenommen> {
   const format = d.format as Exclude<DateiFormat, "heic" | "xls" | "eml" | "msg" | "zip">;
   const bild = format === "pdf" || format === "bild";
   const mime = bild ? dokumentTypAusInhalt(d.daten) : FORMAT_TYP[format]!.mimeType;
@@ -132,8 +136,8 @@ async function nimmAuf(kontext: Kontext, d: EinspielDatei): Promise<Aufgenommen>
   const dateiname = (d.dateiname || "Datei").slice(0, 255);
   const neu = await kontext.db.eingang.create({
     data: {
-      quelle: "FENSTER",
-      status: "ZU_PRUEFEN",
+      quelle: mail?.quelle ?? "FENSTER",
+      status: mail?.quarantaene ? "QUARANTAENE" : "ZU_PRUEFEN",
       dateiname,
       mimeType: mime,
       groesseBytes: d.daten.length,
@@ -146,6 +150,7 @@ async function nimmAuf(kontext: Kontext, d: EinspielDatei): Promise<Aufgenommen>
       absenderHinweis: d.aus?.slice(0, 200) ?? null,
       mailtext: d.mailtext,
       hochgeladenVonId: kontext.benutzer.id,
+      ...(mail ? { eingangMailId: mail.eingangMailId, absenderAdresse: mail.absenderAdresse, betreff: mail.betreff } : {}),
     } as never,
     select: { id: true },
   });
@@ -281,6 +286,16 @@ export async function baueVorschlag(
 
 export type Vorbelegung = ObjektBezug | null;
 
+/**
+ * Sitzungen, die ein Benutzer sieht: die eigenen und, mit ganzem Datenbestand, die gemeinsamen Sitzungen der
+ * Import-Adresse und des Team-Postfachs (ohne Benutzer; dort liegt, was auf Prüfung wartet).
+ */
+export async function sitzungSicht(kontext: Kontext) {
+  const sicht = await sichtbarkeit(kontext);
+  const ganz = sicht.hausIds === "alle" && sicht.gesellschaftIds === "alle";
+  return ganz ? { OR: [{ benutzerId: kontext.benutzer.id }, { benutzerId: null }] } : { benutzerId: kontext.benutzer.id };
+}
+
 /** Löst die Vorbelegung („Du bist bei Haus Lindenhof“) im Datenumfang des Benutzers auf. */
 export async function ladeVorbelegung(kontext: Kontext, art: string | null | undefined, id: string | null | undefined): Promise<Vorbelegung> {
   if (!id || (art !== "haus" && art !== "gesellschaft" && art !== "kredit")) return null;
@@ -300,8 +315,9 @@ export async function ladeVorbelegung(kontext: Kontext, art: string | null | und
 /** Jüngste eigene Sitzung zum selben Objekt (bzw. ohne Objekt), sonst null. */
 export async function findeSitzung(kontext: Kontext, vorbelegung: Vorbelegung, id?: string | null) {
   const eigene = { benutzerId: kontext.benutzer.id };
-  if (id) return kontext.db.einspielsitzung.findFirst({ where: { id, ...eigene }, select: { id: true, objektArt: true, objektId: true } });
-  return kontext.db.einspielsitzung.findFirst({ where: { ...eigene, objektArt: vorbelegung?.art ?? null, objektId: vorbelegung?.id ?? null }, orderBy: { geaendertAm: "desc" }, select: { id: true, objektArt: true, objektId: true } });
+  const wahl = { id: true, objektArt: true, objektId: true, quelle: true, benutzerId: true } as const;
+  if (id) return kontext.db.einspielsitzung.findFirst({ where: { id, ...(await sitzungSicht(kontext)) }, select: wahl });
+  return kontext.db.einspielsitzung.findFirst({ where: { ...eigene, objektArt: vorbelegung?.art ?? null, objektId: vorbelegung?.id ?? null }, orderBy: { geaendertAm: "desc" }, select: wahl });
 }
 
 async function sitzungFuer(kontext: Kontext, sitzungId: string | null, vorbelegung: Vorbelegung, neu: boolean): Promise<string> {
@@ -333,7 +349,7 @@ export type NachrichtAnsicht = {
   eingangId: string | null;
   status: "OFFEN" | "RUECKFRAGE" | "UEBERNOMMEN" | "ABGELEGT" | "VERWORFEN" | "FEHLER" | null;
   vorschlag: Vorschlag | null;
-  importvorgang: { id: string; status: string; zusammenfassung: string | null } | null;
+  importvorgang: { id: string; status: string; zusammenfassung: string | null; automatisch: boolean } | null;
   dokumentId: string | null;
   kiFrageId: string | null;
   erstelltAm: Date;
@@ -341,9 +357,9 @@ export type NachrichtAnsicht = {
 
 export async function ladeNachrichten(kontext: Kontext, sitzungId: string): Promise<NachrichtAnsicht[]> {
   const liste = await kontext.db.einspielnachricht.findMany({
-    where: { sitzungId, sitzung: { benutzerId: kontext.benutzer.id } },
+    where: { sitzungId, sitzung: await sitzungSicht(kontext) },
     orderBy: { erstelltAm: "asc" },
-    select: { id: true, rolle: true, text: true, dateiname: true, eingangId: true, status: true, vorschlag: true, kiFrageId: true, erstelltAm: true, importvorgang: { select: { id: true, status: true, zusammenfassung: true } }, eingang: { select: { dokumentId: true } } },
+    select: { id: true, rolle: true, text: true, dateiname: true, eingangId: true, status: true, vorschlag: true, kiFrageId: true, erstelltAm: true, importvorgang: { select: { id: true, status: true, zusammenfassung: true, automatisch: true } }, eingang: { select: { dokumentId: true } } },
   });
   return liste.map(({ eingang, vorschlag, ...n }) => ({ ...n, vorschlag: vorschlag ? ohneAuslese(vorschlag as unknown as Vorschlag) : null, dokumentId: eingang?.dokumentId ?? null }));
 }
@@ -426,12 +442,12 @@ export async function merkeFrage(kontext: Kontext, e: { sitzungId: string | null
 // ---------------------------------------------------------------------------
 // Aktionen auf einer Karte
 
-type Geladen = { nachricht: { id: string; sitzungId: string; vorschlag: Vorschlag }; eingang: EingangDaten & { mimeType: string; speicherPfad: string; groesseBytes: number; textQuelle: string | null; textHinweis: string | null; seitenAnzahl: number | null; mailtext: string | null } };
+type Geladen = { nachricht: { id: string; sitzungId: string; vorschlag: Vorschlag; quelle: Herkunft["quelle"] }; eingang: EingangDaten & { mimeType: string; speicherPfad: string; groesseBytes: number; textQuelle: string | null; textHinweis: string | null; seitenAnzahl: number | null; mailtext: string | null } };
 
 async function ladeKarte(kontext: Kontext, t: Texte, nachrichtId: string): Promise<Geladen> {
   const n = await kontext.db.einspielnachricht.findFirst({
-    where: { id: nachrichtId, sitzung: { benutzerId: kontext.benutzer.id } },
-    select: { id: true, sitzungId: true, status: true, vorschlag: true, eingang: true },
+    where: { id: nachrichtId, sitzung: await sitzungSicht(kontext) },
+    select: { id: true, sitzungId: true, status: true, vorschlag: true, eingang: true, sitzung: { select: { quelle: true } } },
   });
   if (!n || !n.eingang || !n.vorschlag) throw new EingabeFehler(t.einspielen.fehler.nichtGefunden);
   if (n.status !== "OFFEN" && n.status !== "RUECKFRAGE") throw new EingabeFehler(t.einspielen.fehler.schonErledigt);
@@ -440,7 +456,7 @@ async function ladeKarte(kontext: Kontext, t: Texte, nachrichtId: string): Promi
   const daten = new Uint8Array(await lese(e.speicherPfad));
   const seiten = Array.isArray(e.seiten) ? (e.seiten as unknown[]).map((s) => String(s ?? "")) : [];
   return {
-    nachricht: { id: n.id, sitzungId: n.sitzungId, vorschlag: n.vorschlag as unknown as Vorschlag },
+    nachricht: { id: n.id, sitzungId: n.sitzungId, vorschlag: n.vorschlag as unknown as Vorschlag, quelle: n.sitzung.quelle },
     eingang: { id: e.id, dateiname: e.dateiname, seiten, daten, pruefsumme: e.pruefsumme, mimeType: e.mimeType, speicherPfad: e.speicherPfad, groesseBytes: e.groesseBytes, textQuelle: e.textQuelle, textHinweis: e.textHinweis, seitenAnzahl: e.seitenAnzahl, mailtext: e.mailtext },
   };
 }
@@ -504,10 +520,15 @@ export type UebernahmeWahl = { gewaehlt: string[]; konflikt: Record<string, Fass
  * machbar). Der Vorschlag wird aus der Datei neu berechnet; aus dem Browser kommt nur die Auswahl.
  */
 export async function uebernimmKarte(kontext: Kontext, t: Texte, f: Formatierer, nachrichtId: string, wahl: UebernahmeWahl): Promise<{ vorgangId: string; zusammenfassung: string }> {
-  const te = t.einspielen;
   const k = await ladeKarte(kontext, t, nachrichtId);
+  return uebernimmGeladen(kontext, t, f, k, wahl, { quelle: k.nachricht.quelle, automatisch: false });
+}
+
+async function uebernimmGeladen(kontext: Kontext, t: Texte, f: Formatierer, k: Geladen, wahl: UebernahmeWahl, herkunft: Herkunft): Promise<{ vorgangId: string; zusammenfassung: string }> {
+  const te = t.einspielen;
   const bremse = new KiBremse(kontext);
   const v = await baueVorschlag(kontext, t, f, k.eingang, k.nachricht.vorschlag.erkennung, k.nachricht.vorschlag, bremse);
+  if (k.nachricht.vorschlag.automatik) v.automatik = k.nachricht.vorschlag.automatik;
   const adapter = ADAPTER[v.erkennung.art.art];
   if (v.hindernis || !adapter) throw new EingabeFehler(te.fehler.vorschlagVeraltet);
   if (v.doppelt && !wahl.doppeltBestaetigt) throw new EingabeFehler(t.importprotokoll.doppeltBestaetigen);
@@ -526,7 +547,7 @@ export async function uebernimmKarte(kontext: Kontext, t: Texte, f: Formatierer,
   const dokumentId = await dokumentAusEingang(kontext, t, k, v);
   let ergebnis;
   try {
-    ergebnis = await adapter.uebernimm({ kontext, t, f, eingang: k.eingang, erkennung: v.erkennung, bisher: { angaben: v.angaben, auslese: v.auslese }, ki: "nichtVerfuegbar", wahl: w, dokumentId, plan: v });
+    ergebnis = await adapter.uebernimm({ kontext, t, f, eingang: k.eingang, erkennung: v.erkennung, bisher: { angaben: v.angaben, auslese: v.auslese }, ki: "nichtVerfuegbar", wahl: w, dokumentId, plan: v, herkunft });
   } catch (fehler) {
     await kontext.db.dokument.delete({ where: { id: dokumentId } }).catch(() => undefined);
     throw fehler;
@@ -548,7 +569,7 @@ export async function legeKarteAb(kontext: Kontext, t: Texte, nachrichtId: strin
   const o = v.erkennung.objekt.objekt;
   const r = await fuehreImportDurch<string>(
     kontext,
-    { art: "DOKUMENT", quelle: "FENSTER", dateiname: k.eingang.dateiname, eingangId: k.eingang.id, stand: v.erkennung.stichtag?.datum ?? null, gesellschaftId: o?.art === "gesellschaft" ? o.id : null, hausId: o?.art === "haus" ? o.id : null, kreditId: o?.art === "kredit" ? o.id : null },
+    { art: "DOKUMENT", quelle: k.nachricht.quelle, dateiname: k.eingang.dateiname, eingangId: k.eingang.id, stand: v.erkennung.stichtag?.datum ?? null, gesellschaftId: o?.art === "gesellschaft" ? o.id : null, hausId: o?.art === "haus" ? o.id : null, kreditId: o?.art === "kredit" ? o.id : null },
     t,
     async () => {
       const dokumentId = await dokumentAusEingang(kontext, t, k, v);
@@ -566,7 +587,7 @@ export async function verwirfKarte(kontext: Kontext, t: Texte, nachrichtId: stri
   const o = v.erkennung.objekt.objekt;
   const vorgangId = await protokolliereAblehnung(
     kontext,
-    { art: ART_INFO[v.erkennung.art.art].importArt, quelle: "FENSTER", dateiname: k.eingang.dateiname, eingangId: k.eingang.id, gesellschaftId: o?.art === "gesellschaft" ? o.id : null, hausId: o?.art === "haus" ? o.id : null, kreditId: o?.art === "kredit" ? o.id : null },
+    { art: ART_INFO[v.erkennung.art.art].importArt, quelle: k.nachricht.quelle, dateiname: k.eingang.dateiname, eingangId: k.eingang.id, gesellschaftId: o?.art === "gesellschaft" ? o.id : null, hausId: o?.art === "haus" ? o.id : null, kreditId: o?.art === "kredit" ? o.id : null },
     t.importprotokoll.verworfenVonHand,
   );
   await schliesseAb(kontext, k, v, { status: "VERWORFEN", importvorgangId: vorgangId });
@@ -629,6 +650,141 @@ export async function aendereKarte(kontext: Kontext, t: Texte, f: Formatierer, n
 
 /** Karten einer Sitzung, die „Alle bereiten übernehmen“ mitnimmt (keine Konflikte, keine Rückfrage, nicht doppelt). */
 export async function ladeOffeneKarten(kontext: Kontext, sitzungId: string): Promise<Array<{ id: string; vorschlag: Vorschlag }>> {
-  const liste = await kontext.db.einspielnachricht.findMany({ where: { sitzungId, sitzung: { benutzerId: kontext.benutzer.id }, status: "OFFEN" }, orderBy: { erstelltAm: "asc" }, select: { id: true, vorschlag: true } });
+  const liste = await kontext.db.einspielnachricht.findMany({ where: { sitzungId, sitzung: await sitzungSicht(kontext), status: "OFFEN" }, orderBy: { erstelltAm: "asc" }, select: { id: true, vorschlag: true } });
   return liste.flatMap((n) => (n.vorschlag ? [{ id: n.id, vorschlag: n.vorschlag as unknown as Vorschlag }] : []));
+}
+
+// ---------------------------------------------------------------------------
+// Import-Adresse und Team-Postfach: dieselbe Pipeline, gemeinsame Sitzung ohne Benutzer
+
+/** Gemeinsame Sitzung des Tages je Quelle („Wartet auf Prüfung“); wird bei Bedarf angelegt. */
+async function gemeinsameSitzung(kontext: Kontext, quelle: MailHerkunft["quelle"]): Promise<string> {
+  const seit = new Date(Date.now() - 20 * 60 * 60 * 1000);
+  const s = await kontext.db.einspielsitzung.findFirst({ where: { benutzerId: null, quelle, erstelltAm: { gte: seit } }, orderBy: { erstelltAm: "desc" }, select: { id: true } });
+  if (s) return s.id;
+  return (await kontext.db.einspielsitzung.create({ data: { benutzerId: null, quelle } as never, select: { id: true } })).id;
+}
+
+export type MailEinspielErgebnis = { karten: number; automatisch: number; abgelehnt: number; fehler: string[] };
+
+/**
+ * Schickt die Anhänge einer Mail durch die Pipeline (Lesen, Erkennen, Zuordnen, Auslesen, Abgleichen, Vorschlag).
+ * `pruefe` entscheidet je Vorschlag, ob er ohne Klick übernommen werden darf (siehe src/lib/einspielen/automatik.ts);
+ * alles andere bleibt als Karte in der gemeinsamen Sitzung liegen. `kontext` ist der Automatik-Kontext ohne Benutzer.
+ * Links im Mailtext werden nie abgerufen; der Mailtext ist nur ein Hinweis für die Erkennung.
+ */
+export async function spieleMailEin(
+  kontext: Kontext,
+  t: Texte,
+  f: Formatierer,
+  e: { dateien: EinspielDatei[]; abgelehnt: Array<{ dateiname: string; text: string }>; mail: MailHerkunft; pruefe: (v: Vorschlag) => AutomatikErgebnis },
+): Promise<MailEinspielErgebnis> {
+  const te = t.einspielen;
+  const db = kontext.db;
+  const ergebnis: MailEinspielErgebnis = { karten: 0, automatisch: 0, abgelehnt: 0, fehler: [] };
+  if (e.dateien.length === 0 && e.abgelehnt.length === 0) return ergebnis;
+  const sitzungId = await gemeinsameSitzung(kontext, e.mail.quelle);
+  const melde = async (dateiname: string, text: string) => {
+    await db.einspielnachricht.create({ data: { sitzungId, rolle: "KI", dateiname: dateiname.slice(0, 255), text, status: "FEHLER" } as never });
+    ergebnis.abgelehnt++;
+  };
+  for (const a of e.abgelehnt) await melde(a.dateiname, a.text);
+  const g = await ladeGrundlage(kontext);
+  const bremse = new KiBremse(kontext);
+  for (const d of e.dateien) {
+    if (d.daten.length > MAX_DOKUMENT_MB * 1024 * 1024) {
+      await melde(d.dateiname, fuelle(te.abgelehnt.zuGross, { mb: MAX_DOKUMENT_MB }));
+      continue;
+    }
+    let a: Aufgenommen;
+    try {
+      a = await nimmAuf(kontext, d, e.mail);
+    } catch (fehler) {
+      if (!(fehler instanceof EingabeFehler)) console.error(fehler);
+      await melde(d.dateiname, te.abgelehnt.nichtLesbar);
+      continue;
+    }
+    try {
+      if (await schlageVor(kontext, t, f, { sitzungId, a, nurText: d.format === "text", mail: e.mail, pruefe: e.pruefe, g, bremse })) ergebnis.automatisch++;
+      ergebnis.karten++;
+    } catch (fehler) {
+      console.error("Mail-Anhang konnte nicht eingespielt werden", fehler);
+      ergebnis.fehler.push(d.dateiname);
+      await melde(d.dateiname, te.abgelehnt.nichtLesbar);
+    }
+  }
+  await db.einspielsitzung.update({ where: { id: sitzungId }, data: { geaendertAm: new Date() } });
+  return ergebnis;
+}
+
+/** Erkennen, Vorschlag und, wenn `pruefe` es erlaubt, Übernahme ohne Klick für eine aufgenommene Datei. true = automatisch übernommen. */
+async function schlageVor(
+  kontext: Kontext,
+  t: Texte,
+  f: Formatierer,
+  e: { sitzungId: string; a: Aufgenommen; nurText: boolean; mail: MailHerkunft; pruefe: (v: Vorschlag) => AutomatikErgebnis; g: Grundlage; bremse: KiBremse },
+): Promise<boolean> {
+  const { a, sitzungId } = e;
+  const db = kontext.db;
+  const erkennung = await erkenne(kontext, t, { format: a.format, dateiname: a.eingang.dateiname, seiten: a.eingang.seiten, blaetter: a.blaetter, hinweis: e.mail.betreff, mailtext: a.mailtext, vorbelegung: null, nurMailtext: e.nurText }, e.g, e.bremse);
+  const vorschlag = await baueVorschlag(kontext, t, f, a.eingang, erkennung, null, e.bremse);
+  const automatik = e.pruefe(vorschlag);
+  vorschlag.automatik = automatik;
+  await db.eingang.update({ where: { id: a.eingang.id }, data: { einspielung: vorschlag.erkennung as never, status: vorschlag.erkennung.art.sicherheit === "niedrig" ? "UNSICHER" : "ZU_PRUEFEN" } });
+  const n = await db.einspielnachricht.create({ data: { sitzungId, rolle: "KI", eingangId: a.eingang.id, dateiname: a.eingang.dateiname, vorschlag: vorschlag as never, status: statusAus(vorschlag) } as never, select: { id: true } });
+  if (!automatik.sicher) return false;
+  try {
+    const k = await ladeKarte(kontext, t, n.id);
+    await uebernimmGeladen(kontext, t, f, k, { gewaehlt: automatikWahl(vorschlag), konflikt: {}, doppeltBestaetigt: false }, { quelle: e.mail.quelle, automatisch: true });
+    return true;
+  } catch (fehler) {
+    // Die Automatik darf scheitern (z. B. Bestand hat sich geändert): Dann bleibt die Karte zur Prüfung liegen.
+    if (!(fehler instanceof EingabeFehler)) console.error("Automatische Übernahme fehlgeschlagen", fehler);
+    await db.einspielnachricht.update({ where: { id: n.id }, data: { vorschlag: { ...vorschlag, automatik: { sicher: false, gruende: ["hindernis"] } } as never } });
+    return false;
+  }
+}
+
+/** Fremde oder verdächtige Absender: Dateien nur aufbewahren (Status Quarantäne), nichts erkennen und nichts vorschlagen. */
+export async function nimmInQuarantaene(kontext: Kontext, dateien: EinspielDatei[], mail: MailHerkunft): Promise<{ aufgenommen: number; fehler: string[] }> {
+  let aufgenommen = 0;
+  const fehler: string[] = [];
+  for (const d of dateien) {
+    try {
+      if (d.daten.length > MAX_DOKUMENT_MB * 1024 * 1024) throw new EingabeFehler("zuGross");
+      await nimmAuf(kontext, d, { ...mail, quarantaene: true });
+      aufgenommen++;
+    } catch (fehlerFall) {
+      if (!(fehlerFall instanceof EingabeFehler)) console.error(fehlerFall);
+      fehler.push(d.dateiname);
+    }
+  }
+  return { aufgenommen, fehler };
+}
+
+/**
+ * Gibt eine Datei aus der Quarantäne frei: Sie läuft jetzt durch die Pipeline und wartet als Vorschlag auf Prüfung.
+ * Automatisch übernommen wird sie nie (der Absender war nicht bekannt). Liefert die gemeinsame Sitzung der Karte.
+ */
+export async function gibAusQuarantaeneFrei(kontext: Kontext, t: Texte, f: Formatierer, eingangId: string): Promise<{ sitzungId: string } | null> {
+  const e = await kontext.db.eingang.findFirst({ where: { id: eingangId, status: "QUARANTAENE", quelle: { in: ["IMPORT_ADRESSE", "TEAM_POSTFACH"] } } });
+  if (!e) return null;
+  const daten = new Uint8Array(await lese(e.speicherPfad));
+  const erkannt = erkenneFormat(daten, e.dateiname);
+  const format = (erkannt.ok ? erkannt.format : "text") as Aufgenommen["format"];
+  const seiten = Array.isArray(e.seiten) ? (e.seiten as unknown[]).map((x) => String(x ?? "")) : [];
+  let blaetter: TabellenBlatt[] = [];
+  if (format === "csv" || format === "xlsx") {
+    try {
+      blaetter = (await leseTabellenText(daten, format)).blaetter;
+    } catch (fehler) {
+      console.error("Tabelle der freigegebenen Datei nicht lesbar", fehler);
+    }
+  }
+  const quelle = e.quelle as MailHerkunft["quelle"];
+  const sitzungId = await gemeinsameSitzung(kontext, quelle);
+  const a: Aufgenommen = { eingang: { id: e.id, dateiname: e.dateiname, seiten, daten, pruefsumme: e.pruefsumme }, format, blaetter, mailtext: e.mailtext };
+  await schlageVor(kontext, t, f, { sitzungId, a, nurText: format === "text", mail: { quelle, eingangMailId: e.eingangMailId, absenderAdresse: e.absenderAdresse, betreff: e.betreff }, pruefe: () => ({ sicher: false, gruende: ["absender"] }), g: await ladeGrundlage(kontext), bremse: new KiBremse(kontext) });
+  await kontext.db.einspielsitzung.update({ where: { id: sitzungId }, data: { geaendertAm: new Date() } });
+  return { sitzungId };
 }

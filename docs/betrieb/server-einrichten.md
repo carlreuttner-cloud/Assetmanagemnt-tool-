@@ -118,16 +118,16 @@ Entscheidung: Fotos und Dokumente liegen in einem Docker-Volume auf dem Server (
 - Eine Virenprüfung hochgeladener Dateien gibt es nicht (offener Punkt im Sicherheitsnachweis).
 - Wächst der Speicherbedarf, kann ein Hetzner-Volume eingehängt oder später auf S3 in Deutschland umgestellt werden; die Stelle dafür ist `src/lib/dateispeicher.ts`.
 
-## 9. E-Mail-Empfang (vorbereitet, noch nicht eingerichtet)
+## 9. E-Mail-Empfang (Import-Adresse)
 
-Die App nimmt Mails über den Webhook `POST /api/eingang/mail` an (Rohformat `message/rfc822`, Kopf `Authorization: Bearer <EINGANG_MAIL_SCHLUESSEL>`). Der Webhook ist aus, solange `EINGANG_MAIL_SCHLUESSEL` leer ist. Für den echten Empfang fehlt ein Mail-Dienst:
+Die App nimmt Mails über einen Webhook an. Vorgesehen ist Mailgun in der Region EU; Auswahl, Einrichtung (MX, Route, Signaturschlüssel) und Prüfschritte stehen in `docs/betrieb/mail-eingang-anbieter.md`. Kurzfassung:
 
 1. Eigene Subdomain nur für den Import, z. B. `eingang.example.de`, mit MX-Eintrag auf den Dienst.
-2. Mail-Dienst mit Sitz und Verarbeitung in der EU und AVV wählen, der eingehende Mails per HTTPS weiterleitet und SPF, DKIM und DMARC prüft sowie Anhänge auf Viren untersucht. Mails, die diese Prüfungen nicht bestehen, soll der Dienst abweisen.
-3. `EINGANG_MAIL_DOMAIN` und `EINGANG_MAIL_SCHLUESSEL` (mindestens 32 Zeichen) in `deploy/.env` setzen und im Dienst als Ziel `https://app.example.de/api/eingang/mail` mit dem Schlüssel eintragen.
-4. Testmail von einer bekannten und einer unbekannten Adresse schicken: die erste landet im Posteingang, die zweite in der Quarantäne.
+2. Vertrag und AVV mit dem Dienst abschließen und in `docs/datenschutz/dienstleister.md` eintragen.
+3. `EINGANG_MAIL_DOMAIN` und `EINGANG_MAIL_SIGNATURSCHLUESSEL` in `deploy/.env` setzen; im Dienst als Ziel `https://app.example.de/api/eingang/mail/mime` eintragen. Optional `MAX_MAIL_MB` (Standard 40).
+4. Testmail von einer bekannten und einer unbekannten Adresse schicken: die erste erscheint im Tagesbericht, die zweite in der Quarantäne.
 
-Die App selbst prüft weiterhin Absender (bekannt oder Quarantäne), Größe und Dateityp. Welcher Dienst es wird, ist offen und wird mit dem Dienstleisterverzeichnis entschieden.
+Der Empfang ist aus, solange weder `EINGANG_MAIL_SIGNATURSCHLUESSEL` noch `EINGANG_MAIL_SCHLUESSEL` (Rohmail eines eigenen Mailservers an `/api/eingang/mail` mit `Authorization: Bearer …`) gesetzt ist. Die App selbst prüft Signatur, Alter und Einmaligkeit des Aufrufs, Absender (bekannt, vertrauter Weiterleiter oder Quarantäne), Größe und Dateityp.
 
 ## 10. Aktualisieren
 

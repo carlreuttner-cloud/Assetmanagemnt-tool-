@@ -86,8 +86,12 @@ describe("Rechteprüfung auf dem Server", () => {
 
   it("jede API-Route prüft Anmeldung, Rechte oder einen Schlüssel", () => {
     const OEFFENTLICH = ["src/app/api/auth/[...nextauth]/route.ts", "src/app/api/gesund/route.ts", "src/app/api/sitzung-beenden/route.ts"];
+    // Reicht nur die geprüfte Annahme der Nachbar-Route weiter (Mail-Webhook unter einer Adresse, die auf „mime“ endet):
+    // kein eigener Code, deshalb gilt die Prüfung von src/app/api/eingang/mail/route.ts (Signatur bzw. Schlüssel).
+    const WEITERGABE = ["src/app/api/eingang/mail/mime/route.ts"];
+    for (const p of WEITERGABE) expect(readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").trim()).toBe('export { POST } from "../route";');
     const ohne = alle
-      .filter((p) => /\/route\.tsx?$/.test(p) && !OEFFENTLICH.includes(p))
+      .filter((p) => /\/route\.tsx?$/.test(p) && !OEFFENTLICH.includes(p) && !WEITERGABE.includes(p))
       .filter((p) => !/\b(pruefeZugriff|getKontext|kontextAusSchluessel|schluessel|Schluessel)\b/.test(readFileSync(p, "utf8")));
     expect(ohne).toEqual([]);
   });

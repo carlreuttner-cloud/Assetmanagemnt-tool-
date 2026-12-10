@@ -77,6 +77,11 @@ model Mandant {
   /// Vorlauf für Hinweise zu Versicherungen: Tage vor dem Ablauf bzw. vor dem letzten Kündigungstermin
   versicherungVorlaufAblaufTage     Int            @default(90)
   versicherungVorlaufKuendigungTage Int            @default(30)
+  /// Tagesbericht der Importe: Uhrzeit (Europe/Berlin, „HH:MM“) und Empfänger per Mail (Benutzer-IDs; leer = nur in der App)
+  tagesberichtUhrzeit               String         @default("18:00")
+  tagesberichtEmpfaenger            String[]       @default([])
+  /// Tag (JJJJ-MM-TT), für den der Tagesbericht zuletzt per Mail verschickt wurde
+  tagesberichtGesendet              String?
   erstelltAm                        DateTime       @default(now())
   geaendertAm                       DateTime       @updatedAt
 
@@ -2055,6 +2060,15 @@ enum EingangQuelle {
   EMAIL
   /// Im Fenster „Daten einspielen“ abgelegt (steht im Verlauf des Fensters, nicht im Posteingang)
   FENSTER
+  /// Anhang einer Mail an die Import-Adresse, der durch die Einspiel-Pipeline lief (steht unter „Wartet auf Prüfung“)
+  IMPORT_ADRESSE
+  /// Anhang aus dem Team-Postfach (nur lesend abgeglichen)
+  TEAM_POSTFACH
+}
+
+enum MailModus {
+  NUR_VORSCHLAGEN
+  AUTOMATISCH
 }
 
 enum EingangStatus {
@@ -2149,6 +2163,10 @@ model MailPostfach {
   mandantId   String   @unique
   kennung     String   @unique
   aktiv       Boolean  @default(true)
+  /// „Nur vorschlagen“ oder „Automatisch übernehmen, wenn sicher“ (Standard, Carl 10.12.2026)
+  modus       MailModus @default(AUTOMATISCH)
+  /// Arten, die ohne Klick übernommen werden dürfen (Namen wie EINSPIEL_ARTEN); siehe src/lib/einspielen/automatik.ts
+  automatikArten String[] @default(["MIETERLISTE", "KREDITBUCHUNGEN", "KONTOAUSZUG", "HV_BERICHT", "SALDENBESTAETIGUNG", "LEERSTANDSLISTE"])
   erstelltAm  DateTime @default(now())
   geaendertAm DateTime @updatedAt
 
@@ -2164,6 +2182,8 @@ model MailAbsender {
   adresse       String
   name          String?
   absenderArt   AbsenderArt?
+  /// Vertrauenswürdiger Weiterleiter: Bei seinen Weiterleitungen zählt der ursprüngliche Absender
+  weiterleiter  Boolean      @default(false)
   erstelltVonId String?
   erstelltAm    DateTime     @default(now())
   geaendertAm   DateTime     @updatedAt
@@ -2191,6 +2211,8 @@ model EingangMail {
   mandantId      String
   von            String
   vonName        String?
+  /// Wer die Mail weitergeleitet hat (vertrauenswürdiger Weiterleiter); `von` ist dann der ursprüngliche Absender
+  weitergeleitetVon String?
   betreff        String?
   nachrichtId    String?
   /// Ergebnis der Absenderprüfung des Mail-Dienstes (SPF/DKIM/DMARC), falls mitgeliefert
@@ -4093,7 +4115,9 @@ model Bewirtschaftungskosten {
 model Einspielsitzung {
   id          String   @id @default(cuid())
   mandantId   String
-  benutzerId  String
+  /// null = gemeinsame Sitzung der Import-Adresse bzw. des Team-Postfachs („Wartet auf Prüfung“)
+  benutzerId  String?
+  quelle      ImportQuelle @default(FENSTER)
   /// Vorbelegung, wenn das Fenster von einer Haus-, Gesellschafts- oder Kreditseite geöffnet wurde
   objektArt   String?
   objektId    String?
@@ -4101,7 +4125,7 @@ model Einspielsitzung {
   geaendertAm DateTime @updatedAt
 
   mandant     Mandant             @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  benutzer    Benutzer            @relation(fields: [benutzerId], references: [id], onDelete: Cascade)
+  benutzer    Benutzer?           @relation(fields: [benutzerId], references: [id], onDelete: Cascade)
   nachrichten Einspielnachricht[]
 
   @@index([mandantId, benutzerId, geaendertAm])

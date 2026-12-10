@@ -74,6 +74,7 @@ describe("A. Aufbau: Zugriffsprüfung an jedem Eingang", () => {
       "src/app/api/sitzung-beenden/route.ts": null, // löscht nur die eigene Sitzung
       "src/app/api/branding/logo/route.ts": "getKontext(", // Logo des eigenen Mandanten, Anmeldung nötig
       "src/app/api/eingang/mail/route.ts": "timingSafeEqual(", // Webhook mit Schlüssel
+      "src/app/api/eingang/mail/mime/route.ts": 'export { POST } from "../route";', // dieselbe geprüfte Annahme unter einer Adresse, die auf „mime“ endet (verlangt der Mail-Dienst)
       "src/app/api/transaktion/[schluessel]/[dokumentId]/route.ts": "findeRaum(", // geheimer Schlüssel
       "src/app/api/v1/route.ts": "kontextAusSchluessel(", // API-Schlüssel
       "src/app/api/v1/[ressource]/route.ts": "kontextAusSchluessel(",

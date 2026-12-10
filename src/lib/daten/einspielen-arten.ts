@@ -12,6 +12,7 @@ import { EingabeFehler } from "@/lib/formular";
 import { dezimal, zuText } from "@/lib/geld";
 import { dekodiere } from "@/lib/import/csv";
 import { zinsArtAus } from "@/lib/import/stammdaten";
+import { gruppiere, leseLeerstandsliste, planeLeerstandImport, type HausKandidat } from "@/lib/import/leerstandsliste";
 import { leseKontoauszuege, ordneZu as ordneAuszugZu, saldoArt, type KreditKennung } from "@/lib/import/kontoauszug";
 import { buchungsSchluessel, leseKreditbuchungen } from "@/lib/import/kreditbuchungen";
 import { leseMieterliste, planeMieterImport, type Aenderung } from "@/lib/import/mieterliste";
@@ -25,6 +26,8 @@ import { ladeMieterBestand } from "./import";
 import { hausverwaltungZum, leseImportTabelle, merkeZuordnung, type ImportDatei } from "./import-datei";
 import { fuehreImportDurch, fundstelleZeile } from "./importvorgang";
 import { uebernehmeMieterliste } from "./mieterliste-import";
+import { legeStandAn, type NeueStandZeile } from "./mieterstand";
+import type { Nutzungsart } from "@/lib/nutzungsart";
 import { erlaubt } from "./portfolio";
 import { bezugFeld, ladeVertrag } from "./vertragsauslese";
 import { stammdaten } from "./einspielen-stammdaten";
@@ -61,7 +64,13 @@ export type PlanEingabe = {
   bisher: { angaben: Record<string, string | number | boolean | null>; auslese?: unknown } | null;
   /** Darf für diesen Schritt die KI benutzt werden (Schlüssel, AVV, Recht, Tagesgrenze)? */
   ki: "ja" | "nichtVerfuegbar" | "grenze";
+  /** Woher die Datei kam und ob sie ohne Klick übernommen wird (Standard: Fenster, mit Klick) */
+  herkunft?: Herkunft;
 };
+
+export type Herkunft = { quelle: "FENSTER" | "HOCHLADEN" | "UPLOAD_LINK" | "IMPORT_ADRESSE" | "TEAM_POSTFACH" | "API"; automatisch: boolean };
+/** Quelle und Kennzeichen „automatisch“ für den Kopf des Importvorgangs. */
+export const herkunftVon = (e: { herkunft?: Herkunft }): Herkunft => e.herkunft ?? { quelle: "FENSTER", automatisch: false };
 
 export type Wahl = { gewaehlt: ReadonlySet<string>; konflikt: Readonly<Record<string, FassungEntscheidung>> };
 
@@ -144,7 +153,7 @@ const mieterliste: Adapter = {
           : liste(aenderungen, "neu");
       const altText = z.beenden && z.aktion !== "auszug" ? z.beenden.mieterName : aenderungen.length ? liste(aenderungen, "alt") : null;
       const gruppe: ZeilenGruppe = aelter ? "aelter" : gleicherTag ? "konflikt" : z.aktion === "neu" ? "neu" : "geaendert";
-      return zeile({ ...basis, gruppe, feld: ti.aktionen[z.aktion], alt: altText, neu: neuText, altStichtag: g.neuester, fall: aelter ? "AELTER" : gleicherTag ? "KONFLIKT" : z.aktion === "neu" ? "NEU" : "NEUER" });
+      return zeile({ ...basis, gruppe, feld: ti.aktionen[z.aktion], alt: altText, neu: neuText, altStichtag: g.neuester, fall: aelter ? "AELTER" : gleicherTag ? "KONFLIKT" : z.aktion === "neu" ? "NEU" : "NEUER", ...(z.neueEinheit ? { wirkung: "stammdaten" as const } : {}) });
     });
     return { zeilen, angaben: { ...angaben, aelter, fehlendeEinheiten: g.plan.fehlendeEinheiten.join(", ") || null } };
   },
@@ -164,7 +173,7 @@ const mieterliste: Adapter = {
       { ...kontext, benutzerName: kontext.benutzer.name },
       t,
       { haus: g.haus, stand: g.stand, liste: g.liste, plan: g.plan, datei: e.eingang, blatt: g.it.tabelle.blatt },
-      { kopf: { quelle: "FENSTER", eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } }, ohneZeilen: ohne, nurStand: aelter },
+      { kopf: { ...herkunftVon(e), eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } }, ohneZeilen: ohne, nurStand: aelter },
     );
     await merkeZuordnung(kontext.db, g.it, "MIETERLISTE", g.hvId);
     return v;
@@ -222,7 +231,9 @@ const kreditbuchungen: Adapter = {
     for (const x of g.gelesen.fehler.filter((x) => x.zeile > 0)) {
       zeilen.push(zeile({ schluessel: `x${x.zeile}`, gruppe: "fehler", bezeichnung: fundstelleZeile(t, g.it.tabelle.blatt, x.zeile), feld: t.einspielen.zeilen.buchung, hinweis: t.einspielen.hinweise.unlesbar, zitat: zeilenZitat(g.it.tabelle.zeilen, x.zeile) }));
     }
-    return { zeilen, angaben };
+    // Stand der Datei = jüngste Buchung (Beleg: ihre Zeile); nötig, damit „Stichtag erkannt“ auch für Buchungslisten gilt.
+    const letzte = [...g.buchungen].sort((a, b) => (a.datum < b.datum ? 1 : -1))[0];
+    return { zeilen, angaben, stichtag: letzte && !e.erkennung.stichtag ? { datum: letzte.datum, beleg: fundstelleZeile(t, g.it.tabelle.blatt, letzte.zeile) } : null };
   },
   async uebernimm(e) {
     const { kontext, t } = e;
@@ -231,7 +242,7 @@ const kreditbuchungen: Adapter = {
     const abgewaehlt = g.buchungen.filter((b) => b.neu).length - neue.length;
     const v = await fuehreImportDurch(
       kontext,
-      { art: "KREDITBUCHUNGEN", quelle: "FENSTER", dateiname: e.eingang.dateiname, kreditId: g.kredit.id, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
+      { art: "KREDITBUCHUNGEN", ...herkunftVon(e), dateiname: e.eingang.dateiname, kreditId: g.kredit.id, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
       t,
       async (db, h) => {
         for (const b of neue) {
@@ -318,7 +329,7 @@ const kontoauszug: Adapter = {
     const format = g.gelesen.format === "CAMT053" ? "CAMT.053" : (g.gelesen.format ?? "");
     return fuehreImportDurch(
       kontext,
-      { art: "KONTOAUSZUG", quelle: "FENSTER", dateiname: e.eingang.dateiname, kreditId: krediteDerDatei.length === 1 ? krediteDerDatei[0] : null, stand: tage[tage.length - 1] ?? null, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
+      { art: "KONTOAUSZUG", ...herkunftVon(e), dateiname: e.eingang.dateiname, kreditId: krediteDerDatei.length === 1 ? krediteDerDatei[0] : null, stand: tage[tage.length - 1] ?? null, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
       t,
       async (db, h) => {
         for (const x of nimm) {
@@ -541,7 +552,7 @@ async function uebernimmNeuenKredit(e: UebernahmeEingabe, auslese: VertragAusles
   }
   return fuehreImportDurch(
     kontext,
-    { art: "VERTRAG", quelle: "FENSTER", dateiname: e.eingang.dateiname, gesellschaftId: ges.id, stand: stichtag, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
+    { art: "VERTRAG", ...herkunftVon(e), dateiname: e.eingang.dateiname, gesellschaftId: ges.id, stand: stichtag, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
     t,
     async (db, h) => {
       const bezeichnung = nummer ? fuelle(tn.name, { nummer: nummer.wert }) : e.eingang.dateiname.replace(/\.[a-z0-9]{2,5}$/i, "").slice(0, 120);
@@ -642,7 +653,7 @@ const vertrag: Adapter = {
     try {
       return await fuehreImportDurch(
         kontext,
-        { art: "VERTRAG", quelle: "FENSTER", dateiname: e.eingang.dateiname, kreditId: g.v.art === "KREDITVERTRAG" ? g.ziel.id : null, hausId: g.vertrag.hausId ?? null, stand: g.stichtag, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
+        { art: "VERTRAG", ...herkunftVon(e), dateiname: e.eingang.dateiname, kreditId: g.v.art === "KREDITVERTRAG" ? g.ziel.id : null, hausId: g.vertrag.hausId ?? null, stand: g.stichtag, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
         t,
         async (db, h) => {
           const zahlen = { neu: 0, aendern: 0, aeltereFassung: 0, abgelehnt: 0 };
@@ -766,7 +777,7 @@ const saldenbestaetigung: Adapter = {
     const quelle = fuelle(th.quelleDokumentUebernommen, { titel: e.eingang.dateiname, seite: z.seite, zeit: f.datumZeit(new Date()), name: kontext.benutzer.name });
     return fuehreImportDurch(
       kontext,
-      { art: "EINZELWERT", quelle: "FENSTER", dateiname: e.eingang.dateiname, kreditId: g.ziel.id, stand: g.stichtag, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
+      { art: "EINZELWERT", ...herkunftVon(e), dateiname: e.eingang.dateiname, kreditId: g.ziel.id, stand: g.stichtag, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
       t,
       async (_db, h) => {
         h.fundstelle(seiteText(t, z.seite));
@@ -779,7 +790,124 @@ const saldenbestaetigung: Adapter = {
 };
 
 /** Arten, die das Fenster mit Vorschau selbst übernimmt (`ART_INFO[art].weg === "werte"`). */
+// ---------------------------------------------------------------------------
+// Leerstandsliste: je Haus und Stichtag ein Stand „nur Leerstandsdaten“ (Regeln wie auf der Importseite)
+
+async function leseLeerstandVor(e: PlanEingabe) {
+  const { kontext, t } = e;
+  const sicht = await sichtbarkeit(kontext);
+  const bestand = await kontext.db.haus.findMany({
+    where: { id: erlaubt(sicht.hausIds) },
+    orderBy: { bezeichnung: "asc" },
+    select: { id: true, bezeichnung: true, strasse: true, einheiten: { select: { id: true, bezeichnung: true, art: true, flaeche: true, erwarteteMiete: true } } },
+  });
+  const kandidaten: HausKandidat[] = bestand.map((h) => ({ id: h.id, bezeichnung: h.bezeichnung, strasse: h.strasse, einheiten: h.einheiten.map((x) => ({ id: x.id, bezeichnung: x.bezeichnung })) }));
+  const it = await leseImportTabelle(kontext.db, alsImportDatei(e.eingang), "LEERSTANDSLISTE", tabellenFormular(e.bisher?.angaben), t);
+  const liste = leseLeerstandsliste(it.csv);
+  // Ein vom Benutzer genannter oder im Dateinamen erkannter Stichtag gilt für Zeilen ohne eigenen Stichtag.
+  const ersatz = e.erkennung.stichtag?.datum ?? null;
+  if (ersatz) for (const z of liste.zeilen) z.stichtag ??= ersatz;
+  // Nur feste Regeln, keine KI-Zuordnung: Was nicht eindeutig ist, bleibt als Fehlerzeile stehen.
+  const plan = liste.fehler ? [] : planeLeerstandImport(liste, kandidaten);
+  const gruppen = gruppiere(plan);
+  const vorhanden = gruppen.length
+    ? await kontext.db.mieterstand.findMany({
+        where: { hausId: { in: [...new Set(gruppen.map((x) => x.hausId))] }, stichtag: { in: [...new Set(gruppen.map((x) => alsDbDatum(x.stichtag)))] } },
+        select: { hausId: true, stichtag: true, art: true, quelle: true },
+      })
+    : [];
+  const konflikt = new Map<string, "vollstaendig" | "bereits">();
+  for (const x of vorhanden) {
+    const k = `${x.hausId}|${isoDatum(x.stichtag)}`;
+    if (x.art === "VOLLSTAENDIG") konflikt.set(k, "vollstaendig");
+    else if (!konflikt.has(k)) konflikt.set(k, "bereits");
+  }
+  return { bestand, it, liste, plan, gruppen, konflikt };
+}
+
+const leerstandsliste: Adapter = {
+  recht: "mieter",
+  async plane(e): Promise<Teilvorschlag> {
+    const { t, f } = e;
+    const tl = t.leerstandImport;
+    const g = await leseLeerstandVor(e);
+    const angaben = { blatt: g.it.tabelle.blatt, zuordnung: Object.keys(g.it.zuordnung).length ? JSON.stringify(g.it.zuordnung) : null };
+    if (g.liste.fehler) return { zeilen: [], angaben, hindernis: "spaltenFehlen", hindernisWerte: { spalten: tl.spaltenNamen.einheit } };
+    const haus = new Map(g.bestand.map((h) => [h.id, h.bezeichnung]));
+    const einheit = new Map(g.bestand.flatMap((h) => h.einheiten.map((x) => [x.id, x.bezeichnung] as const)));
+    const zeilen = g.plan.map((z) => {
+      const basis = {
+        schluessel: `z${z.zeile}`,
+        bezeichnung: [z.hausId ? haus.get(z.hausId) : z.hausText, z.einheitId ? einheit.get(z.einheitId) : z.einheit].filter(Boolean).join(" · "),
+        feld: z.stichtag ? `${t.einspielen.zeilen.leerstand} ${f.datum(z.stichtag)}` : t.einspielen.zeilen.leerstand,
+        neu: t.einspielen.zeilen.leer,
+        fundstelle: fundstelleZeile(t, g.it.tabelle.blatt, z.zeile),
+        zitat: zeilenZitat(g.it.tabelle.zeilen, z.zeile),
+        hinweis: z.erwarteteMiete ? `${tl.spalten.erwartet}: ${f.betrag(z.erwarteteMiete.toFixed(2))}` : null,
+      };
+      if (z.status !== "zugeordnet" && z.status !== "ki") return zeile({ ...basis, gruppe: "fehler", neu: null, hinweis: tl.status[z.status] });
+      const k = g.konflikt.get(`${z.hausId}|${z.stichtag}`);
+      if (k) return zeile({ ...basis, gruppe: "unveraendert", hinweis: tl.konflikt[k] });
+      return zeile({ ...basis, gruppe: "neu", fall: "ZEITREIHE" });
+    });
+    const tage = g.gruppen.map((x) => x.stichtag).sort();
+    const letzte = tage[tage.length - 1];
+    return { zeilen, angaben, stichtag: letzte && !e.erkennung.stichtag ? { datum: letzte, beleg: tl.spaltenNamen.stichtag } : null };
+  },
+  async uebernimm(e) {
+    const { kontext, t } = e;
+    const g = await leseLeerstandVor(e);
+    if (g.liste.fehler) throw new EingabeFehler(t.leerstandImport.keineTabelle);
+    const nachHaus = new Map(g.bestand.map((h) => [h.id, h]));
+    const gruppen = g.gruppen
+      .filter((x) => !g.konflikt.has(`${x.hausId}|${x.stichtag}`))
+      .map((x) => ({ ...x, zeilen: x.zeilen.filter((z) => e.wahl.gewaehlt.has(`z${z.zeile}`)) }))
+      .filter((x) => x.zeilen.length > 0);
+    if (gruppen.length === 0) throw new EingabeFehler(t.leerstandImport.keineAuswahl);
+    const tage = gruppen.map((x) => x.stichtag).sort();
+    const v = await fuehreImportDurch(
+      kontext,
+      { art: "LEERSTANDSLISTE", ...herkunftVon(e), dateiname: e.eingang.dateiname, stand: tage[tage.length - 1], hausId: gruppen.length === 1 ? gruppen[0].hausId : null, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
+      t,
+      async (db, h) => {
+        let leer = 0;
+        for (const x of gruppen) {
+          const haus = nachHaus.get(x.hausId)!;
+          const genannt = new Map(x.zeilen.map((z) => [z.einheitId!, z]));
+          const nummern = x.zeilen.map((z) => z.zeile);
+          h.fundstelle(fundstelleZeile(t, g.it.tabelle.blatt, Math.min(...nummern)) + (nummern.length > 1 ? `–${Math.max(...nummern)}` : ""));
+          // Nicht genannte Einheiten gelten als vermietet (Carl, 29.11.); Mieten bleiben unbekannt.
+          const zeilen: NeueStandZeile[] = haus.einheiten.map((x2) => {
+            const z = genannt.get(x2.id);
+            return {
+              einheitId: x2.id,
+              einheit: x2.bezeichnung,
+              art: x2.art as Nutzungsart,
+              flaeche: z?.flaeche ?? dezimal(x2.flaeche),
+              leer: !!z,
+              mieter: null,
+              beginn: null,
+              ende: null,
+              sollMiete: null,
+              istMiete: null,
+              nebenkosten: null,
+              erwarteteMiete: z ? (z.erwarteteMiete ?? (x2.erwarteteMiete ? dezimal(x2.erwarteteMiete) : null)) : null,
+            };
+          });
+          await legeStandAn(db, { hausId: x.hausId, stichtag: x.stichtag, art: "NUR_LEERSTAND", quelle: e.eingang.dateiname, importvorgangId: h.vorgangId, erstelltVon: kontext.benutzer.name }, zeilen);
+          leer += x.zeilen.length;
+        }
+        const offen = g.plan.filter((z) => z.status !== "zugeordnet" && z.status !== "ki").length;
+        return { zahlen: { staende: gruppen.length, leerstaende: leer, uebersprungen: g.gruppen.length - gruppen.length, offen } };
+      },
+    );
+    await merkeZuordnung(kontext.db, g.it, "LEERSTANDSLISTE");
+    return v;
+  },
+};
+
 export const ADAPTER: Partial<Record<EinspielArt, Adapter>> = {
+  LEERSTANDSLISTE: leerstandsliste,
   MIETERLISTE: mieterliste,
   KREDITBUCHUNGEN: kreditbuchungen,
   KONTOAUSZUG: kontoauszug,

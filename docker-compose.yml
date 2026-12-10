@@ -60,6 +60,8 @@ services:
       # E-Mail-Eingang: Domain der Import-Adressen; Webhook für einen echten Mail-Dienst nur mit Schlüssel
       EINGANG_MAIL_DOMAIN: ${EINGANG_MAIL_DOMAIN:-}
       EINGANG_MAIL_SCHLUESSEL: ${EINGANG_MAIL_SCHLUESSEL:-}
+      EINGANG_MAIL_SIGNATURSCHLUESSEL: ${EINGANG_MAIL_SIGNATURSCHLUESSEL:-}
+      MAX_MAIL_MB: ${MAX_MAIL_MB:-}
       # Mailversand (Anfragen an Hausverwaltungen, nur auf Klick „Senden“). Lokal: Testpostfach Mailpit
       # unter http://localhost:8025, nichts verlässt den Rechner. Echter Versand: Werte in .env setzen.
       MAIL_VERSAND_HOST: ${MAIL_VERSAND_HOST:-mailpit}
