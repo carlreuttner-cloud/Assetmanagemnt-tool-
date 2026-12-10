@@ -694,3 +694,21 @@ export const EXCEL_KLASSISCH = {
   luecke: "#b91c1c",
   diagramm: DESIGN_PALETTE.KLASSISCH.diagramm,
 } as const;
+
+/**
+ * Word-Berichte (Analysen, Prompt 10): immer hell. Überschriften in der Akzentfarbe des Mandanten
+ * (Branding), sonst Klassisch-Akzent; Gelb nur für Lücken im Text, Rot für „unbekannt“ in Tabellen.
+ * Werte ohne #, wie OOXML sie erwartet.
+ */
+export const WORD_ANALYSE = {
+  akzent: DESIGN_PALETTE.KLASSISCH.export.akzent.slice(1),
+  kopfText: "FFFFFF",
+  text: "1E293B",
+  grau: "64748B",
+  linie: "CBD5E1",
+  unbekannt: "B91C1C",
+  warnung: "B45309",
+  gut: "047857",
+  wasserzeichen: "C0C0C0",
+  diagramm: DESIGN_PALETTE.KLASSISCH.diagramm.map((f) => f.replace("#", "").toUpperCase()),
+} as const;

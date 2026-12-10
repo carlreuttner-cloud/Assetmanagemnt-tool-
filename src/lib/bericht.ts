@@ -12,8 +12,11 @@ import type { VorlageWert, VorlagenFormat } from "./vorlagen";
 import type { IsoDatum } from "./datum";
 import type { Formatierer } from "./format";
 import type { Decimal } from "./geld";
+import type { AnalyseArt, Empfaenger, Vergleich, Zeitraum } from "./analyse/arten";
+import type { Fakt } from "./analyse/fakten";
+import type { AbschnittText } from "./analyse/text";
 
-export const BERICHT_ARTEN = ["BANKBERICHT", "PRUEFUNGSUNTERLAGEN", "JAHRESABSCHLUSS", "INVESTORENBERICHT"] as const;
+export const BERICHT_ARTEN = ["BANKBERICHT", "PRUEFUNGSUNTERLAGEN", "JAHRESABSCHLUSS", "INVESTORENBERICHT", "JAHRESBERICHT", "HALBJAHRESBERICHT", "CASHFLOWANALYSE", "GESELLSCHAFTERBERICHT"] as const;
 export type BerichtArt = (typeof BERICHT_ARTEN)[number];
 
 export type ZellTyp = "text" | "betrag" | "prozent" | "faktor" | "flaeche" | "datum" | "zahl";
@@ -37,7 +40,15 @@ export interface Zelle {
 export type Block =
   | { art: "text"; text: string; ton?: "hinweis" | "warnung" }
   | { art: "angaben"; zeilen: Array<{ label: string; wert: Zelle }> }
-  | { art: "tabelle"; titel?: string; spalten: Array<{ titel: string; typ?: ZellTyp }>; zeilen: Zelle[][]; summe?: Zelle[] };
+  | {
+      art: "tabelle";
+      titel?: string;
+      spalten: Array<{ titel: string; typ?: ZellTyp }>;
+      zeilen: Zelle[][];
+      summe?: Zelle[];
+      /** Zeilenart je Zeile (gleicher Index wie `zeilen`): Zwischensumme fett mit Linie darüber, Ergebnis mit Doppellinie */
+      zeilenArt?: Array<"zwischensumme" | "ergebnis" | null>;
+    };
 
 export interface Abschnitt {
   id: string;
@@ -45,8 +56,25 @@ export interface Abschnitt {
   bloecke: Block[];
 }
 
+/** Angaben einer Analyse (Berichtsinhalt Version 2, Prompt 10). */
+export interface AnalyseAngaben {
+  art: AnalyseArt;
+  empfaenger: Empfaenger;
+  vergleich: Vergleich;
+  zeitraum: Zeitraum;
+  vorperiode: Zeitraum | null;
+  gesellschaften: Array<{ id: string; name: string }>;
+  /** gewählte Abschnitte in Reihenfolge */
+  gliederung: string[];
+  /** Hinweise des Benutzers an die KI (Wunsch, kein Fakt) */
+  wuensche: string | null;
+  /** Gewerbemieter in Top-Listen mit Namen (Privatmieter nie) */
+  mieternamen: boolean;
+}
+
 export interface BerichtInhalt {
-  version: 1;
+  /** 1 = Berichte auf Knopfdruck; 2 = zusätzlich Analysen mit Fakten und Texten je Abschnitt. Version 1 bleibt lesbar. */
+  version: 1 | 2;
   art: BerichtArt;
   titel: string;
   untertitel: string;
@@ -69,6 +97,12 @@ export interface BerichtInhalt {
   /** Buchungsvorschläge im DATEV-Buchungsstapel-Format (eigenes Excel-Blatt) */
   /** Bericht nach eigener Vorlage: Werte je Position für die Ausgabe im Vorlagenformat */
   vorlage?: { id: string; name: string; version: number; format: VorlagenFormat; werte: VorlageWert[]; textbausteine: string[] };
+  /** Analyse (nur Version 2) */
+  analyse?: AnalyseAngaben;
+  /** Eingefrorene Fakten mit Kennung, Wert, Herleitung (nur Version 2) */
+  fakten?: Fakt[];
+  /** Text je Abschnitt (KI-Entwurf oder selbst bearbeitet), Zahlen als Verweise [[F…]] */
+  texte?: Record<string, AbschnittText>;
   datev?: { kontenrahmen: string; zeilen: Array<{ umsatz: string; sh: "S" | "H"; konto: string; gegenkonto: string; belegdatum: IsoDatum; beleg: string; text: string }> };
 }
 
