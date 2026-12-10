@@ -183,6 +183,9 @@ function ZuordnungFelder({ v, kandidaten, t }: { v: Vorschlag; kandidaten: Kandi
   const e = v.erkennung;
   const ziel = e.art.art === "KONTOAUSZUG" ? (["kredit"] as const) : ART_INFO[e.art.art].ziel;
   const auswahl = kandidaten.filter((k) => (ziel as readonly string[]).includes(k.art)).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  // Kreditvertrag ohne bekannten Kredit: Stammdaten aus dem PDF anlegen („Neuen Kredit anlegen bei …“).
+  const neuBei = e.art.art === "KREDITVERTRAG" ? kandidaten.filter((k) => k.art === "gesellschaft").sort((a, b) => a.name.localeCompare(b.name, "de")) : [];
+  const fragen = stammFragen(v);
   const feld = "w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm";
   const schnell = v.hindernis === "artUnklar" ? [...new Set([e.art.art, ...e.art.alternativen])].filter((a) => a !== "SONSTIGES") : [];
   return (
@@ -219,6 +222,11 @@ function ZuordnungFelder({ v, kandidaten, t }: { v: Vorschlag; kandidaten: Kandi
                   {k.name}
                 </option>
               ))}
+              {neuBei.map((k) => (
+                <option key={`neu:${k.id}`} value={`gesellschaft:${k.id}`}>
+                  {fuelle(t.stammdaten.neuerKredit.option, { gesellschaft: k.name })}
+                </option>
+              ))}
             </select>
           </label>
         )}
@@ -227,9 +235,41 @@ function ZuordnungFelder({ v, kandidaten, t }: { v: Vorschlag; kandidaten: Kandi
           <input type="date" name="stichtag" defaultValue={e.stichtag?.datum ?? ""} className={feld} />
         </label>
       </div>
+      {neuBei.length > 0 && v.hindernis === "objektFehlt" && <p className="text-sm">{t.stammdaten.neuerKredit.frage}</p>}
+      {fragen.length > 0 && (
+        <div className="space-y-2" data-einspiel-stammfragen>
+          <p className="text-sm font-medium">{t.stammdaten.frageTitel}</p>
+          {fragen.map((q) => (
+            <label key={q.schluessel} className="block">
+              <span className="mb-1 block text-xs text-slate-600">{q.text}</span>
+              <select name={`sw:${q.schluessel}`} defaultValue="" className={feld}>
+                <option value="">{t.stammdaten.frageLeer}</option>
+                {q.kandidaten.map((k) => (
+                  <option key={k.wahl} value={k.wahl}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
       <p className="text-xs text-slate-500">{te.zuordnung.hinweis}</p>
     </>
   );
+}
+
+type StammFrage = { schluessel: string; text: string; kandidaten: Array<{ wahl: string; name: string }> };
+
+/** Rückfragen der Stammdaten (mehrdeutige Verweise), wie sie der Vorschlag gespeichert hat. */
+function stammFragen(v: Vorschlag): StammFrage[] {
+  if (typeof v.angaben.stammFragen !== "string") return [];
+  try {
+    const liste = JSON.parse(v.angaben.stammFragen) as unknown;
+    return Array.isArray(liste) ? (liste as StammFrage[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 function seitenName(seite: string, t: Texte): string {
@@ -270,8 +310,11 @@ function DateiKarte({ n, kandidaten, schreiben, t, f }: { n: NachrichtAnsicht; k
       {(offen || !n.importvorgang?.zusammenfassung) && (
         <p className="text-sm" data-einspiel-zusammenfassung>
           {v.hindernis && v.hindernis !== "nichtsNeues" ? fuelle(te.hindernisse[v.hindernis], { grund: "", spalten: "", bereich: "", ...v.hindernisWerte }) : v.hindernis === "nichtsNeues" ? te.hindernisse.nichtsNeues : zusammenfassung(v, t)}
+          {!v.hindernis && typeof v.angaben.neuerKreditText === "string" && <> {v.angaben.neuerKreditText}</>}
         </p>
       )}
+      {typeof v.angaben.stammHinweise === "string" && offen && <p className="text-xs text-slate-600">{v.angaben.stammHinweise}</p>}
+      {v.angaben.stammKi === "genutzt" && offen && <p className="text-xs text-slate-600">{fuelle(t.stammdaten.kiSpalten, { modell: String(v.angaben.modell ?? "") })}</p>}
       {fehlend && <p className="text-xs text-slate-600">{fuelle(te.fehlendeEinheiten, fehlend)}</p>}
       {v.doppelt && offen && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -290,7 +333,7 @@ function DateiKarte({ n, kandidaten, schreiben, t, f }: { n: NachrichtAnsicht; k
       )}
       {offen ? (
         <>
-          <ZuordnungFormular aktion={karteAendern.bind(null, n.id)} titel={te.knoepfe.zuordnung} anwenden={te.knoepfe.anwenden} laeuft={te.knoepfe.laeuft} offen={n.status === "RUECKFRAGE" && v.hindernis !== "keinRecht"}>
+          <ZuordnungFormular aktion={karteAendern.bind(null, n.id)} titel={te.knoepfe.zuordnung} anwenden={te.knoepfe.anwenden} laeuft={te.knoepfe.laeuft} offen={(n.status === "RUECKFRAGE" && v.hindernis !== "keinRecht") || stammFragen(v).length > 0}>
             <ZuordnungFelder v={v} kandidaten={kandidaten} t={t} />
           </ZuordnungFormular>
           <KarteFormular aktion={karteAktion.bind(null, n.id)} knoepfe={{ uebernehmen: uebernehmbar ? te.knoepfe.uebernehmen : null, ablegen: te.knoepfe.ablegen, verwerfen: te.knoepfe.verwerfen, laeuft: te.knoepfe.laeuft }} doppelt={v.doppelt ? te.doppeltBestaetigen : null}>
@@ -386,6 +429,14 @@ export async function EinspielFenster({ kontext, parameter, pfad }: { kontext: K
         </details>
       )}
       {nachrichten.length === 0 && <p className="text-sm text-slate-500">{te.verlauf.leer}</p>}
+      {schreiben && (
+        <p className="text-sm text-slate-600" data-einspiel-vorlage data-nicht-drucken>
+          <a href="/api/einspielen/vorlage" download className="font-medium underline">
+            {t.stammdaten.vorlage.herunterladen}
+          </a>
+          {nachrichten.length === 0 && <> · {t.stammdaten.vorlage.hinweis}</>}
+        </p>
+      )}
       <div className="space-y-3" data-einspiel-verlauf>
         {nachrichten.map((n) => {
           if (n.rolle === "BENUTZER") {

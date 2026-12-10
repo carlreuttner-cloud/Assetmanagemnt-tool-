@@ -22,6 +22,7 @@ Die KI wird nur auf Knopfdruck eines angemeldeten Benutzers mit dem Recht für d
 | Export-Prüfung | Beschreibung des Exports (Spalten, Summen) | gering |
 | Dokument-Eingang erkennen | Text der hochgeladenen Datei oder Mail (erste Seiten) | **ja**, was im Dokument steht (z. B. Mietvertrag, Kontoauszug) |
 | Daten einspielen: Art, Zuordnung und Stichtag erkennen | nur wenn die Erkennung ohne KI nicht reicht: Text der Datei (gekürzt), Dateiname, Hinweis des Benutzers und eine Kandidatenliste mit Kürzel, Bezeichnung, Adresse bzw. Bank der in Frage kommenden Objekte (keine Mieternamen, keine Beträge). Mailtexte ohne Anhang gehen nie an die KI. Höchstzahl je Lauf und Tag (`KI_EINSPIELEN_MAX_LAUF`, `KI_EINSPIELEN_MAX_TAG`); darüber bleibt die Datei als „wartet“ liegen. | **ja**, was in der Datei steht |
+| Daten einspielen: Spalten einer Stammdaten-Liste zuordnen | nur wenn der Parser die Überschriften einer Liste nicht erkennt: Blattname, Kopfzeile und drei Beispielzeilen der Tabelle sowie die feste Feldliste. Die KI nennt nur, welche Spalte welches Feld ist; Werte liest danach der Parser. Zählt zur selben Höchstzahl je Lauf und Tag. | **möglich**, soweit in den drei Beispielzeilen Namen stehen (z. B. Beteiligte) |
 | Verträge auslesen, Zahlen aus Dokumenten | Text der betroffenen Seiten | **ja** |
 | Bankangebote auslesen | Text des Term Sheets | gering (Ansprechpartner der Bank) |
 | Leerstandslisten zuordnen | Haus- und Einheitenbezeichnungen | gering |

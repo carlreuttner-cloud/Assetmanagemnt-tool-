@@ -11,6 +11,7 @@ import type { Formatierer } from "@/lib/format";
 import { EingabeFehler } from "@/lib/formular";
 import { dezimal, zuText } from "@/lib/geld";
 import { dekodiere } from "@/lib/import/csv";
+import { zinsArtAus } from "@/lib/import/stammdaten";
 import { leseKontoauszuege, ordneZu as ordneAuszugZu, saldoArt, type KreditKennung } from "@/lib/import/kontoauszug";
 import { buchungsSchluessel, leseKreditbuchungen } from "@/lib/import/kreditbuchungen";
 import { leseMieterliste, planeMieterImport, type Aenderung } from "@/lib/import/mieterliste";
@@ -26,6 +27,7 @@ import { fuehreImportDurch, fundstelleZeile } from "./importvorgang";
 import { uebernehmeMieterliste } from "./mieterliste-import";
 import { erlaubt } from "./portfolio";
 import { bezugFeld, ladeVertrag } from "./vertragsauslese";
+import { stammdaten } from "./einspielen-stammdaten";
 import { aktuelleStichtage, speichereFassung } from "./wertfassung";
 
 /**
@@ -74,13 +76,13 @@ export type Adapter = {
 
 const GRUPPE: Record<FassungFall, ZeilenGruppe> = { NEU: "neu", GLEICH: "unveraendert", NEUER: "geaendert", AELTER: "aelter", KONFLIKT: "konflikt", OHNE_STICHTAG: "ohneStichtag", ZEITREIHE: "neu" };
 
-const zeile = (z: Partial<VorschlagZeile> & Pick<VorschlagZeile, "schluessel" | "gruppe" | "bezeichnung" | "feld">): VorschlagZeile => {
+export const zeile = (z: Partial<VorschlagZeile> & Pick<VorschlagZeile, "schluessel" | "gruppe" | "bezeichnung" | "feld">): VorschlagZeile => {
   const waehlbar = z.waehlbar ?? (z.gruppe !== "unveraendert" && z.gruppe !== "fehler");
   return { typ: "text", alt: null, neu: null, fundstelle: null, zitat: null, ...z, waehlbar, gewaehlt: z.gewaehlt ?? (waehlbar && z.gruppe !== "konflikt") };
 };
 
 const seiteText = (t: Texte, seite: number) => fuelle(t.importprotokoll.fundstelleSeite, { seite });
-const kiHindernis = (ki: PlanEingabe["ki"]): Hindernis => (ki === "grenze" ? "kiGrenze" : "kiNichtVerfuegbar");
+export const kiHindernis = (ki: PlanEingabe["ki"]): Hindernis => (ki === "grenze" ? "kiGrenze" : "kiNichtVerfuegbar");
 const kiFehlerText = (fehler: unknown, t: Texte) => (fehler instanceof KiFehler ? fehler.message : fuelle(t.ki.fehlerVerbindung, { status: "–" }));
 
 /** Datei des Eingangs in der Form, die der gemeinsame Tabellenleser erwartet (ohne Vorschau-Ablage). */
@@ -447,6 +449,129 @@ async function beurteileVertrag(e: PlanEingabe, auslese: GepruefteAuslese) {
   return { v, ziel, vertrag, bezug, werte, neueCovenants, stichtag };
 }
 
+// Kreditvertrag ohne bekannten Kredit: „Neuen Kredit anlegen bei Gesellschaft X“ (Stammdaten aus einem PDF anlegen).
+// Angelegt wird nur aus der geprüften Auslese (jeder Wert mit Seite und Zitat); die Zinsart folgt aus den Angaben.
+
+const neuerKreditBei = (e: PlanEingabe) => (e.erkennung.art.art === "KREDITVERTRAG" && e.erkennung.objekt.objekt?.art === "gesellschaft" ? e.erkennung.objekt.objekt : null);
+
+const NUMMER_MUSTER = /(?:Darlehens(?:konto)?-?\s?(?:nummer|Nr\.?)|Kredit-?\s?(?:nummer|Nr\.?)|Darlehensvertrag\s+Nr\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{3,24})/i;
+
+/** Darlehensnummer wörtlich aus dem Vertragstext (erste Fundstelle), ohne KI. */
+export function darlehensnummerAus(seiten: string[]): { wert: string; seite: number; zitat: string } | null {
+  for (const [i, text] of seiten.entries()) {
+    const m = NUMMER_MUSTER.exec(text);
+    if (m && /\d/.test(m[1])) return { wert: m[1], seite: i + 1, zitat: m[0].trim() };
+  }
+  return null;
+}
+
+async function planeNeuenKredit(e: PlanEingabe, auslese: VertragAuslese): Promise<Teilvorschlag> {
+  const { kontext, t } = e;
+  const tn = t.stammdaten.neuerKredit;
+  const ges = neuerKreditBei(e)!;
+  const sicht = await sichtbarkeit(kontext);
+  const gesellschaft = await kontext.db.gesellschaft.findFirst({ where: { id: erlaubt(sicht.gesellschaftIds, ges.id) }, select: { id: true, name: true } });
+  if (!gesellschaft) throw new EingabeFehler(t.einspielen.fehler.objektNichtSichtbar);
+  const angaben = { ausleseArt: "KREDITVERTRAG", modell: auslese.modell, neuerKredit: true };
+  const werte = auslese.ergebnis.vorschlaege.flatMap((x) => {
+    const def = feldDefinition("KREDITVERTRAG", x.feld);
+    return def ? [{ x, def }] : [];
+  });
+  const wert = (feld: string) => werte.find((w) => w.x.feld === feld)?.x.wert ?? null;
+  const zinsArt = zinsArtAus(wert("sollzins"), wert("referenzzins"));
+  const fehlt = [wert("ursprungsbetrag") ? null : (t.vertragsauslese.felder as Record<string, string>).ursprungsbetrag, zinsArt ? null : tn.zinsArtUnklar].filter(Boolean);
+  if (fehlt.length > 0) return { zeilen: [], angaben, auslese, hindernis: "nichtLesbar", hindernisWerte: { grund: fuelle(tn.fehlt, { felder: fehlt.join(", ") }) } };
+  // Dubletten: gleiche Darlehensnummer sperrt, gleicher Darlehensbetrag bei derselben Gesellschaft ist ein Hinweis.
+  const nummer = darlehensnummerAus(e.eingang.seiten);
+  const kredite = await kontext.db.kredit.findMany({ where: { gesellschaftId: erlaubt(sicht.gesellschaftIds) }, select: { bezeichnung: true, kreditnummer: true, ursprungsbetrag: true, gesellschaftId: true } });
+  const norm = (s: string) => s.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const gleicheNummer = nummer ? kredite.find((k) => k.kreditnummer && norm(k.kreditnummer) === norm(nummer.wert)) : undefined;
+  if (gleicheNummer) return { zeilen: [], angaben, auslese, hindernis: "nichtLesbar", hindernisWerte: { grund: fuelle(tn.dublette, { kredit: gleicheNummer.bezeichnung, merkmal: tn.dubletteNummer }) } };
+  const gleicherBetrag = kredite.find((k) => k.gesellschaftId === gesellschaft.id && dezimal(k.ursprungsbetrag).equals(dezimal(wert("ursprungsbetrag")!)));
+  const bezeichnung = fuelle(tn.bezeichnung, { gesellschaft: gesellschaft.name });
+  const felder = t.vertragsauslese.felder as Record<string, string>;
+  const zeilen: VorschlagZeile[] = werte.map(({ x, def }) =>
+    zeile({
+      schluessel: `f:${x.feld}`,
+      gruppe: "neu",
+      bezeichnung,
+      feld: felder[x.feld] ?? x.feld,
+      typ: def.typ,
+      neu: x.wert,
+      fundstelle: seiteText(t, x.seite),
+      seite: x.seite,
+      zitat: x.zitat,
+      hinweis: [x.pruefung === "wertNichtImZitat" ? t.vertragsauslese.pruefungen.wertNichtImZitat : x.hinweis || null, x.feld === "ursprungsbetrag" && gleicherBetrag ? fuelle(tn.dublette, { kredit: gleicherBetrag.bezeichnung, merkmal: tn.dubletteBetrag }) : null].filter(Boolean).join(" ") || null,
+      fall: "NEU",
+      gewaehlt: x.pruefung === "ok" || x.feld === "ursprungsbetrag",
+    }),
+  );
+  zeilen.push(zeile({ schluessel: "n:zinsArt", gruppe: "neu", bezeichnung, feld: tn.zinsArt, neu: (t.stammdaten.auswahl as Record<string, string>)[zinsArt!], hinweis: zinsArt === "FEST" ? tn.abgeleitetFest : tn.abgeleitetVariabel, fall: "NEU", waehlbar: false, gewaehlt: false }));
+  if (nummer) zeilen.push(zeile({ schluessel: "n:kreditnummer", gruppe: "neu", bezeichnung, feld: tn.kreditnummer, neu: nummer.wert, fundstelle: seiteText(t, nummer.seite), seite: nummer.seite, zitat: nummer.zitat, fall: "NEU" }));
+  for (const [i, c] of auslese.ergebnis.covenants.entries()) {
+    zeilen.push(zeile({ schluessel: `c:${i}`, gruppe: "neu", bezeichnung, feld: `${t.einspielen.zeilen.covenant} ${c.kennzahl}`, typ: "zahl", neu: c.schwellenwert, fundstelle: seiteText(t, c.seite), seite: c.seite, zitat: c.zitat, hinweis: t.einspielen.vergleich[c.vergleich], fall: "NEU", gewaehlt: c.pruefung === "ok" }));
+  }
+  for (const [i, x] of auslese.ergebnis.verworfen.entries()) {
+    zeilen.push(zeile({ schluessel: `v:${i}`, gruppe: "fehler", bezeichnung, feld: felder[x.feld] ?? x.feld, neu: x.wert || null, fundstelle: x.seite ? seiteText(t, x.seite) : null, hinweis: (t.vertragsauslese.gruende as Record<string, string>)[x.grund] ?? x.grund }));
+  }
+  return { zeilen, angaben: { ...angaben, neuerKreditText: fuelle(tn.zusammenfassung, { gesellschaft: gesellschaft.name, anzahl: zeilen.filter((z) => z.gruppe === "neu").length }) }, auslese };
+}
+
+async function uebernimmNeuenKredit(e: UebernahmeEingabe, auslese: VertragAuslese) {
+  const { kontext, t } = e;
+  const tn = t.stammdaten.neuerKredit;
+  const ges = neuerKreditBei(e)!;
+  // Der Vorschlag wird neu gerechnet (Dubletten, Pflichtangaben); aus dem Browser kommt nur die Auswahl.
+  const plan = await planeNeuenKredit(e, auslese);
+  if (plan.hindernis) throw new EingabeFehler(t.einspielen.fehler.vorschlagVeraltet);
+  if (!e.wahl.gewaehlt.has("f:ursprungsbetrag")) throw new EingabeFehler(tn.betragNoetig);
+  const gewaehlt = auslese.ergebnis.vorschlaege.flatMap((x) => {
+    const def = feldDefinition("KREDITVERTRAG", x.feld);
+    return def && e.wahl.gewaehlt.has(`f:${x.feld}`) ? [{ x, def }] : [];
+  });
+  const alle = (feld: string) => auslese.ergebnis.vorschlaege.find((x) => x.feld === feld)?.wert ?? null;
+  const zinsArt = zinsArtAus(alle("sollzins"), alle("referenzzins"))!;
+  const nummer = e.wahl.gewaehlt.has("n:kreditnummer") ? darlehensnummerAus(e.eingang.seiten) : null;
+  const stichtag = e.erkennung.stichtag?.datum ?? null;
+  const spalten: Record<string, unknown> = {};
+  for (const w of gewaehlt) {
+    if (!w.def.spalte) continue;
+    const wert = spaltenWert(w.def.typ, w.x.wert);
+    spalten[w.def.spalte] = w.def.typ === "datum" ? alsDbDatum(wert as IsoDatum) : w.def.typ === "text" ? wert : String(wert);
+  }
+  return fuehreImportDurch(
+    kontext,
+    { art: "VERTRAG", quelle: "FENSTER", dateiname: e.eingang.dateiname, gesellschaftId: ges.id, stand: stichtag, eingangId: e.eingang.id, original: { dokumentId: e.dokumentId } },
+    t,
+    async (db, h) => {
+      const bezeichnung = nummer ? fuelle(tn.name, { nummer: nummer.wert }) : e.eingang.dateiname.replace(/\.[a-z0-9]{2,5}$/i, "").slice(0, 120);
+      h.fundstelle(null);
+      const kredit = await db.kredit.create({ data: { gesellschaftId: ges.id, bezeichnung, kreditnummer: nummer?.wert ?? null, zinsArt, ...spalten } as never, select: { id: true } });
+      await db.dokument.update({ where: { id: e.dokumentId }, data: { kreditId: kredit.id, gesellschaftId: null } });
+      const festgehalten = await db.vertragsauslese.create({
+        data: { dokumentId: e.dokumentId, art: "KREDITVERTRAG", kreditId: kredit.id, benutzerId: kontext.benutzer.id, modell: auslese.modell, status: "ERFOLGREICH", ergebnis: auslese.ergebnis, tokensEingabe: auslese.tokensEingabe ?? null, tokensAusgabe: auslese.tokensAusgabe ?? null } as never,
+        select: { id: true },
+      });
+      const fassung = { tabelle: "Kredit", datensatzId: kredit.id, stichtag, status: "AKTUELL" as const, dokumentId: e.dokumentId, importvorgangId: h.vorgangId, benutzerId: kontext.benutzer.id };
+      for (const w of gewaehlt) {
+        h.fundstelle(seiteText(t, w.x.seite));
+        await speichereFassung(db, { ...fassung, feld: w.def.spalte ?? w.x.feld, wert: w.x.wert, fundstelle: seiteText(t, w.x.seite), zitat: w.x.zitat });
+        await db.vertragsangabe.create({ data: { kreditId: kredit.id, feld: w.x.feld, wert: w.x.wert, dokumentId: e.dokumentId, seite: w.x.seite, zitat: w.x.zitat, ausleseId: festgehalten.id, bestaetigtVonId: kontext.benutzer.id, bestaetigtAm: new Date() } as never });
+      }
+      if (nummer) await speichereFassung(db, { ...fassung, feld: "kreditnummer", wert: nummer.wert, fundstelle: seiteText(t, nummer.seite), zitat: nummer.zitat });
+      let covenants = 0;
+      for (const [i, c] of auslese.ergebnis.covenants.entries()) {
+        if (!e.wahl.gewaehlt.has(`c:${i}`)) continue;
+        h.fundstelle(seiteText(t, c.seite));
+        await db.covenant.create({ data: { kreditId: kredit.id, kennzahl: c.kennzahl, vergleich: c.vergleich, schwellenwert: c.schwellenwert, beschreibung: fuelle(t.vertragsauslese.covenantBeschreibung, { titel: e.eingang.dateiname, seite: c.seite, zitat: c.zitat }).slice(0, 1000) } as never });
+        covenants++;
+      }
+      h.fundstelle(null);
+      return { zahlen: { stamm_kredite: 1, werte: gewaehlt.length + (nummer ? 1 : 0) + covenants } };
+    },
+  );
+}
+
 const vertrag: Adapter = {
   recht: "dokumente",
   async plane(e): Promise<Teilvorschlag> {
@@ -472,6 +597,7 @@ const vertrag: Adapter = {
         }
       }
     }
+    if (neuerKreditBei(e)) return { ...(await planeNeuenKredit(e, auslese)), kiGenutzt };
     const g = await beurteileVertrag(e, auslese.ergebnis);
     const felder = t.vertragsauslese.felder as Record<string, string>;
     const zeilen: VorschlagZeile[] = g.werte.map(({ x, def, bestand, beurteilung }) =>
@@ -505,6 +631,7 @@ const vertrag: Adapter = {
     const te = t.einspielen;
     const auslese = e.plan.auslese as VertragAuslese | undefined;
     if (!auslese) throw new EingabeFehler(te.fehler.vorschlagVeraltet);
+    if (neuerKreditBei(e)) return uebernimmNeuenKredit(e, auslese);
     const g = await beurteileVertrag(e, auslese.ergebnis);
     const zeilen = new Map(e.plan.zeilen.map((z) => [z.schluessel, z]));
     // Die Auslese wird wie bei „Verträge auslesen“ festgehalten (Modell, geprüftes Ergebnis), damit die Angaben auf sie zeigen.
@@ -661,4 +788,5 @@ export const ADAPTER: Partial<Record<EinspielArt, Adapter>> = {
   KREDITVERTRAG: { ...vertrag, recht: "gesellschaften" },
   POLICE: { ...vertrag, recht: "haeuser" },
   SALDENBESTAETIGUNG: saldenbestaetigung,
+  STAMMDATEN: stammdaten,
 };

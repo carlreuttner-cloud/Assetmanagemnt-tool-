@@ -66,7 +66,7 @@ export const ART_INFO: Record<EinspielArt, ArtInfo> = {
   BANKANGEBOT: { importArt: "BANKANGEBOT", form: "dokument", ziel: ["gesellschaft"], weg: "seite", zeitreihe: false, kategorie: null, stichtagNoetig: false },
   SALDENBESTAETIGUNG: { importArt: "EINZELWERT", form: "dokument", ziel: ["kredit"], weg: "werte", zeitreihe: true, kategorie: "Saldenbestätigung", stichtagNoetig: false },
   JAHRESABSCHLUSS: { importArt: "DOKUMENT", form: "dokument", ziel: ["gesellschaft"], weg: "ablage", zeitreihe: true, kategorie: "Jahresabschluss", stichtagNoetig: false },
-  STAMMDATEN: { importArt: "STAMMDATEN", form: "tabelle", ziel: [], weg: "seite", zeitreihe: false, kategorie: null, stichtagNoetig: false },
+  STAMMDATEN: { importArt: "STAMMDATEN", form: "tabelle", ziel: [], weg: "werte", zeitreihe: false, kategorie: null, stichtagNoetig: false },
   SONSTIGES: { importArt: "DOKUMENT", form: "dokument", ziel: [], weg: "ablage", zeitreihe: false, kategorie: null, stichtagNoetig: false },
 };
 

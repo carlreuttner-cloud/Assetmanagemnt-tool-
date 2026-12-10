@@ -115,7 +115,9 @@ export async function karteAendern(nachrichtId: string, _v: AktionsErgebnis, fd:
     const { kontext, t, f } = await einspielKontext();
     const objekt = text(fd, "objekt");
     const [objektArt, objektId] = objekt?.includes(":") ? objekt.split(":") : [null, null];
-    await aendereKarte(kontext, t, f, nachrichtId, { art: text(fd, "artSchnell") ?? text(fd, "art"), objektArt, objektId, stichtag: text(fd, "stichtag"), blatt: text(fd, "blatt") });
+    const stammWahl: Record<string, string> = {};
+    for (const [name, wert] of fd.entries()) if (name.startsWith("sw:") && typeof wert === "string" && wert) stammWahl[name.slice(3)] = wert;
+    await aendereKarte(kontext, t, f, nachrichtId, { art: text(fd, "artSchnell") ?? text(fd, "art"), objektArt, objektId, stichtag: text(fd, "stichtag"), blatt: text(fd, "blatt"), stammWahl });
     refresh();
   });
 }
