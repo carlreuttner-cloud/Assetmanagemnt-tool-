@@ -108,7 +108,7 @@ export async function nimmAuf(db: Db, mandant: { id: string; sprache: string }, 
   const pruefsumme = createHash("sha256").update(a.daten).digest("hex");
   const [dokument, eingang] = await Promise.all([
     db.dokument.findFirst({ where: { pruefsumme }, select: { titel: true } }),
-    db.eingang.findFirst({ where: { pruefsumme, status: { not: "ABGELEHNT" } }, select: { dateiname: true } }),
+    db.eingang.findFirst({ where: { pruefsumme, status: { not: "ABGELEHNT" }, quelle: { not: "FENSTER" } }, select: { dateiname: true } }),
   ]);
   if (dokument || eingang) return { ok: false, fehler: `${name}: ${te.doppelt.replace("{titel}", a.quelle === "HOCHLADEN" ? (dokument?.titel ?? eingang!.dateiname) : name)}` };
 
@@ -169,7 +169,7 @@ export type Uebernahme = {
   objekt: ObjektRef | null;
 };
 
-const IMPORT_QUELLE = { HOCHLADEN: "HOCHLADEN", UPLOAD_LINK: "UPLOAD_LINK", EMAIL: "IMPORT_ADRESSE" } as const;
+const IMPORT_QUELLE = { HOCHLADEN: "HOCHLADEN", UPLOAD_LINK: "UPLOAD_LINK", EMAIL: "IMPORT_ADRESSE", FENSTER: "FENSTER" } as const;
 
 /**
  * Übernahme aus dem Posteingang als Importvorgang (alles oder nichts, im Importprotokoll, rückgängig machbar).
@@ -242,8 +242,21 @@ export async function uebernimm(db: Db, eingangId: string, u: Uebernahme, benutz
   if (seiten.length) await db.dokumentSeite.createMany({ data: seiten.map((text, i) => ({ dokumentId: dokument.id, nummer: i + 1, text })) as never });
   await db.eingang.update({ where: { id: e.id }, data: { status: "UEBERNOMMEN", dokumentId: dokument.id, bearbeitetVonId: benutzerId, bearbeitetAm: new Date() } });
 
+  await lerneAusBestaetigung(db, { text: eingangsText(e), absenderAdresse: e.absenderAdresse, objekt: u.objekt, absenderArt: u.absenderArt, absenderName: u.absenderName }, benutzerId);
+  return dokument.id;
+}
+
+/**
+ * Lernt Regeln aus einer bestätigten Zuordnung (IBANs und Kennungen im Text → Objekt, Absender-Adresse und -Name →
+ * Absender) und speichert sie; eine gleiche Regel zählt hoch, eine abweichende wird ersetzt.
+ */
+export async function lerneAusBestaetigung(
+  db: Db,
+  e: { text: string; absenderAdresse: string | null; objekt: ObjektRef | null; absenderArt: AbsenderArt | null; absenderName: string | null },
+  benutzerId: string | null,
+): Promise<number> {
   const kandidaten = await ladeEingangKandidaten(db);
-  const regeln = lerneRegeln({ text: eingangsText(e), absenderAdresse: e.absenderAdresse, kandidaten, objekt: u.objekt, absenderArt: u.absenderArt, absenderName: u.absenderName });
+  const regeln = lerneRegeln({ ...e, kandidaten });
   for (const r of regeln) {
     const ziel = {
       gesellschaftId: r.objekt?.art === "gesellschaft" ? r.objekt.id : null,
@@ -259,5 +272,5 @@ export async function uebernimm(db: Db, eingangId: string, u: Uebernahme, benutz
       await db.zuordnungsregel.update({ where: { id: alt.id }, data: { ...ziel, anzahl: gleich ? alt.anzahl + 1 : 1 } });
     }
   }
-  return dokument.id;
+  return regeln.length;
 }

@@ -14,6 +14,7 @@ import { aufCent, Decimal, dezimal } from "../src/lib/geld";
 import { zipPuffer } from "../src/lib/zip";
 import { demoPdf } from "../prisma/testdaten/demo-pdf";
 import { testIban } from "../prisma/testdaten/hilfen";
+import { EINSCHLEUS_MAIL, EINSCHLEUS_PDF, EINSPIEL_BEISPIELE } from "../prisma/testdaten/einspiel-beispiele";
 
 const ZIEL = path.join(process.cwd(), "testdaten", "ki-import");
 const DATUM = new Date("2026-11-30T09:00:00Z");
@@ -324,6 +325,27 @@ async function main() {
   ];
   const zip = await zipPuffer(eintraege.map(([pfad, inhalt, komprimieren]) => ({ pfad, datum: DATUM, komprimieren, inhalt: async () => inhalt })));
   await writeFile(path.join(ZIEL, "gemischt-unterlagen-lindenquartier.zip"), zip);
+  // Beispieldateien je Art für „Daten einspielen“ (dieselben, an denen test/einspielen.test.ts die Erkennung prüft)
+  const einspielen = path.join(ZIEL, "einspielen");
+  await mkdir(einspielen, { recursive: true });
+  for (const b of EINSPIEL_BEISPIELE) {
+    const i = b.inhalt;
+    let bytes: Uint8Array;
+    if (i.typ === "pdf") bytes = (await demoPdf(i.titel, i.zeilen)).bytes;
+    else if (i.typ === "xlsx") {
+      const { default: ExcelJS } = await import("exceljs");
+      const mappe = new ExcelJS.Workbook();
+      for (const [name, zeilen] of Object.entries(i.blaetter)) {
+        const blatt = mappe.addWorksheet(name);
+        for (const z of zeilen) blatt.addRow(z);
+      }
+      bytes = new Uint8Array(await mappe.xlsx.writeBuffer());
+    } else bytes = enc.encode(i.text);
+    await writeFile(path.join(einspielen, b.datei), bytes);
+  }
+  await writeFile(path.join(einspielen, EINSCHLEUS_PDF.datei), (await demoPdf(EINSCHLEUS_PDF.titel, EINSCHLEUS_PDF.zeilen)).bytes);
+  await writeFile(path.join(einspielen, "mail-mit-einschleusung.eml"), enc.encode(EINSCHLEUS_MAIL));
+  console.log(`${EINSPIEL_BEISPIELE.length + 2} Beispieldateien für „Daten einspielen“ in ${path.relative(process.cwd(), einspielen)} geschrieben.`);
   console.log(`${dateien.length} PDFs und 1 ZIP-Datei (${eintraege.length} Dateien) in ${path.relative(process.cwd(), ZIEL)} geschrieben.`);
 }
 

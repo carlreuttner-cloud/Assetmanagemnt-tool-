@@ -135,6 +135,10 @@ model Mandant {
   aenderungsprotokoll       Aenderungsprotokoll[]
   importvorgaenge           Importvorgang[]
   spaltenzuordnungen        Spaltenzuordnung[]
+  einspielsitzungen         Einspielsitzung[]
+  einspielnachrichten       Einspielnachricht[]
+  wertfassungen             Wertfassung[]
+  kiVerbraeuche             KiVerbrauch[]
   szenarien                 Szenario[]
   geschaeftsjahre           Geschaeftsjahr[]
   dokumentvorgaben          Dokumentvorgabe[]
@@ -212,6 +216,7 @@ model Benutzer {
   szenarien           Szenario[]
   kiAnalysen          KiAnalyse[]
   kiFragen            KiFrage[]
+  einspielsitzungen   Einspielsitzung[]
   kiVorschlaege       KiVorschlag[]
   vertragsauslesen    Vertragsauslese[]
   bestaetigteAngaben  Vertragsangabe[]
@@ -1213,10 +1218,11 @@ model Dokument {
   vertragsauslesen   Vertragsauslese[]
   vertragsangaben    Vertragsangabe[]
 
-  eingang      Eingang?
-  bankangebote Bankangebot[]
-  sicherheiten Sicherheit[]
-  zahlauslesen Zahlauslese[]
+  eingang       Eingang?
+  bankangebote  Bankangebot[]
+  sicherheiten  Sicherheit[]
+  zahlauslesen  Zahlauslese[]
+  wertfassungen Wertfassung[]
 
   notizen Notiz[]
 
@@ -1439,18 +1445,20 @@ model Importvorgang {
   /// Text für Menschen, z. B. „3 neu, 2 geändert, 40 unverändert, 1 abgelehnt“
   zusammenfassung   String?
 
-  mandant           Mandant               @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  benutzer          Benutzer?             @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
-  haus              Haus?                 @relation(fields: [hausId], references: [id], onDelete: SetNull)
-  kredit            Kredit?               @relation(fields: [kreditId], references: [id], onDelete: SetNull)
-  gesellschaft      Gesellschaft?         @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
-  dokument          Dokument?             @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
-  eingang           Eingang?              @relation(fields: [eingangId], references: [id], onDelete: SetNull)
-  rueckgaengigVon   Importvorgang?        @relation("ImportRueckgaengig", fields: [rueckgaengigVonId], references: [id], onDelete: SetNull)
-  rueckgaengigDurch Importvorgang?        @relation("ImportRueckgaengig")
-  staende           Mieterstand[]
-  salden            Kreditsaldo[]
-  aenderungen       Aenderungsprotokoll[]
+  mandant             Mandant               @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  benutzer            Benutzer?             @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
+  haus                Haus?                 @relation(fields: [hausId], references: [id], onDelete: SetNull)
+  kredit              Kredit?               @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  gesellschaft        Gesellschaft?         @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  dokument            Dokument?             @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  eingang             Eingang?              @relation(fields: [eingangId], references: [id], onDelete: SetNull)
+  rueckgaengigVon     Importvorgang?        @relation("ImportRueckgaengig", fields: [rueckgaengigVonId], references: [id], onDelete: SetNull)
+  rueckgaengigDurch   Importvorgang?        @relation("ImportRueckgaengig")
+  staende             Mieterstand[]
+  salden              Kreditsaldo[]
+  aenderungen         Aenderungsprotokoll[]
+  wertfassungen       Wertfassung[]
+  einspielnachrichten Einspielnachricht[]
 
   @@index([mandantId, erstelltAm])
   @@index([benutzerId])
@@ -2035,6 +2043,8 @@ model KiFrage {
   mandant  Mandant  @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   benutzer Benutzer @relation(fields: [benutzerId], references: [id], onDelete: Cascade)
 
+  einspielnachrichten Einspielnachricht[]
+
   @@index([mandantId, benutzerId])
 }
 
@@ -2043,6 +2053,8 @@ enum EingangQuelle {
   HOCHLADEN
   UPLOAD_LINK
   EMAIL
+  /// Im Fenster „Daten einspielen“ abgelegt (steht im Verlauf des Fensters, nicht im Posteingang)
+  FENSTER
 }
 
 enum EingangStatus {
@@ -2081,6 +2093,8 @@ model Eingang {
   mailtext         String?
   /// Vorschlag mit Begründungen (siehe src/lib/eingang.ts)
   vorschlag        Json?
+  /// Ergebnis der Einspiel-Pipeline: Art, Zuordnung, Stichtag, Sicherheit (siehe src/lib/einspielen/erkennung.ts)
+  einspielung      Json?
   hochgeladenVonId String?
   uploadLinkId     String?
   eingangMailId    String?
@@ -2094,8 +2108,9 @@ model Eingang {
   uploadLink  UploadLink?  @relation(fields: [uploadLinkId], references: [id], onDelete: SetNull)
   eingangMail EingangMail? @relation(fields: [eingangMailId], references: [id], onDelete: SetNull)
 
-  hvBerichtAuslesen HvBerichtAuslese[]
-  importe           Importvorgang[]
+  hvBerichtAuslesen   HvBerichtAuslese[]
+  importe             Importvorgang[]
+  einspielnachrichten Einspielnachricht[]
 
   @@index([mandantId, status])
   @@index([mandantId, pruefsumme])
@@ -4072,4 +4087,130 @@ model Bewirtschaftungskosten {
   @@unique([hausId, jahr, art])
   @@index([mandantId])
   @@index([hausId])
+}
+
+/// Verlauf des Fensters „Daten einspielen“ je Benutzer: Nachrichten, abgelegte Dateien und ihre Vorschläge.
+model Einspielsitzung {
+  id          String   @id @default(cuid())
+  mandantId   String
+  benutzerId  String
+  /// Vorbelegung, wenn das Fenster von einer Haus-, Gesellschafts- oder Kreditseite geöffnet wurde
+  objektArt   String?
+  objektId    String?
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  mandant     Mandant             @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  benutzer    Benutzer            @relation(fields: [benutzerId], references: [id], onDelete: Cascade)
+  nachrichten Einspielnachricht[]
+
+  @@index([mandantId, benutzerId, geaendertAm])
+  @@index([benutzerId])
+}
+
+enum EinspielRolle {
+  BENUTZER
+  KI
+}
+
+enum EinspielStatus {
+  /// Vorschlag wartet auf Entscheidung
+  OFFEN
+  /// Art oder Zuordnung unklar: das Fenster fragt nach
+  RUECKFRAGE
+  UEBERNOMMEN
+  /// nur als Dokument abgelegt, keine Werte übernommen
+  ABGELEGT
+  VERWORFEN
+  /// Datei abgelehnt (z. B. unbekanntes Format) oder nicht lesbar
+  FEHLER
+}
+
+/// Eine Nachricht im Fenster: Text des Benutzers, Karte einer Datei mit Vorschlag oder Antwort auf eine Frage.
+model Einspielnachricht {
+  id              String          @id @default(cuid())
+  mandantId       String
+  sitzungId       String
+  rolle           EinspielRolle
+  /// Freitext des Benutzers bzw. Meldung der Pipeline
+  text            String?
+  /// Datei der Karte (liegt als Eingang vor)
+  eingangId       String?
+  dateiname       String?
+  /// Vorschlag der Pipeline (Kopf, Zeilen, Rückfragen), siehe src/lib/einspielen/vorschlag.ts
+  vorschlag       Json?
+  status          EinspielStatus?
+  importvorgangId String?
+  /// Antwort des KI-Assistenten auf eine Frage im Fenster
+  kiFrageId       String?
+  erstelltAm      DateTime        @default(now())
+
+  mandant       Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  sitzung       Einspielsitzung @relation(fields: [sitzungId], references: [id], onDelete: Cascade)
+  eingang       Eingang?        @relation(fields: [eingangId], references: [id], onDelete: SetNull)
+  importvorgang Importvorgang?  @relation(fields: [importvorgangId], references: [id], onDelete: SetNull)
+  kiFrage       KiFrage?        @relation(fields: [kiFrageId], references: [id], onDelete: SetNull)
+
+  @@index([sitzungId, erstelltAm])
+  @@index([mandantId])
+  @@index([eingangId])
+  @@index([importvorgangId])
+  @@index([kiFrageId])
+}
+
+enum WertfassungStatus {
+  /// gilt und steht in den Ansichten
+  AKTUELL
+  /// älterer Stand: nicht in Listen, Kennzahlen und Berichten, aber auffindbar (ⓘ „Frühere Stände“, Suche, KI-Assistent)
+  ABGELOEST
+  /// vom Benutzer abgelehnt: bleibt zur Nachvollziehbarkeit gespeichert, wird nirgends benutzt
+  VERWORFEN
+}
+
+/// Alle bekannten Stände eines Einzelwerts (z. B. Zinssatz laut Vertrag, Wohnfläche, Policennummer) mit Quelle.
+/// Welcher Stand gilt, entscheidet die Aktualitätsregel (src/lib/einspielen/aktualitaet.ts).
+model Wertfassung {
+  id              String            @id @default(cuid())
+  mandantId       String
+  /// Prisma-Modell, z. B. "Kredit", "Mietverhaeltnis"
+  tabelle         String
+  datensatzId     String
+  feld            String
+  /// Wert in Rohform: Dezimalzahl mit Punkt, Datum JJJJ-MM-TT oder Text; null = leer
+  wert            String?
+  /// Stand, auf den sich die Quelle bezieht (nicht das Upload-Datum); null = unbekannt
+  stichtag        DateTime?         @db.Date
+  dokumentId      String?
+  /// Seite bzw. Blatt und Zelle in der Quelle
+  fundstelle      String?
+  /// wörtliches Zitat aus der Quelle
+  zitat           String?
+  importvorgangId String?
+  status          WertfassungStatus
+  /// Wann die Fassung abgelöst wurde (für „abgelöst am …“)
+  abgeloestAm     DateTime?
+  benutzerId      String?
+  erfasstAm       DateTime          @default(now())
+
+  mandant       Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  dokument      Dokument?      @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  importvorgang Importvorgang? @relation(fields: [importvorgangId], references: [id], onDelete: SetNull)
+
+  @@index([mandantId, tabelle, datensatzId, feld])
+  @@index([mandantId, status])
+  @@index([dokumentId])
+  @@index([importvorgangId])
+}
+
+/// Zähler der KI-Aufrufe je Mandant, Tag und Zweck (Kostenbremse, z. B. Einspielen).
+model KiVerbrauch {
+  id        String   @id @default(cuid())
+  mandantId String
+  tag       DateTime @db.Date
+  zweck     String
+  anzahl    Int      @default(0)
+
+  mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+
+  @@unique([mandantId, tag, zweck])
 }

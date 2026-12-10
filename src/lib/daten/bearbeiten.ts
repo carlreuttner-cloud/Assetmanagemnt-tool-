@@ -4,10 +4,24 @@ import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeitFuer } from "@/lib/auth/sichtbarkeit";
 import { BEARBEITBAR, BEARBEITEN_BEREICHE, type BearbeitbareTabelle, type UeberschreibBezug } from "@/lib/bearbeiten";
 import { dezimal, type Decimal } from "@/lib/geld";
+import { ladeFassungen } from "./wertfassung";
 
 /** Herkunft eines Werts aus einem Import: Vorgang, Originaldatei und Stelle in der Datei. */
 export type ImportHerkunft = { id: string; dateiname: string; dokumentId: string | null; fundstelle: string | null };
-export type WertquelleEintrag = { alterWert: string | null; neuerWert: string | null; benutzerName: string; zeitpunkt: Date; quelleText?: string | null; import?: ImportHerkunft };
+/** Fassung eines Werts aus dem Fenster „Daten einspielen“ (Modell Wertfassung): Stichtag, Fundstelle und Zitat der Quelle. */
+export type FassungKurz = { wert: string | null; stichtag: string | null; status: "AKTUELL" | "ABGELOEST" | "VERWORFEN"; abgeloestAm: Date | null; fundstelle: string | null; zitat: string | null; dokumentId: string | null; dokumentTitel: string | null; erfasstAm: Date };
+export type WertquelleEintrag = {
+  alterWert: string | null;
+  neuerWert: string | null;
+  benutzerName: string;
+  zeitpunkt: Date;
+  quelleText?: string | null;
+  import?: ImportHerkunft;
+  /** Alle Fassungen des Werts (nur am jüngsten Eintrag), für „Frühere Stände“ im ⓘ */
+  fassungen?: FassungKurz[];
+  /** Es gibt nur abgelegte Fassungen, der Wert selbst wurde nie über die App geändert */
+  nurFassungen?: boolean;
+};
 /** Schlüssel `${datensatzId}:${feld}` → Einträge, jüngster zuerst */
 export type Wertquellen = Map<string, WertquelleEintrag[]>;
 
@@ -72,6 +86,18 @@ export async function ladeWertquellen(kontext: Kontext, tabelle: BearbeitbareTab
   }
   if (importiert.length > 0) eintraege.sort((a, b) => b.eintrag.zeitpunkt.getTime() - a.eintrag.zeitpunkt.getTime());
   for (const { schluessel, eintrag } of eintraege) karte.set(schluessel, [...(karte.get(schluessel) ?? []), eintrag]);
+  // Fassungen (auch ältere, nur abgelegte Stände) hängen am jüngsten Eintrag des Werts; gibt es keinen, steht ein Eintrag nur für sie.
+  const fassungen = await ladeFassungen(kontext.db, tabelle, ids);
+  const jeWert = new Map<string, FassungKurz[]>();
+  for (const { datensatzId, feld, wert, stichtag, status, abgeloestAm, fundstelle, zitat, dokumentId, dokumentTitel, erfasstAm } of fassungen) {
+    const schluessel = `${datensatzId}:${feld}`;
+    jeWert.set(schluessel, [...(jeWert.get(schluessel) ?? []), { wert, stichtag, status, abgeloestAm, fundstelle, zitat, dokumentId, dokumentTitel, erfasstAm }]);
+  }
+  for (const [schluessel, liste] of jeWert) {
+    const vorhanden = karte.get(schluessel);
+    if (vorhanden?.length) vorhanden[0] = { ...vorhanden[0], fassungen: liste };
+    else karte.set(schluessel, [{ alterWert: null, neuerWert: null, benutzerName: "–", zeitpunkt: liste[0].erfasstAm, fassungen: liste, nurFassungen: true }]);
+  }
   return karte;
 }
 

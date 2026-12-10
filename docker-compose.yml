@@ -53,6 +53,8 @@ services:
       # KI (optional): ohne Schlüssel läuft die App normal, KI-Funktionen zeigen einen Hinweis
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       KI_MODELL: ${KI_MODELL:-}
+      KI_EINSPIELEN_MAX_LAUF: ${KI_EINSPIELEN_MAX_LAUF:-}
+      KI_EINSPIELEN_MAX_TAG: ${KI_EINSPIELEN_MAX_TAG:-}
       # Öffentliche Adresse für Upload-Links (optional, lokal leer lassen)
       APP_URL: ${APP_URL:-}
       # E-Mail-Eingang: Domain der Import-Adressen; Webhook für einen echten Mail-Dienst nur mit Schlüssel
@@ -88,6 +90,8 @@ services:
       EINGANG_MAIL_DOMAIN: ${EINGANG_MAIL_DOMAIN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       KI_MODELL: ${KI_MODELL:-}
+      KI_EINSPIELEN_MAX_LAUF: ${KI_EINSPIELEN_MAX_LAUF:-}
+      KI_EINSPIELEN_MAX_TAG: ${KI_EINSPIELEN_MAX_TAG:-}
     ports:
       - "127.0.0.1:2525:2525"
     volumes:

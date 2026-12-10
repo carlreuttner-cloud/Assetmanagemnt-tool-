@@ -23,6 +23,7 @@ export const BEREICHE = [
   "szenarien",
   "berichte",
   "import",
+  "einspielen",
   "kiAssistent",
   "suche",
   "benutzerverwaltung",
@@ -45,7 +46,7 @@ export const STUFEN: Stufe[] = ["aus", "lesen", "schreiben"];
 export const AUSSCHNITT_BEREICHE = ["uebersicht", "gesellschaften", "haeuser", "bewertung", "mieter", "dokumente", "szenarien", "berichte", "suche", "kiAssistent"] as const satisfies readonly Bereich[];
 export const DATEN_BEREICHE = ["bewertung", "dokumente"] as const satisfies readonly Bereich[];
 export const KERN_BEREICHE = ["gesellschaften", "haeuser", "mieter"] as const satisfies readonly Bereich[];
-export const QUERSCHNITT_BEREICHE = ["uebersicht", "suche", "kiAssistent", "berichte", "szenarien", "import", "investorenportal", "investoren"] as const satisfies readonly Bereich[];
+export const QUERSCHNITT_BEREICHE = ["uebersicht", "suche", "kiAssistent", "berichte", "szenarien", "import", "einspielen", "investorenportal", "investoren"] as const satisfies readonly Bereich[];
 
 export const VORLAGEN = ["INVESTOR", "BANK", "HAUSVERWALTUNG", "MITARBEITER", "ADMIN"] as const;
 export type Vorlage = (typeof VORLAGEN)[number];
@@ -116,7 +117,7 @@ export const VORLAGE_RECHTE: Record<Vorlage, GruppenRechte> = {
   // Liest alles der freigegebenen Gesellschaften, auch Einheiten und Mieter (Carl, 29.11.).
   // Investoren-CRM (Kontaktdaten anderer Investoren) bleibt für Investoren aus.
   INVESTOR: {
-    bereiche: alle("lesen", ["import", "benutzerverwaltung", "investoren"]),
+    bereiche: alle("lesen", ["import", "einspielen", "benutzerverwaltung", "investoren"]),
     reiterAus: [],
     hausverwaltungsdetails: true,
     dokumenttypen: null,

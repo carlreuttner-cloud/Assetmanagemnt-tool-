@@ -35,6 +35,8 @@
 | **Virenprüfung** hochgeladener Dateien und eingehender Mails | offen |
 | **Schutz der Oberfläche:** Content-Security-Policy, kein Einbetten auf fremden Seiten, keine fremden Skripte | umgesetzt (Verschärfung mit Nonce offen) |
 | **KI:** rechnet nicht und speichert nichts selbst; jedes Ergebnis ist ein Vorschlag, den ein Mensch bestätigt | umgesetzt |
+| **Daten einspielen:** eigenes Einzelrecht „Daten einspielen“ (nicht für Hausverwaltung, Investor, Bank); Übernahme zusätzlich nur mit Schreibrecht des Zielbereichs; unbekannte und ausführbare Dateien werden abgelehnt; Dateiinhalte sind Daten, nie Anweisungen an die KI (Tests mit eingeschleusten Anweisungen in PDF und Mailtext); Einspielsitzungen sieht nur der eigene Benutzer | umgesetzt |
+| **Kostenbremse KI beim Einspielen:** Höchstzahl KI-Aufrufe je Lauf und je Tag und Mandant, einstellbar; darüber bleiben Dateien als „wartet“ liegen | umgesetzt |
 | **Nichts geht automatisch nach außen:** kein automatischer Versand von Mails, Berichten oder Nachrichten an Investoren oder Dritte | umgesetzt |
 
 ## 3. Verfügbarkeit und Belastbarkeit

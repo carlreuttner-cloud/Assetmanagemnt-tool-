@@ -37,12 +37,17 @@ describe("A. Aufbau: Zugriffsprüfung an jedem Eingang", () => {
   it("Seiten außerhalb der App sind nur die bekannten öffentlichen", () => {
     const aussen = dateien(join(WURZEL, "src/app"), (n) => n === "page.tsx").map(rel).filter((p) => !p.startsWith("src/app/(app)/")).sort();
     expect(aussen).toEqual([
+      "src/app/(fenster)/einspielen-fenster/page.tsx", // Seitenfenster „Daten einspielen“: angemeldet, mit pruefeZugriff (siehe unten)
       "src/app/hochladen/[schluessel]/page.tsx", // Upload-Link: geheimer Schlüssel, Ablaufdatum
       "src/app/kein-mandant/page.tsx",
       "src/app/kein-zugriff/page.tsx",
       "src/app/login/page.tsx",
       "src/app/transaktion/[schluessel]/page.tsx", // Transaktionsraum: geheimer Schlüssel, Ablaufdatum
     ]);
+  });
+
+  it("das Seitenfenster „Daten einspielen“ prüft den Zugriff wie eine Seite der App", () => {
+    expect(lies(join(WURZEL, "src/app/(fenster)/einspielen-fenster/page.tsx"))).toContain('pruefeZugriff("einspielen"');
   });
 
   it("jede Server-Aktion prüft den Zugriff", () => {

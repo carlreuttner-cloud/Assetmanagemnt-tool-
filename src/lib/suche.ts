@@ -1,6 +1,6 @@
 /** Reine Hilfen der globalen Suche (ohne Datenbank, testbar). */
 
-export const SUCH_ARTEN = ["gesellschaft", "haus", "einheit", "mieter", "kredit"] as const;
+export const SUCH_ARTEN = ["gesellschaft", "haus", "einheit", "mieter", "kredit", "fassung"] as const;
 export type SuchArt = (typeof SUCH_ARTEN)[number];
 
 export type Treffer = {
