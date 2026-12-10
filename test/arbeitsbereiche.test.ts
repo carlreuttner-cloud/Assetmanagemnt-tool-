@@ -33,7 +33,7 @@ describe("Einteilung „Arbeitsbereiche“", () => {
 
   it("enthält jede Seite aus SEITEN genau einmal und keine fremden Pfade", () => {
     const eingeteilt = ARBEITSBEREICHE.flatMap((b) => b.reiter.flatMap((r) => r.pfade));
-    expect(SEITEN.length).toBe(72);
+    expect(SEITEN.length).toBe(73);
     expect(new Set(eingeteilt).size).toBe(eingeteilt.length);
     expect([...eingeteilt].sort()).toEqual(SEITEN.map((s) => s.pfad).sort());
     // Unterseiten (Vorlagen, Einstellungen …) kommen mit ihrer Seite mit

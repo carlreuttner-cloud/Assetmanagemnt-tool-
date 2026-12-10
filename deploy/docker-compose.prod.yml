@@ -105,6 +105,9 @@ services:
       KI_EINSPIELEN_MAX_TAG: ${KI_EINSPIELEN_MAX_TAG:-}
       EINGANG_MAIL_DOMAIN: ${EINGANG_MAIL_DOMAIN:-}
       EINGANG_MAIL_SCHLUESSEL: ${EINGANG_MAIL_SCHLUESSEL:-}
+      EINGANG_MAIL_SIGNATURSCHLUESSEL: ${EINGANG_MAIL_SIGNATURSCHLUESSEL:-}
+      MAX_MAIL_MB: ${MAX_MAIL_MB:-}
+      ZUGANGSDATEN_SCHLUESSEL: ${ZUGANGSDATEN_SCHLUESSEL:-}
       MAIL_VERSAND_HOST: ${MAIL_VERSAND_HOST:-}
       MAIL_VERSAND_PORT: ${MAIL_VERSAND_PORT:-587}
       MAIL_VERSAND_TLS: ${MAIL_VERSAND_TLS:-}
@@ -119,6 +122,40 @@ services:
       AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
       SSO_DOMAINS: ${SSO_DOMAINS:-}
     # Kein „ports“: erreichbar nur über Caddy.
+    volumes:
+      - uploads:/app/uploads
+    networks: [netz, daten]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Hintergrunddienst: Tagesabgleich der Team-Postfächer (nur lesend), Tagesbericht per Mail, Löschen nicht
+  # übernommener Einspieldateien. Warteschlange in PostgreSQL (pg-boss), kein Redis. Braucht Zugang nach außen
+  # (Postfach-Server, Mailversand), ist selbst aber von außen nicht erreichbar (kein „ports“).
+  worker:
+    build:
+      context: ..
+      target: builder
+    command: npm run worker
+    user: app
+    <<: *haertung
+    environment:
+      PRODUKTION: "1"
+      DATABASE_URL: postgresql://immo:${POSTGRES_PASSWORD}@db:5432/immo?schema=public
+      UPLOAD_DIR: /app/uploads
+      ZUGANGSDATEN_SCHLUESSEL: ${ZUGANGSDATEN_SCHLUESSEL:-}
+      MAX_MAIL_MB: ${MAX_MAIL_MB:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      KI_AVV_BESTAETIGT: ${KI_AVV_BESTAETIGT:-}
+      KI_MODELL: ${KI_MODELL:-}
+      KI_EINSPIELEN_MAX_LAUF: ${KI_EINSPIELEN_MAX_LAUF:-}
+      KI_EINSPIELEN_MAX_TAG: ${KI_EINSPIELEN_MAX_TAG:-}
+      MAIL_VERSAND_HOST: ${MAIL_VERSAND_HOST:-}
+      MAIL_VERSAND_PORT: ${MAIL_VERSAND_PORT:-587}
+      MAIL_VERSAND_TLS: ${MAIL_VERSAND_TLS:-}
+      MAIL_VERSAND_BENUTZER: ${MAIL_VERSAND_BENUTZER:-}
+      MAIL_VERSAND_PASSWORT: ${MAIL_VERSAND_PASSWORT:-}
+      MAIL_VERSAND_ABSENDER: ${MAIL_VERSAND_ABSENDER:-}
     volumes:
       - uploads:/app/uploads
     networks: [netz, daten]

@@ -5,7 +5,7 @@ import { alsDbDatum, isoDatum, type IsoDatum } from "@/lib/datum";
 import type { MandantDb } from "@/lib/db/mandant";
 import type { VorschlagZeile } from "@/lib/einspielen/vorschlag";
 import type { Formatierer } from "@/lib/format";
-import { EingabeFehler } from "@/lib/formular";
+import { EingabeFehler } from "@/lib/eingabe-fehler";
 import {
   STAMM_BLAETTER,
   STAMM_FELDER,

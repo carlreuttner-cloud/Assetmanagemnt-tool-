@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { Kontext } from "@/lib/auth/kontext";
 import { mandantDb, type MandantDb } from "@/lib/db/mandant";
 import { JSON_FELDER } from "@/lib/db/relationen";
-import { EingabeFehler } from "@/lib/formular";
+import { EingabeFehler } from "@/lib/eingabe-fehler";
 import { planeRueckgaengig, waehleSchritte, type Entscheidung, type ProtokollEintrag, type RueckSchritt } from "@/lib/import/rueckgaengig";
 import { fuehreImportDurch } from "./importvorgang";
 

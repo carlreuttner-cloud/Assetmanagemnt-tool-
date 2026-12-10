@@ -201,6 +201,8 @@ model Mandant {
   kontobewegungen     Kontobewegung[]
   hvBerichtAuslesen   HvBerichtAuslese[]
   leerstandsmeldungen Leerstandsmeldung[]
+  teamPostfaecher     TeamPostfach[]
+  postfachLaeufe      PostfachLauf[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -2159,16 +2161,16 @@ model UploadLink {
 
 /// Import-Adresse des Mandanten für den E-Mail-Eingang: <kennung>@<EINGANG_MAIL_DOMAIN>
 model MailPostfach {
-  id          String   @id @default(cuid())
-  mandantId   String   @unique
-  kennung     String   @unique
-  aktiv       Boolean  @default(true)
+  id             String    @id @default(cuid())
+  mandantId      String    @unique
+  kennung        String    @unique
+  aktiv          Boolean   @default(true)
   /// „Nur vorschlagen“ oder „Automatisch übernehmen, wenn sicher“ (Standard, Carl 10.12.2026)
-  modus       MailModus @default(AUTOMATISCH)
+  modus          MailModus @default(AUTOMATISCH)
   /// Arten, die ohne Klick übernommen werden dürfen (Namen wie EINSPIEL_ARTEN); siehe src/lib/einspielen/automatik.ts
-  automatikArten String[] @default(["MIETERLISTE", "KREDITBUCHUNGEN", "KONTOAUSZUG", "HV_BERICHT", "SALDENBESTAETIGUNG", "LEERSTANDSLISTE"])
-  erstelltAm  DateTime @default(now())
-  geaendertAm DateTime @updatedAt
+  automatikArten String[]  @default(["MIETERLISTE", "KREDITBUCHUNGEN", "KONTOAUSZUG", "HV_BERICHT", "SALDENBESTAETIGUNG", "LEERSTANDSLISTE"])
+  erstelltAm     DateTime  @default(now())
+  geaendertAm    DateTime  @updatedAt
 
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
 }
@@ -2207,27 +2209,113 @@ enum MailErgebnis {
 
 /// Protokoll jeder empfangenen Mail an die Import-Adresse, auch wenn nichts aufgenommen wurde.
 model EingangMail {
-  id             String       @id @default(cuid())
-  mandantId      String
-  von            String
-  vonName        String?
+  id                String       @id @default(cuid())
+  mandantId         String
+  von               String
+  vonName           String?
   /// Wer die Mail weitergeleitet hat (vertrauenswürdiger Weiterleiter); `von` ist dann der ursprüngliche Absender
   weitergeleitetVon String?
-  betreff        String?
-  nachrichtId    String?
+  betreff           String?
+  nachrichtId       String?
   /// Ergebnis der Absenderprüfung des Mail-Dienstes (SPF/DKIM/DMARC), falls mitgeliefert
-  pruefung       String?
-  ergebnis       MailErgebnis
-  hinweis        String?
-  anzahlAnhaenge Int          @default(0)
-  aufgenommen    Int          @default(0)
-  groesseBytes   Int          @default(0)
-  empfangenAm    DateTime     @default(now())
+  pruefung          String?
+  ergebnis          MailErgebnis
+  hinweis           String?
+  anzahlAnhaenge    Int          @default(0)
+  aufgenommen       Int          @default(0)
+  groesseBytes      Int          @default(0)
+  empfangenAm       DateTime     @default(now())
+  /// Nur Team-Postfach: aus welchem Postfach und Ordner die Mail gelesen wurde und wann sie dort einging
+  teamPostfachId    String?
+  ordner            String?
+  eingegangenAm     DateTime?
 
-  mandant   Mandant   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  eingaenge Eingang[]
+  mandant      Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  teamPostfach TeamPostfach? @relation(fields: [teamPostfachId], references: [id], onDelete: SetNull)
+  eingaenge    Eingang[]
 
   @@index([mandantId, empfangenAm])
+  @@index([mandantId, nachrichtId])
+  @@index([teamPostfachId])
+}
+
+enum PostfachAnbieter {
+  MICROSOFT
+  GOOGLE
+  IMAP
+}
+
+enum PostfachLaufStatus {
+  LAEUFT
+  ERFOLG
+  FEHLER
+  /// Der Gelesen-Status einer Mail hat sich während des Abrufs geändert: Lauf fehlerhaft, Postfach pausiert
+  STATUS_VERAENDERT
+}
+
+enum PostfachAusloeser {
+  ZEITPLAN
+  HAND
+}
+
+/// Team-Postfach, das einmal am Tag nur lesend abgeglichen wird (src/lib/team-postfach/).
+/// Zugangsdaten liegen verschlüsselt (AES-256-GCM, Schlüssel aus der Umgebung) in `zugang`.
+model TeamPostfach {
+  id              String           @id @default(cuid())
+  mandantId       String
+  anbieter        PostfachAnbieter
+  adresse         String
+  /// verschlüsselt, nie anzeigen, nie loggen
+  zugang          String
+  /// Ordner, die zusätzlich zu Papierkorb, Spam, Entwürfe und Gesendet übersprungen werden
+  ordnerAusnahmen String[]         @default([])
+  /// Uhrzeit des Tagesabgleichs, Europe/Berlin, „HH:MM“
+  uhrzeit         String           @default("06:00")
+  modus           MailModus        @default(AUTOMATISCH)
+  aktiv           Boolean          @default(true)
+  /// gesetzt, wenn die App das Postfach selbst angehalten hat (z. B. Gelesen-Status verändert)
+  pausiertGrund   String?
+  letzterLauf     DateTime?
+  letzterErfolg   DateTime?
+  /// Tag (Europe/Berlin) des letzten geplanten Laufs, damit je Tag nur einer startet
+  geplantAm       String?
+  /// „Jetzt abgleichen“: vom Hintergrunddienst abgeholt
+  angefordertAm   DateTime?
+  /// Sperre: nie zwei Läufe gleichzeitig
+  laeuftSeit      DateTime?
+  erstelltAm      DateTime         @default(now())
+  geaendertAm     DateTime         @updatedAt
+
+  mandant Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  laeufe  PostfachLauf[]
+  mails   EingangMail[]
+
+  @@unique([mandantId, adresse])
+  @@index([mandantId])
+}
+
+/// Protokoll: ein Eintrag je Lauf des Tagesabgleichs.
+model PostfachLauf {
+  id             String             @id @default(cuid())
+  mandantId      String
+  teamPostfachId String
+  ausloeser      PostfachAusloeser  @default(ZEITPLAN)
+  status         PostfachLaufStatus @default(LAEUFT)
+  begonnenAm     DateTime           @default(now())
+  beendetAm      DateTime?
+  ordner         Int                @default(0)
+  mails          Int                @default(0)
+  neu            Int                @default(0)
+  anhaenge       Int                @default(0)
+  automatisch    Int                @default(0)
+  /// kurzer Fehlertext ohne Zugangsdaten
+  fehler         String?
+
+  mandant      Mandant      @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  teamPostfach TeamPostfach @relation(fields: [teamPostfachId], references: [id], onDelete: Cascade)
+
+  @@index([mandantId, begonnenAm])
+  @@index([teamPostfachId, begonnenAm])
 }
 
 enum SicherheitArt {
@@ -4113,7 +4201,7 @@ model Bewirtschaftungskosten {
 
 /// Verlauf des Fensters „Daten einspielen“ je Benutzer: Nachrichten, abgelegte Dateien und ihre Vorschläge.
 model Einspielsitzung {
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
   mandantId   String
   /// null = gemeinsame Sitzung der Import-Adresse bzw. des Team-Postfachs („Wartet auf Prüfung“)
   benutzerId  String?
@@ -4121,8 +4209,8 @@ model Einspielsitzung {
   /// Vorbelegung, wenn das Fenster von einer Haus-, Gesellschafts- oder Kreditseite geöffnet wurde
   objektArt   String?
   objektId    String?
-  erstelltAm  DateTime @default(now())
-  geaendertAm DateTime @updatedAt
+  erstelltAm  DateTime     @default(now())
+  geaendertAm DateTime     @updatedAt
 
   mandant     Mandant             @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   benutzer    Benutzer?           @relation(fields: [benutzerId], references: [id], onDelete: Cascade)

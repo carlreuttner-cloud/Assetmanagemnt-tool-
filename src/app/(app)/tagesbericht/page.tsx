@@ -27,6 +27,8 @@ export default async function TagesberichtSeite({ searchParams }: PageProps<"/ta
   const gruende = tb.gruende as Record<string, string>;
   const quellen = tb.quellen as Record<string, string>;
   const schreiben = darf(kontext.rechte, "einspielen", "schreiben");
+  const angehalten = ganz ? await kontext.db.teamPostfach.findMany({ where: { pausiertGrund: { not: null } }, select: { id: true, adresse: true } }) : [];
+  const einrichten = kontext.rolle === "ADMIN" && darf(kontext.rechte, "teamPostfach", "schreiben");
   return (
     <div className="max-w-6xl space-y-6">
       <Seitenkopf titel={tb.titel} beschreibung={tb.beschreibung} />
@@ -46,6 +48,17 @@ export default async function TagesberichtSeite({ searchParams }: PageProps<"/ta
               {tag === heute() ? ` (${tb.heute})` : ""}
             </span>
           </form>
+
+          {angehalten.map((p) => (
+            <p key={p.id} className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-postfach-angehalten>
+              {fuelle(t.teamPostfach.angehaltenHinweis, { adresse: p.adresse })}{" "}
+              {einrichten && (
+                <Link href="/team-postfach" className="underline">
+                  {t.teamPostfach.zurEinrichtung}
+                </Link>
+              )}
+            </p>
+          ))}
 
           <Kacheln>
             <Kachel titel={tb.kacheln.mails} wert={b.mails} />
