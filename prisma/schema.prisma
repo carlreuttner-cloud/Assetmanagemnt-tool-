@@ -203,6 +203,7 @@ model Mandant {
   leerstandsmeldungen Leerstandsmeldung[]
   teamPostfaecher     TeamPostfach[]
   postfachLaeufe      PostfachLauf[]
+  liefererwartungen   Liefererwartung[]
 }
 
 /// Ein Benutzer kann über Mitgliedschaften zu mehreren Mandanten gehören.
@@ -456,6 +457,7 @@ model Haus {
   hvBerichtAuslesen      HvBerichtAuslese[]
   versicherungen         Versicherung[]
   bewirtschaftungskosten Bewirtschaftungskosten[]
+  liefererwartungen      Liefererwartung[]
 
   @@index([mandantId])
   @@index([gesellschaftId])
@@ -2929,6 +2931,7 @@ model Hausverwaltung {
 
   hvKonten           HvKonto[]
   spaltenzuordnungen Spaltenzuordnung[]
+  liefererwartungen  Liefererwartung[]
 
   @@index([mandantId])
 }
@@ -4325,4 +4328,34 @@ model KiVerbrauch {
   mandant Mandant @relation(fields: [mandantId], references: [id], onDelete: Cascade)
 
   @@unique([mandantId, tag, zweck])
+}
+
+/// Was eine Hausverwaltung je Haus und Monat liefern soll (Ansicht „Lieferungen“).
+enum LieferArt {
+  MIETERLISTE
+  HV_BERICHT
+  /// Kontoauszug bzw. belegter Stand des HV-Kontos
+  KONTOAUSZUG_HV
+}
+
+/// Abweichung von der Regel „jede Hausverwaltung liefert je Haus monatlich Mieterliste, HV-Bericht und
+/// Kontoauszug des HV-Kontos“. Ohne Zeile gilt die Regel.
+model Liefererwartung {
+  id               String    @id @default(cuid())
+  mandantId        String
+  hausverwaltungId String
+  hausId           String
+  art              LieferArt
+  /// false = für dieses Haus nicht nötig
+  noetig           Boolean   @default(true)
+  geaendertVon     String?
+  geaendertAm      DateTime  @updatedAt
+
+  mandant        Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  hausverwaltung Hausverwaltung @relation(fields: [hausverwaltungId], references: [id], onDelete: Cascade)
+  haus           Haus           @relation(fields: [hausId], references: [id], onDelete: Cascade)
+
+  @@unique([hausverwaltungId, hausId, art])
+  @@index([mandantId])
+  @@index([hausId])
 }
