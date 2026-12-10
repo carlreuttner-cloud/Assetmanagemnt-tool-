@@ -104,7 +104,7 @@ function fluss(konten: CashflowGesellschaft[], arten: BewegungsArt[], vorzeichen
 }
 
 /** Belegter Kontostand aller Gesellschaften zum Ende des Monats m; null, sobald einer fehlt. */
-function kontostand(konten: CashflowGesellschaft[], m: number): { wert: Decimal | null; fehlen: string[]; stichtag: IsoDatum | null } {
+export function kontostand(konten: Array<Pick<CashflowGesellschaft, "name" | "staende">>, m: number): { wert: Decimal | null; fehlen: string[]; stichtag: IsoDatum | null } {
   const teile = konten.map((g) => ({ g, s: belegtImMonat(g.staende, m).stand }));
   const fehlen = teile.filter((x) => !x.s).map((x) => x.g.name);
   if (konten.length === 0 || fehlen.length) return { wert: null, fehlen: konten.length ? fehlen : [], stichtag: null };

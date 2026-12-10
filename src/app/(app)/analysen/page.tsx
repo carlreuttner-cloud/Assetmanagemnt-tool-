@@ -48,7 +48,9 @@ export default async function AnalysenSeite({ searchParams }: PageProps<"/analys
   const pflicht = new Set(["datenluecken", "anhang"]);
   const arten: AuswahlArt[] = ANALYSE_ARTEN.map((art) => {
     const z = standardZeitraum(art, heute());
-    const wahl = gemerkt.get(art);
+    // Gemerkte Wahl ohne jeden Fachabschnitt stammt aus der Zeit, als es nur die Rahmenabschnitte gab: dann Standard
+    const gespeichert = gemerkt.get(art);
+    const wahl = gespeichert && gespeichert.some((id) => ANALYSEN[art].abschnitte.includes(id)) ? gespeichert : undefined;
     // gemerkte (gewählte) Abschnitte zuerst in ihrer Reihenfolge, dann die übrigen in Standardreihenfolge
     const gewaehlt = wahl ? gliederung(art, wahl).filter((id) => !pflicht.has(id)) : standardGliederung(art).filter((id) => !pflicht.has(id));
     const rest = standardGliederung(art).filter((id) => !pflicht.has(id) && !gewaehlt.includes(id));

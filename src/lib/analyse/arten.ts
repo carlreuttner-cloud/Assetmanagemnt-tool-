@@ -30,7 +30,15 @@ export const RAHMEN_HINTEN = ["risiken", "ausblick", "datenluecken", "anhang"] a
  */
 export const VERFUEGBARE_ABSCHNITTE: ReadonlySet<string> = new Set([
   "aufEinenBlick",
+  "grundlagen",
   "ereignisse",
+  "vermietung",
+  "ertragslage",
+  "finanzlage",
+  "vermoegenslage",
+  "planIst",
+  "kapital",
+  "instandhaltung",
   "cashflowRechenweg",
   "cashflowMonate",
   "cashflowDrs",

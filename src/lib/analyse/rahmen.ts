@@ -35,8 +35,10 @@ export interface RahmenEingabe {
   angaben: AnalyseAngaben;
   /** Kennzahlen zum Ende des Zeitraums */
   ist: Kennzahlen;
-  /** Kennzahlen zum Ende der Vorperiode (null ohne Vorperiodenvergleich) */
+  /** Kennzahlen zum Vergleichsstichtag (null ohne Vorperiodenvergleich) */
   vor: Kennzahlen | null;
+  /** Vergleichsstichtag der Bestandsgrößen; fehlt = Ende der Vorperiode (Halbjahr: 31.12. Vorjahr) */
+  vorherStichtag?: IsoDatum | null;
   risiken: RisikoEintrag[];
   termine: TerminEintrag[];
   /** Anzahl der Mietverträge, die im Ausblickszeitraum enden */
@@ -91,7 +93,7 @@ export function baueRahmen(e: RahmenEingabe, s: FaktenSammler, t: Texte, f: Form
   const luecken: Array<{ abschnitt: string; text: string }> = [];
   const abschnitte = new Map<string, Abschnitt>();
   const stichtag = a.zeitraum.bis;
-  const vorher = mitVergleich(a) ? a.vorperiode!.bis : null;
+  const vorher = mitVergleich(a) ? (e.vorherStichtag ?? a.vorperiode!.bis) : null;
 
   // ── Auf einen Blick ───────────────────────────────────────────────────
   {

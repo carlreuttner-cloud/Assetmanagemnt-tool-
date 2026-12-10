@@ -8,6 +8,7 @@ import { mitTexten } from "@/lib/analyse/inhalt";
 import { analyseNachricht, demoAnalysetext } from "@/lib/analyse/ki";
 import { baueCashflow, type Abschlusszahlen } from "@/lib/analyse/cashflow";
 import { baueEreignisAbschnitt, sammleEreignisse, type Ereignis } from "@/lib/analyse/ereignisse";
+import { baueJahresbericht } from "@/lib/analyse/jahresbericht";
 import { baueRahmen, type RisikoEintrag, type TerminEintrag } from "@/lib/analyse/rahmen";
 import type { AbschnittText } from "@/lib/analyse/text";
 import { alsDbDatum, heute, isoDatum, monatsende, monatsNummer, plusMonate, plusTage, type IsoDatum } from "@/lib/datum";
@@ -19,9 +20,13 @@ import { fuehreAnalysetextDurch, KiFehler, kiModus } from "@/lib/ki-claude";
 import { ermittleWarnungen } from "@/lib/warnungen";
 import { EingabeFehler } from "@/lib/formular";
 import { ladeFristEingabe } from "./fristen";
+import { ladeJahresEingabe } from "./analyse-jahr";
 import { ladeGesellschaftsKonten } from "./monatsende";
 import { ladeRechengrundlage } from "./portfolio";
 import { warnungText } from "./warnungen";
+
+/** Fachabschnitte von Jahres- und Halbjahresbericht (src/lib/analyse/jahresbericht.ts) */
+const JAHRES_ABSCHNITTE: ReadonlySet<string> = new Set(["grundlagen", "vermietung", "ertragslage", "finanzlage", "vermoegenslage", "planIst", "kapital", "instandhaltung"]);
 
 export interface AnalyseWahl {
   art: AnalyseArt;
@@ -68,8 +73,10 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   const kreditName = new Map(kredite.map((k) => [k.id, k.bezeichnung]));
   const gesellschaftName = new Map(gesellschaften.map((g) => [g.id, g.name]));
 
+  // Bestandsvergleich: Halbjahr gegen den 31.12. des Vorjahrs (Prompt 10, 5.3), sonst Ende der Vorperiode
+  const vergleichStichtag = !vorperiode ? null : w.art === "HALBJAHRESBERICHT" ? plusTage(w.zeitraum.von, -1) : vorperiode.bis;
   const ist = gruppenKennzahlen(haeuser, kredite, grundlage.referenzwerte, stichtag);
-  const vor = vorperiode ? gruppenKennzahlen(haeuser, kredite, grundlage.referenzwerte, vorperiode.bis) : null;
+  const vor = vergleichStichtag ? gruppenKennzahlen(haeuser, kredite, grundlage.referenzwerte, vergleichStichtag) : null;
 
   // Risiken: dieselben Warnungen wie in der Übersicht, nur für die gewählten Gesellschaften; Rückstände nur mit Hausverwaltungsdetails.
   const details = kontext.rechte.hausverwaltungsdetails;
@@ -106,7 +113,7 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
     wordVorlageId: w.wordVorlageId,
   };
   const s = faktenSammler(f, t.analysen.fakten);
-  const rahmen = baueRahmen({ angaben, ist, vor, risiken, termine, mietenden, ausblick }, s, t, f);
+  const rahmen = baueRahmen({ angaben, ist, vor, vorherStichtag: vergleichStichtag, risiken, termine, mietenden, ausblick }, s, t, f);
   const alle = new Map(rahmen.abschnitte);
   const luecken = [...rahmen.luecken];
   const gewaehlt = new Set(gliederung);
@@ -133,13 +140,26 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   }
   if (gewaehlt.has("ereignisse")) alle.set("ereignisse", baueEreignisAbschnitt(ereignisse, notizen, s, t, f));
 
+  // Rückstände gibt es nur als aktuellen Stand (jüngste Mieterliste): bekannt nur, wenn der Stichtag höchstens 45 Tage zurückliegt
+  const tc = t.analysen.cashflow;
+  const rueckstand = !details ? { wert: null, fehlt: tc.fehlt.rueckstandRecht } : stichtag >= plusTage(heute(), -45) ? { wert: ist.rueckstand, fehlt: null } : { wert: null, fehlt: tc.fehlt.rueckstandAlt };
+  const mitJahr = gliederung.some((id) => JAHRES_ABSCHNITTE.has(id));
+  const konten = mitCashflow || mitJahr ? await ladeGesellschaftsKonten(kontext, {}, grundlage) : null;
+  const kontenGewaehlt = konten ? konten.liste.filter((g) => ids.has(g.id)) : [];
+
+  if (mitJahr) {
+    const je = await ladeJahresEingabe(kontext, t, { angaben, ids: [...ids], haeuser, hausName, kredite, referenzwerte: grundlage.referenzwerte, ist, vor, vergleichStichtag, konten: kontenGewaehlt, rueckstand });
+    const jb = baueJahresbericht(je, s, t, f);
+    for (const [id, a] of jb.abschnitte) if (gewaehlt.has(id)) alle.set(id, a);
+    luecken.push(...jb.luecken);
+  }
+
   if (mitCashflow) {
     const mVon = monatsNummer(w.zeitraum.von);
     const mBis = monatsNummer(w.zeitraum.bis);
     const bestand: Array<{ ende: IsoDatum; k: ReturnType<typeof gruppenKennzahlen> }> = [];
     for (let m = mVon; m <= mBis; m++) bestand.push({ ende: monatsende(m), k: gruppenKennzahlen(haeuser, kredite, grundlage.referenzwerte, monatsende(m)) });
-    const [konten, abschluesse, kapital] = await Promise.all([
-      ladeGesellschaftsKonten(kontext, {}, grundlage),
+    const [abschluesse, kapital] = await Promise.all([
       db.geschaeftsjahr.findMany({
         where: { gesellschaftId: { in: [...ids] }, ende: { gte: alsDbDatum(w.zeitraum.von), lte: alsDbDatum(plusMonate(w.zeitraum.bis, 12)) }, OR: [{ cashflowLaufend: { not: null } }, { cashflowInvestition: { not: null } }, { cashflowFinanzierung: { not: null } }] },
         orderBy: [{ jahr: "asc" }],
@@ -147,10 +167,6 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
       }),
       db.kapitalbewegung.findMany({ where: { gesellschafter: { gesellschaftId: { in: [...ids] } }, art: { in: ["EINLAGE", "RUECKZAHLUNG"] } }, select: { art: true, datum: true, betrag: true } }),
     ]);
-    // Rückstände gibt es nur als aktuellen Stand (jüngste Mieterliste): bekannt nur, wenn der Stichtag höchstens 45 Tage zurückliegt
-    const tc = t.analysen.cashflow;
-    const aktuell = stichtag >= plusTage(heute(), -45);
-    const rueckstand = !details ? { wert: null, fehlt: tc.fehlt.rueckstandRecht } : aktuell ? { wert: ist.rueckstand, fehlt: null } : { wert: null, fehlt: tc.fehlt.rueckstandAlt };
     // Eingezahltes Kapital: Einlagen − Rückzahlungen bis zum Stichtag; Bewegungen ohne Datum machen es unbekannt
     const ohneDatum = kapital.some((b) => !b.datum);
     const bisher = kapital.filter((b) => b.datum && isoDatum(b.datum) <= stichtag);
@@ -162,8 +178,8 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
         bestand,
         rueckstand,
         gesellschaften,
-        konten: konten.liste.filter((g) => ids.has(g.id)),
-        referenzwerte: konten.referenzwerte,
+        konten: kontenGewaehlt,
+        referenzwerte: grundlage.referenzwerte,
         abschluesse: abschluesse.map(
           (a): Abschlusszahlen => ({
             gesellschaft: gesellschaftName.get(a.gesellschaftId) ?? "",
