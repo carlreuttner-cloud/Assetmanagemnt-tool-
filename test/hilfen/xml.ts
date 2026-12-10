@@ -1,21 +1,20 @@
-/** Prüft mit xmllint, ob XML wohlgeformt ist. Ohne xmllint: null (Test überspringt das Parsen). */
-import { execFileSync } from "node:child_process";
+/** Prüft, ob XML wohlgeformt ist (saxes, wie test/excel-diagramm.test.ts; läuft ohne externe Programme). */
+import { SaxesParser } from "saxes";
 
-export function hatXmllint(): boolean {
-  try {
-    execFileSync("xmllint", ["--version"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** Für bestehende Aufrufer: das Parsen braucht kein externes Programm mehr. */
+export const hatXmllint = () => true;
 
-/** Fehlermeldung von xmllint oder null, wenn das XML wohlgeformt ist. */
+/** Fehlermeldung oder null, wenn das XML wohlgeformt ist (mit Namensräumen). */
 export function xmlFehler(xml: Uint8Array | string): string | null {
+  const text = typeof xml === "string" ? xml : new TextDecoder().decode(xml);
   try {
-    execFileSync("xmllint", ["--noout", "--nonet", "-"], { input: typeof xml === "string" ? xml : Buffer.from(xml), stdio: ["pipe", "ignore", "pipe"] });
+    const p = new SaxesParser({ xmlns: true });
+    p.on("error", (e) => {
+      throw e;
+    });
+    p.write(text).close();
     return null;
   } catch (e) {
-    return String((e as { stderr?: Buffer }).stderr ?? e).slice(0, 500);
+    return String(e).slice(0, 500);
   }
 }

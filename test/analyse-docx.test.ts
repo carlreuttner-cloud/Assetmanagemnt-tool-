@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { texte } from "@/i18n";
 import type { BerichtInhalt } from "@/lib/bericht";
@@ -53,6 +54,17 @@ function beispiel(): BerichtInhalt {
           { art: "text", text: "Hinweis <mit> & Sonderzeichen", ton: "hinweis" },
         ],
       },
+      {
+        id: "diagramme",
+        titel: "Diagramme",
+        bloecke: [
+          { art: "diagramm", diagramm: { titel: "Jahresnettokaltmiete je Jahr", einheit: "€", art: "linie", x: ["2024", "2025", "2026"], reihen: [{ name: "JNKM", werte: ["1100000", null, "1284300"] }, { name: "Plan", werte: ["1100000", "1200000", "1300000"], gestrichelt: true }], quelle: "Mieterliste", stand: "2026-12-31" } },
+          { art: "diagramm", diagramm: { titel: "Restschuld je Jahr", einheit: "€", art: "saeulen", x: ["2025", "2026"], reihen: [{ name: "Restschuld", werte: ["5000000", "4800000"] }] } },
+          { art: "diagramm", diagramm: { titel: "Leerstand je Haus", einheit: "%", art: "balken", typ: "prozent", x: ["Lindenhof", "Ahornweg"], reihen: [{ name: "Leerstand", werte: ["6.1", "0"] }] } },
+          { art: "diagramm", diagramm: { titel: "Von der Miete zum Free Cashflow", einheit: "€", art: "wasserfall", x: ["Miete", "Kosten", "Zinsen", "Free Cashflow"], reihen: [{ name: "Cashflow", werte: ["100", "-20", "-30", "50"] }], summen: [0, 3] } },
+          { art: "diagramm", diagramm: { titel: "Nutzungsmix nach Fläche", einheit: "m²", art: "ring", typ: "flaeche", x: ["Wohnen", "Gewerbe"], reihen: [{ name: "Fläche", werte: ["8000", "2000"] }] } },
+        ],
+      },
     ],
     luecken: [{ abschnitt: "Vermietung", text: "Lindenhof – Leerstand: Leerstandsliste fehlt" }],
     quellen: ["Mieterliste zum 31.12.2026"],
@@ -98,6 +110,37 @@ describe("Word-Renderer", () => {
     // Anhang mit Fakt und Abkürzung aus dem Glossar
     expect(doc).toContain("Monatsmiete × 12");
     expect(doc).toContain(t.glossar.JNKM.lang.slice(0, 20));
+  });
+
+  it("Diagramme: echte Word-Diagramme mit eingebetteter Arbeitsmappe und Beschriftung", async () => {
+    const { teile, fehler } = pruefeDocxStruktur(await analyseDocx(beispiel(), ENTWURF, t, f));
+    expect(fehler).toEqual([]);
+    const charts = [...teile.keys()].filter((p) => /^word\/charts\/chart\d+\.xml$/.test(p));
+    expect(charts).toHaveLength(5);
+    const c1 = dec.decode(teile.get("word/charts/chart1.xml"));
+    expect(c1).toContain("<c:lineChart>");
+    expect(c1).toContain('<c:externalData r:id="rIdMappe">');
+    expect(c1).toContain("Jahresnettokaltmiete je Jahr in €");
+    // Lücke bleibt Lücke: Punkt 1 fehlt im Zwischenspeicher der ersten Reihe
+    expect(c1).toMatch(/<c:numCache><c:formatCode>General<\/c:formatCode><c:ptCount val="3"\/><c:pt idx="0"><c:v>1100000<\/c:v><\/c:pt><c:pt idx="2">/);
+    expect(c1).toContain('<a:prstDash val="dash"/>');
+    expect(dec.decode(teile.get("word/charts/chart3.xml"))).toContain('<c:barDir val="bar"/>');
+    const wasser = dec.decode(teile.get("word/charts/chart4.xml"));
+    expect(wasser).toContain('<c:grouping val="stacked"/>');
+    expect(wasser).toContain("<a:noFill/>");
+    expect(dec.decode(teile.get("word/charts/chart5.xml"))).toContain("<c:doughnutChart>");
+    // Arbeitsmappe mit den Werten, unbekannt = leere Zelle
+    const mappe = new ExcelJS.Workbook();
+    await mappe.xlsx.load(Buffer.from(teile.get("word/embeddings/Microsoft_Excel_Worksheet1.xlsx")!) as unknown as ArrayBuffer);
+    const blatt = mappe.getWorksheet("Tabelle1")!;
+    expect(blatt.getCell("B1").value).toBe("JNKM");
+    expect(blatt.getCell("A4").value).toBe("2026");
+    expect(blatt.getCell("B4").value).toBe(1284300);
+    expect(blatt.getCell("B3").value).toBeNull();
+    const doc = dec.decode(teile.get("word/document.xml"));
+    expect(doc).toContain("SEQ Abbildung");
+    expect(doc).toContain("Quelle: Mieterliste");
+    if (hatXmllint()) for (const p of charts) expect(xmlFehler(teile.get(p)!), p).toBeNull();
   });
 
   it("freigegeben: ohne Wasserzeichen und ohne Entwurf in der Kopfzeile", async () => {

@@ -23,6 +23,7 @@ import { WORD_ANALYSE } from "@/lib/farben";
 import { absaetze, ersetzeVerweise, type AbschnittText } from "@/lib/analyse/text";
 import type { Fakt } from "@/lib/analyse/fakten";
 import { zipPuffer, type ZipEintrag } from "@/lib/zip";
+import { diagrammTitel, wordDiagramm } from "./diagramm";
 import { NUM_UEBERSCHRIFT, baueNummerierung, baueStile, type StilKennungen } from "./stile";
 
 export interface WordMarke {
@@ -138,6 +139,8 @@ class Aufbau {
   ausrichtung: "hoch" | "quer" = "hoch";
   ersterAbschnitt = true;
   alleTexte: string[] = [];
+  /** Diagramme in Reihenfolge (werden nach dem Text erzeugt) */
+  diagramme: Array<Promise<{ xml: string; mappe: Uint8Array }>> = [];
 
   constructor(
     readonly k: StilKennungen,
@@ -268,6 +271,26 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
   };
 
   const block = (bl: Block) => {
+    if (bl.art === "diagramm") {
+      d.ausrichten(abschnittAusrichtung);
+      const dg = bl.diagramm;
+      const nr = d.diagramme.length + 1;
+      d.diagramme.push(wordDiagramm(dg, { basis: tword.diagrammBasis, veraenderung: tword.diagrammVeraenderung }));
+      const breite = (d.ausrichtung === "hoch" ? TEXTBREITE.hoch : Math.round(TEXTBREITE.quer * 0.75)) * 635;
+      const hoehe = 8 * EMU_CM;
+      const titel = diagrammTitel(dg);
+      d.alleTexte.push(titel);
+      d.teile.push(
+        absatz(
+          `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${breite}" cy="${hoehe}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${100 + nr}" name="${esc(`Diagramm ${nr}`)}" descr="${esc(titel)}"/><wp:cNvGraphicFramePr/>` +
+            `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rIdDiagramm${nr}"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
+          `${stil(k.standard)}<w:keepNext/>`,
+        ),
+      );
+      const zusatz = [dg.quelle ? fuelle(tword.abbildungQuelle, { quelle: dg.quelle }) : null, dg.stand ? fuelle(tword.abbildungStand, { datum: f.datum(dg.stand) }) : null].filter(Boolean);
+      d.teile.push(absatz(`${lauf(`${tword.abbildung} `)}${feld("SEQ Abbildung \\* ARABIC", String(nr))}${lauf(`: ${titel}${zusatz.length ? ` · ${zusatz.join(" · ")}` : ""}`)}`, stil(k.beschriftung)));
+      return;
+    }
     if (bl.art === "text") {
       d.ausrichten(abschnittAusrichtung);
       d.alleTexte.push(bl.text);
@@ -458,6 +481,7 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
   const einstellungen = `${XML_KOPF}<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/><w:defaultTabStop w:val="708"/><w:hyphenationZone w:val="425"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
 
   // ── Paket ──────────────────────────────────────────────────────────────
+  const diagramme = await Promise.all(d.diagramme);
   const mitnehmen = ["word/theme/theme1.xml", "word/fontTable.xml"].filter((p) => vorlage?.has(p));
   const typ: Record<string, string> = {
     "word/theme/theme1.xml": "application/vnd.openxmlformats-officedocument.theme+xml",
@@ -466,16 +490,18 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
   const bezug: Record<string, string> = { "word/theme/theme1.xml": "theme", "word/fontTable.xml": "fontTable" };
   const ct = "application/vnd.openxmlformats-officedocument.wordprocessingml";
   const typen =
-    `${XML_KOPF}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>` +
+    `${XML_KOPF}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>${diagramme.length ? '<Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>' : ""}` +
     `<Override PartName="/word/document.xml" ContentType="${ct}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${ct}.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${ct}.numbering+xml"/><Override PartName="/word/settings.xml" ContentType="${ct}.settings+xml"/>` +
     `<Override PartName="/word/header1.xml" ContentType="${ct}.header+xml"/><Override PartName="/word/header2.xml" ContentType="${ct}.header+xml"/><Override PartName="/word/footer1.xml" ContentType="${ct}.footer+xml"/><Override PartName="/word/footer2.xml" ContentType="${ct}.footer+xml"/>` +
     `${kommentare ? `<Override PartName="/word/comments.xml" ContentType="${ct}.comments+xml"/>` : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>` +
+    `${diagramme.map((_, i) => `<Override PartName="/word/charts/chart${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join("")}` +
     `${mitnehmen.map((p) => `<Override PartName="/${p}" ContentType="${typ[p]}"/>`).join("")}</Types>`;
   const rels = `${XML_KOPF}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${REL}/extended-properties" Target="docProps/app.xml"/></Relationships>`;
   const dokRels =
     `${XML_KOPF}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStile" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rIdNummern" Type="${REL}/numbering" Target="numbering.xml"/><Relationship Id="rIdEinstellungen" Type="${REL}/settings" Target="settings.xml"/>` +
     `<Relationship Id="rIdKopf" Type="${REL}/header" Target="header1.xml"/><Relationship Id="rIdKopfErste" Type="${REL}/header" Target="header2.xml"/><Relationship Id="rIdFuss" Type="${REL}/footer" Target="footer1.xml"/><Relationship Id="rIdFussErste" Type="${REL}/footer" Target="footer2.xml"/>` +
     `${kommentare ? `<Relationship Id="rIdKommentare" Type="${REL}/comments" Target="comments.xml"/>` : ""}${mitLogo ? `<Relationship Id="rIdLogo" Type="${REL}/image" Target="media/logo.${logoEndung}"/>` : ""}` +
+    `${diagramme.map((_, i) => `<Relationship Id="rIdDiagramm${i + 1}" Type="${REL}/chart" Target="charts/chart${i + 1}.xml"/>`).join("")}` +
     `${mitnehmen.map((p, i) => `<Relationship Id="rIdVorlage${i + 1}" Type="${REL}/${bezug[p]}" Target="${p.slice(5)}"/>`).join("")}</Relationships>`;
   const kopfRels = `${XML_KOPF}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${mitLogo ? `<Relationship Id="rIdLogoKopf" Type="${REL}/image" Target="media/logo.${logoEndung}"/>` : ""}</Relationships>`;
   const kern = `${XML_KOPF}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(`${inhalt.titel} ${inhalt.umfang}`)}</dc:title><dc:creator>${esc(inhalt.erstelltVon)}</dc:creator><dc:language>de-DE</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${datum}</dcterms:created></cp:coreProperties>`;
@@ -500,6 +526,14 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
     eintrag("word/footer2.xml", fuss(true)),
     ...(kommentare ? [eintrag("word/comments.xml", kommentare)] : []),
     ...(mitLogo ? [eintrag(`word/media/logo.${logoEndung}`, logo!.daten, false)] : []),
+    ...diagramme.flatMap((dg, i) => [
+      eintrag(`word/charts/chart${i + 1}.xml`, dg.xml),
+      eintrag(
+        `word/charts/_rels/chart${i + 1}.xml.rels`,
+        `${XML_KOPF}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdMappe" Type="${REL}/package" Target="../embeddings/Microsoft_Excel_Worksheet${i + 1}.xlsx"/></Relationships>`,
+      ),
+      eintrag(`word/embeddings/Microsoft_Excel_Worksheet${i + 1}.xlsx`, dg.mappe, false),
+    ]),
     ...mitnehmen.map((p) => eintrag(p, vorlage!.get(p)!)),
   ]);
 }
