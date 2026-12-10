@@ -12,6 +12,7 @@ import { ladeMarke } from "@/lib/daten/branding";
 import { berichtFilter } from "@/lib/daten/quartalsbericht";
 import { berichtExcel } from "@/lib/excel/bericht";
 import { formatierer } from "@/lib/format";
+import { dateiName } from "@/lib/export";
 import { berichtPdf } from "@/lib/pdf/bericht";
 
 /**
@@ -20,18 +21,27 @@ import { berichtPdf } from "@/lib/pdf/bericht";
  */
 export async function GET(_anfrage: Request, { params }: RouteContext<"/api/berichte/[id]/[format]">) {
   const { id, format } = await params;
-  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage") return new Response(null, { status: 404 });
+  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word") return new Response(null, { status: 404 });
   const kontext = await pruefeZugriff("berichte");
   const sicht = await sichtbarkeit(kontext);
   const b = await kontext.db.bericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
   if (!b) return new Response(null, { status: 404 });
   const t = texte(kontext.mandant.sprache);
-  if (!exportErlaubt(b.status)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
   const f = formatierer(kontext.mandant);
   const inhalt = b.inhalt as unknown as BerichtInhalt;
   const status = { status: b.status, freigegebenVon: b.freigegebenVonName, freigegebenAm: b.freigegebenAm };
-  const name = fuelle(t.berichtswesen.dateiname, { art: inhalt.titel, umfang: inhalt.umfang, datum: inhalt.stichtag }).replace(/[\\/:*?"<>|]/g, " ");
   const kopf = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+  if (format === "word") {
+    // Word schon im Entwurf (zum Weiterarbeiten), dann mit Kopfzeile „Entwurf“ und Wasserzeichen; nur mit Schreibrecht.
+    // Verworfene Berichte nicht; Leser ohne Schreibrecht erst nach der Freigabe.
+    if (b.status === "VERWORFEN" || (!exportErlaubt(b.status) && !darf(kontext.rechte, "berichte", "schreiben"))) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
+    const marke = await ladeMarke(kontext, true);
+    const datei = await berichtDocx(inhalt, status, t, f, null, marke);
+    const wortName = dateiName(`${inhalt.titel} ${inhalt.umfang}${exportErlaubt(b.status) ? "" : ` ${t.berichtswesen.entwurf}`}`, inhalt.stichtag, "docx");
+    return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(wortName)}` } });
+  }
+  if (!exportErlaubt(b.status)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
+  const name = fuelle(t.berichtswesen.dateiname, { art: inhalt.titel, umfang: inhalt.umfang, datum: inhalt.stichtag }).replace(/[\\/:*?"<>|]/g, " ");
   if (format === "pdf") {
     const pdf = await berichtPdf(inhalt, status, t, f, await ladeMarke(kontext, true));
     return new Response(new Uint8Array(pdf), { headers: { ...kopf, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(`${name}.pdf`)}` } });
@@ -47,7 +57,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
       return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${name} (Vorlage).xlsx`)}` } });
     }
     const marke = await ladeMarke(kontext, true);
-    const datei = await berichtDocx(inhalt, status, t, f, entpackeZip(original), marke?.fusszeile ?? null);
+    const datei = await berichtDocx(inhalt, status, t, f, entpackeZip(original), marke);
     return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.docx`)}` } });
   }
   if (format === "zip") {

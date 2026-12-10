@@ -3548,7 +3548,13 @@ enum BerichtArt {
   BANKBERICHT
   PRUEFUNGSUNTERLAGEN
   JAHRESABSCHLUSS
+  /// ohne eigenen Aufbau; geht im Gesellschafterbericht auf (Analysen, Prompt 10)
   INVESTORENBERICHT
+  /// Analysen (Prompt 10): Fakten und Texte je Abschnitt in `inhalt` (Version 2)
+  JAHRESBERICHT
+  HALBJAHRESBERICHT
+  CASHFLOWANALYSE
+  GESELLSCHAFTERBERICHT
 }
 
 /// Bericht auf Knopfdruck (Teil 1): Stand zum Stichtag beim Erstellen eingefroren (`inhalt`, siehe

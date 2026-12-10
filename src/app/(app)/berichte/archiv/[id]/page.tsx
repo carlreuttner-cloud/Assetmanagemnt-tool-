@@ -39,15 +39,23 @@ export default async function ArchivBerichtSeite({ params }: PageProps<"/bericht
         aktionen={
           exportiert ? (
             <div className="flex gap-2">
+              <KnopfLink href={`/api/berichte/${b.id}/word`}>{tw.word}</KnopfLink>
               <KnopfLink href={`/api/berichte/${b.id}/pdf`}>{tw.pdf}</KnopfLink>
               <KnopfLink href={`/api/berichte/${b.id}/excel`}>{tw.excel}</KnopfLink>
               {inhalt.vorlage && inhalt.vorlage.format !== "PDF" && <KnopfLink href={`/api/berichte/${b.id}/vorlage`}>{fuelle(t.vorlagen.imFormat, { format: inhalt.vorlage.format === "DOCX" ? "Word" : "Excel" })}</KnopfLink>}
               {inhalt.belege && darf(kontext.rechte, "dokumente") && <KnopfLink href={`/api/berichte/${b.id}/zip`}>{fuelle(t.pruefungsunterlagen.zip, {})} ({inhalt.belege.length})</KnopfLink>}
             </div>
           ) : (
-            <span className="text-sm text-slate-500" data-export-gesperrt>
-              {tw.exportGesperrt}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              {schreiben && b.status === "ENTWURF" && (
+                <KnopfLink href={`/api/berichte/${b.id}/word`} art="sekundaer">
+                  {tw.wordEntwurf}
+                </KnopfLink>
+              )}
+              <span className="text-sm text-slate-500" data-export-gesperrt>
+                {tw.exportGesperrt}
+              </span>
+            </div>
           )
         }
       />

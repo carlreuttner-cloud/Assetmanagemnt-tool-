@@ -1,0 +1,5 @@
+-- Analysen (Prompt 10): neue Berichtsarten im bestehenden Berichtsrahmen
+ALTER TYPE "BerichtArt" ADD VALUE 'JAHRESBERICHT';
+ALTER TYPE "BerichtArt" ADD VALUE 'HALBJAHRESBERICHT';
+ALTER TYPE "BerichtArt" ADD VALUE 'CASHFLOWANALYSE';
+ALTER TYPE "BerichtArt" ADD VALUE 'GESELLSCHAFTERBERICHT';
