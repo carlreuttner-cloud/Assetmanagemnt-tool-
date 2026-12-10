@@ -71,7 +71,7 @@ export async function ladeJahresEingabe(
     db.gesellschafter.findMany({
       where: { gesellschaftId: { in: g.ids } },
       orderBy: { name: "asc" },
-      select: { name: true, beteiligungProzent: true, gesellschaftId: true, bewegungen: { select: { art: true, datum: true, betrag: true } } },
+      select: { id: true, name: true, beteiligungProzent: true, gesellschaftId: true, mitgliedschaftId: true, bewegungen: { orderBy: [{ datum: "asc" }, { id: "asc" }], select: { art: true, datum: true, betrag: true } } },
     }),
     db.investition.findMany({
       where: { hausId: { in: hausIds }, datum: { gte: alsDbDatum(vp && vp.von < von ? vp.von : von), lte: alsDbDatum(bis) } },
@@ -169,6 +169,8 @@ export async function ladeJahresEingabe(
       flaeche: summe(h.einheiten.filter((e) => e.art !== "STELLPLATZ").map((e) => e.flaeche)),
       verkehrswert: verkehrswertEintragAm(h, bis),
       verkehrswertVor: vs ? verkehrswertEintragAm(h, vs) : null,
+      // Kennzahlen je Haus ohne Kredite (Steckbrief): dieselbe Rechnung wie für die Gruppe
+      ...((k) => ({ istJahr: k.luecken.miete.bekannt === 0 && k.luecken.miete.fehlend > 0 ? null : k.istJahr, mieteUnvollstaendig: k.luecken.miete.fehlend > 0, leerstand: k.leerstandQuote }))(gruppenKennzahlen([h], [], g.referenzwerte, bis)),
     };
   });
 
@@ -184,8 +186,12 @@ export async function ladeJahresEingabe(
     const darin = x.bewegungen.filter((b) => b.datum && imZeitraum(isoDatum(b.datum), { von, bis }));
     const s = (l2: typeof bisher, art: string) => summe(l2.filter((b) => b.art === art).map((b) => dezimal(b.betrag)));
     return {
+      id: x.id,
       name: x.name,
+      gesellschaftId: x.gesellschaftId,
       gesellschaft: gName.get(x.gesellschaftId) ?? "",
+      mitgliedschaftId: x.mitgliedschaftId,
+      bewegungen: x.bewegungen.map((b) => ({ art: b.art, datum: isoDatum(b.datum), betrag: dezimal(b.betrag) })),
       beteiligung: zahl(x.beteiligungProzent),
       eingezahlt: ohneDatum || bisher.length === 0 ? null : s(bisher, "EINLAGE").minus(s(bisher, "RUECKZAHLUNG")),
       einlagen: s(darin, "EINLAGE"),

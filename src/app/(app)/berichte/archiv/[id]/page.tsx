@@ -2,14 +2,14 @@ import { notFound } from "next/navigation";
 import { BerichtAnsicht } from "@/components/bericht-ansicht";
 import { Formular } from "@/components/formular";
 import { Begriff, Glossar } from "@/components/herleitung";
-import { Auswahl, Feld, Karte, KnopfLink, Marke, Seitenkopf } from "@/components/ui";
+import { Auswahl, Feld, Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { exportErlaubt, freigabeMoeglich, type BerichtInhalt } from "@/lib/bericht";
 import { TEXT_ARTEN, type GeprueftesTextErgebnis } from "@/lib/berichtstext";
-import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { archivFilter } from "@/lib/daten/quartalsbericht";
 import { formatierer } from "@/lib/format";
 import { archivFreigeben, archivVerwerfen, textUebernehmen, textVerwerfen, textVorschlagen } from "../aktionen";
 import { endfassungHochladen } from "@/app/(app)/analysen/aktionen";
@@ -28,7 +28,7 @@ export default async function ArchivBerichtSeite({ params, searchParams }: PageP
   const t = texte(kontext.mandant.sprache);
   const tw = t.berichtswesen;
   const f = formatierer(kontext.mandant);
-  const b = await kontext.db.bericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
+  const b = await kontext.db.bericht.findFirst({ where: { id, ...archivFilter(kontext.rolle, sicht.gesellschaftIds) } });
   if (!b) notFound();
   const inhalt = await ladeMitTexten(kontext, b.id, b.inhalt as unknown as BerichtInhalt);
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
@@ -42,6 +42,9 @@ export default async function ArchivBerichtSeite({ params, searchParams }: PageP
   const exportiert = exportErlaubt(b.status);
   const tt = t.jahresabschluss.text;
   const vorschlag = b.textVorschlag as unknown as GeprueftesTextErgebnis | null;
+  const tgf = t.analysen.gesellschafterbericht.fassungen;
+  const gesFassungen = inhalt.gesellschafterFassungen ?? [];
+  const fassungLaden = b.status !== "VERWORFEN" && (exportiert || schreiben);
   const textErlaubt = schreiben && b.status === "ENTWURF" && (b.art === "JAHRESABSCHLUSS" || !!inhalt.vorlage);
 
   return (
@@ -178,6 +181,53 @@ export default async function ArchivBerichtSeite({ params, searchParams }: PageP
                   );
                 })}
               </ul>
+            )}
+          </div>
+        </Karte>
+      )}
+
+      {analyse && inhalt.analyse?.art === "GESELLSCHAFTERBERICHT" && (
+        <Karte titel={tgf.titel}>
+          <div className="space-y-3" data-gesellschafter-fassungen>
+            <p className="text-sm text-slate-600">{tgf.beschreibung}</p>
+            {gesFassungen.length === 0 ? (
+              <Leer>{tgf.leer}</Leer>
+            ) : (
+              <>
+                {fassungLaden && (
+                  <KnopfLink href={`/api/berichte/${b.id}/gesellschafter/alle`} art="sekundaer">
+                    {tgf.alle} ({gesFassungen.length})
+                  </KnopfLink>
+                )}
+                <Tabelle>
+                  <thead>
+                    <tr>
+                      <th>{t.analysen.jahresbericht.spalten.gesellschafter}</th>
+                      <th>{t.analysen.jahresbericht.spalten.gesellschaft}</th>
+                      <th>{tgf.spaltePortal}</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gesFassungen.map((x) => (
+                      <tr key={x.id} data-fassung-gesellschafter={x.id}>
+                        <td>{x.name}</td>
+                        <td>{x.gesellschaft}</td>
+                        <td>{x.mitgliedschaftId ? <Marke ton="gut">{tgf.portal}</Marke> : <span className="text-slate-500">{tgf.keinPortal}</span>}</td>
+                        <td className={rechts}>
+                          {fassungLaden ? (
+                            <a href={`/api/berichte/${b.id}/gesellschafter/${x.id}`} className="text-teal-700 hover:underline">
+                              {exportiert ? tgf.word : tgf.wordEntwurf}
+                            </a>
+                          ) : (
+                            "–"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Tabelle>
+              </>
             )}
           </div>
         </Karte>

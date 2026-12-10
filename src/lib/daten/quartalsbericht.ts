@@ -1,4 +1,5 @@
 import "server-only";
+import { ANALYSE_ARTEN } from "@/lib/analyse/arten";
 import type { Kontext } from "@/lib/auth/kontext";
 import { isoDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
@@ -51,4 +52,14 @@ export async function baueQuartalsbericht(kontext: Kontext, gesellschaftId: stri
 export function berichtFilter(rolle: Kontext["rolle"], gesellschaftIds: string[] | "alle") {
   if (rolle === "ADMIN" || rolle === "MITARBEITER") return {};
   return { status: "FREIGEGEBEN" as const, gesellschaftId: { in: gesellschaftIds === "alle" ? undefined : gesellschaftIds, not: null } };
+}
+
+/**
+ * Filter für das Berichtsarchiv (Modell `Bericht`): wie `berichtFilter`, zusätzlich sehen nur Admin und
+ * Mitarbeiter Analysen (Prompt 10: Hausverwaltung kein Zugriff, Investoren nur die eigene freigegebene
+ * Fassung des Gesellschafterberichts über das Portal).
+ */
+export function archivFilter(rolle: Kontext["rolle"], gesellschaftIds: string[] | "alle") {
+  if (rolle === "ADMIN" || rolle === "MITARBEITER") return {};
+  return { ...berichtFilter(rolle, gesellschaftIds), art: { notIn: [...ANALYSE_ARTEN] } };
 }

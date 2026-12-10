@@ -9,7 +9,7 @@ import { entpackeZip, zipPuffer, type ZipEintrag } from "@/lib/zip";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { exportErlaubt, type BerichtInhalt } from "@/lib/bericht";
 import { ladeMarke } from "@/lib/daten/branding";
-import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { archivFilter } from "@/lib/daten/quartalsbericht";
 import { berichtExcel } from "@/lib/excel/bericht";
 import { formatierer } from "@/lib/format";
 import { dateiName } from "@/lib/export";
@@ -26,7 +26,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
   if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word" && format !== "endfassung") return new Response(null, { status: 404 });
   const kontext = await pruefeZugriff("berichte");
   const sicht = await sichtbarkeit(kontext);
-  const b = await kontext.db.bericht.findFirst({ where: { id, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) } });
+  const b = await kontext.db.bericht.findFirst({ where: { id, ...archivFilter(kontext.rolle, sicht.gesellschaftIds) } });
   if (!b) return new Response(null, { status: 404 });
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);

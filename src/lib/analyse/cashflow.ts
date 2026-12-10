@@ -128,7 +128,19 @@ const zelleAus = (x: Fakt, o: Partial<Zelle> = {}): Zelle => ({
 /**
  * Baut die Abschnitte der Cashflow-Analyse; Fakten landen im Sammler, Lücken in der Rückgabe.
  */
-export function baueCashflow(e: CashflowEingabe, s: FaktenSammler, t: Texte, f: Formatierer): { abschnitte: Map<string, Abschnitt>; luecken: Array<{ abschnitt: string; text: string }> } {
+/** Kernwerte des Cashflows für Kurzfassungen (Gesellschafterbericht): Fakten aus Rechenweg und ausschüttungsfähigem Betrag */
+export interface CashflowKern {
+  kontoAnfang: Fakt;
+  nachKapitaldienst: Fakt;
+  einlage: Fakt;
+  ausschuettung: Fakt;
+  veraenderung: Fakt;
+  kontoEnde: Fakt;
+  nichtErklaert: Fakt;
+  ausschuettungsfaehig: Fakt;
+}
+
+export function baueCashflow(e: CashflowEingabe, s: FaktenSammler, t: Texte, f: Formatierer): { abschnitte: Map<string, Abschnitt>; luecken: Array<{ abschnitt: string; text: string }>; kern: CashflowKern } {
   const tc = t.analysen.cashflow;
   const titel = t.analysen.abschnitte;
   const { von, bis } = e.angaben.zeitraum;
@@ -276,7 +288,7 @@ export function baueCashflow(e: CashflowEingabe, s: FaktenSammler, t: Texte, f: 
           return [{ text: f.datum(n.datum), typ: "datum" as const, roh: n.datum, hinweis: fakt.id }, { text: n.text }, { text: n.quelle }];
         }),
       });
-    return { id, abschnitt: { id, titel: T, bloecke }, w, nachKd, ende };
+    return { id, abschnitt: { id, titel: T, bloecke }, w, nachKd, ende, kAnfang, kEnde, veraenderung, diff };
   })();
   abschnitte.set(rechenweg.id, rechenweg.abschnitt);
 
@@ -410,7 +422,7 @@ export function baueCashflow(e: CashflowEingabe, s: FaktenSammler, t: Texte, f: 
   })();
 
   // ── Ausschüttungsfähiger Betrag (Hinweis) ─────────────────────────────
-  {
+  const ausschuettungsfaehig = (() => {
     const id = "ausschuettungsfaehig";
     const mindest = e.konten.length && e.konten.every((g) => g.mindestliquiditaet !== null) && ohneKonto.length === 0 ? summe(e.konten.map((g) => g.mindestliquiditaet!)) : null;
     const m = s.wert(id, tc.zeilen.mindest, mindest, "betrag", { quelle: tc.quellen.stamm, fehlt: tc.fehlt.mindest, nachtragen: "/gesellschaften" });
@@ -427,7 +439,8 @@ export function baueCashflow(e: CashflowEingabe, s: FaktenSammler, t: Texte, f: 
         { art: "text", text: negativ ? tc.keineAusschuettung : tc.ausschuettungHinweis, ton: negativ ? "warnung" : "hinweis" },
       ],
     });
-  }
+    return a;
+  })();
 
   // ── Kennzahlen zum Cashflow ───────────────────────────────────────────
   {
@@ -453,5 +466,15 @@ export function baueCashflow(e: CashflowEingabe, s: FaktenSammler, t: Texte, f: 
     });
   }
 
-  return { abschnitte, luecken };
+  const kern: CashflowKern = {
+    kontoAnfang: rechenweg.kAnfang,
+    nachKapitaldienst: rechenweg.nachKd,
+    einlage: rechenweg.w.einlage,
+    ausschuettung: rechenweg.w.ausschuettung,
+    veraenderung: rechenweg.veraenderung,
+    kontoEnde: rechenweg.kEnde,
+    nichtErklaert: rechenweg.diff,
+    ausschuettungsfaehig,
+  };
+  return { abschnitte, luecken, kern };
 }

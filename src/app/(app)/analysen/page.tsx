@@ -10,7 +10,7 @@ import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { ANALYSE_ARTEN, ANALYSEN, EMPFAENGER, gliederung, standardGliederung, standardZeitraum, VERFUEGBARE_ABSCHNITTE, VERGLEICHE, type AnalyseArt } from "@/lib/analyse/arten";
 import { heute } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
-import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { archivFilter } from "@/lib/daten/quartalsbericht";
 import { vorlagenFilter } from "@/lib/daten/vorlagen";
 import { formatierer } from "@/lib/format";
 import { kiModus, KI_MODELL } from "@/lib/ki-claude";
@@ -33,7 +33,7 @@ export default async function AnalysenSeite({ searchParams }: PageProps<"/analys
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
   const [liste, gesellschaften, portfolios, vorgaben, vorlagen] = await Promise.all([
     kontext.db.bericht.findMany({
-      where: { art: { in: [...ANALYSE_ARTEN] }, ...berichtFilter(kontext.rolle, sicht.gesellschaftIds) },
+      where: { AND: [{ art: { in: [...ANALYSE_ARTEN] } }, archivFilter(kontext.rolle, sicht.gesellschaftIds)] },
       orderBy: { erstelltAm: "desc" },
       take: 200,
       select: { id: true, art: true, titel: true, stichtag: true, status: true, erstelltVonName: true, erstelltAm: true },
