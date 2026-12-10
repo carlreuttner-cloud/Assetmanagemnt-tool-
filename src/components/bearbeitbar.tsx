@@ -46,19 +46,55 @@ function eingabeWert(typ: FeldTyp, wert: Rohwert, f: Formatierer): string {
   return f.eingabe(wert as DezimalEingabe);
 }
 
-/** Herleitung eines in der Ansicht eingegebenen Werts: Quelle und Verlauf mit vorherigen Werten und deren Quellen. */
+/** Herkunft aus einem Import: Datei (Link zum Original, bei PDFs zur Seite), Stelle in der Datei und Link zum Importvorgang. */
+function ImportQuelle({ q, t, f }: { q: WertquelleEintrag; t: Texte; f: Formatierer }) {
+  const tp = t.importprotokoll;
+  const i = q.import!;
+  const seite = i.fundstelle ? /^Seite (\d+)/.exec(i.fundstelle) : null;
+  return (
+    <span data-import-herkunft={i.id}>
+      {tp.herkunftImport}{" "}
+      {i.dokumentId ? (
+        <a href={`/api/dokumente/${i.dokumentId}${seite ? `#page=${seite[1]}` : ""}`} className="text-sky-700 underline" target="_blank" rel="noreferrer">
+          {i.dateiname}
+        </a>
+      ) : (
+        i.dateiname
+      )}
+      {i.fundstelle ? `, ${i.fundstelle}` : ""}; {fuelle(tp.herkunftWann, { datum: f.datumZeit(q.zeitpunkt), name: q.benutzerName })} (
+      <Link href={`/importe/${i.id}`} className="text-sky-700 underline">
+        {tp.doppeltLink}
+      </Link>
+      )
+    </span>
+  );
+}
+
+/** Herleitung eines in der Ansicht eingegebenen oder importierten Werts: Quelle und Verlauf mit vorherigen Werten und deren Quellen. */
 export function quellenHerleitung(typ: FeldTyp, quellen: WertquelleEintrag[], t: Texte, f: Formatierer) {
   const tb = t.bearbeiten;
   // Aus einem Dokument übernommene Werte nennen zusätzlich das Dokument („laut … , Seite …“).
-  const quelle = (q: WertquelleEintrag) => [q.quelleText, eingabeQuelle(t, f.datumZeit(q.zeitpunkt), q.benutzerName)].filter(Boolean).join("; ");
+  const quelle = (q: WertquelleEintrag): ReactNode =>
+    q.import ? <ImportQuelle q={q} t={t} f={f} /> : [q.quelleText, eingabeQuelle(t, f.datumZeit(q.zeitpunkt), q.benutzerName)].filter(Boolean).join("; ");
   const [aktuell, ...frueher] = quellen;
   return {
     quelle: quelle(aktuell),
     stichtag: f.datumZeit(aktuell.zeitpunkt),
     werte: [
-      [tb.vorher, `${zeigeRoh(typ, aktuell.alterWert, f, t)} (${frueher[0] ? quelle(frueher[0]) : tb.ursprung})`] as [ReactNode, ReactNode],
+      [
+        tb.vorher,
+        <>
+          {zeigeRoh(typ, aktuell.alterWert, f, t)} ({frueher[0] ? quelle(frueher[0]) : tb.ursprung})
+        </>,
+      ] as [ReactNode, ReactNode],
       ...frueher.map(
-        (q) => [tb.verlaufEintrag, `${zeigeRoh(typ, q.alterWert, f, t)} → ${zeigeRoh(typ, q.neuerWert, f, t)} (${quelle(q)})`] as [ReactNode, ReactNode],
+        (q, i) =>
+          [
+            tb.verlaufEintrag,
+            <span key={i}>
+              {zeigeRoh(typ, q.alterWert, f, t)} → {zeigeRoh(typ, q.neuerWert, f, t)} ({quelle(q)})
+            </span>,
+          ] as [ReactNode, ReactNode],
       ),
     ],
   };

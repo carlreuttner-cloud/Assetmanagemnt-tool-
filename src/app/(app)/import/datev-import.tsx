@@ -6,6 +6,7 @@ import { fuelle, texte, type Texte } from "@/i18n";
 import { formatierer } from "@/lib/format";
 import { POSTEN } from "@/lib/import/datev";
 import { datevUebernehmen, datevVorschau, type DatevErgebnis, type DatevVorschau } from "./datev-aktionen";
+import { DateiHinweise, ImportLink, TabellenRueckfrageFelder } from "./datei-rueckfrage";
 
 type Mandant = { waehrung: string; sprache: string };
 
@@ -13,13 +14,15 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
   const f = formatierer(mandant);
   const td = t.datev;
   const [zuordnung, setZuordnung] = useState<Record<string, string>>(() => Object.fromEntries(v.konten.map((k) => [k.konto, k.ziel ?? ""])));
-  const [ergebnis, uebernehmen, laeuft] = useActionState(datevUebernehmen, {});
-  const eingabe = JSON.stringify({ dateiname: v.dateiname, text: v.text, gesellschaftId: v.gesellschaftId, jahr: String(v.jahr), beginn: v.beginn, ende: v.ende, rahmen: v.rahmen, zuordnung });
+  const [ergebnis, uebernehmen, laeuft] = useActionState<{ fehler?: string; ok?: string; importId?: string }, FormData>(datevUebernehmen, {});
+  const [doppeltOk, setDoppeltOk] = useState(false);
+  const eingabe = JSON.stringify({ ablage: v.datei.ablage, dateiname: v.datei.dateiname, blatt: v.datei.blatt ?? "", spalten: v.datei.zuordnung, gesellschaftId: v.gesellschaftId, jahr: String(v.jahr), beginn: v.beginn, ende: v.ende, rahmen: v.rahmen, zuordnung });
   const geaendert = v.konten.some((k) => (zuordnung[k.konto] ?? "") !== (k.ziel ?? ""));
   const postenName = (p: string) => (t.finanzen.posten as Record<string, string>)[p] ?? p;
   const sende = (aktion: (fd: FormData) => void) => {
     const fd = new FormData();
     fd.set("eingabeJson", eingabe);
+    if (doppeltOk) fd.set("doppeltBestaetigt", "ja");
     startTransition(() => aktion(fd));
   };
 
@@ -32,6 +35,7 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
         </span>
         {v.kopf && <div className="mt-1 text-xs text-slate-500">{v.kopf}</div>}
       </div>
+      <DateiHinweise d={v.datei} t={t} sprache={mandant.sprache} />
       {v.vorhanden && (
         <p className={`rounded-md px-3 py-2 text-sm ${v.vorhanden === "ENDGUELTIG" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800"}`} data-datev-vorhanden={v.vorhanden}>
           {fuelle(v.vorhanden === "ENDGUELTIG" ? td.vorhandenEndgueltig : td.vorhandenEntwurf, { jahr: v.jahr })}
@@ -125,18 +129,25 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
           <span className="text-sm text-emerald-700" data-datev-ergebnis>
             {ergebnis.ok}
           </span>
+          <ImportLink id={ergebnis.importId} t={t} />
           <button type="button" onClick={verwerfen} className={knopfKlasse("sekundaer")}>
             {t.importe.verwerfen}
           </button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
+          {v.datei.doppelt && (
+            <label className="flex basis-full items-center gap-2 text-sm text-amber-900">
+              <input type="checkbox" checked={doppeltOk} onChange={(e) => setDoppeltOk(e.target.checked)} className="h-4 w-4" />
+              {t.importprotokoll.doppeltBestaetigung}
+            </label>
+          )}
           {geaendert && (
             <button type="button" disabled={laeuftPruefen} onClick={() => sende(neuPruefen)} className={knopfKlasse("sekundaer")}>
               {t.leerstandImport.neuPruefen}
             </button>
           )}
-          <button type="button" disabled={laeuft || geaendert || v.vorhanden === "ENDGUELTIG"} onClick={() => sende(uebernehmen)} className={knopfKlasse("primaer")}>
+          <button type="button" disabled={laeuft || geaendert || v.vorhanden === "ENDGUELTIG" || (!!v.datei.doppelt && !doppeltOk)} onClick={() => sende(uebernehmen)} className={knopfKlasse("primaer")}>
             {td.uebernehmen}
           </button>
           <button type="button" onClick={verwerfen} className={knopfKlasse("sekundaer")}>
@@ -191,7 +202,11 @@ export function DatevImport({ mandant, gesellschaften, jahrVorwahl }: { mandant:
     >
       <p className="text-sm text-slate-600">{td.hinweis}</p>
       <Felder>
-        <Feld name="datei" label={td.datei} typ="file" accept=".csv,text/csv,text/plain" pflicht breit />
+        {aktiv && ergebnis.rueckfrage && !laeuft ? (
+          <TabellenRueckfrageFelder key={schluessel} r={ergebnis.rueckfrage} t={t} />
+        ) : (
+          <Feld name="datei" label={td.datei} typ="file" accept=".csv,.xlsx,.xls,text/csv,text/plain" pflicht breit />
+        )}
         <Auswahl name="gesellschaftId" label={td.gesellschaft} pflicht optionen={gesellschaften.map((g) => ({ wert: g.id, text: g.name }))} leerText="" />
         <Auswahl name="rahmen" label={td.rahmen} pflicht wert="SKR04" optionen={(["SKR03", "SKR04"] as const).map((r) => ({ wert: r, text: td.rahmenArten[r] }))} />
         <Feld name="jahr" label={td.jahr} typ="number" inputMode="numeric" wert={String(jahrVorwahl)} pflicht />
@@ -200,7 +215,7 @@ export function DatevImport({ mandant, gesellschaften, jahrVorwahl }: { mandant:
       </Felder>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={laeuft} className={knopfKlasse("primaer")}>
-          {t.importe.vorschau}
+          {aktiv && ergebnis.rueckfrage ? t.importprotokoll.zuordnungPruefen : t.importe.vorschau}
         </button>
         {ergebnis.fehler && (
           <span role="alert" className="text-sm text-red-700">

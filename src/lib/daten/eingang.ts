@@ -3,11 +3,12 @@ import { createHash } from "node:crypto";
 import { texte, type Texte } from "@/i18n";
 import type { mandantDb } from "@/lib/db/mandant";
 import { DOKUMENT_TYPEN, MAX_DOKUMENT_MB, dokumentTypAusInhalt, pfadAufDisk, speichere } from "@/lib/dateispeicher";
-import { alsDbDatum } from "@/lib/datum";
+import { alsDbDatum, type IsoDatum } from "@/lib/datum";
 import { erkenneText } from "@/lib/dokument-text";
 import { kombiniereKi, lerneRegeln, schlageVor, type EingangKandidat, type EingangVorschlag, type ObjektRef, type Regel } from "@/lib/eingang";
 import { KiFehler, fuehreEingangsErkennungDurch, kiModus } from "@/lib/ki-claude";
 import type { AbsenderArt } from "@/lib/dokument-vorschlag";
+import { fuehreImportDurch, protokolliereAblehnung, type ImportKontext } from "./importvorgang";
 
 type Db = ReturnType<typeof mandantDb>;
 
@@ -167,6 +168,44 @@ export type Uebernahme = {
   absenderName: string | null;
   objekt: ObjektRef | null;
 };
+
+const IMPORT_QUELLE = { HOCHLADEN: "HOCHLADEN", UPLOAD_LINK: "UPLOAD_LINK", EMAIL: "IMPORT_ADRESSE" } as const;
+
+/**
+ * Übernahme aus dem Posteingang als Importvorgang (alles oder nichts, im Importprotokoll, rückgängig machbar).
+ * Gibt die ID des neuen Dokuments zurück.
+ */
+export async function uebernimmAlsImport(k: ImportKontext & { benutzer: { id: string } }, t: Texte, eingangId: string, u: Uebernahme): Promise<string> {
+  const e = await k.db.eingang.findFirst({ where: { id: eingangId }, select: { dateiname: true, quelle: true } });
+  if (!e) throw new Error("Eingang nicht übernehmbar");
+  const v = await fuehreImportDurch<string>(
+    k,
+    {
+      art: "DOKUMENT",
+      quelle: IMPORT_QUELLE[e.quelle],
+      dateiname: e.dateiname,
+      eingangId,
+      stand: u.datum && /^\d{4}-\d{2}-\d{2}$/.test(u.datum) ? (u.datum as IsoDatum) : null,
+      gesellschaftId: u.objekt?.art === "gesellschaft" ? u.objekt.id : null,
+      hausId: u.objekt?.art === "haus" ? u.objekt.id : null,
+      kreditId: u.objekt?.art === "kredit" ? u.objekt.id : null,
+    },
+    t,
+    async (db) => {
+      const dokumentId = await uebernimm(db, eingangId, u, k.benutzer.id);
+      return { zahlen: { dokumente: 1 }, wert: dokumentId, dokumentId };
+    },
+  );
+  return v.wert!;
+}
+
+/** Lehnt einen Eintrag ab; die Ablehnung steht im Importprotokoll (es werden keine Daten geändert). */
+export async function lehneEingangAb(k: ImportKontext & { benutzer: { id: string } }, t: Texte, eingangId: string): Promise<void> {
+  const e = await k.db.eingang.findFirst({ where: { id: eingangId }, select: { dateiname: true, quelle: true } });
+  if (!e) throw new Error("Eingang nicht gefunden");
+  await k.db.eingang.update({ where: { id: eingangId }, data: { status: "ABGELEHNT", bearbeitetVonId: k.benutzer.id, bearbeitetAm: new Date() } });
+  await protokolliereAblehnung(k, { art: "DOKUMENT", quelle: IMPORT_QUELLE[e.quelle], dateiname: e.dateiname, eingangId }, t.importprotokoll.verworfenVonHand);
+}
 
 /**
  * Übernimmt einen Eintrag als bestätigtes Dokument (mit erkanntem Text je Seite) und lernt

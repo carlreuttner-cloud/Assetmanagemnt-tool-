@@ -3,6 +3,7 @@ import { standBedingung, standInAuswahl } from "./stand";
 import "server-only";
 import { istIntern, notizBedingung, type NotizLeser } from "@/lib/notizen";
 import { basisDb } from "./client";
+import { aktiveTransaktion } from "./transaktion";
 
 /**
  * Mandantenfähiger Datenbankzugriff.
@@ -217,9 +218,10 @@ type Delegate = {
   count(args: unknown): Promise<number>;
 };
 
-function delegate(name: string): Delegate {
+/** Prisma-Zugriff eines Modells auf dem Basis-Client bzw. in der laufenden Transaktion. */
+function delegate(name: string, client: unknown = basisDb): Delegate {
   const schluessel = name.charAt(0).toLowerCase() + name.slice(1);
-  return (basisDb as unknown as Record<string, Delegate>)[schluessel];
+  return (client as Record<string, Delegate>)[schluessel];
 }
 
 function alsJson(wert: unknown) {
@@ -255,6 +257,8 @@ export function mandantDb(ctx: DbKontext) {
   const { mandantId, benutzerId, ausblenden, ausschnitt } = ctx;
   const notizFilter = notizBedingung(ctx.notizen);
   if (!mandantId) throw new Error("mandantDb ohne mandantId aufgerufen");
+  /** Laufende Transaktion (src/lib/db/transaktion.ts): dann geht alles, auch Prüfungen und Protokoll, über sie. */
+  const roh = () => aktiveTransaktion(mandantId)?.client ?? basisDb;
   const typBedingung = dokumentBedingung(ausblenden);
   const dokAusschnitt = dokumentAusschnitt(ausschnitt?.dokumente);
   const bewBedingung = bewertungBedingung(ausschnitt?.bewertung);
@@ -323,7 +327,7 @@ export function mandantDb(ctx: DbKontext) {
       if (typeof id === "string") pruefungen.push([modell, id]);
     }
     for (const [modell, id] of pruefungen) {
-      const anzahl = await delegate(modell).count({ where: { id, mandantId } });
+      const anzahl = await delegate(modell, roh()).count({ where: { id, mandantId } });
       if (anzahl === 0) {
         throw new Error(`Verknüpfter Datensatz ${modell}/${id} gehört nicht zu diesem Mandanten`);
       }
@@ -335,7 +339,10 @@ export function mandantDb(ctx: DbKontext) {
     eintraege: Array<{ id: string; aktion: "ERSTELLT" | "GEAENDERT" | "GELOESCHT"; alt?: unknown; neu?: unknown }>,
   ) {
     if (OHNE_PROTOKOLL.has(tabelle) || eintraege.length === 0) return;
-    await basisDb.aenderungsprotokoll.createMany({
+    const t = aktiveTransaktion(mandantId);
+    // Innerhalb eines Imports wird jede Änderung mit ihm verknüpft (für Importprotokoll und Rückgängig).
+    const imImport = t?.importvorgangId ? t : null;
+    await (t?.client ?? basisDb).aenderungsprotokoll.createMany({
       data: eintraege.map((e) => ({
         mandantId,
         benutzerId,
@@ -344,6 +351,9 @@ export function mandantDb(ctx: DbKontext) {
         aktion: e.aktion,
         alteWerte: alsJson(e.alt),
         neueWerte: alsJson(e.neu),
+        importvorgangId: imImport?.importvorgangId ?? null,
+        importReihenfolge: imImport ? ++imImport.reihenfolge : null,
+        fundstelle: imImport?.fundstelle?.slice(0, 300) ?? null,
       })),
     });
   }
@@ -352,10 +362,14 @@ export function mandantDb(ctx: DbKontext) {
     name: "mandant",
     query: {
       $allModels: {
-        async $allOperations({ model, operation, args, query }) {
-          if (!model || OHNE_MANDANT.has(model)) return query(args);
+        async $allOperations({ model, operation, args, query: direkt }) {
+          if (!model || OHNE_MANDANT.has(model)) return direkt(args);
           const a = { ...(args as Daten) };
-          const tabelle = delegate(model);
+          const t = aktiveTransaktion(mandantId);
+          const tabelle = delegate(model, t?.client ?? basisDb);
+          // In einer Transaktion läuft die Abfrage selbst über deren Verbindung (sonst sähe sie z. B. eben angelegte Datensätze nicht).
+          const query = (x: unknown): Promise<unknown> =>
+            t ? (delegate(model, t.client) as unknown as Record<string, (y: unknown) => Promise<unknown>>)[operation](x) : direkt(x as typeof args);
 
           switch (operation) {
             case "findUnique":
@@ -389,7 +403,7 @@ export function mandantDb(ctx: DbKontext) {
               for (const d of a.data as Daten[]) await pruefeVerknuepfungen(d);
               if (operation === "createMany" && !OHNE_PROTOKOLL.has(model)) {
                 // Für das Protokoll werden die IDs gebraucht.
-                const neu = (await (basisDb as unknown as Record<string, { createManyAndReturn(x: unknown): Promise<Daten[]> }>)[
+                const neu = (await (roh() as unknown as Record<string, { createManyAndReturn(x: unknown): Promise<Daten[]> }>)[
                   model.charAt(0).toLowerCase() + model.slice(1)
                 ].createManyAndReturn(a)) as Daten[];
                 await protokolliere(model, neu.map((n) => ({ id: n.id as string, aktion: "ERSTELLT" as const, neu: n })));

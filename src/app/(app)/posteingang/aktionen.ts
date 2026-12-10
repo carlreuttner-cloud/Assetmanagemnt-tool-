@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeBezug } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
-import { ladeEingangKandidaten, nimmAuf, uebernimm, type Uebernahme } from "@/lib/daten/eingang";
+import { ladeEingangKandidaten, nimmAuf, uebernimmAlsImport, lehneEingangAb, type Uebernahme } from "@/lib/daten/eingang";
 import { ABSENDER_ARTEN, DOKUMENT_KATEGORIEN, type AbsenderArt } from "@/lib/dokument-vorschlag";
 import type { EingangVorschlag } from "@/lib/eingang";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
@@ -76,7 +76,7 @@ export async function eingangUebernehmen(id: string, _v: AktionsErgebnis, fd: Fo
     const e = await db.eingang.findFirst({ where: { id }, select: { status: true } });
     if (!e || !["ZU_PRUEFEN", "UNSICHER"].includes(e.status)) throw new EingabeFehler(t.fehler.unbekannt);
     await pruefeObjekt(kontext, u.objekt);
-    await uebernimm(db, id, u, kontext.benutzer.id);
+    await uebernimmAlsImport(kontext, t, id, u);
   });
   if (ergebnis.fehler) return ergebnis;
   redirect(`/posteingang/${id}`);
@@ -90,7 +90,7 @@ export async function schnellUebernehmen(id: string): Promise<AktionsErgebnis> {
     const v = e?.vorschlag as unknown as EingangVorschlag | null;
     if (!e || e.status !== "ZU_PRUEFEN" || !v || v.sicherheit !== "hoch") throw new EingabeFehler(t.fehler.unbekannt);
     await pruefeObjekt(kontext, v.objekt);
-    await uebernimm(db, id, { titel: v.titel, kategorie: v.kategorie, jahr: v.jahr, datum: v.datum, absenderArt: v.absenderArt, absenderName: v.absenderName, objekt: v.objekt }, kontext.benutzer.id);
+    await uebernimmAlsImport(kontext, t, id, { titel: v.titel, kategorie: v.kategorie, jahr: v.jahr, datum: v.datum, absenderArt: v.absenderArt, absenderName: v.absenderName, objekt: v.objekt });
     refresh();
   });
 }
@@ -100,7 +100,7 @@ export async function eingangAblehnen(id: string): Promise<AktionsErgebnis> {
     const { kontext, db, t } = await schreibKontext();
     const e = await db.eingang.findFirst({ where: { id }, select: { status: true } });
     if (!e || e.status === "UEBERNOMMEN") throw new EingabeFehler(t.fehler.unbekannt);
-    await db.eingang.update({ where: { id }, data: { status: "ABGELEHNT", bearbeitetVonId: kontext.benutzer.id, bearbeitetAm: new Date() } });
+    await lehneEingangAb(kontext, t, id);
   });
   if (ergebnis.fehler) return ergebnis;
   redirect("/posteingang");

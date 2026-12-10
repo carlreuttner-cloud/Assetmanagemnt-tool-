@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { Karte, Leer, Marke, Seitenkopf, Tabelle } from "@/components/ui";
 import { texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
+import { importFilter } from "@/lib/daten/importprotokoll";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { formatierer } from "@/lib/format";
 import { DatevImport } from "./datev-import";
@@ -39,11 +41,11 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
       ? kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, select: { id: true, name: true }, orderBy: { name: "asc" } })
       : Promise.resolve([]),
   ]);
-  // Verlauf: Hausverwaltung sieht nur Importe ihrer Häuser, ohne Kreditimporte
+  // Letzte Importe (alle im Importprotokoll): Hausverwaltung sieht nur Importe ihrer Häuser, ohne Kreditimporte
   const verlauf = await kontext.db.importvorgang.findMany({
-    where: sicht.hausIds === "alle" ? {} : { hausId: { in: sicht.hausIds } },
+    where: importFilter(sicht),
     orderBy: { erstelltAm: "desc" },
-    take: 20,
+    take: 10,
     include: {
       benutzer: { select: { name: true } },
       haus: { select: { bezeichnung: true } },
@@ -92,7 +94,14 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
         </Karte>
       )}
 
-      <Karte titel={ti.verlauf}>
+      <Karte
+        titel={ti.letzteImporte}
+        aktionen={
+          <Link href="/importe" className="text-sm text-sky-700 underline">
+            {t.importprotokoll.zumProtokoll}
+          </Link>
+        }
+      >
         {verlauf.length === 0 ? (
           <Leer>{ti.keinVerlauf}</Leer>
         ) : (
@@ -110,13 +119,15 @@ export default async function ImportSeite({ searchParams }: PageProps<"/import">
             <tbody>
               {verlauf.map((v) => {
                 const zahlen = (v.ergebnis ?? {}) as Record<string, number>;
-                const namen: Record<string, string> = { ...ti.aktionen, dublette: ti.dublette, ...t.leerstandImport.ergebnis, ...t.datev.ergebnis };
+                const namen: Record<string, string> = { ...t.importprotokoll.ergebnisse, ...ti.aktionen, dublette: ti.dublette, ...t.leerstandImport.ergebnis, ...t.datev.ergebnis };
                 return (
                   <tr key={v.id}>
                     <td className="whitespace-nowrap">
-                      {datumFormat(f.sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(v.erstelltAm)}
+                      <Link href={`/importe/${v.id}`} className="text-sky-700 underline">
+                        {datumFormat(f.sprache, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(v.erstelltAm)}
+                      </Link>
                     </td>
-                    <td>{ti.artName[v.art]}</td>
+                    <td>{t.importprotokoll.arten[v.art]}</td>
                     <td>{v.haus?.bezeichnung ?? v.kredit?.bezeichnung ?? "–"}</td>
                     <td className="max-w-xs truncate">{v.dateiname}</td>
                     <td>{v.benutzer?.name ?? "–"}</td>

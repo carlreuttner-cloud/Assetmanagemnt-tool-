@@ -134,6 +134,7 @@ model Mandant {
   sicherheitKredite         SicherheitKredit[]
   aenderungsprotokoll       Aenderungsprotokoll[]
   importvorgaenge           Importvorgang[]
+  spaltenzuordnungen        Spaltenzuordnung[]
   szenarien                 Szenario[]
   geschaeftsjahre           Geschaeftsjahr[]
   dokumentvorgaben          Dokumentvorgabe[]
@@ -374,6 +375,7 @@ model Gesellschaft {
   hvUeberweisungen HvUeberweisung[]
   versicherungen   Versicherung[]
   kontobewegungen  Kontobewegung[]
+  importe          Importvorgang[]
 
   @@index([mandantId])
   @@index([portfolioId])
@@ -1223,6 +1225,7 @@ model Dokument {
   kontobewegungen     Kontobewegung[]
   hvBerichtAuslesen   HvBerichtAuslese[]
   leerstandsmeldungen Leerstandsmeldung[]
+  importe             Importvorgang[]
 
   @@index([mandantId])
   @@index([mandantId, bestaetigt])
@@ -1283,19 +1286,27 @@ enum AenderungsAktion {
 
 /// Wird automatisch von `src/lib/db/mandant.ts` geschrieben, nie von Hand.
 model Aenderungsprotokoll {
-  id          String           @id @default(cuid())
-  mandantId   String
-  benutzerId  String?
-  zeitpunkt   DateTime         @default(now())
-  tabelle     String
-  datensatzId String
-  aktion      AenderungsAktion
-  alteWerte   Json?
-  neueWerte   Json?
+  id                String           @id @default(cuid())
+  mandantId         String
+  benutzerId        String?
+  zeitpunkt         DateTime         @default(now())
+  tabelle           String
+  datensatzId       String
+  aktion            AenderungsAktion
+  alteWerte         Json?
+  neueWerte         Json?
+  /// Import, in dem die Änderung geschah (gesetzt von src/lib/db/mandant.ts innerhalb von fuehreImportDurch)
+  importvorgangId   String?
+  /// Reihenfolge innerhalb des Imports (für „Rückgängig“ in umgekehrter Reihenfolge)
+  importReihenfolge Int?
+  /// Stelle in der Originaldatei, z. B. „Blatt Mieter, Zeile 12“ oder „Seite 3“
+  fundstelle        String?
 
-  mandant  Mandant   @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  benutzer Benutzer? @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
+  mandant       Mandant        @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  benutzer      Benutzer?      @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
+  importvorgang Importvorgang? @relation(fields: [importvorgangId], references: [id], onDelete: SetNull)
 
+  @@index([importvorgangId, importReihenfolge])
   @@index([mandantId, zeitpunkt])
   @@index([tabelle, datensatzId])
   @@index([benutzerId])
@@ -1359,35 +1370,117 @@ enum ImportArt {
   DATEV
   /// elektronischer Kontoauszug (CAMT.053, MT940): Schlusssalden als belegte Salden
   KONTOAUSZUG
+  /// Versicherungsliste (Excel-Vorlage)
+  VERSICHERUNGEN
+  /// Bericht der Hausverwaltung (ausgelesene Werte nach Bestätigung)
+  HV_BERICHT
+  /// bestätigte Angaben aus einer Vertragsauslese (Mietvertrag, Kreditvertrag, Gutachten, Police)
+  VERTRAG
+  /// einzelner Wert aus einem Dokument („Dokument hochladen“ an einer unbekannten Stelle)
+  EINZELWERT
+  /// Finanzierungsangebot einer Bank
+  BANKANGEBOT
+  /// Stammdaten (Gesellschaften, Häuser, Einheiten, Kredite …)
+  STAMMDATEN
+  /// Dokument aus dem Posteingang abgelegt
+  DOKUMENT
+}
+
+/// Weg, auf dem die Daten eines Imports hereinkamen.
+enum ImportQuelle {
+  /// Fenster „Daten einspielen“
+  FENSTER
+  /// Hochladen auf einer Import- bzw. Fachseite
+  HOCHLADEN
+  UPLOAD_LINK
+  IMPORT_ADRESSE
+  TEAM_POSTFACH
+  API
+}
+
+enum ImportStatus {
+  VORSCHLAG
+  UEBERNOMMEN
+  TEILWEISE_ABGELEHNT
+  ABGELEHNT
+  /// Dieser Vorgang hat einen anderen Import rückgängig gemacht (bzw. wurde selbst rückgängig gemacht, siehe rueckgaengigAm)
+  RUECKGAENGIG
 }
 
 /// Protokoll jedes übernommenen Imports: wer, wann, welche Datei und was sich geändert hat.
 /// Die einzelnen Änderungen stehen zusätzlich im Änderungsprotokoll.
 model Importvorgang {
-  id         String    @id @default(cuid())
-  mandantId  String
-  art        ImportArt
-  dateiname  String
-  benutzerId String?
-  hausId     String?
-  kreditId   String?
+  id                String       @id @default(cuid())
+  mandantId         String
+  art               ImportArt
+  dateiname         String
+  benutzerId        String?
+  hausId            String?
+  kreditId          String?
   /// Stand der Mieterliste
-  stand      DateTime? @db.Date
+  stand             DateTime?    @db.Date
   /// Anzahl je Ergebnis, z. B. {"neu": 3, "unveraendert": 40}
-  ergebnis   Json
-  erstelltAm DateTime  @default(now())
+  ergebnis          Json
+  erstelltAm        DateTime     @default(now())
+  /// Gesellschaft des Imports (z. B. DATEV, Versicherungen), sonst null
+  gesellschaftId    String?
+  quelle            ImportQuelle @default(HOCHLADEN)
+  status            ImportStatus @default(UEBERNOMMEN)
+  /// Originaldatei (wird immer als Dokument aufbewahrt, auch CSV und Excel)
+  dokumentId        String?
+  /// Eintrag im Posteingang, aus dem der Import kam
+  eingangId         String?
+  /// ohne Klick übernommen (Import-Adresse bzw. Team-Postfach, „Automatisch übernehmen, wenn sicher“)
+  automatisch       Boolean      @default(false)
+  /// Wann dieser Import rückgängig gemacht wurde (null = gilt)
+  rueckgaengigAm    DateTime?
+  /// Nur bei einem Rückgängig-Vorgang: der Import, der rückgängig gemacht wurde
+  rueckgaengigVonId String?      @unique
+  /// Text für Menschen, z. B. „3 neu, 2 geändert, 40 unverändert, 1 abgelehnt“
+  zusammenfassung   String?
 
-  mandant  Mandant       @relation(fields: [mandantId], references: [id], onDelete: Cascade)
-  benutzer Benutzer?     @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
-  haus     Haus?         @relation(fields: [hausId], references: [id], onDelete: SetNull)
-  kredit   Kredit?       @relation(fields: [kreditId], references: [id], onDelete: SetNull)
-  staende  Mieterstand[]
-  salden   Kreditsaldo[]
+  mandant           Mandant               @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  benutzer          Benutzer?             @relation(fields: [benutzerId], references: [id], onDelete: SetNull)
+  haus              Haus?                 @relation(fields: [hausId], references: [id], onDelete: SetNull)
+  kredit            Kredit?               @relation(fields: [kreditId], references: [id], onDelete: SetNull)
+  gesellschaft      Gesellschaft?         @relation(fields: [gesellschaftId], references: [id], onDelete: SetNull)
+  dokument          Dokument?             @relation(fields: [dokumentId], references: [id], onDelete: SetNull)
+  eingang           Eingang?              @relation(fields: [eingangId], references: [id], onDelete: SetNull)
+  rueckgaengigVon   Importvorgang?        @relation("ImportRueckgaengig", fields: [rueckgaengigVonId], references: [id], onDelete: SetNull)
+  rueckgaengigDurch Importvorgang?        @relation("ImportRueckgaengig")
+  staende           Mieterstand[]
+  salden            Kreditsaldo[]
+  aenderungen       Aenderungsprotokoll[]
 
   @@index([mandantId, erstelltAm])
   @@index([benutzerId])
   @@index([hausId])
   @@index([kreditId])
+  @@index([gesellschaftId])
+  @@index([dokumentId])
+  @@index([eingangId])
+}
+
+/// Gemerkte Spaltenzuordnung „Spalte in der Datei → Feld“ je Importart und Absender (Hausverwaltung,
+/// Bank, Upload-Link oder – ohne bekannten Absender – Aufbau der Kopfzeile). Wird beim nächsten Import
+/// desselben Absenders automatisch angewandt.
+model Spaltenzuordnung {
+  id                 String    @id @default(cuid())
+  mandantId          String
+  importArt          ImportArt
+  hausverwaltungId   String?
+  /// z. B. "hv:<id>", "upload:<id>" oder "kopf:<Prüfsumme der Kopfzeile>"
+  absenderSchluessel String
+  /// {"<Spaltenname normalisiert>": "<Feld>"}
+  zuordnung          Json
+  zuletztGenutzt     DateTime  @default(now())
+  erstelltAm         DateTime  @default(now())
+
+  mandant        Mandant         @relation(fields: [mandantId], references: [id], onDelete: Cascade)
+  hausverwaltung Hausverwaltung? @relation(fields: [hausverwaltungId], references: [id], onDelete: Cascade)
+
+  @@unique([mandantId, importArt, absenderSchluessel])
+  @@index([hausverwaltungId])
 }
 
 /// Gespeichertes Was-wäre-wenn-Szenario. Die Parameter stehen als JSON (Beträge als Text,
@@ -2002,6 +2095,7 @@ model Eingang {
   eingangMail EingangMail? @relation(fields: [eingangMailId], references: [id], onDelete: SetNull)
 
   hvBerichtAuslesen HvBerichtAuslese[]
+  importe           Importvorgang[]
 
   @@index([mandantId, status])
   @@index([mandantId, pruefsumme])
@@ -2708,7 +2802,8 @@ model Hausverwaltung {
   mails          Mailversand[]
   datenfreigaben Datenfreigabe[]
 
-  hvKonten HvKonto[]
+  hvKonten           HvKonto[]
+  spaltenzuordnungen Spaltenzuordnung[]
 
   @@index([mandantId])
 }
@@ -3683,23 +3778,23 @@ model Leerstandsmeldung {
 
 /// Konto der Hausverwaltung für ein Haus (Mietenkonto). Die Gesellschaftskonten stehen in Bankkontostand.
 model HvKonto {
-  id               String    @id @default(cuid())
-  mandantId        String
-  hausId           String
-  bezeichnung      String?
-  bank             String?
-  iban             String?
-  hausverwaltungId String?
+  id                   String    @id @default(cuid())
+  mandantId            String
+  hausId               String
+  bezeichnung          String?
+  bank                 String?
+  iban                 String?
+  hausverwaltungId     String?
   /// Konto aufgelöst (z. B. Verwalterwechsel); null = aktiv
-  aufgeloestAm     DateTime? @db.Date
+  aufgeloestAm         DateTime? @db.Date
   /// Betrag, den die Hausverwaltung für laufende Kosten, Nebenkosten und Rücklage auf dem Konto behält
   /// (Absprache mit der HV). null = nicht festgelegt: dann zählt der ganze Stand als verfügbar (Deckung Zins & Tilgung).
-  mindestbestand        Decimal? @db.Decimal(14, 2)
+  mindestbestand       Decimal?  @db.Decimal(14, 2)
   /// Quelle des Mindestbestands, z. B. „Absprache mit HV, Mail vom 02.12.2026“
-  mindestbestandQuelle  String?
-  notiz            String?
-  erstelltAm       DateTime  @default(now())
-  geaendertAm      DateTime  @updatedAt
+  mindestbestandQuelle String?
+  notiz                String?
+  erstelltAm           DateTime  @default(now())
+  geaendertAm          DateTime  @updatedAt
 
   mandant        Mandant          @relation(fields: [mandantId], references: [id], onDelete: Cascade)
   haus           Haus             @relation(fields: [hausId], references: [id], onDelete: Cascade)

@@ -62,3 +62,36 @@ export async function lese(relativ: string): Promise<Buffer> {
 export async function entferne(relativ: string): Promise<void> {
   await unlink(vollerPfad(relativ)).catch(() => undefined);
 }
+
+/** Tabellen und Kontoauszüge, die als Originaldatei eines Imports aufbewahrt werden (nur Ablage und Download, keine Texterkennung). */
+export const TABELLEN_TYPEN: Record<string, string> = {
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-excel": "xls",
+  "text/csv": "csv",
+  "application/xml": "xml",
+  "text/plain": "txt",
+};
+
+/** Typen, die der Browser direkt anzeigen darf; alles andere wird als Download ausgeliefert. */
+export const INLINE_TYPEN = new Set(Object.keys(DOKUMENT_TYPEN));
+
+/**
+ * Typ einer Importdatei am Inhalt (PDF, Bilder, Excel) bzw. – bei Text – an der Endung. Gibt null zurück,
+ * wenn die Datei weder Dokument noch Tabelle ist (z. B. ausführbare Datei).
+ */
+export function importTypAusInhalt(daten: Uint8Array, dateiname: string): { mimeType: string; endung: string } | null {
+  const dokument = dokumentTypAusInhalt(daten);
+  if (dokument) return { mimeType: dokument, endung: DOKUMENT_TYPEN[dokument] };
+  const endung = dateiname.toLowerCase().split(".").pop() ?? "";
+  // Excel-Arbeitsmappe: ZIP mit „xl/workbook.xml“ (die Endung allein genügt nicht, sie muss aber auch nicht stimmen)
+  if (daten[0] === 0x50 && daten[1] === 0x4b && daten[2] === 0x03 && daten[3] === 0x04 && Buffer.from(daten.buffer, daten.byteOffset, daten.byteLength).includes("xl/workbook.xml"))
+    return { mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", endung: "xlsx" };
+  if (daten[0] === 0xd0 && daten[1] === 0xcf && daten[2] === 0x11 && daten[3] === 0xe0) return { mimeType: "application/vnd.ms-excel", endung: "xls" };
+  // Text: keine Steuerzeichen außer Zeilenumbruch und Tabulator in den ersten 4 KB
+  const probe = daten.slice(0, 4096);
+  if (probe.some((b) => b < 9 || (b > 13 && b < 32 && b !== 27))) return null;
+  const anfang = new TextDecoder("latin1").decode(probe).trimStart();
+  if (anfang.startsWith("<?xml") || anfang.startsWith("<Document")) return { mimeType: "application/xml", endung: "xml" };
+  if (endung === "csv" || endung === "tsv") return { mimeType: "text/csv", endung: "csv" };
+  return { mimeType: "text/plain", endung: "txt" };
+}

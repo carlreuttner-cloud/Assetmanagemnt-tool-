@@ -10,6 +10,7 @@ import {
   type DateiVorschau,
   type KreditVorschauErgebnis,
 } from "./aktionen";
+import { DateiHinweise, ImportLink, ZuordnungsAuswahl } from "./datei-rueckfrage";
 
 type KreditOption = { id: string; text: string };
 
@@ -17,16 +18,26 @@ function DateiKarte({
   d,
   kreditId,
   setKreditId,
+  zuordnung,
+  setZuordnung,
+  doppeltOk,
+  setDoppeltOk,
   kredite,
   t,
   f,
+  sprache,
 }: {
   d: DateiVorschau;
   kreditId: string;
   setKreditId: (id: string) => void;
+  zuordnung: Record<string, string>;
+  setZuordnung: (z: Record<string, string>) => void;
+  doppeltOk: boolean;
+  setDoppeltOk: (ok: boolean) => void;
   kredite: KreditOption[];
   t: Texte;
   f: ReturnType<typeof formatierer>;
+  sprache: string;
 }) {
   const ti = t.importe;
   const von = d.buchungen[0]?.datum;
@@ -48,8 +59,24 @@ function DateiKarte({
           {d.unlesbar.length > 0 && <Marke ton="schlecht">{d.unlesbar.length} {ti.aktionen.fehler}</Marke>}
         </div>
       </div>
+      <div className="mt-2">
+        <DateiHinweise d={d.datei} t={t} sprache={sprache} />
+        {d.datei.doppelt && d.neu > 0 && (
+          <label className="mt-1 flex items-center gap-2 text-sm text-amber-900">
+            <input type="checkbox" checked={doppeltOk} onChange={(e) => setDoppeltOk(e.target.checked)} className="h-4 w-4" />
+            {t.importprotokoll.doppeltBestaetigung}
+          </label>
+        )}
+      </div>
       {d.ohneTabelle ? (
-        <p className="mt-2 text-sm text-red-700">{fuelle(ti.keineTabelleBank, { datei: d.dateiname })}</p>
+        <div className="mt-2 space-y-2">
+          <p className="text-sm text-red-700">{fuelle(ti.keineTabelleBank, { datei: d.dateiname })}</p>
+          {d.rueckfrage?.zuordnung && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
+              <ZuordnungsAuswahl z={d.rueckfrage.zuordnung} wert={zuordnung} aendern={setZuordnung} t={t} />
+            </div>
+          )}
+        </div>
       ) : (
         <>
           <label className="mt-3 block max-w-md text-sm">
@@ -138,9 +165,22 @@ function Vorschau({
   const [auswahl, setAuswahl] = useState<Record<string, string>>(() =>
     Object.fromEntries(dateien.map((d, i) => [String(i), d.kreditId ?? ""])),
   );
-  const [ergebnis, uebernehmen, laeuft] = useActionState(kreditbuchungenUebernehmen, {});
-  const geaendert = dateien.some((d, i) => (d.kreditId ?? "") !== auswahl[String(i)]);
-  const json = JSON.stringify(dateien.map((d, i) => ({ dateiname: d.dateiname, text: d.text, kreditId: auswahl[String(i)] || null })));
+  const start = (d: DateiVorschau) => (d.datei.zuordnung ? (JSON.parse(d.datei.zuordnung) as Record<string, string>) : (d.rueckfrage?.zuordnung?.vorschlag ?? {}));
+  const [zuordnungen, setZuordnungen] = useState<Array<Record<string, string>>>(() => dateien.map(start));
+  const [doppeltOk, setDoppeltOk] = useState<boolean[]>(() => dateien.map(() => false));
+  const [ergebnis, uebernehmen, laeuft] = useActionState<{ fehler?: string; ok?: string; importIds?: string[] }, FormData>(kreditbuchungenUebernehmen, {});
+  const zuordnungText = (i: number) => (Object.keys(zuordnungen[i]).length ? JSON.stringify(zuordnungen[i]) : "");
+  const geaendert = dateien.some((d, i) => (d.kreditId ?? "") !== auswahl[String(i)] || (d.ohneTabelle && zuordnungText(i) !== d.datei.zuordnung));
+  const json = JSON.stringify(
+    dateien.map((d, i) => ({
+      ablage: d.datei.ablage,
+      dateiname: d.dateiname,
+      kreditId: auswahl[String(i)] || null,
+      blatt: d.datei.blatt ?? "",
+      zuordnung: d.ohneTabelle ? zuordnungText(i) : d.datei.zuordnung,
+      doppeltBestaetigt: doppeltOk[i],
+    })),
+  );
   const neu = dateien.reduce((s, d) => s + d.neu, 0);
   const formDaten = () => {
     const fd = new FormData();
@@ -156,14 +196,22 @@ function Vorschau({
           d={d}
           kreditId={auswahl[String(i)]}
           setKreditId={(id) => setAuswahl((a) => ({ ...a, [String(i)]: id }))}
+          zuordnung={zuordnungen[i]}
+          setZuordnung={(z) => setZuordnungen((alt) => alt.map((x, j) => (j === i ? z : x)))}
+          doppeltOk={doppeltOk[i]}
+          setDoppeltOk={(ok) => setDoppeltOk((alt) => alt.map((x, j) => (j === i ? ok : x)))}
           kredite={kredite}
           t={t}
           f={f}
+          sprache={mandant.sprache}
         />
       ))}
       <div className="flex flex-wrap items-center gap-3">
         {ergebnis.ok ? (
-          <span className="text-sm text-emerald-700">{ergebnis.ok}</span>
+          <>
+            <span className="text-sm text-emerald-700">{ergebnis.ok}</span>
+            {ergebnis.importIds?.length === 1 ? <ImportLink id={ergebnis.importIds[0]} t={t} /> : ergebnis.importIds?.length ? <ImportLink id="" t={t} /> : null}
+          </>
         ) : geaendert ? (
           <button type="button" disabled={pruefenLaeuft} onClick={() => neuPruefen(formDaten())} className={knopfKlasse("primaer")}>
             {ti.vorschau}
@@ -219,7 +267,7 @@ export function KreditImport({ kredite, mandant }: { kredite: KreditOption[]; ma
         starte(new FormData(e.currentTarget));
       }}
     >
-      <Feld name="dateien" label={ti.dateien} typ="file" accept=".csv,text/csv,text/plain" multiple pflicht />
+      <Feld name="dateien" label={ti.dateien} typ="file" accept=".csv,.xlsx,.xls,text/csv,text/plain" multiple pflicht />
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={laeuft} className={knopfKlasse("primaer")}>
           {ti.vorschau}

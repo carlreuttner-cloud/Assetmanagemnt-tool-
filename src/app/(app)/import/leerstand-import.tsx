@@ -6,13 +6,14 @@ import { fuelle, texte, type Texte } from "@/i18n";
 import { formatierer } from "@/lib/format";
 import type { ZeilenStatus } from "@/lib/import/leerstandsliste";
 import { leerstandUebernehmen, leerstandVorschau, type LeerstandVorschau, type LeerstandVorschauErgebnis } from "./leerstand-aktionen";
+import { DateiFelder, DateiHinweise, DoppeltBestaetigung, ImportLink, TabellenRueckfrageFelder } from "./datei-rueckfrage";
 
 const STATUS_TON: Record<ZeilenStatus, Ton> = { zugeordnet: "gut", ki: "warnung", hausUnbekannt: "schlecht", einheitUnbekannt: "schlecht", ohneStichtag: "schlecht", doppelt: "neutral" };
 
 function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: LeerstandVorschau; t: Texte; mandant: { waehrung: string; sprache: string }; neuPruefen: (fd: FormData) => void; verwerfen: () => void; laeuftPruefen: boolean }) {
   const f = formatierer(mandant);
   const tl = t.leerstandImport;
-  const [ergebnis, uebernehmen, laeuft] = useActionState(leerstandUebernehmen, {});
+  const [ergebnis, uebernehmen, laeuft] = useActionState<{ fehler?: string; ok?: string; importId?: string }, FormData>(leerstandUebernehmen, {});
   const offen = v.zeilen.filter((z) => z.status !== "zugeordnet" && z.status !== "ki").length;
   const zuordnungen = JSON.stringify(v.zuordnungen);
   const hausAuswahl = v.hausTexte.map((h) => (
@@ -38,6 +39,7 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
           {t.importe.erkannteSpalten}: {v.spalten.join(", ")}
         </span>
       </div>
+      <DateiHinweise d={v.datei} t={t} sprache={mandant.sprache} />
       {v.ki !== "nichtGefragt" && (
         <p className={`rounded-md px-3 py-2 text-sm ${v.ki === "genutzt" ? "bg-amber-50 text-amber-800" : "bg-slate-50 text-slate-600"}`} data-ki-status={v.ki}>
           {fuelle(tl.ki[v.ki], { modell: v.kiHinweis ?? "", meldung: v.kiHinweis ?? "" })}
@@ -55,8 +57,7 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
         >
           <div className="text-sm font-medium">{tl.hausZuordnung}</div>
           <p className="text-xs text-slate-500">{tl.hausZuordnungHinweis}</p>
-          <input type="hidden" name="text" value={v.text} />
-          <input type="hidden" name="dateiname" value={v.dateiname} />
+          <DateiFelder d={v.datei} />
           <input type="hidden" name="zuordnungen" value={zuordnungen} />
           {hausAuswahl}
           <button type="submit" disabled={laeuftPruefen} className={knopfKlasse("sekundaer")}>
@@ -115,6 +116,7 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
           <span className="text-sm text-emerald-700" data-leerstand-ergebnis>
             {ergebnis.ok}
           </span>
+          <ImportLink id={ergebnis.importId} t={t} />
           <button type="button" onClick={verwerfen} className={knopfKlasse("sekundaer")}>
             {t.importe.verwerfen}
           </button>
@@ -128,8 +130,7 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
             startTransition(() => uebernehmen(fd));
           }}
         >
-          <input type="hidden" name="text" value={v.text} />
-          <input type="hidden" name="dateiname" value={v.dateiname} />
+          <DateiFelder d={v.datei} />
           <input type="hidden" name="zuordnungen" value={zuordnungen} />
           {v.hausTexte.map((h) => (
             <input key={h.text} type="hidden" name={`haus:${h.text}`} value={h.hausId ?? ""} />
@@ -156,6 +157,7 @@ function Vorschau({ v, t, mandant, neuPruefen, verwerfen, laeuftPruefen }: { v: 
               <span className="block text-xs text-slate-500">{tl.unvollstaendigHinweis}</span>
             </span>
           </label>
+          <DoppeltBestaetigung d={v.datei} t={t} />
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={laeuft || v.gruppen.every((g) => g.konflikt)} className={knopfKlasse("primaer")}>
               {tl.uebernehmen}
@@ -212,7 +214,11 @@ export function LeerstandImport({ mandant }: { mandant: { waehrung: string; spra
     >
       <p className="text-sm text-slate-600">{tl.beschreibung}</p>
       <Felder>
-        <Feld name="datei" label={t.importe.datei} typ="file" accept=".csv,text/csv,text/plain" pflicht breit />
+        {aktiv && ergebnis.rueckfrage && !laeuft ? (
+          <TabellenRueckfrageFelder key={schluessel} r={ergebnis.rueckfrage} t={t} />
+        ) : (
+          <Feld name="datei" label={t.importe.dateiTabelle} typ="file" accept=".csv,.xlsx,.xls,text/csv,text/plain" pflicht breit />
+        )}
       </Felder>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="ki" value="1" className="h-4 w-4" />
@@ -220,7 +226,7 @@ export function LeerstandImport({ mandant }: { mandant: { waehrung: string; spra
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={laeuft} className={knopfKlasse("primaer")}>
-          {t.importe.vorschau}
+          {aktiv && ergebnis.rueckfrage ? t.importprotokoll.zuordnungPruefen : t.importe.vorschau}
         </button>
         {ergebnis.fehler && (
           <span role="alert" className="text-sm text-red-700">

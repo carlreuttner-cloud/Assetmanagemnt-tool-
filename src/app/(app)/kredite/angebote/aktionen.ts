@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { fuehreImportDurch } from "@/lib/daten/importvorgang";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { kombiniereAngebotKi, leseAngebot, type AngebotVorschlag } from "@/lib/bankangebot";
 import { alsDbDatum, istIsoDatum } from "@/lib/datum";
@@ -75,11 +76,15 @@ export async function angebotAuslesen(_v: AktionsErgebnis, fd: FormData): Promis
       }
     }
     const bank = vorschlag.bank?.wert ?? dok.absenderName ?? dok.titel;
-    const neu = await db.bankangebot.create({
-      data: { bank: bank.slice(0, 200), dokumentId: dok.id, ...datenAusVorschlag(vorschlag), vorschlag: vorschlag as never, kiModell, erstelltVonId: kontext.benutzer.id } as never,
-      select: { id: true },
+    // Als Importvorgang: der Entwurf steht im Importprotokoll und lässt sich dort rückgängig machen.
+    const vorgang = await fuehreImportDurch<string>(kontext, { art: "BANKANGEBOT", dateiname: dok.titel, original: { dokumentId: dok.id } }, t, async (tx) => {
+      const neu = await tx.bankangebot.create({
+        data: { bank: bank.slice(0, 200), dokumentId: dok.id, ...datenAusVorschlag(vorschlag), vorschlag: vorschlag as never, kiModell, erstelltVonId: kontext.benutzer.id } as never,
+        select: { id: true },
+      });
+      return { zahlen: { angebote: 1 }, wert: neu.id };
     });
-    ziel = neu.id;
+    ziel = vorgang.wert ?? null;
   });
   if (ergebnis.fehler || !ziel) return ergebnis;
   redirect(`/kredite/angebote/${ziel}`);

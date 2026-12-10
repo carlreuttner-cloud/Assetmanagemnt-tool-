@@ -22,7 +22,7 @@ Eine Web-App für Immobilienbestände. Sie führt Gesellschaften, Häuser, Miete
 
 ### Fünf Vorteile
 
-1. **Daten einfach importieren.** Mieterlisten, Kontoauszüge, Kreditbuchungen und DATEV-Listen werden hochgeladen und geprüft. Übernommen wird erst nach Bestätigung.
+1. **Daten einfach importieren.** Mieterlisten, Kontoauszüge, Kreditbuchungen und DATEV-Listen werden als CSV oder Excel hochgeladen und geprüft. Übernommen wird erst nach Bestätigung, immer ganz oder gar nicht, und jeder Import lässt sich rückgängig machen.
 2. **Alles wird berechnet.** LTV, DSCR, Restschuld, Leerstand, Renditen und Liquidität rechnet die App aus den Ausgangsdaten. Niemand tippt Kennzahlen ein.
 3. **Jede Zahl mit Quelle.** Hinter jeder Zahl stehen Formel, Werte, Quelle und Stichtag (Symbol ⓘ). Fehlt etwas, steht dort „unbekannt“ und nie eine 0.
 4. **Warnungen und Fristen.** Zinsbindungen, Covenants, Leerstand, Rückstände und Liquidität werden überwacht. Der Fristenkalender zeigt, was wann zu tun ist.
@@ -262,7 +262,11 @@ In allen Designs steht bei den wichtigsten Kennzahlen (Übersicht, Gesellschaft,
 | Datenraum | Packt alle Unterlagen geordnet als ZIP mit Inhaltsverzeichnis. | Der Datenraum für Bank oder Käufer ist in Minuten fertig. | Dokumente und Berichte → Datenraum | fertig |
 | Transaktionsräume | Gibt Unterlagen über einen persönlichen Link frei und protokolliert Zugriffe. | Käufer und Banken erhalten kontrollierten Zugang. | Dokumente und Berichte → Datenraum → Transaktionsräume | fertig |
 | Archiv (GoBD) | Archiviert Dokumente unveränderbar mit Prüfsumme und Frist. | Aufbewahrungspflichten werden erfüllt. | Dokumente und Berichte → Dokumente → Archiv (GoBD) | fertig |
-| Dateien und Importe | Lädt Mieterlisten, Kreditbuchungen, Kontoauszüge, Leerstandslisten und DATEV-Listen. | Daten kommen ohne Abtippen in die App. | Dokumente und Berichte → Dateien und Importe | fertig |
+| Dateien und Importe | Lädt Mieterlisten, Kreditbuchungen, Kontoauszüge, Leerstandslisten und DATEV-Listen als CSV oder Excel (.xlsx, bis 30 MB, höchstens 50.000 Zeilen); bei Excel wird das Blatt mit der Tabelle gewählt, unbekannte Spaltennamen ordnet man einmal zu, die Zuordnung wird je Absender gemerkt. | Daten kommen ohne Abtippen in die App, auch wenn die Liste der Hausverwaltung eigene Spaltennamen hat. | Dokumente und Berichte → Dateien und Importe | fertig; das alte Format .xls wird mit dem Hinweis „bitte als .xlsx speichern“ abgelehnt |
+| Importprotokoll | Zeigt alle Importe aller Arten und Wege (auch Versicherungen, HV-Berichte, Vertragsauslese, Einzelwerte, Bankangebote, Posteingang, Ablehnungen) mit Filtern nach Art, Weg, Haus, Gesellschaft, Zeitraum, Status und „automatisch“; die Detailseite zeigt Originaldatei, Zusammenfassung („3 neu, 2 geändert“) und jede Einzeländerung alt → neu mit Stelle in der Datei. | Man sieht jederzeit, welche Datei welche Zahl geändert hat. | Dokumente und Berichte → Dateien und Importe → Importprotokoll | fertig; Feldnamen und Werte der Einzeländerungen stehen in Rohform (z. B. „sollMiete 1150.5“) |
+| Import rückgängig machen | Stellt mit einem Klick den Stand vor einem Import wieder her (neu Angelegtes wird gelöscht, Geändertes zurückgesetzt, Gelöschtes wiederhergestellt), in einem Schritt. Wurde ein Wert nach dem Import geändert, wird das als Konflikt gezeigt und je Wert entschieden („zurücksetzen“ oder „so lassen“). | Ein falscher Import ist kein Schaden mehr. | Importprotokoll → Import öffnen → „Diesen Import rückgängig machen“ | fertig; braucht dasselbe Recht wie der Import; ein Rückgängig ist selbst ein Protokolleintrag und lässt sich nicht noch einmal rückgängig machen |
+| Alles oder nichts | Jeder Import läuft als ein Vorgang in einer Transaktion: bricht er ab (z. B. Fehler in Zeile 37 von 40), ist nichts gespeichert und die Vorschau bleibt stehen. | Es gibt keine halben Importe mehr. | bei jedem Import | fertig |
+| Originaldatei und Herkunft | Jede eingespielte Datei wird als Dokument mit Prüfsumme aufbewahrt (auch CSV und Excel). Das ⓘ an einem importierten Wert nennt Datei, Stelle (Blatt/Zeile bzw. Seite), wer wann eingespielt hat, und verlinkt Datei und Import. Dieselbe Datei noch einmal: Hinweis „schon eingespielt am …“ mit ausdrücklicher Bestätigung. | Jede Zahl lässt sich bis zur Zeile der Datei zurückverfolgen; doppelte Importe fallen auf. | ⓘ neben dem Wert im Bearbeiten-Baustein; Hinweis in der Vorschau | fertig; das ⓘ erscheint an Werten, die über den Bearbeiten-Baustein ausgegeben werden (Häuser, Einheiten, Mietverhältnisse, Kredite …), noch nicht an jeder Zahl |
 | Vertragsauslese | Liest Angaben aus Kredit- und Mietverträgen und legt sie zur Bestätigung vor. | Verträge müssen nicht abgetippt werden. | Kredit oder Mietverhältnis öffnen → „Vertrag auslesen“ | teilweise: braucht einen KI-Schlüssel |
 
 ![Importe mit Verlauf: jede Datei wird vor der Übernahme geprüft](bilder/11-import.jpg)
@@ -404,19 +408,19 @@ Fehlt eine Ausgangszahl, zeigt die App „unbekannt“ und nennt, was fehlt. Sum
 
 | Import | Format | Was übernommen wird | Klickpfad | Status |
 | --- | --- | --- | --- | --- |
-| Mieterliste | CSV, auch aus gängigen Hausverwaltungsprogrammen | Einheiten, Mieter, Mieten, Rückstände, je Stand gespeichert | Dokumente und Berichte → Dateien und Importe → Mieterliste | fertig |
-| Kreditbuchungen | CSV | Zins, Tilgung, Sondertilgung, Gebühr, Auszahlung | Dokumente und Berichte → Dateien und Importe → Kreditbuchungen | fertig |
+| Mieterliste | CSV oder Excel (.xlsx), auch aus gängigen Hausverwaltungsprogrammen; Spalten zuordnen, wenn die Namen nicht erkannt werden | Einheiten, Mieter, Mieten, Rückstände, je Stand gespeichert. Eine leere Rückstandszelle ist „unbekannt“ und ändert den bekannten Rückstand nicht; nur eine ausdrückliche 0 ist 0 € | Dokumente und Berichte → Dateien und Importe → Mieterliste | fertig |
+| Kreditbuchungen | CSV oder Excel (.xlsx) | Zins, Tilgung, Sondertilgung, Gebühr, Auszahlung | Dokumente und Berichte → Dateien und Importe → Kreditbuchungen | fertig |
 | Kontoauszug | CAMT.053, MT940 | Schlusssalden als belegte Restschuld | Dokumente und Berichte → Dateien und Importe → Kontoauszug | fertig |
 | HV-Bericht | PDF, Bild oder Excel (Upload am Haus oder aus dem Posteingang) | Kontostand, Mietrückstände, Kautionen, Überweisungen an die Gesellschaft, Leerstands-Status (Vorschlag mit Fundstelle, Übernahme nach Bestätigung) | Haus öffnen → „HV-Konten“ → „HV-Bericht auslesen“ | teilweise (Mail-Abruf vorbereitet, nicht angeschlossen) |
-| Leerstandsliste | CSV, mehrere Häuser und Stichtage | Leerstände im Zeitverlauf | Dokumente und Berichte → Dateien und Importe → Leerstandsliste | fertig |
-| Versicherungspolicen | Excel-Vorlage (.xlsx) | Viele Policen auf einmal; Häuser über den Namen, leere Zellen bleiben unbekannt, Vorschau mit Fehlern je Zeile | Häuser → Versicherungen → Excel-Vorlage und Import | fertig |
+| Leerstandsliste | CSV oder Excel (.xlsx), mehrere Häuser und Stichtage | Leerstände im Zeitverlauf | Dokumente und Berichte → Dateien und Importe → Leerstandsliste | fertig |
+| Versicherungspolicen | Excel-Vorlage (.xlsx) | Viele Policen auf einmal; Häuser über den Namen, leere Zellen bleiben unbekannt, Vorschau mit Fehlern je Zeile. Eine vorhandene Police (gleicher Versicherer, gleiche Policennummer, gleiches Haus bzw. gleiche Gesellschaft) wird als „geändert“ aktualisiert statt doppelt angelegt | Häuser → Versicherungen → Excel-Vorlage und Import | fertig |
 | Police und Nachträge | PDF | Versicherer, Policennummer, Laufzeit, Kündigungsfrist, Summe, Wert 1914, Selbstbehalt, Prämie als Vorschlag zur Bestätigung (Dokument mit der Police verknüpfen, dann „Vertrag auslesen“) | Häuser → Versicherungen → Police → Dokumente | teilweise: KI braucht einen KI-Schlüssel, ohne Schlüssel nur einfache Muster |
-| DATEV | Summen- und Saldenliste als CSV | GuV und Bilanz eines Geschäftsjahres als Entwurf | Dokumente und Berichte → Dateien und Importe → DATEV | fertig |
+| DATEV | Summen- und Saldenliste als CSV oder Excel (.xlsx) | GuV und Bilanz eines Geschäftsjahres als Entwurf | Dokumente und Berichte → Dateien und Importe → DATEV | fertig |
 | Dokumente | PDF und Bilder | Ablage mit Zuordnung, Texterkennung | Dokumente und Berichte → Dokumente → Posteingang | fertig |
 | Verträge und Bankangebote | PDF | Vertragsangaben als Vorschlag zur Bestätigung | Kreditseite bzw. Finanzierung → Refinanzierung → Bankangebote | teilweise: braucht einen KI-Schlüssel |
 | Bankabruf (FinTS) | direkt von der Bank | Salden und Umsätze | – | geplant |
 
-Jeder Import zeigt vor der Übernahme, was neu ist, was sich ändert und was doppelt wäre. Übernommen wird erst nach Bestätigung.
+Jeder Import zeigt vor der Übernahme, was neu ist, was sich ändert und was doppelt wäre. Übernommen wird erst nach Bestätigung, immer ganz oder gar nicht. Die Originaldatei bleibt als Dokument erhalten, jeder Import steht im Importprotokoll (Dokumente und Berichte → Dateien und Importe → Importprotokoll) und lässt sich dort rückgängig machen. Auch bestätigte HV-Berichte, Vertragsauslesen, Einzelwerte aus Dokumenten, ausgelesene Bankangebote und Übernahmen aus dem Posteingang sind solche Vorgänge.
 
 ---
 

@@ -21,6 +21,8 @@
 | Benutzerkonten | bei Ausscheiden sofort deaktivieren, danach löschen | Ausscheiden | Art. 17 DSGVO | Deaktivieren möglich; Name bleibt in Protokollen als Text erhalten |
 | Anmeldeprotokoll (E-Mail, IP-Adresse, Ergebnis) | 90 Tage | Anmeldeversuch | Art. 6 Abs. 1 f DSGVO (Sicherheit) | **automatisch** gelöscht |
 | Änderungsprotokoll (alte und neue Werte) | wie die betroffenen Daten, höchstens 10 Jahre | Änderung | Nachvollziehbarkeit, § 147 AO | keine automatische Löschung; **enthält auch Werte gelöschter Datensätze** |
+| Importdateien in der Vorschau-Ablage (hochgeladen, noch nicht übernommen) | 2 Tage | Hochladen | Art. 5 Abs. 1 e DSGVO (Speicherbegrenzung) | **automatisch** gelöscht (bei der nächsten Vorschau desselben Mandanten) |
+| Originaldateien übernommener Importe (Dokument der Kategorie „Importdatei“) und Importprotokoll | wie die betroffenen Daten (Mieterlisten wie Mieterdaten, Kontoauszüge und DATEV-Listen wie Buchungsbelege) | Import | Nachvollziehbarkeit, § 147 AO | keine automatische Löschung; „Rückgängig“ nimmt die Daten zurück, die Originaldatei und das Protokoll bleiben |
 | Posteingang, Quarantäne | abgelehnte und Quarantäne-Einträge nach 90 Tagen | Eingang | Art. 17 DSGVO | Löschen von Hand |
 | Upload-Links, Transaktionsräume, API-Schlüssel | laufen mit Ablaufdatum ab bzw. werden widerrufen | Ablauf | Zugriffsschutz | Ablauf **automatisch**; Einträge bleiben als Nachweis |
 | KI-Anfragen und -Antworten in der App | wie die betroffenen Daten | Erstellung | Nachvollziehbarkeit der Vorschläge | keine automatische Löschung |

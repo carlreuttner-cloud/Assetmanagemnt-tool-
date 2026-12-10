@@ -1,7 +1,9 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
+import Link from "next/link";
 import { knopfKlasse } from "@/components/klassen";
+import { fuelle } from "@/i18n/fuelle";
 import { versicherungImport, type ImportErgebnis } from "./aktionen";
 
 type Texte = {
@@ -20,9 +22,16 @@ type Texte = {
   gesamt: string;
   fehlerZeilen: string;
   laeuft: string;
+  status: string;
+  statusNamen: Record<"neu" | "geaendert" | "unveraendert", string>;
+  aendert: string;
+  zusammenfassung: string;
+  nichtsZuTun: string;
+  doppelt: string;
+  doppeltLink: string;
+  doppeltBestaetigung: string;
+  protokollLink: string;
 };
-
-const fuelle = (s: string, w: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(w[k] ?? ""));
 
 /** Upload, Vorschau je Zeile und Übernahme nach Bestätigung. */
 export function VersicherungImportFormular({ t }: { t: Texte }) {
@@ -48,12 +57,29 @@ export function VersicherungImportFormular({ t }: { t: Texte }) {
         </button>
       </form>
       {ergebnis.fehler && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{ergebnis.fehler}</p>}
-      {ergebnis.ok && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800" data-import-ok>{ergebnis.ok}</p>}
+      {ergebnis.ok && (
+        <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800" data-import-ok>
+          {ergebnis.ok}{" "}
+          {ergebnis.importId && (
+            <Link href={`/importe/${ergebnis.importId}`} className="underline">
+              {t.protokollLink}
+            </Link>
+          )}
+        </p>
+      )}
       {v && (
         <div className="space-y-3" data-import-vorschau>
           <p className="text-sm text-slate-700">
-            {fuelle(t.gesamt, { gueltig: v.gueltig, gesamt: v.zeilen.length })} {fehlerhaft > 0 && <span className="text-red-700">{fuelle(t.fehlerZeilen, { anzahl: fehlerhaft })}</span>}
+            {fuelle(t.zusammenfassung, { neu: v.neu, geaendert: v.geaendert, unveraendert: v.unveraendert })} {fehlerhaft > 0 && <span className="text-red-700">{fuelle(t.fehlerZeilen, { anzahl: fehlerhaft })}</span>}
           </p>
+          {v.doppelt && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-doppelt>
+              {fuelle(t.doppelt, { datum: v.doppelt.am })}{" "}
+              <Link href={`/importe/${v.doppelt.importId}`} className="underline">
+                {t.doppeltLink}
+              </Link>
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="tabelle" data-nicht-sortieren="">
               <thead>
@@ -65,7 +91,7 @@ export function VersicherungImportFormular({ t }: { t: Texte }) {
                   <th>{t.versicherer}</th>
                   <th>{t.ablauf}</th>
                   <th className="text-right">{t.praemie}</th>
-                  <th>{t.fehler}</th>
+                  <th>{t.status}</th>
                 </tr>
               </thead>
               <tbody>
@@ -78,14 +104,25 @@ export function VersicherungImportFormular({ t }: { t: Texte }) {
                     <td>{z.versicherer ?? "–"}</td>
                     <td>{z.ablauf ?? "–"}</td>
                     <td className="text-right tabular-nums">{z.praemie ?? "–"}</td>
-                    <td className="text-xs">{z.fehler.length ? <span className="text-red-700">{z.fehler.join("; ")}</span> : <span className="text-emerald-700">{t.ok}</span>}</td>
+                    <td className="text-xs" data-status={z.status ?? "fehler"}>
+                      {z.fehler.length ? (
+                        <span className="text-red-700">{z.fehler.join("; ")}</span>
+                      ) : (
+                        <span className={z.status === "unveraendert" ? "text-slate-500" : z.status === "geaendert" ? "text-amber-700" : "text-emerald-700"}>
+                          {z.status ? t.statusNamen[z.status] : t.ok}
+                          {z.aenderungen.length > 0 && ` (${fuelle(t.aendert, { felder: z.aenderungen.join(", ") })})`}
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {v.gueltig === 0 && fehlerhaft === 0 && <p className="text-sm text-slate-600">{t.nichtsZuTun}</p>}
           {v.gueltig > 0 && (
             <form
+              className="space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
@@ -93,7 +130,13 @@ export function VersicherungImportFormular({ t }: { t: Texte }) {
               }}
             >
               <input type="hidden" name="dateiname" value={v.dateiname} />
-              <input type="hidden" name="daten" value={v.daten} />
+              <input type="hidden" name="ablage" value={v.ablage} />
+              {v.doppelt && (
+                <label className="flex items-center gap-2 text-sm text-amber-900">
+                  <input type="checkbox" name="doppeltBestaetigt" value="ja" required className="h-4 w-4" />
+                  {t.doppeltBestaetigung}
+                </label>
+              )}
               <input type="hidden" name="modus" value="uebernehmen" />
               <button type="submit" className={knopfKlasse("primaer")} disabled={laeuft}>
                 {fuelle(t.uebernehmen, { anzahl: v.gueltig })}

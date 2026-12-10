@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { Feld, Marke, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { formatierer } from "@/lib/format";
+import { DateiHinweise, ImportLink } from "./datei-rueckfrage";
 import { kontoauszugUebernehmen, kontoauszugVorschau, type AuszugDatei, type AuszugStatus, type AuszugVorschauErgebnis } from "./kontoauszug-aktionen";
 
 type KreditOption = { id: string; text: string };
@@ -38,7 +39,10 @@ function Vorschau({
   const f = formatierer(mandant);
   const start = () => Object.fromEntries(dateien.flatMap((d, i) => d.auszuege.map((a) => [`${i}:${a.schluessel}`, a.kreditId ?? ""])));
   const [auswahl, setAuswahl] = useState<Record<string, string>>(start);
-  const [ergebnis, uebernehmen, laeuft] = useActionState(kontoauszugUebernehmen, {});
+  const [ergebnis, uebernehmen, laeuft] = useActionState<{ fehler?: string; ok?: string; importIds?: string[] }, FormData>(kontoauszugUebernehmen, {});
+  const [doppeltOk, setDoppeltOk] = useState<Record<number, boolean>>({});
+  const neuIn = (d: AuszugDatei) => d.auszuege.some((a) => a.status === "neu" || a.status === "abweichend");
+  const bestaetigungFehlt = dateien.some((d, i) => d.doppelt && neuIn(d) && !doppeltOk[i]);
   const geaendert = dateien.some((d, i) => d.auszuege.some((a) => (a.kreditId ?? "") !== auswahl[`${i}:${a.schluessel}`]));
   const formDaten = () => {
     const fd = new FormData();
@@ -46,8 +50,9 @@ function Vorschau({
       "dateienJson",
       JSON.stringify(
         dateien.map((d, i) => ({
+          ablage: d.ablage,
           dateiname: d.dateiname,
-          text: d.text,
+          doppeltBestaetigt: !!doppeltOk[i],
           auswahl: Object.fromEntries(d.auszuege.map((a) => [a.schluessel, auswahl[`${i}:${a.schluessel}`] ?? ""])),
         })),
       ),
@@ -64,6 +69,13 @@ function Vorschau({
           <div className="text-xs text-slate-500">
             {[d.format, fuelle(tk.anzahlAuszuege, { anzahl: d.auszuege.length }), `SHA-256 ${d.pruefsumme.slice(0, 16)}…`].filter(Boolean).join(" · ")}
           </div>
+          <DateiHinweise d={{ ablage: d.ablage, dateiname: d.dateiname, blatt: null, blaetter: [], zuordnung: "", zuordnungGemerkt: false, doppelt: d.doppelt }} t={t} sprache={mandant.sprache} />
+          {d.doppelt && neuIn(d) && !ergebnis.ok && (
+            <label className="mt-2 flex items-center gap-2 text-sm text-amber-900">
+              <input type="checkbox" checked={!!doppeltOk[i]} onChange={(e) => setDoppeltOk((x) => ({ ...x, [i]: e.target.checked }))} className="h-4 w-4" />
+              {t.importprotokoll.doppeltBestaetigung}
+            </label>
+          )}
           {d.fehler ? (
             <p className="mt-2 text-sm text-red-700">{tk.fehler[d.fehler]}</p>
           ) : (
@@ -135,13 +147,16 @@ function Vorschau({
       <p className="text-xs text-slate-500">{tk.uebernahmeHinweis}</p>
       <div className="flex flex-wrap items-center gap-3">
         {ergebnis.ok ? (
-          <span className="text-sm text-emerald-700">{ergebnis.ok}</span>
+          <>
+            <span className="text-sm text-emerald-700">{ergebnis.ok}</span>
+            <ImportLink id={ergebnis.importIds?.length === 1 ? ergebnis.importIds[0] : ergebnis.importIds?.length ? "" : undefined} t={t} />
+          </>
         ) : geaendert ? (
           <button type="button" disabled={pruefenLaeuft} onClick={() => neuPruefen(formDaten())} className={knopfKlasse("primaer")}>
             {ti.vorschau}
           </button>
         ) : anzahl > 0 ? (
-          <button type="button" disabled={laeuft} onClick={() => startTransition(() => uebernehmen(formDaten()))} className={knopfKlasse("primaer")}>
+          <button type="button" disabled={laeuft || bestaetigungFehlt} onClick={() => startTransition(() => uebernehmen(formDaten()))} className={knopfKlasse("primaer")}>
             {fuelle(tk.uebernehmen, { anzahl })}
           </button>
         ) : (

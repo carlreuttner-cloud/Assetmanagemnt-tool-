@@ -1,19 +1,18 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { refresh } from "next/cache";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum, formatDatum, type IsoDatum } from "@/lib/datum";
+import { holeVorschau, legeVorschauAb, type ImportDatei } from "@/lib/daten/import-datei";
+import { fuehreImportDurch } from "@/lib/daten/importvorgang";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { EingabeFehler, fuehreAus } from "@/lib/formular";
 import { dezimal } from "@/lib/geld";
 import { dekodiere } from "@/lib/import/csv";
 import { leseKontoauszuege, ordneZu, saldoArt, type AuszugFehler, type KreditKennung, type Richtung, type Zuordnung } from "@/lib/import/kontoauszug";
-
-const MAX_MB = 5;
 
 /** neu: wird übernommen; vorhanden: gleicher Saldo schon erfasst; abweichend: anderer Saldo zum selben Stichtag vorhanden. */
 export type AuszugStatus = "neu" | "vorhanden" | "abweichend" | "ohneSaldo" | "waehrung" | "ohneKredit";
@@ -37,16 +36,19 @@ export interface AuszugVorschau {
 }
 
 export interface AuszugDatei {
+  /** Name der Vorschau-Ablage (die Datei bleibt auf dem Server) */
+  ablage: string;
   dateiname: string;
-  text: string;
   format: string | null;
   fehler: AuszugFehler | null;
   pruefsumme: string;
+  /** Gleiche Datei schon eingespielt */
+  doppelt: ImportDatei["doppelt"];
   auszuege: AuszugVorschau[];
 }
 
 export type AuszugVorschauErgebnis = { fehler?: string; dateien?: AuszugDatei[] };
-type Eingang = { dateiname: string; text: string; auswahl: Record<string, string> };
+type Eingang = { ablage: string; dateiname: string; auswahl: Record<string, string>; doppeltBestaetigt?: boolean };
 
 async function auszugKontext() {
   const kontext = await pruefeZugriff("import", "schreiben");
@@ -63,11 +65,14 @@ async function auszugKontext() {
 
 const FORMAT_NAME: Record<string, string> = { CAMT053: "CAMT.053", MT940: "MT940" };
 
-async function pruefe(kontext: Kontext, eingaenge: Eingang[], kredite: KreditKennung[]): Promise<AuszugDatei[]> {
+type GepruefteDatei = AuszugDatei & { datei: ImportDatei };
+
+async function pruefe(kontext: Kontext, t: Texte, eingaenge: Eingang[], kredite: KreditKennung[]): Promise<GepruefteDatei[]> {
   const erlaubteIds = new Set(kredite.map((k) => k.id));
-  const dateien: AuszugDatei[] = [];
+  const dateien: GepruefteDatei[] = [];
   for (const e of eingaenge) {
-    const gelesen = leseKontoauszuege(e.text);
+    const datei = await holeVorschau(kontext.db, kontext.mandant.id, e.ablage, e.dateiname, t);
+    const gelesen = leseKontoauszuege(dekodiere(datei.daten));
     const auszuege: AuszugVorschau[] = [];
     for (const a of gelesen.auszuege) {
       const schluessel = String(a.nr);
@@ -112,12 +117,14 @@ async function pruefe(kontext: Kontext, eingaenge: Eingang[], kredite: KreditKen
       });
     }
     dateien.push({
-      dateiname: e.dateiname,
-      text: e.text,
+      ablage: datei.ablage,
+      dateiname: datei.dateiname,
       format: gelesen.format ? FORMAT_NAME[gelesen.format] : null,
       fehler: gelesen.fehler,
-      pruefsumme: createHash("sha256").update(e.text).digest("hex"),
+      pruefsumme: datei.pruefsumme,
+      doppelt: datei.doppelt,
       auszuege,
+      datei,
     });
   }
   return dateien;
@@ -128,10 +135,11 @@ function leseEingaenge(fd: FormData): Eingang[] {
     const liste = JSON.parse(String(fd.get("dateienJson") ?? "[]")) as unknown;
     if (!Array.isArray(liste)) return [];
     return liste
-      .filter((x): x is Eingang => typeof x?.dateiname === "string" && typeof x?.text === "string")
+      .filter((x): x is Eingang => typeof x?.dateiname === "string" && typeof x?.ablage === "string")
       .map((x) => ({
+        ablage: x.ablage,
         dateiname: x.dateiname.slice(0, 200),
-        text: x.text,
+        doppeltBestaetigt: x.doppeltBestaetigt === true,
         auswahl: Object.fromEntries(Object.entries(typeof x.auswahl === "object" && x.auswahl ? x.auswahl : {}).filter(([, v]) => typeof v === "string")) as Record<string, string>,
       }));
   } catch {
@@ -147,10 +155,13 @@ export async function kontoauszugVorschau(_v: AuszugVorschauErgebnis, fd: FormDa
     if (eingaenge.length === 0) {
       const hochgeladen = fd.getAll("dateien").filter((d): d is File => d instanceof File && d.size > 0);
       if (hochgeladen.length === 0) throw new EingabeFehler(t.importe.keineDatei);
-      if (hochgeladen.some((d) => d.size > MAX_MB * 1024 * 1024)) throw new EingabeFehler(fuelle(t.importe.dateiZuGross, { mb: MAX_MB }));
-      eingaenge = await Promise.all(hochgeladen.map(async (d) => ({ dateiname: d.name, text: dekodiere(new Uint8Array(await d.arrayBuffer())), auswahl: {} })));
+      eingaenge = [];
+      for (const d of hochgeladen) {
+        const abgelegt = await legeVorschauAb(kontext.db, kontext.mandant.id, d, t);
+        eingaenge.push({ ablage: abgelegt.ablage, dateiname: abgelegt.dateiname, auswahl: {} });
+      }
     }
-    dateien = await pruefe(kontext, eingaenge, kredite);
+    dateien = (await pruefe(kontext, t, eingaenge, kredite)).map((d): AuszugDatei => ({ ablage: d.ablage, dateiname: d.dateiname, format: d.format, fehler: d.fehler, pruefsumme: d.pruefsumme, doppelt: d.doppelt, auszuege: d.auszuege }));
   });
   return ergebnis.fehler ? { fehler: ergebnis.fehler } : { dateien };
 }
@@ -164,48 +175,72 @@ function quelleText(d: AuszugDatei, a: AuszugVorschau, t: Texte, sprache: string
   }).slice(0, 500);
 }
 
-/** Übernimmt die Schlusssalden als belegte Salden; alles wird aus dem Dateitext neu gelesen, nie aus Formularwerten. */
-export async function kontoauszugUebernehmen(_v: { fehler?: string; ok?: string }, fd: FormData) {
-  return fuehreAus(async () => {
+/**
+ * Übernimmt die Schlusssalden als belegte Salden; alles wird aus der Datei der Vorschau-Ablage neu gelesen, nie aus
+ * Formularwerten. Je Datei ein Importvorgang (alles oder nichts je Datei, Original als Dokument).
+ */
+export async function kontoauszugUebernehmen(_v: { fehler?: string; ok?: string; importIds?: string[] }, fd: FormData) {
+  const importIds: string[] = [];
+  const ergebnis = await fuehreAus(async () => {
     const { kontext, t, kredite } = await auszugKontext();
     const eingaenge = leseEingaenge(fd);
     if (eingaenge.length === 0) throw new EingabeFehler(t.importe.keineDatei);
-    const dateien = await pruefe(kontext, eingaenge, kredite);
+    const dateien = await pruefe(kontext, t, eingaenge, kredite);
+    for (const [i, d] of dateien.entries()) {
+      if (d.doppelt && !eingaenge[i].doppeltBestaetigt) throw new EingabeFehler(t.importprotokoll.doppeltBestaetigen);
+    }
     let neu = 0;
     let vorhanden = 0;
-    for (const d of dateien) {
-      const uebernehmen = d.auszuege.filter((a) => (a.status === "neu" || a.status === "abweichend") && a.kreditId);
-      vorhanden += d.auszuege.filter((a) => a.status === "vorhanden").length;
-      if (uebernehmen.length === 0) continue;
-      const krediteDerDatei = [...new Set(uebernehmen.map((a) => a.kreditId))];
-      const vorgang = await kontext.db.importvorgang.create({
-        data: {
-          art: "KONTOAUSZUG",
-          dateiname: d.dateiname,
-          benutzerId: kontext.benutzer.id,
-          kreditId: krediteDerDatei.length === 1 ? krediteDerDatei[0] : null,
-          ergebnis: { neu: uebernehmen.length, dublette: d.auszuege.filter((a) => a.status === "vorhanden").length, format: d.format, sha256: d.pruefsumme },
-        } as never,
-        select: { id: true },
-      });
-      for (const a of uebernehmen) {
-        await kontext.db.kreditsaldo.create({
-          data: {
-            kreditId: a.kreditId,
-            stichtag: alsDbDatum(a.stichtag!),
-            art: a.art,
-            betrag: a.betrag,
-            quelle: "KONTOAUSZUG",
-            quelleText: quelleText(d, a, t, kontext.mandant.sprache),
-            status: "BELEGT",
-            notiz: fuelle(t.kontoauszuege.notiz, { konto: a.konto, umsaetze: a.umsaetze, sha: d.pruefsumme.slice(0, 16) }),
-            importvorgangId: vorgang.id,
-          } as never,
-        });
-        neu++;
+    {
+      for (const d of dateien) {
+        const uebernehmen = d.auszuege.filter((a) => (a.status === "neu" || a.status === "abweichend") && a.kreditId);
+        const dubletten = d.auszuege.filter((a) => a.status === "vorhanden").length;
+        vorhanden += dubletten;
+        if (uebernehmen.length === 0) continue;
+        const krediteDerDatei = [...new Set(uebernehmen.map((a) => a.kreditId!))];
+        const stichtage = uebernehmen.map((a) => a.stichtag!).sort();
+        const v = await fuehreImportDurch(
+          kontext,
+          {
+            art: "KONTOAUSZUG",
+            dateiname: d.dateiname,
+            kreditId: krediteDerDatei.length === 1 ? krediteDerDatei[0] : null,
+            stand: stichtage[stichtage.length - 1],
+            original: {
+              daten: d.datei.daten,
+              dateiname: d.dateiname,
+              titel: `${t.importprotokoll.arten.KONTOAUSZUG} ${d.dateiname}`,
+              datum: stichtage[stichtage.length - 1],
+              bezug: { kreditId: krediteDerDatei.length === 1 ? krediteDerDatei[0] : null },
+            },
+          },
+          t,
+          async (db, h) => {
+            for (const a of uebernehmen) {
+              h.fundstelle(fuelle(t.importprotokoll.fundstelleAuszug, { nummer: a.auszugNummer ?? String(a.nr) }));
+              await db.kreditsaldo.create({
+                data: {
+                  kreditId: a.kreditId,
+                  stichtag: alsDbDatum(a.stichtag!),
+                  art: a.art,
+                  betrag: a.betrag,
+                  quelle: "KONTOAUSZUG",
+                  quelleText: quelleText(d, a, t, kontext.mandant.sprache),
+                  status: "BELEGT",
+                  notiz: fuelle(t.kontoauszuege.notiz, { konto: a.konto, umsaetze: a.umsaetze, sha: d.pruefsumme.slice(0, 16) }),
+                  importvorgangId: h.vorgangId,
+                } as never,
+              });
+            }
+            return { zahlen: { salden: uebernehmen.length, dublette: dubletten } };
+          },
+        );
+        importIds.push(v.vorgangId);
+        neu += uebernehmen.length;
       }
     }
     refresh();
     return { ok: fuelle(t.kontoauszuege.uebernommen, { neu, vorhanden }) };
   });
+  return { ...ergebnis, importIds };
 }

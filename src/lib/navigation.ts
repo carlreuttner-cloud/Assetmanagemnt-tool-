@@ -138,7 +138,7 @@ export const SEITEN: NavSeite[] = [
   { ebene: "dokumente", sammel: "dokumente", bereich: "dokumente", pfad: "/archiv", textSchluessel: "archiv" },
   { ebene: "dokumente", sammel: "datenraum", bereich: "dokumente", pfad: "/datenraum", textSchluessel: "datenraum", aktion: "schreiben" },
   { ebene: "dokumente", sammel: "datenraum", bereich: "dokumente", pfad: "/transaktionen", textSchluessel: "transaktionen", aktion: "schreiben" },
-  { ebene: "dokumente", bereich: "import", pfad: "/import", textSchluessel: "import" },
+  { ebene: "dokumente", bereich: "import", pfad: "/import", textSchluessel: "import", unterseiten: [{ pfad: "/importe", textSchluessel: "importprotokoll" }] },
   { ebene: "dokumente", bereich: "uebersicht", pfad: "/fehlende-daten", textSchluessel: "fehlendeDaten", auch: ["/datenhilfe"] },
   {
     ebene: "dokumente",

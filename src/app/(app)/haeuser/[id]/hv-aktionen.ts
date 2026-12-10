@@ -9,7 +9,7 @@ import { darf } from "@/lib/auth/rechte";
 import { eingabeQuelle } from "@/lib/bearbeiten";
 import { alsDbDatum, heute } from "@/lib/datum";
 import { ladeZuordnungen } from "@/lib/daten/hausverwaltung";
-import { legeHvBerichtAn, leseHvBerichtAus, uebernehmeHvBericht } from "@/lib/daten/hv-konten";
+import { legeHvBerichtAn, leseHvBerichtAus, uebernehmeHvBericht, verwerfeHvBericht } from "@/lib/daten/hv-konten";
 import { formatierer } from "@/lib/format";
 import { EingabeFehler, formularLeser, fuehreAus, type AktionsErgebnis } from "@/lib/formular";
 import { zuText } from "@/lib/geld";
@@ -189,7 +189,7 @@ export async function hvBerichtVerwerfen(ausleseId: string): Promise<AktionsErge
     const a = await kontext.db.hvBerichtAuslese.findFirst({ where: { id: ausleseId }, select: { hausId: true } });
     if (!a) notFound();
     if (a.hausId) await pruefeSichtbar(kontext, "haus", a.hausId);
-    await kontext.db.hvBerichtAuslese.update({ where: { id: ausleseId }, data: { verworfenAm: new Date() } });
+    await verwerfeHvBericht(kontext, ausleseId, t);
     refresh();
     return { ok: t.hvKonten.verworfen };
   });

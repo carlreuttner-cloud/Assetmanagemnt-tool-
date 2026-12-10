@@ -38,6 +38,15 @@ export default async function VersicherungImportSeite() {
             gesamt: ti.gesamt,
             fehlerZeilen: ti.fehlerZeilen,
             laeuft: ti.laeuft,
+            status: ti.status,
+            statusNamen: ti.statusNamen,
+            aendert: ti.aendert,
+            zusammenfassung: ti.zusammenfassung,
+            nichtsZuTun: ti.nichtsZuTun,
+            doppelt: t.importprotokoll.doppelt,
+            doppeltLink: t.importprotokoll.doppeltLink,
+            doppeltBestaetigung: t.importprotokoll.doppeltBestaetigung,
+            protokollLink: t.importprotokoll.protokollLink,
           }}
         />
       </Karte>
