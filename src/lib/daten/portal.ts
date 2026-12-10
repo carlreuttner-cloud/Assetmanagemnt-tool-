@@ -6,6 +6,7 @@ import { dezimal, type Decimal } from "@/lib/geld";
 import { positionStand, type PositionStand } from "@/lib/kapitalabruf";
 import { kontosummen, type Bewegung, type Kontosummen } from "@/lib/kapitalkonto";
 import { rendite, type Rendite } from "@/lib/rendite";
+import { fassungenVon, portalGesellschafterberichte } from "./gesellschafterbericht";
 
 export interface PortalKonto {
   id: string;
@@ -25,6 +26,8 @@ export interface Portal {
   gesellschaften: Array<{ id: string; name: string; mitKonto: boolean }>;
   konten: PortalKonto[];
   berichte: Array<{ id: string; jahr: number; quartal: number; stichtag: IsoDatum; gesellschaft: string; freigegebenAm: Date | null }>;
+  /** Freigegebene Gesellschafterberichte, je eigenem Kapitalkonto eine Fassung */
+  gesellschafterberichte: Array<{ id: string; kontoId: string; titel: string; untertitel: string; konto: string; gesellschaft: string; stichtag: IsoDatum; freigegebenAm: Date | null }>;
   dokumente: Array<{ id: string; titel: string; kategorie: string | null; jahr: number | null; dokumentDatum: IsoDatum | null; zuordnung: string; freigegebenAm: Date }>;
 }
 
@@ -116,12 +119,14 @@ export async function ladePortal(kontext: Kontext, vorschauMitgliedschaftId?: st
     };
   });
   const mitKonto = new Set(konten.map((k) => k.gesellschaftId));
+  const gesellschafterberichte = await portalGesellschafterberichte(kontext, ids, konten.map((k) => k.id));
   return {
     mitgliedschaftId: m.id,
     investor: m.benutzer.name ?? m.benutzer.email,
     gesellschaften: m.gesellschaftZuweisungen.map((z) => ({ ...z.gesellschaft, mitKonto: mitKonto.has(z.gesellschaft.id) })).sort((a, b) => a.name.localeCompare(b.name, "de")),
     konten,
     berichte: berichte.map((b) => ({ id: b.id, jahr: b.jahr, quartal: b.quartal, stichtag: isoDatum(b.stichtag)!, gesellschaft: b.gesellschaft?.name ?? "", freigegebenAm: b.freigegebenAm })),
+    gesellschafterberichte: gesellschafterberichte.map((x) => ({ id: x.bericht.id, kontoId: x.fassung.id, titel: x.bericht.titel, untertitel: x.untertitel, konto: x.fassung.name, gesellschaft: x.fassung.gesellschaft, stichtag: isoDatum(x.bericht.stichtag)!, freigegebenAm: x.bericht.freigegebenAm })),
     dokumente: dokumente.map((d) => ({
       id: d.id,
       titel: d.titel,
@@ -144,4 +149,24 @@ export async function portalDokument(kontext: Kontext, id: string, vorschauMitgl
     where: { id, investorFreigabeAm: { not: null }, OR: [{ gesellschaftId: { in: ids } }, { kredit: { gesellschaftId: { in: ids } } }, { haus: { gesellschaftId: { in: ids } } }] },
     select: { speicherPfad: true, mimeType: true, dateiname: true },
   });
+}
+
+/**
+ * Fassung eines Gesellschafterberichts für das Portal dieser Mitgliedschaft (für den Download): nur
+ * freigegeben, nur das eigene, heute verknüpfte Kapitalkonto, nur Berichte über zugewiesene Gesellschaften.
+ */
+export async function portalGesellschafterbericht(kontext: Kontext, id: string, kontoId: string, vorschauMitgliedschaftId?: string) {
+  const mitgliedschaftId = kontext.rolle === "INVESTOR" ? kontext.mitgliedschaftId : vorschauMitgliedschaftId;
+  if (!mitgliedschaftId) return null;
+  const [z, konto, b] = await Promise.all([
+    kontext.db.gesellschaftZuweisung.findMany({ where: { mitgliedschaftId, mitgliedschaft: { rolle: "INVESTOR" } }, select: { gesellschaftId: true } }),
+    kontext.db.gesellschafter.findFirst({ where: { id: kontoId, mitgliedschaftId }, select: { id: true, gesellschaftId: true } }),
+    kontext.db.bericht.findFirst({ where: { id, art: "GESELLSCHAFTERBERICHT", status: "FREIGEGEBEN" }, select: { id: true, status: true, inhalt: true, freigegebenVonName: true, freigegebenAm: true } }),
+  ]);
+  if (!konto || !b) return null;
+  const erlaubt = new Set(z.map((x) => x.gesellschaftId));
+  const analyse = (b.inhalt as { analyse?: { gesellschaften: Array<{ id: string }> } } | null)?.analyse;
+  if (!erlaubt.has(konto.gesellschaftId) || !analyse || !analyse.gesellschaften.every((g) => erlaubt.has(g.id))) return null;
+  const fassung = fassungenVon(b.inhalt).find((x) => x.id === konto.id);
+  return fassung ? { bericht: b, fassung } : null;
 }

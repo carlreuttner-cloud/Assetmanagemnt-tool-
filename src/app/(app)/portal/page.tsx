@@ -213,6 +213,48 @@ export default async function PortalSeite({ searchParams }: PageProps<"/portal">
             )}
           </Karte>
 
+          <Karte titel={tp.gesellschafterberichte}>
+            {portal.gesellschafterberichte.length === 0 ? (
+              <Leer>{tp.keineGesellschafterberichte}</Leer>
+            ) : (
+              <div className="space-y-3" data-portal-gesellschafterberichte>
+                <p className="text-sm text-slate-600">{tp.gesellschafterberichteHinweis}</p>
+                <Tabelle>
+                  <thead>
+                    <tr>
+                      <th>{tp.spalten.bericht}</th>
+                      <th>{tp.spalten.konto}</th>
+                      <th>{tp.spalten.stichtag}</th>
+                      <th>{tp.spalten.freigegeben}</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {portal.gesellschafterberichte.map((b) => (
+                      <tr key={`${b.id}-${b.kontoId}`}>
+                        <td>
+                          {b.titel}
+                          <div className="text-xs text-slate-500">{b.untertitel}</div>
+                        </td>
+                        <td>
+                          {b.konto}
+                          <div className="text-xs text-slate-500">{b.gesellschaft}</div>
+                        </td>
+                        <td>{f.datum(b.stichtag)}</td>
+                        <td>{b.freigegebenAm ? f.datum(b.freigegebenAm.toISOString().slice(0, 10)) : "–"}</td>
+                        <td className={rechts}>
+                          <a href={`/api/portal/gesellschafterbericht/${b.id}/${b.kontoId}${vorschauParam}`} className="text-teal-700 hover:underline">
+                            {tp.word}
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Tabelle>
+              </div>
+            )}
+          </Karte>
+
           <Karte titel={tp.dokumente}>
             {portal.dokumente.length === 0 ? (
               <Leer>{tp.keineDokumente}</Leer>

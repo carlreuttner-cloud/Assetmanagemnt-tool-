@@ -6,7 +6,8 @@ import { ANALYSEN, gliederung as pruefeGliederung, vorperiode as vorperiodeVon, 
 import { faktenSammler, mitBezuegen } from "@/lib/analyse/fakten";
 import { mitTexten } from "@/lib/analyse/inhalt";
 import { analyseNachricht, demoAnalysetext } from "@/lib/analyse/ki";
-import { baueCashflow, type Abschlusszahlen } from "@/lib/analyse/cashflow";
+import { baueCashflow, type Abschlusszahlen, type CashflowKern } from "@/lib/analyse/cashflow";
+import { baueGesellschafterbericht, type GesellschafterFassung } from "@/lib/analyse/gesellschafterbericht";
 import { baueEreignisAbschnitt, sammleEreignisse, type Ereignis } from "@/lib/analyse/ereignisse";
 import { baueJahresbericht } from "@/lib/analyse/jahresbericht";
 import { baueRahmen, type RisikoEintrag, type TerminEintrag } from "@/lib/analyse/rahmen";
@@ -27,6 +28,8 @@ import { warnungText } from "./warnungen";
 
 /** Fachabschnitte von Jahres- und Halbjahresbericht (src/lib/analyse/jahresbericht.ts) */
 const JAHRES_ABSCHNITTE: ReadonlySet<string> = new Set(["grundlagen", "vermietung", "ertragslage", "finanzlage", "vermoegenslage", "planIst", "kapital", "instandhaltung"]);
+/** Fachabschnitte des Gesellschafterberichts (src/lib/analyse/gesellschafterbericht.ts); brauchen dieselbe Grundlage */
+const GESELLSCHAFTER_ABSCHNITTE: ReadonlySet<string> = new Set(["brief", "jahrInZahlen", "kapitalkonto", "haeuser", "finanzierung", "cashflowKurz", "beschluesse"]);
 
 export interface AnalyseWahl {
   art: AnalyseArt;
@@ -119,7 +122,7 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   const gewaehlt = new Set(gliederung);
 
   // Ereignisse und Notizen „für Berichte“ (für den Abschnitt „Wesentliche Ereignisse“ und den Cashflow-Rechenweg)
-  const mitCashflow = gliederung.some((id) => id.startsWith("cashflow") || id === "ausschuettungsfaehig");
+  const mitCashflow = gliederung.some((id) => id.startsWith("cashflow") || id === "ausschuettungsfaehig" || id === "beschluesse");
   let ereignisse: Ereignis[] = [];
   let notizen: Array<{ text: string; quelle: string; datum: IsoDatum }> = [];
   if (gewaehlt.has("ereignisse") || mitCashflow) {
@@ -143,17 +146,20 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   // Rückstände gibt es nur als aktuellen Stand (jüngste Mieterliste): bekannt nur, wenn der Stichtag höchstens 45 Tage zurückliegt
   const tc = t.analysen.cashflow;
   const rueckstand = !details ? { wert: null, fehlt: tc.fehlt.rueckstandRecht } : stichtag >= plusTage(heute(), -45) ? { wert: ist.rueckstand, fehlt: null } : { wert: null, fehlt: tc.fehlt.rueckstandAlt };
-  const mitJahr = gliederung.some((id) => JAHRES_ABSCHNITTE.has(id));
+  const mitGesellschafter = gliederung.some((id) => GESELLSCHAFTER_ABSCHNITTE.has(id));
+  const mitJahr = mitGesellschafter || gliederung.some((id) => JAHRES_ABSCHNITTE.has(id));
   const konten = mitCashflow || mitJahr ? await ladeGesellschaftsKonten(kontext, {}, grundlage) : null;
   const kontenGewaehlt = konten ? konten.liste.filter((g) => ids.has(g.id)) : [];
 
+  let je: Awaited<ReturnType<typeof ladeJahresEingabe>> | null = null;
   if (mitJahr) {
-    const je = await ladeJahresEingabe(kontext, t, { angaben, ids: [...ids], haeuser, hausName, kredite, referenzwerte: grundlage.referenzwerte, ist, vor, vergleichStichtag, konten: kontenGewaehlt, rueckstand });
+    je = await ladeJahresEingabe(kontext, t, { angaben, ids: [...ids], haeuser, hausName, kredite, referenzwerte: grundlage.referenzwerte, ist, vor, vergleichStichtag, konten: kontenGewaehlt, rueckstand });
     const jb = baueJahresbericht(je, s, t, f);
     for (const [id, a] of jb.abschnitte) if (gewaehlt.has(id)) alle.set(id, a);
     luecken.push(...jb.luecken);
   }
 
+  let kern: CashflowKern | null = null;
   if (mitCashflow) {
     const mVon = monatsNummer(w.zeitraum.von);
     const mBis = monatsNummer(w.zeitraum.bis);
@@ -204,6 +210,15 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
     );
     for (const [id, a] of cf.abschnitte) alle.set(id, a);
     luecken.push(...cf.luecken);
+    kern = cf.kern;
+  }
+
+  let fassungen: GesellschafterFassung[] = [];
+  if (mitGesellschafter && je) {
+    const gb = baueGesellschafterbericht({ jahr: je, cashflow: kern }, s, t, f);
+    for (const [id, a] of gb.abschnitte) if (gewaehlt.has(id)) alle.set(id, a);
+    luecken.push(...gb.luecken);
+    if (gewaehlt.has("kapitalkonto")) fassungen = gb.fassungen;
   }
 
   const abschnitte = gliederung.flatMap((id) => {
@@ -231,6 +246,7 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
     quellen: [...new Set(fakten.map((x) => x.quelle).filter((q): q is string => !!q))],
     analyse: angaben,
     fakten,
+    ...(fassungen.length ? { gesellschafterFassungen: fassungen } : {}),
   };
 }
 

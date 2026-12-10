@@ -16,6 +16,7 @@ import { GUV_POSTEN, BILANZ_POSTEN, rechne, type Posten } from "../finanzen";
 import type { Formatierer } from "../format";
 import { dezimal, type Decimal } from "../geld";
 import type { Kennzahlen } from "../kennzahlen";
+import type { Bewegung } from "../kapitalkonto";
 import type { RestschuldNachweis } from "../kredit";
 import { planIst, type PlanWerte, type PlanZeile } from "../plan-ist";
 import type { Fakt, FaktenSammler } from "./fakten";
@@ -58,6 +59,11 @@ export interface JahresEingabe {
     flaeche: Decimal;
     verkehrswert: { stichtag: IsoDatum; wert: Decimal } | null;
     verkehrswertVor: { stichtag: IsoDatum; wert: Decimal } | null;
+    /** Ist-Jahresnettokaltmiete des Hauses zum Stichtag; null, wenn keine Miete bekannt ist */
+    istJahr: Decimal | null;
+    /** Mieten einzelner Einheiten fehlen (Summe unvollständig) */
+    mieteUnvollstaendig: boolean;
+    leerstand: Decimal | null;
   }>;
   kredite: Array<{
     name: string;
@@ -76,7 +82,20 @@ export interface JahresEingabe {
   abschluss: AbschlussSumme | null;
   abschlussVor: AbschlussSumme | null;
   plan: { werte: PlanWerte; erklaerungen: Partial<Record<PlanZeile, string>>; quelle: string; entwurf: boolean; fehlen: string[] } | null;
-  gesellschafter: Array<{ name: string; gesellschaft: string; beteiligung: Decimal | null; eingezahlt: Decimal | null; einlagen: Decimal; ausschuettungen: Decimal }>;
+  gesellschafter: Array<{
+    id: string;
+    name: string;
+    gesellschaftId: string;
+    gesellschaft: string;
+    /** Investoren-Mitgliedschaft, die dieses Kapitalkonto im Portal sieht */
+    mitgliedschaftId: string | null;
+    beteiligung: Decimal | null;
+    eingezahlt: Decimal | null;
+    einlagen: Decimal;
+    ausschuettungen: Decimal;
+    /** alle Bewegungen des Kapitalkontos (Datum null = unbekannt) */
+    bewegungen: Bewegung[];
+  }>;
   investitionen: Array<{ haus: string; datum: IsoDatum; kategorie: string | null; beschreibung: string; betrag: Decimal }>;
   investitionenVor: Decimal | null;
   massnahmen: Array<{ haus: string; bezeichnung: string; status: string; budget: Decimal | null; ist: Decimal; ende: IsoDatum | null }>;
@@ -112,17 +131,18 @@ const ueberMonate = (m: Array<{ k: Kennzahlen }> | null, w: (k: Kennzahlen) => D
   return werte.some((x) => x === null) ? null : summe(werte as Decimal[]);
 };
 
-export function baueJahresbericht(e: JahresEingabe, s: FaktenSammler, t: Texte, f: Formatierer): { abschnitte: Map<string, Abschnitt>; luecken: Luecken } {
+/**
+ * Vergleichszeilen und -tabellen für Fachabschnitte: Bestandsgrößen gegen den Vergleichsstichtag,
+ * Zeitraumgrößen gegen die Vorperiode (auch vom Gesellschafterbericht genutzt).
+ */
+export function vergleichsHelfer(e: Pick<JahresEingabe, "angaben" | "vergleichStichtag">, s: FaktenSammler, t: Texte, f: Formatierer) {
   const tj = t.analysen.jahresbericht;
-  const titel = t.analysen.abschnitte;
   const a = e.angaben;
   const { von, bis } = a.zeitraum;
   const zeitraum = `${f.datum(von)} – ${f.datum(bis)}`;
   const vp = a.vergleich !== "PLAN" ? a.vorperiode : null;
   const vpText = vp ? `${f.datum(vp.von)} – ${f.datum(vp.bis)}` : null;
   const vs = a.vergleich !== "PLAN" ? e.vergleichStichtag : null;
-  const luecken: Luecken = [];
-  const abschnitte = new Map<string, Abschnitt>();
   const nachtragen = "/fehlende-daten";
 
   /** Zeile mit optionalem Vergleich; `art` bestimmt, ob Stichtag (Bestand) oder Zeitraum gilt. */
@@ -152,6 +172,25 @@ export function baueJahresbericht(e: JahresEingabe, s: FaktenSammler, t: Texte, 
     };
   };
   const kopfStichtag = (d: IsoDatum) => fuelle(tj.spalten.stichtag, { datum: f.datum(d) });
+  return { zeile, tabelle, kopfStichtag, zeitraum, vp, vpText, vs };
+}
+
+export type VergleichsZeile = ReturnType<ReturnType<typeof vergleichsHelfer>["zeile"]>;
+
+export function baueJahresbericht(e: JahresEingabe, s: FaktenSammler, t: Texte, f: Formatierer): { abschnitte: Map<string, Abschnitt>; luecken: Luecken } {
+  const tj = t.analysen.jahresbericht;
+  const titel = t.analysen.abschnitte;
+  const a = e.angaben;
+  const { von, bis } = a.zeitraum;
+  const zeitraum = `${f.datum(von)} – ${f.datum(bis)}`;
+  const vp = a.vergleich !== "PLAN" ? a.vorperiode : null;
+  const vpText = vp ? `${f.datum(vp.von)} – ${f.datum(vp.bis)}` : null;
+  const vs = a.vergleich !== "PLAN" ? e.vergleichStichtag : null;
+  const luecken: Luecken = [];
+  const abschnitte = new Map<string, Abschnitt>();
+  const nachtragen = "/fehlende-daten";
+
+  const { zeile, tabelle, kopfStichtag } = vergleichsHelfer(e, s, t, f);
   const unbekanntLuecke = (abschnitt: string, x: Fakt) => {
     if (x.roh === null) luecken.push({ abschnitt, text: `${x.bezeichnung}: ${x.fehlt ?? t.analysen.fakten.unbekannt}` });
   };

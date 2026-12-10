@@ -7,7 +7,7 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { heute } from "@/lib/datum";
-import { berichtFilter } from "@/lib/daten/quartalsbericht";
+import { archivFilter, berichtFilter } from "@/lib/daten/quartalsbericht";
 import { BERICHT_ARTEN } from "@/lib/bericht";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { vorlagenFilter } from "@/lib/daten/vorlagen";
@@ -39,7 +39,7 @@ export default async function BerichteSeite({ searchParams }: PageProps<"/berich
     kontext.db.gesellschaft.findMany({ where: { id: erlaubt(sicht.gesellschaftIds) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     kontext.db.kredit.findMany({ where: { gesellschaftId: erlaubt(sicht.gesellschaftIds) }, orderBy: { bezeichnung: "asc" }, select: { id: true, bezeichnung: true, kreditnummer: true, gesellschaft: { select: { name: true } } } }),
     kontext.db.bericht.findMany({
-      where: { ...berichtFilter(kontext.rolle, sicht.gesellschaftIds), ...(artFilter ? { art: artFilter } : {}) },
+      where: { AND: [archivFilter(kontext.rolle, sicht.gesellschaftIds), artFilter ? { art: artFilter } : {}] },
       orderBy: [{ erstelltAm: "desc" }],
       take: 200,
       select: { id: true, art: true, titel: true, stichtag: true, status: true, erstelltVonName: true, erstelltAm: true, freigegebenVonName: true, freigegebenAm: true, inhalt: true },

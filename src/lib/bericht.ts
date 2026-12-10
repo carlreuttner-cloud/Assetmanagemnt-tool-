@@ -15,6 +15,7 @@ import { Decimal as DecimalKlasse, type Decimal } from "./geld";
 import type { AnalyseArt, Empfaenger, Vergleich, Zeitraum } from "./analyse/arten";
 import type { Fakt } from "./analyse/fakten";
 import type { AbschnittText } from "./analyse/text";
+import type { GesellschafterFassung } from "./analyse/gesellschafterbericht";
 
 export const BERICHT_ARTEN = ["BANKBERICHT", "PRUEFUNGSUNTERLAGEN", "JAHRESABSCHLUSS", "INVESTORENBERICHT", "JAHRESBERICHT", "HALBJAHRESBERICHT", "CASHFLOWANALYSE", "GESELLSCHAFTERBERICHT"] as const;
 export type BerichtArt = (typeof BERICHT_ARTEN)[number];
@@ -126,6 +127,8 @@ export interface BerichtInhalt {
   fakten?: Fakt[];
   /** Text je Abschnitt (KI-Entwurf oder selbst bearbeitet), Zahlen als Verweise [[F…]] */
   texte?: Record<string, AbschnittText>;
+  /** Gesellschafterbericht: Abschnitt „Kapitalkonten“ je Gesellschafter (nur eigenes Konto) für die Fassung je Gesellschafter */
+  gesellschafterFassungen?: GesellschafterFassung[];
   datev?: { kontenrahmen: string; zeilen: Array<{ umsatz: string; sh: "S" | "H"; konto: string; gegenkonto: string; belegdatum: IsoDatum; beleg: string; text: string }> };
 }
 
