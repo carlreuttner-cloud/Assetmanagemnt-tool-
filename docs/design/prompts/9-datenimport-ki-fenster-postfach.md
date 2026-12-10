@@ -141,7 +141,7 @@ Heute zählt der Absender. Bei Weiterleitungen ist der Absender aber ein Kollege
 Jeder Anhang (und Links auf Dateien werden **nicht** abgerufen) geht durch die Pipeline aus PR 2. Der Mailtext ist ein Hinweis wie der freie Text im Fenster.
 
 ### 4.4 Automatisch übernehmen, wenn sicher
-Neue Einstellung je Mandant für die Import-Adresse (und getrennt für das Team-Postfach aus PR 5): **„Nur vorschlagen“** oder **„Automatisch übernehmen, wenn sicher“**. Standard: siehe Hinweis am Ende.
+Neue Einstellung je Mandant für die Import-Adresse (und getrennt für das Team-Postfach aus PR 5): **„Nur vorschlagen“** oder **„Automatisch übernehmen, wenn sicher“**. Standard: „Automatisch übernehmen, wenn sicher“ (Entscheidung von Carl am 10.12.2026).
 
 „Sicher“ heißt **alles** davon:
 - Art mit Sicherheit „hoch“ erkannt und in einer Liste erlaubter Arten (einstellbar; Standard: Mieterliste, Kreditbuchungen, Kontoauszug, HV-Bericht, Saldenbestätigung, Leerstandsliste),
@@ -231,4 +231,4 @@ Neue Seite **Daten → Lieferungen**: je Hausverwaltung (bzw. Bank, Steuerberate
 
 ---
 
-**Hinweis zur Automatik (Entscheidung von Carl):** Bisher gilt „gespeichert wird erst nach Bestätigung“. Für Import-Adresse und Team-Postfach ist der Standard **„Automatisch übernehmen, wenn sicher“** (eng definiert in 4.4, jederzeit rückgängig, Tagesbericht). Das KI-Fenster selbst übernimmt nie ohne Klick.
+**Entscheidung zur Automatik (Carl, 10.12.2026):** Bisher gilt „gespeichert wird erst nach Bestätigung“. Für Import-Adresse und Team-Postfach ist der Standard **„Automatisch übernehmen, wenn sicher“** (eng definiert in 4.4, jederzeit rückgängig, Tagesbericht). Das KI-Fenster selbst übernimmt nie ohne Klick.
