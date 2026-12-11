@@ -25,3 +25,11 @@ export function setzeHerleitungenSpaeter() {
 
 /** Marke der Anfrage, wenn Herleitungen erst beim Aufklappen kommen; sonst null (vollständig ausgeben). */
 export const herleitungSpaeter = (): string | null => (zustand().spaeter ? zustand().marke : null);
+
+export type HerleitungLage = "links" | "rechts" | "ecke";
+
+/** Klassen des aufgeklappten Kastens (Server und Browser brauchen dieselben; der Platzhalter bekommt sie erst beim Aufklappen). */
+export const herleitungInhaltKlasse = (lage: HerleitungLage) =>
+  `z-20 mt-1 w-72 max-w-[85vw] rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case tracking-normal whitespace-normal text-slate-700 shadow-lg ${
+    lage === "rechts" ? "relative ml-auto" : lage === "ecke" ? "absolute right-0" : "absolute left-0"
+  }`;

@@ -2,23 +2,27 @@
 
 import { useEffect } from "react";
 import { findeHerleitung, ladeHerleitungen, type HerleitungsInhalte } from "@/lib/herleitung-laden";
-import { HERLEITUNG_COOKIE } from "@/lib/herleitung-modus";
+import { HERLEITUNG_COOKIE, herleitungInhaltKlasse, type HerleitungLage } from "@/lib/herleitung-modus";
 
 /**
  * Design „Modern“: Die Herleitung (ⓘ) öffnet sich als Seitenleiste von rechts (CSS in globals.css).
  * Hier nur die Bedienung dazu: immer nur eine Herleitung offen, Esc und Klick daneben schließen.
  * In den anderen Designs bleibt das Aufklappen wie gehabt (mehrere gleichzeitig möglich).
  */
-export function HerleitungSteuerung() {
+export function HerleitungSteuerung({ laedt }: { laedt: string }) {
   // Herleitungen, die erst beim Aufklappen geladen werden (alle Designs): einmal je Seitenaufbau holen,
   // danach kommt jede weitere sofort. Die Marke am Platzhalter wechselt mit jedem Aufbau der Seite durch
   // den Server; so wird nach Änderungen neu geladen statt ein alter Stand gezeigt.
   useEffect(() => {
     const geladen = new Map<string, Promise<HerleitungsInhalte>>();
+    let laedtNeu = false;
     const fuelle = async (d: HTMLDetailsElement) => {
       const marke = d.getAttribute("data-herleitung-spaeter");
       const inhalt = d.querySelector<HTMLElement>(":scope > [data-herleitung-inhalt]");
       if (!marke || !inhalt || d.dataset.herleitungGefuellt === marke) return;
+      // Platzhalter sofort als Kasten zeigen, bis der Inhalt da ist
+      inhalt.className = herleitungInhaltKlasse((inhalt.dataset.herleitungLage as HerleitungLage | undefined) ?? "links");
+      inhalt.textContent = laedt;
       const adresse = window.location.href;
       const schluessel = `${marke}|${adresse}`;
       let anfrage = geladen.get(schluessel);
@@ -35,6 +39,8 @@ export function HerleitungSteuerung() {
       // inzwischen andere Seite oder neuer Stand: nichts einsetzen
       if (!d.isConnected || d.getAttribute("data-herleitung-spaeter") !== marke || window.location.href !== adresse) return;
       if (html === null) {
+        if (laedtNeu) return;
+        laedtNeu = true;
         // Rückfall: Seite einmal mit allen Herleitungen laden (Cookie gilt nur kurz)
         document.cookie = `${HERLEITUNG_COOKIE}=1; path=/; max-age=20; samesite=lax`;
         window.location.reload();
@@ -49,7 +55,7 @@ export function HerleitungSteuerung() {
     };
     document.addEventListener("toggle", beimOeffnen, true);
     return () => document.removeEventListener("toggle", beimOeffnen, true);
-  }, []);
+  }, [laedt]);
 
   useEffect(() => {
     const modern = () => document.querySelector("[data-design]")?.getAttribute("data-design") === "modern" && window.matchMedia("(min-width: 640px)").matches;

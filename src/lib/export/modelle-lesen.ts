@@ -1,3 +1,4 @@
+import { setzeTeilstueckeEin } from "@/lib/dom-teilstuecke";
 import type { ExportModell } from "@/lib/export/modell";
 
 /** Kopfzeile, mit der die Export-Leiste die Seite samt Exportmodellen anfordert (siehe `ExportDaten`). */
@@ -26,7 +27,9 @@ export async function ladeExportModelle(adresse: string): Promise<Array<{ name: 
   try {
     const antwort = await fetch(adresse, { headers: { [EXPORT_KOPFZEILE]: "1" }, credentials: "same-origin", cache: "no-store" });
     if (!antwort.ok) return [];
-    return leseExportModelle(new DOMParser().parseFromString(await antwort.text(), "text/html"));
+    const dokument = new DOMParser().parseFromString(await antwort.text(), "text/html");
+    setzeTeilstueckeEin(dokument);
+    return leseExportModelle(dokument);
   } catch {
     return [];
   }

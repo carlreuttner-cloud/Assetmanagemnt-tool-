@@ -25,6 +25,8 @@ import { bearbeitenRechte } from "@/lib/daten/bearbeiten";
 import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus } from "@/lib/nutzungsart";
 import { darfEinheitNotiz, notizFilterAus, notizSortwert, NotizSpalteZelle, passtNotizFilter } from "@/components/notiz-spalte";
 import { ladeEinheitNotizen } from "@/lib/daten/notizen";
+import { Seitennavigation } from "@/components/seitennavigation";
+import { seitenweise, zahlWert } from "@/lib/seiten";
 
 const PFAD = "/leerstaende";
 
@@ -197,6 +199,19 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const mitVor = aktuell.filter((x) => x.vormiete?.sollMiete);
   const vorSumme = mitVor.reduce((s, x) => s.plus(x.vormiete!.sollMiete!), dezimal(0));
   const dauerSumme = ehemalig.reduce((s, x) => s + x.monate, 0);
+  // Ehemalige Leerstände seitenweise (100 je Seite); Kacheln, Reiter-Zahl und Export rechnen über alle.
+  // Sortierung per Spaltenklick auf dem Server über alle Seiten (Sortwerte wie in den Zellen).
+  const imLeerstand = (x: (typeof ehemalig)[number]) => summeImZeitraum(daten.investitionen.get(x.einheit.id) ?? [], x.von, x.bis);
+  const seiteEhemalig = seitenweise(ehemalig, sp, [
+    (x) => [x.einheit.bezeichnung, zuEinheit.get(x.einheit.id)?.lage ?? "", zuEinheit.get(x.einheit.id)?.haus ?? ""].join(" "),
+    (x) => t.einheitArten[x.einheit.art],
+    (x) => x.bis,
+    (x) => String(x.monate),
+    (x) => zahlWert(x.vormiete?.sollMiete),
+    (x) => zahlWert(x.nachmiete.miete),
+    (x) => (imLeerstand(x).anzahl === 0 ? null : zahlWert(imLeerstand(x).summe)),
+    (x) => notizSortwert(notizen, x.einheit.id),
+  ]);
   const mitEntgangen = aktuell.filter((x) => x.lage.entgangenLeer);
   const entgangenSumme = mitEntgangen.reduce((s, x) => s.plus(x.lage.entgangenLeer!), dezimal(0));
   const freigegeben = aktuell.filter((x) => x.lage.stand.freigegebenSeit).length;
@@ -506,7 +521,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
             {ehemalig.length === 0 ? (
               <Leer>{tl.keineEhemalig}</Leer>
             ) : (
-              <Tabelle>
+              <Tabelle seite={seiteEhemalig}>
                 <thead>
                   <tr>
                     <th>{tl.einheit}</th>
@@ -522,9 +537,9 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                   </tr>
                 </thead>
                 <tbody>
-                  {ehemalig.map((x) => {
+                  {seiteEhemalig.zeilen.map((x) => {
                     const e = x.einheit;
-                    const imLeer = summeImZeitraum(daten.investitionen.get(e.id) ?? [], x.von, x.bis);
+                    const imLeer = imLeerstand(x);
                     return (
                       <tr key={`${e.id}-${x.von}`}>
                         {einheitZelle(e.id)}
@@ -574,6 +589,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                 </tbody>
               </Tabelle>
             )}
+            <Seitennavigation seite={seiteEhemalig} pfad={PFAD} sp={sp} t={t} f={f} />
           </Karte>
         </>
       )}

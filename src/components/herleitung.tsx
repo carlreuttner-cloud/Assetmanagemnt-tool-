@@ -15,7 +15,7 @@ import { NUTZUNGSARTEN } from "@/lib/nutzungsart";
 import { BEWIRTSCHAFTUNG_ARTEN } from "@/lib/bewirtschaftung";
 import { HilfeBlock } from "./datenhilfe";
 import { leerText } from "./nutzungsart";
-import { herleitungSpaeter } from "@/lib/herleitung-modus";
+import { herleitungInhaltKlasse, herleitungSpaeter } from "@/lib/herleitung-modus";
 
 export interface HerleitungDaten {
   berechnung?: ReactNode;
@@ -34,9 +34,7 @@ export interface HerleitungDaten {
 /** Wert mit aufklappbarer Herleitung. */
 export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { wert: ReactNode; herleitung: HerleitungDaten; t: Texte; ausrichtung?: "links" | "rechts" | "ecke" }) {
   const th = t.herleitung;
-  const inhaltKlasse = `z-20 mt-1 w-72 max-w-[85vw] rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case tracking-normal whitespace-normal text-slate-700 shadow-lg ${
-    ausrichtung === "rechts" ? "relative ml-auto" : ausrichtung === "ecke" ? "absolute right-0" : "absolute left-0"
-  }`;
+  const inhaltKlasse = herleitungInhaltKlasse(ausrichtung);
   // Seiten mit sehr vielen Werten: Inhalt erst beim Aufklappen laden (src/lib/herleitung-modus.ts)
   const spaeter = herleitungSpaeter();
   if (spaeter !== null)
@@ -48,11 +46,8 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
             <span aria-hidden className="info-symbol text-xs font-normal group-open:font-semibold">ⓘ</span>
             <span className="sr-only">{th.oeffnen}</span>
           </summary>
-          <div className={inhaltKlasse} data-herleitung-inhalt>
-            <p className="text-slate-500" role="status">
-              {th.laedt}
-            </p>
-          </div>
+          {/* Klassen und „wird geladen“ setzt der Browser beim Aufklappen (herleitung-steuerung.tsx) */}
+          <div data-herleitung-inhalt data-herleitung-lage={ausrichtung} />
         </details>
         <QuellenZeile herleitung={herleitung} t={t} ausrichtung={ausrichtung === "ecke" ? "rechts" : ausrichtung} />
       </>

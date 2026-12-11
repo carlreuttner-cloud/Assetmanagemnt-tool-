@@ -8,6 +8,7 @@
  * ihrer Reihenfolge unterschieden; passt etwas nicht, gilt die Herleitung als nicht zuordenbar
  * (der Aufrufer lädt die Seite dann vollständig).
  */
+import { setzeTeilstueckeEin } from "./dom-teilstuecke";
 import { HERLEITUNG_KOPFZEILE } from "./herleitung-modus";
 
 const HERLEITUNG = "details[data-herleitung]";
@@ -27,7 +28,8 @@ export function herleitungSchluessel(d: Element): string {
   return `${nr}|${(kopie.textContent ?? "").replace(/\s+/g, " ").trim()}`;
 }
 
-export type HerleitungsInhalte = Map<string, string[]>;
+/** Inhalte je Schlüssel in Dokumentreihenfolge; `stellen` merkt je Schlüssel die gleich aussehenden Stellen der angezeigten Seite. */
+export type HerleitungsInhalte = Map<string, string[]> & { stellen?: Map<string, Element[]> };
 
 /** Inhalte aller Herleitungen eines vollständig geladenen Dokuments, je Schlüssel in Dokumentreihenfolge. */
 export function leseHerleitungen(dokument: ParentNode): HerleitungsInhalte {
@@ -50,7 +52,19 @@ export function findeHerleitung(d: Element, seite: ParentNode, inhalte: Herleitu
   if (!liste) return null;
   if (liste.every((x) => x === liste[0])) return liste[0];
   // gleicher sichtbarer Text, verschiedene Herleitungen: nach Reihenfolge der gleich aussehenden Stellen
-  const gleiche = aeussere(seite).filter((x) => herleitungSchluessel(x) === k);
+  // (einmal je geladenem Stand für die ganze Seite bestimmt, nicht je Aufklappen)
+  let stellen = inhalte.stellen;
+  if (!stellen || !stellen.get(k)?.includes(d)) {
+    stellen = new Map();
+    for (const x of aeussere(seite)) {
+      const kx = herleitungSchluessel(x);
+      const bisher = stellen.get(kx);
+      if (bisher) bisher.push(x);
+      else stellen.set(kx, [x]);
+    }
+    inhalte.stellen = stellen;
+  }
+  const gleiche = stellen.get(k) ?? [];
   const nr = gleiche.indexOf(d);
   return gleiche.length === liste.length && nr >= 0 ? liste[nr] : null;
 }
@@ -59,5 +73,7 @@ export function findeHerleitung(d: Element, seite: ParentNode, inhalte: Herleitu
 export async function ladeHerleitungen(adresse: string): Promise<HerleitungsInhalte> {
   const antwort = await fetch(adresse, { headers: { [HERLEITUNG_KOPFZEILE]: "1" }, credentials: "same-origin", cache: "no-store" });
   if (!antwort.ok) throw new Error(`Herleitungen: ${antwort.status}`);
-  return leseHerleitungen(new DOMParser().parseFromString(await antwort.text(), "text/html"));
+  const dokument = new DOMParser().parseFromString(await antwort.text(), "text/html");
+  setzeTeilstueckeEin(dokument);
+  return leseHerleitungen(dokument);
 }
