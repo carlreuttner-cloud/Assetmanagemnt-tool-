@@ -52,7 +52,8 @@ export default async function RefinanzierungSeite() {
   return (
     <div className="max-w-7xl space-y-6">
       <ExportDaten
-        modell={exportRefinanzierung(
+        modell={() =>
+          exportRefinanzierung(
           {
             unterlagen: !!checkliste,
             wand: wand.map((w) => ({ jahr: w.jahr, name: jahrText(w.jahr), anzahl: w.anzahl, zinsbindung: w.zinsbindung, kreditende: w.kreditende, restschuld: w.restschuld, ohneBeleg: w.ohneBeleg })),

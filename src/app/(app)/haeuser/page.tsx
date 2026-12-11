@@ -71,7 +71,8 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
   const tk = t.kennzahlen;
 
   // Excel-Export (Layout „Klassisch“): dieselben Kennzahlen je Haus, gruppiert nach Gesellschaft
-  const exportModell = exportHaeuser(
+  const exportModell = () =>
+    exportHaeuser(
     [...zeilen]
       .sort((a, b) => a.h.gesellschaft.name.localeCompare(b.h.gesellschaft.name, "de"))
       .map(({ h, k }) => ({

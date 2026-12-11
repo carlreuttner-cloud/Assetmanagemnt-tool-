@@ -8,6 +8,7 @@ import { Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Reiter, Seitenkopf, Tab
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { darf } from "@/lib/auth/rechte";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
@@ -23,6 +24,7 @@ const STATUS_TON = { GEPLANT: "neutral", LAUFEND: "warnung", ABGESCHLOSSEN: "gut
 export default async function InvestitionenSeite({ searchParams }: PageProps<"/investitionen">) {
   const sp = await searchParams;
   const kontext = await pruefeZugriff("haeuser");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tl = t.listen;
@@ -77,7 +79,8 @@ export default async function InvestitionenSeite({ searchParams }: PageProps<"/i
     <div className="space-y-6">
       {!filter.ansicht && (massnahmen.length > 0 || freiGefiltert.length > 0) && (
         <ExportDaten
-          modell={exportInvestitionen(
+          modell={() =>
+          exportInvestitionen(
             {
               massnahmen: massnahmen.map(({ roh, daten, a }) => ({
                 bezeichnung: roh.bezeichnung,

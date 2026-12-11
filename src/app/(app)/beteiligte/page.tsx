@@ -118,7 +118,8 @@ export default async function BeteiligteSeite({
   return (
     <div className="space-y-6">
       <ExportDaten
-        modell={exportBeteiligte(
+        modell={() =>
+          exportBeteiligte(
           {
             art: fuelle(tb.reiter[art], { anzahl: liste.length }),
             liste,

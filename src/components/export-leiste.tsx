@@ -3,7 +3,7 @@
 import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Ausklappmenue, MENUE_EINTRAG } from "@/components/ausklappmenue";
-import { leseExportModelle } from "@/components/export-daten";
+import { hatSpaetereModelle, ladeExportModelle, leseExportModelle } from "@/lib/export/modelle-lesen";
 import { WERKZEUG_KNOPF } from "@/components/klassen";
 import { exportAuswahlPruefen, type KiPruefErgebnis } from "@/app/(app)/export/aktionen";
 import { fuelle } from "@/i18n/fuelle";
@@ -66,6 +66,17 @@ export function ExportLeiste({ texte, kopf, ki }: { texte: Texte; kopf: Kopf; ki
   const [laeuft, setLaeuft] = useState(false);
   const [modell, setModell] = useState<ExportModell | null>(null);
   const [eigeneModelle, setEigeneModelle] = useState<Array<{ name: string; modell: ExportModell }>>([]);
+  // Exportmodelle der Seite werden erst beim Öffnen des Menüs vom Server geholt (ExportDaten)
+  const [laedt, setLaedt] = useState(false);
+  const leseModelle = () => {
+    const wurzel = document.getElementById("inhalt") ?? document;
+    if (!hatSpaetereModelle(wurzel)) return setEigeneModelle(leseExportModelle(wurzel));
+    setEigeneModelle([]);
+    setLaedt(true);
+    void ladeExportModelle(window.location.href)
+      .then(setEigeneModelle)
+      .finally(() => setLaedt(false));
+  };
   const [auswahl, setAuswahl] = useState<ExportAuswahl | null>(null);
   const [kiStand, setKiStand] = useState<{ laeuft: boolean; ergebnis: KiPruefErgebnis | null }>({ laeuft: false, ergebnis: null });
   const ta = texte.auswahl;
@@ -192,7 +203,7 @@ export function ExportLeiste({ texte, kopf, ki }: { texte: Texte; kopf: Kopf; ki
         rechts
         klasse={WERKZEUG_KNOPF}
         titel={texte.exportieren}
-        beimOeffnen={() => setEigeneModelle(leseExportModelle(document.getElementById("inhalt") ?? document))}
+        beimOeffnen={leseModelle}
         knopf={
           <>
             <Download aria-hidden className="size-4" />
@@ -204,15 +215,15 @@ export function ExportLeiste({ texte, kopf, ki }: { texte: Texte; kopf: Kopf; ki
         {eigeneModelle.length > 1 ? (
           // Mehrere Downloads der Seite (z. B. „Übersicht“ und „Entwicklung“): je Eintrag ein eigenes Blatt
           eigeneModelle.map((e, i) => (
-            <button key={i} type="button" role="menuitem" className={MENUE_EINTRAG} onClick={() => oeffnen(e.modell)} disabled={laeuft} title={texte.excelTitel} data-export="excel" data-export-eintrag={e.name}>
+            <button key={i} type="button" role="menuitem" className={MENUE_EINTRAG} onClick={() => oeffnen(e.modell)} disabled={laeuft || laedt} title={texte.excelTitel} data-export="excel" data-export-eintrag={e.name}>
               <FileSpreadsheet aria-hidden className="size-4 text-slate-500" />
               {fuelle(tk.untermenue, { name: e.name || e.modell.titel })}
             </button>
           ))
         ) : (
-          <button type="button" role="menuitem" className={MENUE_EINTRAG} onClick={() => oeffnen(eigeneModelle[0]?.modell)} disabled={laeuft} title={texte.excelTitel} data-export="excel">
+          <button type="button" role="menuitem" className={MENUE_EINTRAG} onClick={() => oeffnen(eigeneModelle[0]?.modell)} disabled={laeuft || laedt} title={texte.excelTitel} data-export="excel" data-export-laedt={laedt ? "" : undefined}>
             <FileSpreadsheet aria-hidden className="size-4 text-slate-500" />
-            {texte.excel}
+            {laedt ? texte.laeuft : texte.excel}
           </button>
         )}
         <button type="button" role="menuitem" className={MENUE_EINTRAG} onClick={() => window.print()} title={texte.pdfTitel} data-export="pdf">

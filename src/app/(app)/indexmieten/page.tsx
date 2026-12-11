@@ -38,7 +38,8 @@ export default async function IndexmietenSeite() {
 
   return (
     <div className="space-y-6">
-      {zeilen.length > 0 && <ExportDaten modell={exportIndexmieten(zeilen, exportKopf(kontext), t, f)} />}
+      {zeilen.length > 0 && <ExportDaten modell={() =>
+          exportIndexmieten(zeilen, exportKopf(kontext), t, f)} />}
       <Seitenkopf titel={ti.titel} beschreibung={ti.beschreibung} />
 
       <Karte titel={`${ti.titel} (${zeilen.length})`}>

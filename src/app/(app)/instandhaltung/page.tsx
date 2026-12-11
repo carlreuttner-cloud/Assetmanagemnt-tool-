@@ -8,6 +8,7 @@ import { Begriff, Glossar, MitHerleitung, Unbekannt } from "@/components/herleit
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { ladeInstandhaltung } from "@/lib/daten/instandhaltung";
 import { formatierer } from "@/lib/format";
 import { faelligBis, kostenJeJahr, VORSCHAU_JAHRE } from "@/lib/instandhaltung";
@@ -15,6 +16,7 @@ import { STATUS_TON } from "./ton";
 
 export default async function InstandhaltungSeite({ searchParams }: PageProps<"/instandhaltung">) {
   const kontext = await pruefeZugriff("haeuser");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const ti = t.instandhaltung;
   const f = formatierer(kontext.mandant);
@@ -45,7 +47,8 @@ export default async function InstandhaltungSeite({ searchParams }: PageProps<"/
     <div className="max-w-6xl space-y-6">
       {bauteile.length > 0 && (
         <ExportDaten
-          modell={exportInstandhaltung(
+          modell={() =>
+          exportInstandhaltung(
             {
               zeilen: zeilen.map((b) => ({
                 bauteil: b.bezeichnung,

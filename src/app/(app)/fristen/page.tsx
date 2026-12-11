@@ -77,7 +77,8 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   return (
     <div className="space-y-6">
       <ExportDaten
-        modell={exportFristen(
+        modell={() =>
+          exportFristen(
           {
             stichtag,
             zeitraum: zeitraumText,

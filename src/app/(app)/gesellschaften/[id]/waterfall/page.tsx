@@ -142,7 +142,8 @@ export default async function WaterfallSeite({ params, searchParams }: PageProps
     <div className="space-y-6">
       {g.haeuser.length > 0 && (
         <ExportDaten
-          modell={exportWaterfall(
+          modell={() =>
+          exportWaterfall(
             {
               gesellschaft: g.name,
               datum,

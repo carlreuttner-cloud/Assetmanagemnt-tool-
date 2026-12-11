@@ -9,6 +9,7 @@ import { Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, Seitenkopf, Tabelle, re
 import { AblaufZelle, DeckungZelle, KuendigungZelle, PoliceLink, PraemieZelle, SicherungsscheinZelle, StatusMarken, statusText, SummeZelle, TeilsummeWert } from "@/components/versicherung";
 import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { darf } from "@/lib/auth/rechte";
 import { plusMonate } from "@/lib/datum";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
@@ -22,6 +23,7 @@ const ABLAUF_MONATE = ["3", "6", "12"] as const;
 
 export default async function VersicherungenSeite({ searchParams }: PageProps<"/versicherungen">) {
   const kontext = await pruefeZugriff("haeuser");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const tv = t.versicherungen;
   const f = formatierer(kontext.mandant);
@@ -78,7 +80,8 @@ export default async function VersicherungenSeite({ searchParams }: PageProps<"/
   const [qPolice, qHaus] = await Promise.all([ladeWertquellen(kontext, "Versicherung", policen.map((p) => p.id)), ladeWertquellen(kontext, "Haus", haeuser.map((h) => h.id))]);
   const statusName = (s: PoliceStatus) => tv.status[s];
   // Excel-Export (gefilterte Policen und Häuser wie die Ansicht)
-  const exportModell = exportVersicherungen(
+  const exportModell = () =>
+    exportVersicherungen(
     {
       filter: [
         filter.g ? (gesellschaften.find((g) => g.id === filter.g)?.name ?? "") : "",

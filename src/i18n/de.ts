@@ -529,6 +529,7 @@ export const de = {
   },
   herleitung: {
     oeffnen: "Herleitung anzeigen",
+    laedt: "Herleitung wird geladen …",
     titel: "Herleitung",
     schliessen: "Schließen: Esc, Klick daneben oder erneut auf den Wert",
     berechnung: "Berechnung",

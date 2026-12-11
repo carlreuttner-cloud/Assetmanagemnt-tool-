@@ -6,6 +6,7 @@ import { NutzungsartMarke } from "@/components/nutzungsart";
 import { Kachel, Kacheln, Karte, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { darf } from "@/lib/auth/rechte";
 import { type IsoDatum } from "@/lib/datum";
 import { ladeLeerstandDaten } from "@/lib/daten/leerstand";
@@ -112,6 +113,7 @@ function HausZelle({ h, stichtag, t, f }: { h: HausDurchschnitt; stichtag: IsoDa
 export default async function LeerstaendeSeite({ searchParams }: PageProps<"/leerstaende">) {
   const sp = await searchParams;
   const kontext = await pruefeZugriff("haeuser");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tl = t.leerstaende;
@@ -216,7 +218,8 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
               ? fuelle(tl.quelleListe, { quelle: v.flaecheQuelle.quelle, datum: f.datum(v.flaecheQuelle.stichtag) })
               : "–"
         }`;
-  const exportAktuell = exportLeerstaende(
+  const exportAktuell = () =>
+    exportLeerstaende(
     {
       stichtag,
       filter: exportFilter,
@@ -248,7 +251,8 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
     t,
     f,
   );
-  const exportEhemalig = exportEhemaligeLeerstaende(
+  const exportEhemalig = () =>
+    exportEhemaligeLeerstaende(
     {
       filter: exportFilter,
       zeilen: ehemalig.map((x) => {

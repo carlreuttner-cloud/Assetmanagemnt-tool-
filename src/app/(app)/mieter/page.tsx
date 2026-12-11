@@ -200,7 +200,8 @@ export default async function MieterSeite({ searchParams }: PageProps<"/mieter">
 
   // Excel-Export (Layout „Klassisch“): alle Zeilen der Ansicht (nicht nur diese Seite), je Haus, mit leeren Einheiten
   const mitLeeren = status === "aktiv" || status === "alle" || status === "leerstand";
-  const exportModell = exportMieterliste(
+  const exportModell = () =>
+    exportMieterliste(
     {
       vertraege: (status === "leerstand" ? [] : auswahl).flatMap((v) =>
         v.beginn
