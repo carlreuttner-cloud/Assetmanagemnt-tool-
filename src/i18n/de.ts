@@ -1145,6 +1145,8 @@ export const de = {
     alleGesellschaften: "Alle Gesellschaften",
     faellig: "Fällig oder überschritten",
     faelligHinweis: "Datum liegt vor heute: abgelaufene Zinsbindungen und Laufzeiten, Mieterhöhungen, die schon verlangt werden können.",
+    /** mit {anzahl}; Überschrift, wenn per Spaltenklick über alle Fristen sortiert ist */
+    sortiertAlle: "Alle Fristen nach Spalte sortiert ({anzahl})",
     keine: "Keine Fristen in diesem Zeitraum.",
     datum: "Datum",
     objekt: "Objekt",
