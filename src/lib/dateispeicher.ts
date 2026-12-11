@@ -63,15 +63,6 @@ export async function entferne(relativ: string): Promise<void> {
   await unlink(vollerPfad(relativ)).catch(() => undefined);
 }
 
-/** Tabellen und Kontoauszüge, die als Originaldatei eines Imports aufbewahrt werden (nur Ablage und Download, keine Texterkennung). */
-export const TABELLEN_TYPEN: Record<string, string> = {
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
-  "application/vnd.ms-excel": "xls",
-  "text/csv": "csv",
-  "application/xml": "xml",
-  "text/plain": "txt",
-};
-
 /** Typen, die der Browser direkt anzeigen darf; alles andere wird als Download ausgeliefert. */
 export const INLINE_TYPEN = new Set(Object.keys(DOKUMENT_TYPEN));
 

@@ -11,6 +11,7 @@ import { Formular } from "@/components/formular";
 import { Feld, Felder, Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { darf } from "@/lib/auth/rechte";
 import { formatMonat, monatsanfang, monatsende, monatsNummer } from "@/lib/datum";
 import { bearbeitenRechte, ladeWertquellen } from "@/lib/daten/bearbeiten";
@@ -37,6 +38,7 @@ const ausSchluessel = (text: string | undefined) => (text && /^\d{4}-\d{2}$/.tes
 
 export default async function MonatsendeSeite({ searchParams }: PageProps<"/monatsende">) {
   const kontext = await pruefeZugriff("gesellschaften");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const tm = t.monatsende;
   const td = tm.deckung;
@@ -120,7 +122,8 @@ export default async function MonatsendeSeite({ searchParams }: PageProps<"/mona
     <div className="max-w-7xl space-y-6">
       {zeilen.length > 0 && (
         <ExportDaten
-          modell={exportMonatsende(
+          modell={() =>
+          exportMonatsende(
             {
               monat,
               wahl: zeitraumWahl,

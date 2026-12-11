@@ -250,8 +250,6 @@ Felder:
 
 Regeln: Erfinde nichts. Rate nicht. Lieber leer lassen als unsicher zuordnen.`;
 
-export type KiEinspielAntwort = { art: string; sicherheit: string; begruendung: string; beleg: string; stichtag: string; stichtagBeleg: string; objekt: string; objektBeleg: string; objektBegruendung: string };
-
 const kompakt = (s: string) => klein(s).replace(/\s+/g, " ").trim();
 
 /** Steht der Beleg wörtlich im Text (ohne Rücksicht auf Leerraum und Groß/Klein)? */

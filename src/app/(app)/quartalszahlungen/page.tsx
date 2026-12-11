@@ -87,7 +87,8 @@ export default async function QuartalszahlungenSeite({ searchParams }: PageProps
     <div className="max-w-7xl space-y-6">
       {alle.length > 0 && (
         <ExportDaten
-          modell={exportQuartalszahlungen(
+          modell={() =>
+          exportQuartalszahlungen(
             {
               quartale: summen.map((s) => ({
                 name: name(s.quartal),

@@ -283,7 +283,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <NavigationAnbieter art={navigationsart} ebenen={ebenen} texte={{ brotkrumen: tn.brotkrumen, fehler: t.zustand }} objekte={objekte}>
     <div id={PRAESENTATION_RAHMEN} data-praesentation={praesentationAn ? "an" : "aus"} data-design={designAttribut(design)} data-farbschema={farbschemaAttribut(farbschema)} data-navigationsart={navigationsart} className="flex min-h-screen flex-col lg:flex-row">
       {markenStil && <style data-marke>{markenStil}</style>}
-      <HerleitungSteuerung />
+      <HerleitungSteuerung laedt={t.herleitung.laedt} />
       <a href="#inhalt" className="sr-only z-[60] rounded-md bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow focus:not-sr-only focus:fixed focus:left-4 focus:top-4" data-nicht-drucken>
         {tn.zumInhalt}
       </a>

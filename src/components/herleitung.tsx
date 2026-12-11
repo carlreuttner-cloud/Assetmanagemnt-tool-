@@ -15,6 +15,7 @@ import { NUTZUNGSARTEN } from "@/lib/nutzungsart";
 import { BEWIRTSCHAFTUNG_ARTEN } from "@/lib/bewirtschaftung";
 import { HilfeBlock } from "./datenhilfe";
 import { leerText } from "./nutzungsart";
+import { herleitungInhaltKlasse, herleitungSpaeter } from "@/lib/herleitung-modus";
 
 export interface HerleitungDaten {
   berechnung?: ReactNode;
@@ -33,6 +34,24 @@ export interface HerleitungDaten {
 /** Wert mit aufklappbarer Herleitung. */
 export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { wert: ReactNode; herleitung: HerleitungDaten; t: Texte; ausrichtung?: "links" | "rechts" | "ecke" }) {
   const th = t.herleitung;
+  const inhaltKlasse = herleitungInhaltKlasse(ausrichtung);
+  // Seiten mit sehr vielen Werten: Inhalt erst beim Aufklappen laden (src/lib/herleitung-modus.ts)
+  const spaeter = herleitungSpaeter();
+  if (spaeter !== null)
+    return (
+      <>
+        <details className={`group relative ${ausrichtung === "rechts" ? "inline-flex flex-col items-end" : "inline-block"}`} data-herleitung data-herleitung-spaeter={spaeter}>
+          <summary className="inline-flex cursor-pointer list-none items-baseline gap-1 whitespace-nowrap [&::-webkit-details-marker]:hidden" title={th.oeffnen}>
+            <span>{wert}</span>
+            <span aria-hidden className="info-symbol text-xs font-normal group-open:font-semibold">ⓘ</span>
+            <span className="sr-only">{th.oeffnen}</span>
+          </summary>
+          {/* Klassen und „wird geladen“ setzt der Browser beim Aufklappen (herleitung-steuerung.tsx) */}
+          <div data-herleitung-inhalt data-herleitung-lage={ausrichtung} />
+        </details>
+        <QuellenZeile herleitung={herleitung} t={t} ausrichtung={ausrichtung === "ecke" ? "rechts" : ausrichtung} />
+      </>
+    );
   const zeilen: Array<[ReactNode, ReactNode]> = [];
   if (herleitung.berechnung) zeilen.push([th.berechnung, herleitung.berechnung]);
   for (const w of herleitung.werte ?? []) zeilen.push(w);
@@ -56,12 +75,7 @@ export function MitHerleitung({ wert, herleitung, t, ausrichtung = "links" }: { 
           <span className="sr-only">{th.oeffnen}</span>
         </summary>
         {/* In Tabellen (rechts ausgerichtet) im Fluss, damit Tabellen mit Scrollbereich nichts abschneiden. */}
-        <div
-          className={`z-20 mt-1 w-72 max-w-[85vw] rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case tracking-normal whitespace-normal text-slate-700 shadow-lg ${
-            ausrichtung === "rechts" ? "relative ml-auto" : ausrichtung === "ecke" ? "absolute right-0" : "absolute left-0"
-          }`}
-          data-herleitung-inhalt
-        >
+        <div className={inhaltKlasse} data-herleitung-inhalt>
           {/* Kopf der Seitenleiste (nur Design „Modern“, sonst ausgeblendet): Wert und Schließen-Hinweis */}
           <div data-herleitung-titel data-design-zusatz className="mb-4 border-b border-slate-200 pb-3">
             <div className="text-xs font-medium text-slate-500">{th.titel}</div>

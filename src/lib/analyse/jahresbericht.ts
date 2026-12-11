@@ -175,8 +175,6 @@ export function vergleichsHelfer(e: Pick<JahresEingabe, "angaben" | "vergleichSt
   return { zeile, tabelle, kopfStichtag, zeitraum, vp, vpText, vs };
 }
 
-export type VergleichsZeile = ReturnType<ReturnType<typeof vergleichsHelfer>["zeile"]>;
-
 export function baueJahresbericht(e: JahresEingabe, s: FaktenSammler, t: Texte, f: Formatierer): { abschnitte: Map<string, Abschnitt>; luecken: Luecken } {
   const tj = t.analysen.jahresbericht;
   const titel = t.analysen.abschnitte;

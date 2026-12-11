@@ -20,8 +20,6 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const geld = (w: Decimal) => w.toFixed(2);
 const d = (w: { toFixed(): string }) => dezimal(w.toFixed());
 
-/** Monat des Kreditspiegels in der Demo (letzter vollständiger Monat) */
-export const CR_SPIEGEL_MONAT = CR_HEUTE.slice(0, 7);
 const ENDE = CR_HEUTE; // 30.11.2026
 const SEPTEMBER = "2026-09-30";
 

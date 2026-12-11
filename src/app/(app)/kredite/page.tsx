@@ -71,8 +71,10 @@ export default async function KrediteSeite({ searchParams }: PageProps<"/kredite
 
   return (
     <div>
-      <ExportDaten modell={exportKredite(exportGrundlage, kopf, t, f)} name={t.export.seiten.uebersicht} />
-      <ExportDaten modell={exportKreditEntwicklung(exportGrundlage, kopf, t, f)} name={t.export.seiten.entwicklung} />
+      <ExportDaten modell={() =>
+          exportKredite(exportGrundlage, kopf, t, f)} name={t.export.seiten.uebersicht} />
+      <ExportDaten modell={() =>
+          exportKreditEntwicklung(exportGrundlage, kopf, t, f)} name={t.export.seiten.entwicklung} />
       <Seitenkopf
         titel={t.navigation.kredite}
         beschreibung={t.seiten.kredite}

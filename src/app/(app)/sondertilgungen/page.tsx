@@ -38,7 +38,8 @@ export default async function SondertilgungenSeite() {
     <div className="max-w-7xl space-y-6">
       {zeilen.length > 0 && (
         <ExportDaten
-          modell={exportSondertilgungen(
+          modell={() =>
+          exportSondertilgungen(
             zeilen.map(({ k, eingabe, erg, jahr }) => ({ kredit: k.bezeichnung, gesellschaft: k.gesellschaft.name, bank: k.bank, regel: erg.art === "unbekannt" ? ts.unbekannt[erg.grund] : sondertilgungRegel(eingabe, ts, f), erg, jahr })),
             exportKopf(kontext),
             t,

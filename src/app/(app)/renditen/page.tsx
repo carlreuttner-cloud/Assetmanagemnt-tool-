@@ -9,6 +9,7 @@ import { Kachel, Kacheln, Karte, Leer, Seitenkopf, Tabelle, knopfKlasse, rechts 
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { isoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
@@ -30,6 +31,7 @@ export default async function RenditenSeite({ searchParams }: PageProps<"/rendit
   const sp = await searchParams;
   const suche = typeof sp.q === "string" ? sp.q.trim() : "";
   const kontext = await pruefeZugriff("gesellschaften");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const tr = t.renditen;
   const f = formatierer(kontext.mandant);
@@ -274,7 +276,8 @@ export default async function RenditenSeite({ searchParams }: PageProps<"/rendit
     <div className="max-w-7xl space-y-6">
       {gesellschaften.length > 0 && (
         <ExportDaten
-          modell={exportRenditen(
+          modell={() =>
+          exportRenditen(
             {
               gesellschaften: gesellschaftZeilen.map((z) => ({
                 gesamt: exportZeile(z.name, z),

@@ -77,6 +77,18 @@ const aktiv = (m: Pick<LeerMietverhaeltnis, "beginn" | "ende">, stichtag: IsoDat
 
 export const istLeer = (e: Pick<LeerEinheit, "mietverhaeltnisse">, stichtag: IsoDatum) => !e.mietverhaeltnisse.some((m) => aktiv(m, stichtag));
 
+/**
+ * Ob die Auswertungen dieser Datei für die Einheit die Mieterlisten-Zeilen „vermietet“ lesen: nur bei
+ * einem Leerstand zum Stichtag (Vormiete, „leer seit“) oder einem ehemaligen Leerstand (Lücke zwischen
+ * zwei Mietverhältnissen oder eine Liste, die die Einheit leer zeigt). Für alle anderen Einheiten
+ * braucht der Lader diese Zeilen nicht zu holen; das Ergebnis ist dasselbe.
+ */
+export function brauchtVermietetZeilen(e: Pick<LeerEinheit, "mietverhaeltnisse">, hatLeerZeile: boolean, stichtag: IsoDatum): boolean {
+  if (hatLeerZeile || istLeer(e, stichtag)) return true;
+  const mvs = e.mietverhaeltnisse.filter((m) => m.beginn <= stichtag).sort((a, b) => (a.beginn < b.beginn ? -1 : 1));
+  return mvs.some((nach, i) => i > 0 && mvs[i - 1].ende !== null && mvs[i - 1].ende! < plusTage(nach.beginn, -1));
+}
+
 /** Vermietung vor dem Leerstand, der zum Stichtag besteht (bzw. vor dem Datum `vor`). */
 export function vormiete(e: LeerEinheit, vor: IsoDatum): Vormiete | null {
   const beendet = e.mietverhaeltnisse.filter((m) => m.ende !== null && m.ende < vor).sort((a, b) => (a.ende! < b.ende! ? 1 : -1))[0];

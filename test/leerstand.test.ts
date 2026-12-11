@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dezimal } from "@/lib/geld";
-import { aktuelleLeerstaende, ehemaligeLeerstaende, summeImZeitraum, type LeerEinheit } from "@/lib/leerstand";
+import { aktuelleLeerstaende, brauchtVermietetZeilen, ehemaligeLeerstaende, summeImZeitraum, type LeerEinheit } from "@/lib/leerstand";
 
 const mv = (id: string, beginn: string, ende: string | null, soll: number, anfang?: number) => ({ id, mieter: `M-${id}`, beginn, ende, sollMiete: dezimal(soll), anfangsmiete: anfang ? dezimal(anfang) : null });
 const einheit = (id: string, art: LeerEinheit["art"], flaeche: number, mvs: LeerEinheit["mietverhaeltnisse"], extra: Partial<LeerEinheit> = {}): LeerEinheit => ({
@@ -76,5 +76,36 @@ describe("Ehemalige Leerstände", () => {
     const s = summeImZeitraum([{ datum: "2023-05-10", betrag: dezimal(12000) }, { datum: "2022-01-01", betrag: dezimal(500) }], "2023-04-01", "2023-08-31");
     expect(s.summe.toString()).toBe("12000");
     expect(s.anzahl).toBe(1);
+  });
+});
+
+describe("brauchtVermietetZeilen (welche Mieterlisten-Zeilen der Lader holen muss)", () => {
+  const mvz = (beginn: string, ende: string | null) => ({ id: beginn, mieter: "M", beginn, ende, sollMiete: dezimal(500) });
+  it("durchgehend vermietet ohne leere Liste: nicht nötig", () => {
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [mvz("2020-01-01", null)] }, false, "2026-06-30")).toBe(false);
+    // nahtloser Mieterwechsel (Ende am Vortag des neuen Beginns) ist kein Leerstand
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [mvz("2020-01-01", "2023-05-31"), mvz("2023-06-01", null)] }, false, "2026-06-30")).toBe(false);
+  });
+  it("leer zum Stichtag, Lücke zwischen zwei Mietverhältnissen oder leere Liste: nötig", () => {
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [mvz("2020-01-01", "2026-03-31")] }, false, "2026-06-30")).toBe(true);
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [] }, false, "2026-06-30")).toBe(true);
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [mvz("2020-01-01", "2023-05-31"), mvz("2023-09-01", null)] }, false, "2026-06-30")).toBe(true);
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [mvz("2020-01-01", null)] }, true, "2026-06-30")).toBe(true);
+  });
+  it("„Stand zum“ in der Vergangenheit: es zählt der Stand an diesem Tag", () => {
+    // am 31.12.2019 gab es das Mietverhältnis noch nicht → leer
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [mvz("2020-01-01", null)] }, false, "2019-12-31")).toBe(true);
+    // die spätere Lücke liegt nach dem Stichtag
+    expect(brauchtVermietetZeilen({ mietverhaeltnisse: [mvz("2020-01-01", "2023-05-31"), mvz("2023-09-01", null)] }, false, "2022-12-31")).toBe(false);
+  });
+  it("liefert für jede Einheit mit Ergebnis in aktuelleLeerstaende/ehemaligeLeerstaende true", () => {
+    const e = (mvs: ReturnType<typeof mvz>[]): LeerEinheit => ({ id: "e", hausId: "h", bezeichnung: "E", art: "WOHNUNG", flaeche: dezimal(50), erwarteteMiete: null, mietverhaeltnisse: mvs, staende: [] });
+    const faelle = [[mvz("2020-01-01", null)], [mvz("2020-01-01", "2021-01-31"), mvz("2021-02-01", "2022-01-31"), mvz("2022-03-01", null)], [mvz("2020-01-01", "2024-01-31")], [mvz("2021-01-01", null), mvz("2020-01-01", "2020-06-30")]];
+    for (const mvs of faelle)
+      for (const stichtag of ["2019-06-30", "2020-09-30", "2021-06-30", "2022-02-15", "2026-06-30"]) {
+        const einheit = e(mvs);
+        const hatErgebnis = aktuelleLeerstaende([einheit], stichtag).length > 0 || ehemaligeLeerstaende(einheit, stichtag).length > 0;
+        if (hatErgebnis) expect(brauchtVermietetZeilen(einheit, false, stichtag)).toBe(true);
+      }
   });
 });

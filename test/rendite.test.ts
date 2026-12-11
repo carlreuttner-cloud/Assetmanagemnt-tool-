@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dezimal } from "@/lib/geld";
 import type { Bewegung } from "@/lib/kapitalkonto";
-import { rendite, xirr } from "@/lib/rendite";
+import { rendite, xirr, xirrNurGenau } from "@/lib/rendite";
 
 const b = (art: Bewegung["art"], datum: string | null, betrag: string): Bewegung => ({ art, datum, betrag: dezimal(betrag) });
 
@@ -36,6 +36,35 @@ describe("Investorenrenditen", () => {
     const barwert = strom("260000").reduce((s, z) => s.plus(z.betrag.dividedBy(r.pow(dezimal((new Date(z.datum).getTime() - t0) / 86400000).dividedBy(365)))), dezimal(0));
     expect(barwert.abs().lessThan(1)).toBe(true);
   });
+
+  it("xirr: schneller Weg = genaue Rechnung, Stelle für Stelle (auch ohne Lösung und bei extremen Zinsen)", () => {
+    // fester Zufall, damit der Test immer dieselben Zahlungsströme prüft
+    let saat = 20261211;
+    const zufall = () => ((saat = (saat * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const tag = (n: number) => new Date(Date.UTC(2012, 0, 1) + n * 86_400_000).toISOString().slice(0, 10);
+    const stroeme = Array.from({ length: 24 }, (_, nr) => {
+      const anzahl = 2 + Math.floor(zufall() * 14);
+      const tage = Array.from({ length: anzahl }, () => Math.floor(zufall() * (nr % 7 === 0 ? 40 : 5000))).sort((a, b) => a - b);
+      return tage.map((t, i) => ({
+        datum: tag(t),
+        betrag: dezimal((i === 0 || zufall() < 0.2 ? -1 : 1) * Math.round(zufall() * (nr % 5 === 0 ? 50_000_000 : 300_000) * 100)).dividedBy(100),
+      }));
+    });
+    // Sonderfälle: fast Totalverlust, sehr hoher Zins, Rückfluss am selben Tag, Lösung genau auf einem Bisektionspunkt
+    stroeme.push([{ datum: "2020-01-01", betrag: dezimal(-100000) }, { datum: "2025-01-01", betrag: dezimal("0.01") }]);
+    stroeme.push([{ datum: "2026-01-01", betrag: dezimal(-1000) }, { datum: "2026-01-31", betrag: dezimal(1200) }]);
+    stroeme.push([{ datum: "2026-01-01", betrag: dezimal(-1000) }, { datum: "2026-01-01", betrag: dezimal(1000) }]);
+    stroeme.push([{ datum: "2025-01-01", betrag: dezimal(-1000) }, { datum: "2026-01-01", betrag: dezimal("5500.05") }]);
+    let mitLoesung = 0;
+    for (const strom of stroeme) {
+      const genau = xirrNurGenau(strom);
+      const schnell = xirr(strom);
+      expect(schnell.grund).toBe(genau.grund);
+      expect(schnell.irr?.toFixed() ?? null).toBe(genau.irr?.toFixed() ?? null);
+      if (genau.irr) mitLoesung++;
+    }
+    expect(mitLoesung).toBeGreaterThan(12);
+  }, 60_000);
 
   it("nennt den Grund, wenn kein IRR bestimmbar ist", () => {
     expect(xirr([]).grund).toBe("keineZahlungen");

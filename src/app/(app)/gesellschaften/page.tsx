@@ -25,7 +25,8 @@ export default async function GesellschaftenSeite() {
   return (
     <div className="space-y-6">
       <ExportDaten
-        modell={exportGesellschaften(
+        modell={() =>
+          exportGesellschaften(
           gesamtZeilen.map((z) => ({ name: z.name, k: z.k, extra: { kredite: z.kredite }, herleitung: [z.rechtsform ?? "", z.portfolio?.name ?? ""].filter(Boolean).join(" · ") })),
           exportKopf(kontext),
           t,
