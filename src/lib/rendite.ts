@@ -67,27 +67,57 @@ export function xirr(zahlungen: Zahlung[]): { irr: Decimal | null; grund: IrrGru
   return ergebnis;
 }
 
-function rechneXirr(zahlungen: Zahlung[]): { irr: Decimal | null; grund: IrrGrund | null } {
+/**
+ * Vorzeichen des Kapitalwerts bei Zins r, ohne ihn mit 40 Stellen auszurechnen: Die Bisektion braucht
+ * je Schritt nur das Vorzeichen. Solange der Kapitalwert deutlich von 0 entfernt ist, genügt dafür eine
+ * Überschlagsrechnung; ihr Fehler liegt unter 1e-13 der Summe der Beträge, als sicher gilt das
+ * Vorzeichen erst ab dem 10.000-Fachen davon (1e-9). In allen anderen Fällen (nahe 0, Überlauf)
+ * entscheidet wie bisher die genaue Rechnung. Der Weg der Bisektion und damit das Ergebnis bleiben
+ * Stelle für Stelle gleich (Test „xirr: schneller Weg = genaue Rechnung“); der Überschlag selbst wird
+ * nie ausgegeben oder gespeichert.
+ */
+function vorzeichen(z: Zahlung[], ueberschlag: { jahre: number[]; betraege: number[] } | null, r: Decimal): { null: boolean; negativ: boolean } {
+  if (ueberschlag) {
+    const basis = r.plus(1).toNumber();
+    let summe = 0;
+    let betragsSumme = 0;
+    for (let i = 0; i < ueberschlag.jahre.length; i++) {
+      const teil = ueberschlag.betraege[i] / Math.pow(basis, ueberschlag.jahre[i]);
+      summe += teil;
+      betragsSumme += Math.abs(teil);
+    }
+    if (Number.isFinite(betragsSumme) && Math.abs(summe) > 1e-9 * betragsSumme) return { null: false, negativ: summe < 0 };
+  }
+  const f = kapitalwert(z, r);
+  return { null: f.isZero(), negativ: f.isNegative() };
+}
+
+function rechneXirr(zahlungen: Zahlung[], nurGenau = false): { irr: Decimal | null; grund: IrrGrund | null } {
   if (zahlungen.length === 0) return { irr: null, grund: "keineZahlungen" };
   if (!zahlungen.some((z) => z.betrag.isNegative())) return { irr: null, grund: "keineEinlage" };
   if (!zahlungen.some((z) => z.betrag.greaterThan(0))) return { irr: null, grund: "keinRueckfluss" };
+  const start = zahlungen[0].datum;
+  const ueberschlag = nurGenau ? null : { jahre: zahlungen.map((z) => tage(start, z.datum) / 365), betraege: zahlungen.map((z) => z.betrag.toNumber()) };
   let lo = dezimal("-0.9999");
   let hi = dezimal(10);
-  let fLo = kapitalwert(zahlungen, lo);
-  const fHi = kapitalwert(zahlungen, hi);
-  if (fLo.isZero()) return { irr: lo.times(100), grund: null };
-  if (fLo.isNegative() === fHi.isNegative()) return { irr: null, grund: "keineLoesung" };
+  let fLo = vorzeichen(zahlungen, ueberschlag, lo);
+  const fHi = vorzeichen(zahlungen, ueberschlag, hi);
+  if (fLo.null) return { irr: lo.times(100), grund: null };
+  if (fLo.negativ === fHi.negativ) return { irr: null, grund: "keineLoesung" };
   for (let i = 0; i < 200; i++) {
     const mid = lo.plus(hi).dividedBy(2);
-    const fMid = kapitalwert(zahlungen, mid);
-    if (fMid.isZero() || hi.minus(lo).abs().lessThan("1e-12")) return { irr: mid.times(100), grund: null };
-    if (fMid.isNegative() === fLo.isNegative()) {
+    const fMid = vorzeichen(zahlungen, ueberschlag, mid);
+    if (fMid.null || hi.minus(lo).abs().lessThan("1e-12")) return { irr: mid.times(100), grund: null };
+    if (fMid.negativ === fLo.negativ) {
       lo = mid;
       fLo = fMid;
     } else hi = mid;
   }
   return { irr: lo.plus(hi).dividedBy(2).times(100), grund: null };
 }
+
+/** Nur für den Test: dieselbe Bisektion, jedes Vorzeichen aus der genauen Rechnung (ohne Überschlag, ohne Zwischenspeicher). */
+export const xirrNurGenau = (zahlungen: Zahlung[]) => rechneXirr(zahlungen, true);
 
 export interface CashOnCashJahr {
   jahr: number;

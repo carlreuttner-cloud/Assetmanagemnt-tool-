@@ -121,7 +121,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const statusWahl = einParam(sp.st);
   const st = statusWahl === "ohne" || (LEERSTAND_STATUS as readonly string[]).includes(statusWahl ?? "") ? statusWahl : undefined;
   const filter = { ansicht: ansicht === "ehemalig" ? "ehemalig" : undefined, g: einParam(sp.g), h: einParam(sp.h), art: nutzungsartAus(sp.art), notiz: notizFilterAus(sp.notiz), st };
-  const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h, art: filter.art });
+  const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h, art: filter.art }, { stichtag });
   const mieterSichtbar = darf(kontext.rechte, "mieter", "lesen");
   const gesellschaften = [...new Map(daten.haeuser.map((h) => [h.gesellschaftId, { id: h.gesellschaftId, name: h.gesellschaft }])).values()].sort((a, b) => a.name.localeCompare(b.name));
   const haeuserAuswahl = daten.haeuser.filter((h) => !filter.g || h.gesellschaftId === filter.g);

@@ -3,7 +3,7 @@ import { bereichsSicht } from "@/lib/auth/auswahl";
 import type { Kontext } from "@/lib/auth/kontext";
 import { isoDatum, type IsoDatum } from "@/lib/datum";
 import { dezimal, type Decimal, type DezimalEingabe } from "@/lib/geld";
-import type { LeerEinheit, LeerStandZeile, Leerstandsmeldung } from "@/lib/leerstand";
+import { brauchtVermietetZeilen, type LeerEinheit, type LeerStandZeile, type Leerstandsmeldung } from "@/lib/leerstand";
 import type { Nutzungsart } from "@/lib/nutzungsart";
 import { erlaubt } from "./portfolio";
 
@@ -14,10 +14,20 @@ export interface LeerstandDaten {
   haeuser: Array<{ id: string; bezeichnung: string; gesellschaftId: string; gesellschaft: string }>;
 }
 
-/** Einheiten der sichtbaren Häuser mit Mietverhältnissen, Mieterlisten-Zeilen und Investitionen. */
 const zahl = (w: DezimalEingabe | null) => (w === null ? null : dezimal(w));
 
-export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string; h?: string; art?: Nutzungsart }): Promise<LeerstandDaten> {
+/**
+ * Einheiten der sichtbaren Häuser mit Mietverhältnissen, Mieterlisten-Zeilen und Investitionen.
+ * `zeilenUmfang` begrenzt die Mieterlisten-Zeilen (bei vielen Listen zehntausende): `"keine"` für Ansichten,
+ * die `staende` nicht lesen; `{ stichtag }` für die Leerstands-Auswertungen aus `@/lib/leerstand` zu
+ * diesem Stichtag (Zeilen „leer“ für alle Einheiten, Zeilen „vermietet“ nur, wo sie gelesen werden,
+ * siehe `brauchtVermietetZeilen`). Ohne Angabe kommen alle Zeilen.
+ */
+export async function ladeLeerstandDaten(
+  kontext: Kontext,
+  filter: { g?: string; h?: string; art?: Nutzungsart },
+  zeilenUmfang?: "keine" | { stichtag: IsoDatum },
+): Promise<LeerstandDaten> {
   const sicht = await bereichsSicht(kontext);
   const hausWhere = { id: erlaubt(sicht.hausIds, filter.h), ...(filter.g ? { gesellschaftId: filter.g } : {}) };
   const [haeuser, einheiten] = await Promise.all([
@@ -45,12 +55,36 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
     }),
   ]);
   const ids = einheiten.map((e) => e.id);
+  const mietverhaeltnisse = new Map(
+    einheiten.map((e) => [
+      e.id,
+      e.mietverhaeltnisse.map((m) => {
+        let anfangsmiete: Decimal | null = null;
+        try {
+          anfangsmiete = m.vertragsangaben[0] ? dezimal(m.vertragsangaben[0].wert) : null;
+        } catch {
+          anfangsmiete = null;
+        }
+        return { id: m.id, mieter: m.mieter.name, beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), sollMiete: dezimal(m.sollMiete), anfangsmiete };
+      }),
+    ]),
+  );
   // Mieterlisten-Zeilen flach laden und den Stand (Stichtag, Quelle) je Liste nur einmal umwandeln: bei vielen
   // Mieterlisten sind das zehntausende Zeilen, aber nur wenige tausend Listen. Die Listen kommen wie bisher
   // ohne Stichtags-Filter (die Zeilen hängen fest an ihrer Liste).
-  const zeilen = ids.length
-    ? await kontext.db.mieterstandZeile.findMany({ where: { einheitId: { in: ids } }, select: { einheitId: true, standId: true, leer: true, art: true, flaeche: true, sollMiete: true, beginn: true } })
-    : [];
+  const zeilenSelect = { einheitId: true, standId: true, leer: true, art: true, flaeche: true, sollMiete: true, beginn: true } as const;
+  let zeilen: Array<{ einheitId: string | null; standId: string; leer: boolean | null; art: Nutzungsart; flaeche: DezimalEingabe | null; sollMiete: DezimalEingabe | null; beginn: Date | null }> = [];
+  if (ids.length && zeilenUmfang === undefined) {
+    zeilen = await kontext.db.mieterstandZeile.findMany({ where: { einheitId: { in: ids } }, select: zeilenSelect });
+  } else if (ids.length && zeilenUmfang !== "keine" && zeilenUmfang !== undefined) {
+    const leere = await kontext.db.mieterstandZeile.findMany({ where: { einheitId: { in: ids }, leer: true }, select: zeilenSelect });
+    const mitLeerZeile = new Set(leere.map((z) => z.einheitId));
+    const noetig = ids.filter((id) => brauchtVermietetZeilen({ mietverhaeltnisse: mietverhaeltnisse.get(id) ?? [] }, mitLeerZeile.has(id), zeilenUmfang.stichtag));
+    const uebrige = noetig.length
+      ? await kontext.db.mieterstandZeile.findMany({ where: { einheitId: { in: noetig }, OR: [{ leer: false }, { leer: null }] }, select: zeilenSelect })
+      : [];
+    zeilen = [...leere, ...uebrige];
+  }
   const standIds = [...new Set(zeilen.map((z) => z.standId))];
   const listen = standIds.length ? await (kontext.dbZum?.(null) ?? kontext.db).mieterstand.findMany({ where: { id: { in: standIds } }, select: { id: true, stichtag: true, quelle: true } }) : [];
   const liste = new Map(listen.map((l) => [l.id, { stichtag: isoDatum(l.stichtag), quelle: l.quelle }]));
@@ -92,15 +126,7 @@ export async function ladeLeerstandDaten(kontext: Kontext, filter: { g?: string;
       art: e.art,
       flaeche: dezimal(e.flaeche),
       erwarteteMiete: zahl(e.erwarteteMiete),
-      mietverhaeltnisse: e.mietverhaeltnisse.map((m) => {
-        let anfangsmiete: Decimal | null = null;
-        try {
-          anfangsmiete = m.vertragsangaben[0] ? dezimal(m.vertragsangaben[0].wert) : null;
-        } catch {
-          anfangsmiete = null;
-        }
-        return { id: m.id, mieter: m.mieter.name, beginn: isoDatum(m.beginn), ende: isoDatum(m.ende), sollMiete: dezimal(m.sollMiete), anfangsmiete };
-      }),
+      mietverhaeltnisse: mietverhaeltnisse.get(e.id) ?? [],
       meldungen: e.leerstandsmeldungen.map((m) => ({ id: m.id, gemeldetAm: isoDatum(m.gemeldetAm), status: m.status, freigegebenAb: isoDatum(m.freigegebenAb), einzugAb: isoDatum(m.einzugAb), quelle: m.quelle })),
       staende: staende.get(e.id) ?? [],
     })),

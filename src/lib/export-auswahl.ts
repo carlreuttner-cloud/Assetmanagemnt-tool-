@@ -65,12 +65,10 @@ const fuelle = (text: string, werte: Record<string, string>) => text.replace(/\{
 
 /** Abkürzungen aus dem Glossar, die in den Texten als eigenes Wort vorkommen. */
 export function abkuerzungenIn(texte: string[], begriffe: string[]): string[] {
-  const gefunden = new Set<string>();
-  for (const b of begriffe) {
-    const muster = new RegExp(`(^|[^\\p{L}])${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u");
-    if (texte.some((t) => muster.test(t))) gefunden.add(b);
-  }
-  return [...gefunden];
+  // Alle Texte einmal zusammenfügen statt je Abkürzung jeden Text einzeln zu durchsuchen (große Exporte
+  // haben tausende Zeilen). Der Zeilenumbruch ist kein Buchstabe und trennt die Texte wie Anfang und Ende.
+  const alles = texte.join("\n");
+  return [...new Set(begriffe)].filter((b) => new RegExp(`(^|[^\\p{L}])${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u").test(alles));
 }
 
 /**

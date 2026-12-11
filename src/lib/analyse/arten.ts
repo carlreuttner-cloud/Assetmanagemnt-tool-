@@ -8,8 +8,6 @@ import { plusTage, type IsoDatum } from "../datum";
 export const ANALYSE_ARTEN = ["JAHRESBERICHT", "HALBJAHRESBERICHT", "CASHFLOWANALYSE", "GESELLSCHAFTERBERICHT"] as const;
 export type AnalyseArt = (typeof ANALYSE_ARTEN)[number];
 
-export const istAnalyse = (art: string): art is AnalyseArt => (ANALYSE_ARTEN as readonly string[]).includes(art);
-
 /** Empfänger steuert Ton und Erklärungen im Text, nie die Zahlen. */
 export const EMPFAENGER = ["INTERN", "GESELLSCHAFTER", "BANK"] as const;
 export type Empfaenger = (typeof EMPFAENGER)[number];
