@@ -12,7 +12,7 @@ export async function InvestitionenJeEinheit({ kontext, filter }: { kontext: Kon
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tl = t.leerstaende;
-  const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h });
+  const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h }, "keine");
   const OHNE = "-";
   const passt = (k: string | null) => !filter.kat || (k || OHNE) === filter.kat;
   const gruppen = daten.einheiten

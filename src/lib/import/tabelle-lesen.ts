@@ -33,12 +33,6 @@ export const MAX_TABELLEN_ZEILEN = 50_000;
 const istXlsx = (d: Uint8Array) => d[0] === 0x50 && d[1] === 0x4b && d[2] === 0x03 && d[3] === 0x04;
 const istXls = (d: Uint8Array) => d[0] === 0xd0 && d[1] === 0xcf && d[2] === 0x11 && d[3] === 0xe0;
 
-/** Ist die Datei eine Tabelle (CSV/Text, .xlsx, .xls)? Entscheidet am Inhalt, bei Text an der Endung. */
-export function istTabellenDatei(daten: Uint8Array, dateiname: string): boolean {
-  if (istXlsx(daten) || istXls(daten)) return true;
-  return /\.(csv|tsv|txt)$/i.test(dateiname);
-}
-
 /** Spaltenbuchstaben wie in Excel: 0 → A, 25 → Z, 26 → AA. */
 export function spaltenName(spalte: number): string {
   let s = "";

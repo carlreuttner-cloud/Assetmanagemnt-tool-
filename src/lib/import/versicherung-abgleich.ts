@@ -10,8 +10,6 @@ import type { ImportPolice } from "./versicherungen";
 /** Felder einer Police, wie sie gespeichert werden (Beträge und Daten als Text). */
 export type PoliceDaten = Record<string, string | number | boolean | null>;
 
-export type BestandsPolice = { id: string; hausId: string | null; gesellschaftId: string; versicherer: string; policennummer: string | null } & Record<string, unknown>;
-
 const klein = (s: string) => s.trim().toLocaleLowerCase("de").replace(/\s+/g, " ");
 
 /** Schlüssel zum Wiedererkennen; null, wenn die Policennummer fehlt (dann ist keine sichere Zuordnung möglich). */

@@ -6,6 +6,7 @@ import { NutzungsartMarke } from "@/components/nutzungsart";
 import { Kachel, Kacheln, Karte, Leer, Marke, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { darf } from "@/lib/auth/rechte";
 import { type IsoDatum } from "@/lib/datum";
 import { ladeLeerstandDaten } from "@/lib/daten/leerstand";
@@ -24,6 +25,8 @@ import { bearbeitenRechte } from "@/lib/daten/bearbeiten";
 import { inFlaeche, NUTZUNGSARTEN, nutzungsartAus } from "@/lib/nutzungsart";
 import { darfEinheitNotiz, notizFilterAus, notizSortwert, NotizSpalteZelle, passtNotizFilter } from "@/components/notiz-spalte";
 import { ladeEinheitNotizen } from "@/lib/daten/notizen";
+import { Seitennavigation } from "@/components/seitennavigation";
+import { seitenweise, zahlWert } from "@/lib/seiten";
 
 const PFAD = "/leerstaende";
 
@@ -112,6 +115,7 @@ function HausZelle({ h, stichtag, t, f }: { h: HausDurchschnitt; stichtag: IsoDa
 export default async function LeerstaendeSeite({ searchParams }: PageProps<"/leerstaende">) {
   const sp = await searchParams;
   const kontext = await pruefeZugriff("haeuser");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const tl = t.leerstaende;
@@ -121,7 +125,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const statusWahl = einParam(sp.st);
   const st = statusWahl === "ohne" || (LEERSTAND_STATUS as readonly string[]).includes(statusWahl ?? "") ? statusWahl : undefined;
   const filter = { ansicht: ansicht === "ehemalig" ? "ehemalig" : undefined, g: einParam(sp.g), h: einParam(sp.h), art: nutzungsartAus(sp.art), notiz: notizFilterAus(sp.notiz), st };
-  const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h, art: filter.art });
+  const daten = await ladeLeerstandDaten(kontext, { g: filter.g, h: filter.h, art: filter.art }, { stichtag });
   const mieterSichtbar = darf(kontext.rechte, "mieter", "lesen");
   const gesellschaften = [...new Map(daten.haeuser.map((h) => [h.gesellschaftId, { id: h.gesellschaftId, name: h.gesellschaft }])).values()].sort((a, b) => a.name.localeCompare(b.name));
   const haeuserAuswahl = daten.haeuser.filter((h) => !filter.g || h.gesellschaftId === filter.g);
@@ -195,6 +199,19 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
   const mitVor = aktuell.filter((x) => x.vormiete?.sollMiete);
   const vorSumme = mitVor.reduce((s, x) => s.plus(x.vormiete!.sollMiete!), dezimal(0));
   const dauerSumme = ehemalig.reduce((s, x) => s + x.monate, 0);
+  // Ehemalige Leerstände seitenweise (100 je Seite); Kacheln, Reiter-Zahl und Export rechnen über alle.
+  // Sortierung per Spaltenklick auf dem Server über alle Seiten (Sortwerte wie in den Zellen).
+  const imLeerstand = (x: (typeof ehemalig)[number]) => summeImZeitraum(daten.investitionen.get(x.einheit.id) ?? [], x.von, x.bis);
+  const seiteEhemalig = seitenweise(ehemalig, sp, [
+    (x) => [x.einheit.bezeichnung, zuEinheit.get(x.einheit.id)?.lage ?? "", zuEinheit.get(x.einheit.id)?.haus ?? ""].join(" "),
+    (x) => t.einheitArten[x.einheit.art],
+    (x) => x.bis,
+    (x) => String(x.monate),
+    (x) => zahlWert(x.vormiete?.sollMiete),
+    (x) => zahlWert(x.nachmiete.miete),
+    (x) => (imLeerstand(x).anzahl === 0 ? null : zahlWert(imLeerstand(x).summe)),
+    (x) => notizSortwert(notizen, x.einheit.id),
+  ]);
   const mitEntgangen = aktuell.filter((x) => x.lage.entgangenLeer);
   const entgangenSumme = mitEntgangen.reduce((s, x) => s.plus(x.lage.entgangenLeer!), dezimal(0));
   const freigegeben = aktuell.filter((x) => x.lage.stand.freigegebenSeit).length;
@@ -216,7 +233,8 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
               ? fuelle(tl.quelleListe, { quelle: v.flaecheQuelle.quelle, datum: f.datum(v.flaecheQuelle.stichtag) })
               : "–"
         }`;
-  const exportAktuell = exportLeerstaende(
+  const exportAktuell = () =>
+    exportLeerstaende(
     {
       stichtag,
       filter: exportFilter,
@@ -248,7 +266,8 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
     t,
     f,
   );
-  const exportEhemalig = exportEhemaligeLeerstaende(
+  const exportEhemalig = () =>
+    exportEhemaligeLeerstaende(
     {
       filter: exportFilter,
       zeilen: ehemalig.map((x) => {
@@ -502,7 +521,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
             {ehemalig.length === 0 ? (
               <Leer>{tl.keineEhemalig}</Leer>
             ) : (
-              <Tabelle>
+              <Tabelle seite={seiteEhemalig}>
                 <thead>
                   <tr>
                     <th>{tl.einheit}</th>
@@ -518,9 +537,9 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                   </tr>
                 </thead>
                 <tbody>
-                  {ehemalig.map((x) => {
+                  {seiteEhemalig.zeilen.map((x) => {
                     const e = x.einheit;
-                    const imLeer = summeImZeitraum(daten.investitionen.get(e.id) ?? [], x.von, x.bis);
+                    const imLeer = imLeerstand(x);
                     return (
                       <tr key={`${e.id}-${x.von}`}>
                         {einheitZelle(e.id)}
@@ -570,6 +589,7 @@ export default async function LeerstaendeSeite({ searchParams }: PageProps<"/lee
                 </tbody>
               </Tabelle>
             )}
+            <Seitennavigation seite={seiteEhemalig} pfad={PFAD} sp={sp} t={t} f={f} />
           </Karte>
         </>
       )}

@@ -37,7 +37,8 @@ export default async function KapitalabrufeSeite() {
     <div className="max-w-6xl space-y-6">
       {abrufe.length > 0 && (
         <ExportDaten
-          modell={exportKapitalabrufe(
+          modell={() =>
+          exportKapitalabrufe(
             abrufe.map((a) => ({
               bezeichnung: a.bezeichnung,
               gesellschaft: a.gesellschaft,

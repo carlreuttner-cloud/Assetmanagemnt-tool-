@@ -6,6 +6,7 @@ import { Begriff, Glossar, Hinweismarke, MitHerleitung, RestschuldWert, Unbekann
 import { Kachel, Kacheln, Karte, Leer, Marke, Seitenkopf, Tabelle, rechts, type Ton } from "@/components/ui";
 import { fuelle, texte, type Texte } from "@/i18n";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { formatMonat, monatsende } from "@/lib/datum";
 import { ladeRechengrundlage } from "@/lib/daten/portfolio";
 import { auswahlOptionen, einParam, filterHref } from "@/lib/filter";
@@ -40,6 +41,7 @@ type Angabe = { bank: string | null; gesellschaft: { id: string; name: string };
 
 export default async function KreditspiegelSeite({ searchParams }: PageProps<"/kreditspiegel">) {
   const kontext = await pruefeZugriff("gesellschaften");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const ts = t.kreditspiegel;
   const f = formatierer(kontext.mandant);
@@ -132,7 +134,8 @@ export default async function KreditspiegelSeite({ searchParams }: PageProps<"/k
     <div className="space-y-6">
       {zeilen.length > 0 && (
         <ExportDaten
-          modell={exportKreditspiegel(
+          modell={() =>
+          exportKreditspiegel(
             {
               monat: gewaehlt,
               vergleich,

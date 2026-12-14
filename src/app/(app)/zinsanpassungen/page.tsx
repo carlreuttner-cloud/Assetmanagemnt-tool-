@@ -52,7 +52,8 @@ export default async function ZinsanpassungenSeite({ searchParams }: PageProps<"
     <div className="space-y-6">
       {zeilen.length > 0 && (
         <ExportDaten
-          modell={exportZinsanpassungen(
+          modell={() =>
+          exportZinsanpassungen(
             zeilen.map(({ k, p }) => ({ kredit: k.bezeichnung, gesellschaft: angabe.get(k.id)?.gesellschaft.name ?? "", bank: angabe.get(k.id)?.bank ?? null, p })),
             { stichtag, grenze, filter: filter.g ? [gesellschaften.find((g) => g.id === filter.g)?.name ?? ""] : [] },
             exportKopf(kontext),

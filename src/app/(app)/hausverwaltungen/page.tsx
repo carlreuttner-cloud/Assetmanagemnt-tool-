@@ -125,7 +125,8 @@ export default async function HausverwaltungenSeite() {
     <div className="max-w-6xl space-y-6">
       {verwaltungen.length > 0 && (
         <ExportDaten
-          modell={exportHvJnkm(
+          modell={() =>
+          exportHvJnkm(
             {
               stichtag,
               monate,

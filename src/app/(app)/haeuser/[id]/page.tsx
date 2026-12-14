@@ -199,7 +199,8 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
   return (
     <div className="space-y-6">
       <ExportDaten
-        modell={exportHaus(
+        modell={() =>
+          exportHaus(
           { name: haus.bezeichnung, gesellschaft: haus.gesellschaft.name, k, kaufpreis: daten.kaufpreis, kaufnebenkosten: daten.kaufnebenkosten ?? null, verlauf: mietPunkte, stichtag },
           exportKopf(kontext),
           t,
@@ -208,7 +209,8 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
         name={t.export.seiten.haus.blatt}
       />
       <ExportDaten
-        modell={exportMietverlauf({ name: haus.bezeichnung, gesellschaft: haus.gesellschaft.name, verlauf: mietPunkte, stichtag }, exportKopf(kontext), t, f)}
+        modell={() =>
+          exportMietverlauf({ name: haus.bezeichnung, gesellschaft: haus.gesellschaft.name, verlauf: mietPunkte, stichtag }, exportKopf(kontext), t, f)}
         name={t.export.seiten.mietverlauf.blatt}
       />
       {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}

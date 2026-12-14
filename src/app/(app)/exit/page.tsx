@@ -159,7 +159,8 @@ export default async function ExitSeite({ searchParams }: PageProps<"/exit">) {
   return (
     <div className="max-w-6xl space-y-6">
       <ExportDaten
-        modell={exportExit({ haus: haus.bezeichnung, p, v: vorschlag, e, kaufpreis: d(haus.kaufpreis), investitionen, kredite: kreditName, rechnung: geladen && !sp.d ? geladen.name : null }, exportKopf(kontext), t, f)}
+        modell={() =>
+          exportExit({ haus: haus.bezeichnung, p, v: vorschlag, e, kaufpreis: d(haus.kaufpreis), investitionen, kredite: kreditName, rechnung: geladen && !sp.d ? geladen.name : null }, exportKopf(kontext), t, f)}
       />
       <Seitenkopf titel={te.titel} beschreibung={te.beschreibung} aktionen={<KnopfLink href={`/ki-vorschlag?h=${hausId}`}>{t.kiVorschlag.aufruf}</KnopfLink>} />
 

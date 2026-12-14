@@ -4,6 +4,7 @@ import { Kachel, Kacheln, Karte, Leer, Seitenkopf } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
 import { bereichsSicht } from "@/lib/auth/auswahl";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { herleitungenBeimAufklappen } from "@/lib/herleitung-anfrage";
 import { idFilter } from "@/lib/auth/sichtbarkeit";
 import { isoDatum } from "@/lib/datum";
 import { formatierer } from "@/lib/format";
@@ -14,6 +15,7 @@ import { bearbeitenFuer } from "@/lib/daten/bearbeiten";
 
 export default async function KapitalkontenSeite() {
   const kontext = await pruefeZugriff("gesellschaften");
+  await herleitungenBeimAufklappen();
   const t = texte(kontext.mandant.sprache);
   const tk = t.kapitalkonten;
   const f = formatierer(kontext.mandant);

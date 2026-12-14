@@ -22,6 +22,8 @@ import { fristSchluessel } from "@/lib/aufgaben";
 import { offeneAufgabenJeSchluessel } from "@/lib/daten/aufgaben";
 import { AufgabeKnopf } from "../aufgaben/aufgabe-knopf";
 import { datumFormat } from "@/lib/intl";
+import { Seitennavigation } from "@/components/seitennavigation";
+import { seitenweise, type Seite } from "@/lib/seiten";
 
 /** Aufgaben-Knöpfe nur mit Schreibrecht in der Übersicht; Anfrage an die Hausverwaltung nur mit Schreibrecht für Mieter */
 type AufgabenInfo = { offen: Map<string, string>; personen: Array<{ id: string; name: string }>; ich: string; anfrage: boolean } | null;
@@ -74,10 +76,42 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   const monatsName = datumFormat(f.sprache, { timeZone: "UTC", month: "long", year: "numeric" });
   const anzahl = (a: FristArt) => nachG.filter((x) => x.art === a && x.datum >= stichtag).length;
 
+  // Seitenweise (100 Einträge je Seite) in der Reihenfolge der Ansicht: erst „fällig“ (Mieterhöhungen je Haus
+  // zuletzt), dann Monat für Monat. Kacheln, Überschriften mit Anzahl, Rückstände, Lücken und der Export
+  // zählen weiter über alle Einträge; nur die Tabellenzeilen kommen seitenweise.
+  const faelligSichtbar = faellig.filter((x) => x.art !== "mietrueckstand" || art === "mietrueckstand");
+  const erhoehungenFaellig = faelligSichtbar.filter((x) => x.art === "mieterhoehung");
+  const proHaus = new Map<string, { ohne: number; mit: number }>();
+  for (const x of erhoehungenFaellig) {
+    const z = proHaus.get(hausVon(x)) ?? { ohne: 0, mit: 0 };
+    if (x.minderung) z.mit++;
+    else z.ohne++;
+    proHaus.set(hausVon(x), z);
+  }
+  const reihenfolge: Array<{ frist: Frist; gruppe: string }> = [
+    ...faelligSichtbar.filter((x) => x.art !== "mieterhoehung").map((frist) => ({ frist, gruppe: "faellig" })),
+    ...erhoehungenFaellig
+      .map((frist, nr) => ({ frist, nr }))
+      .sort((a, b) => hausVon(a.frist).localeCompare(hausVon(b.frist)) || a.nr - b.nr)
+      .map(({ frist }) => ({ frist, gruppe: "faellig" })),
+    ...monate.flatMap(([monat, liste]) => liste.map((frist) => ({ frist, gruppe: monat }))),
+  ];
+  // Spaltenklick sortiert auf dem Server über alle Einträge (Sortwerte wie in den Zellen); dann steht statt
+  // der Gliederung nach Fälligkeit und Monat eine durchgehende Liste. Dritter Klick: zurück zur Gliederung.
+  const seite = seitenweise(reihenfolge, sp, [
+    (z) => z.frist.datum,
+    (z) => String(FRIST_ARTEN.indexOf(z.frist.art)).padStart(2, "0"),
+    (z) => `${z.frist.titel} ${z.frist.unter}`,
+    (z) => z.frist.grundlage,
+  ]);
+  const sortiert = seite.sortierung !== null;
+  const aufSeite = (gruppe: string) => seite.zeilen.filter((z) => z.gruppe === gruppe).map((z) => z.frist);
+
   return (
     <div className="space-y-6">
       <ExportDaten
-        modell={exportFristen(
+        modell={() =>
+          exportFristen(
           {
             stichtag,
             zeitraum: zeitraumText,
@@ -210,10 +244,16 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
         </Karte>
       )}
 
-      {faellig.length > 0 && (
+      {sortiert && (
+        <Karte titel={fuelle(tf.sortiertAlle, { anzahl: f.zahl(seite.gesamt) })}>
+          <FristTabelle fristen={seite.zeilen.map((z) => z.frist)} seite={seite} t={t} datum={(d) => f.datum(d)} zelle={zelle} ag={ag} />
+        </Karte>
+      )}
+
+      {!sortiert && faellig.length > 0 && (seite.seite === 1 || aufSeite("faellig").length > 0) && (
         <Karte titel={`${tf.faellig} (${faellig.length})`}>
           <p className="-mt-2 mb-3 text-xs text-slate-500">{tf.faelligHinweis}</p>
-          <FaelligListe fristen={faellig.filter((x) => x.art !== "mietrueckstand" || art === "mietrueckstand")} t={t} datum={(d) => f.datum(d)} zelle={zelle} ag={ag} />
+          <FaelligListe fristen={aufSeite("faellig")} seite={seite} proHaus={proHaus} t={t} datum={(d) => f.datum(d)} zelle={zelle} ag={ag} />
         </Karte>
       )}
 
@@ -221,12 +261,19 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
         <Karte>
           <Leer>{tf.keine}</Leer>
         </Karte>
-      ) : (
-        monate.map(([monat, liste]) => (
-          <Karte key={monat} titel={`${monatsName.format(alsDbDatum(`${monat}-01`))} · ${liste.length === 1 ? tf.eineFrist : fuelle(tf.anzahl, { anzahl: liste.length })}`}>
-            <FristTabelle fristen={liste} t={t} datum={(d) => f.datum(d)} zelle={zelle} ag={ag} />
-          </Karte>
-        ))
+      ) : sortiert ? null : (
+        monate
+          .filter(([monat]) => aufSeite(monat).length > 0)
+          .map(([monat, liste]) => (
+            <Karte key={monat} titel={`${monatsName.format(alsDbDatum(`${monat}-01`))} · ${liste.length === 1 ? tf.eineFrist : fuelle(tf.anzahl, { anzahl: liste.length })}`}>
+              <FristTabelle fristen={aufSeite(monat)} seite={seite} t={t} datum={(d) => f.datum(d)} zelle={zelle} ag={ag} />
+            </Karte>
+          ))
+      )}
+      {seite.seiten > 1 && (
+        <Karte>
+          <Seitennavigation seite={seite} pfad="/fristen" sp={sp} t={t} f={f} />
+        </Karte>
       )}
 
       {sichtbareLuecken.length > 0 && (
@@ -265,10 +312,10 @@ export default async function FristenSeite({ searchParams }: PageProps<"/fristen
   );
 }
 
-function FristTabelle({ fristen, t, datum, zelle, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; zelle?: (x: Frist) => ReactNode; ag: AufgabenInfo }) {
+function FristTabelle({ fristen, seite, t, datum, zelle, ag }: { fristen: Frist[]; seite: Seite<unknown>; t: Texte; datum: (d: string) => string; zelle?: (x: Frist) => ReactNode; ag: AufgabenInfo }) {
   const tf = t.fristen;
   return (
-    <Tabelle>
+    <Tabelle seite={seite}>
       <thead>
         <tr>
           <th>{tf.datum}</th>
@@ -345,18 +392,39 @@ function FristKnoepfe({ frist, t, ag, mvId }: { frist: Frist; t: Texte; ag: NonN
   );
 }
 
+/** Haus einer Mieterhöhungs-Frist (Titel „Mieter · Einheit · Haus“ ohne den Mieter). */
+const hausVon = (x: Frist) => x.titel.split(" · ").slice(1).join(" · ");
+
 /** Fällige Fristen; schon mögliche Mieterhöhungen je Haus zusammengefasst, weil es viele sein können. */
-function FaelligListe({ fristen, t, datum, zelle, ag }: { fristen: Frist[]; t: Texte; datum: (d: string) => string; zelle?: (x: Frist) => ReactNode; ag: AufgabenInfo }) {
+function FaelligListe({
+  fristen,
+  seite,
+  proHaus,
+  t,
+  datum,
+  zelle,
+  ag,
+}: {
+  /** Einträge dieser Seite */
+  fristen: Frist[];
+  seite: Seite<unknown>;
+  /** Anzahl möglicher Mieterhöhungen je Haus über alle Seiten (ohne und mit laufender Minderung) */
+  proHaus: Map<string, { ohne: number; mit: number }>;
+  t: Texte;
+  datum: (d: string) => string;
+  zelle?: (x: Frist) => ReactNode;
+  ag: AufgabenInfo;
+}) {
   const andere = fristen.filter((x) => x.art !== "mieterhoehung");
   const erhoehungen = fristen.filter((x) => x.art === "mieterhoehung");
   const jeHaus = new Map<string, Frist[]>();
   for (const x of erhoehungen) {
-    const haus = x.titel.split(" · ").slice(1).join(" · ");
+    const haus = hausVon(x);
     jeHaus.set(haus, [...(jeHaus.get(haus) ?? []), x]);
   }
   return (
     <div className="space-y-4">
-      {andere.length > 0 && <FristTabelle fristen={andere} t={t} datum={datum} zelle={zelle} ag={ag} />}
+      {andere.length > 0 && <FristTabelle fristen={andere} seite={seite} t={t} datum={datum} zelle={zelle} ag={ag} />}
       {jeHaus.size > 0 && (
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -375,11 +443,11 @@ function FaelligListe({ fristen, t, datum, zelle, ag }: { fristen: Frist[]; t: T
               .map(([haus, liste]) => (
                 <details key={haus} className="rounded border border-slate-100 px-3 py-1.5">
                   <summary className="cursor-pointer text-sm">
-                    <span className="font-medium">{haus}</span> <span className="text-slate-500">· {fuelle(t.fristen.proHaus, { anzahl: liste.filter((x) => !x.minderung).length })}</span>
-                    {liste.some((x) => x.minderung) && <span className="ml-2 text-xs text-amber-800">{fuelle(t.mietaenderungen.mitMinderung, { anzahl: liste.filter((x) => x.minderung).length })}</span>}
+                    <span className="font-medium">{haus}</span> <span className="text-slate-500">· {fuelle(t.fristen.proHaus, { anzahl: proHaus.get(haus)?.ohne ?? 0 })}</span>
+                    {(proHaus.get(haus)?.mit ?? 0) > 0 && <span className="ml-2 text-xs text-amber-800">{fuelle(t.mietaenderungen.mitMinderung, { anzahl: proHaus.get(haus)?.mit ?? 0 })}</span>}
                   </summary>
                   <div className="mt-2">
-                    <FristTabelle fristen={liste} t={t} datum={datum} zelle={zelle} ag={ag} />
+                    <FristTabelle fristen={liste} seite={seite} t={t} datum={datum} zelle={zelle} ag={ag} />
                   </div>
                 </details>
               ))}

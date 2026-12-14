@@ -139,7 +139,8 @@ export default async function KreditSeite({ params, searchParams }: PageProps<"/
   return (
     <div className="space-y-6">
       <ExportDaten
-        modell={exportKreditblatt({ kredit: daten, gesellschaft: kredit.gesellschaft.name, bank: kredit.bank, kreditnummer: kredit.kreditnummer, referenzwerte, stichtag, werte }, exportKopf(kontext), t, f)}
+        modell={() =>
+          exportKreditblatt({ kredit: daten, gesellschaft: kredit.gesellschaft.name, bank: kredit.bank, kreditnummer: kredit.kreditnummer, referenzwerte, stichtag, werte }, exportKopf(kontext), t, f)}
       />
       {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}
       <span hidden data-herkunft-bezug={`gesellschaft:${kredit.gesellschaft.id}`} />

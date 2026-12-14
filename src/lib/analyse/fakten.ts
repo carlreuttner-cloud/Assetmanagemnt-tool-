@@ -10,7 +10,7 @@
 import type { ZellTyp } from "../bericht";
 import type { IsoDatum } from "../datum";
 import type { Formatierer } from "../format";
-import { dezimal, type Decimal } from "../geld";
+import type { Decimal } from "../geld";
 
 export type FaktArt = "wert" | "ereignis" | "notiz" | "begriff";
 
@@ -248,12 +248,6 @@ export function mitBezuegen(liste: readonly Fakt[], abschnitte: ReadonlySet<stri
       }
   }
   return liste.filter((x) => behalten.has(x.id));
-}
-
-/** Rohwert eines Fakts als Decimal (für Prüfungen und Tests); null bei unbekannt oder Text. */
-export function faktWert(fakt: Fakt): Decimal | null {
-  if (fakt.roh == null || fakt.typ === "text" || fakt.typ === "datum") return null;
-  return dezimal(fakt.roh);
 }
 
 /**

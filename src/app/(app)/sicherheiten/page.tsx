@@ -87,7 +87,8 @@ export default async function SicherheitenSeite() {
     <div className="max-w-7xl space-y-6">
       {zeilen.length > 0 && (
         <ExportDaten
-          modell={exportSicherheiten(
+          modell={() =>
+          exportSicherheiten(
             {
               haeuser: haeuser
                 .filter((h) => grundpfand.some((s) => s.haeuser.some((x) => x.hausId === h.id)))

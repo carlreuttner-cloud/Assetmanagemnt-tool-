@@ -122,7 +122,8 @@ export default async function DcfSeite({ searchParams }: PageProps<"/dcf">) {
   return (
     <div className="max-w-6xl space-y-6">
       <ExportDaten
-        modell={exportDcf(
+        modell={() =>
+          exportDcf(
           {
             haus: haus.bezeichnung,
             stichtag,

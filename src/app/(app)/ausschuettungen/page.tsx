@@ -78,9 +78,8 @@ export default async function AusschuettungenSeite() {
   const untergrenze = (mindest: Decimal | null) => (mindest && mindest.greaterThan(0) ? mindest : dezimal(0));
   const statusText = (liste: BedingungPruefung[], status: BedingungStatus | "keine", texte: Record<BedingungStatus | "keine", string>) =>
     [texte[status], ...liste.map((b) => `${kreditName.get(b.kreditId)} · ${b.kennzahl}: ${ta.bedingung[b.status]}`)].join("; ");
-  const exportModell =
-    alle.length > 0
-      ? exportAusschuettungen(
+  const exportModell = () =>
+    exportAusschuettungen(
           {
             zeilen: zeilen.map(({ g, p, pruefung }) => {
               const l = pruefung.liquiditaet;
@@ -123,12 +122,11 @@ export default async function AusschuettungenSeite() {
           exportKopf(kontext),
           t,
           f,
-        )
-      : null;
+        );
 
   return (
     <div className="max-w-7xl space-y-6">
-      {exportModell && <ExportDaten modell={exportModell} />}
+      {alle.length > 0 && <ExportDaten modell={exportModell} />}
       <Seitenkopf titel={t.navigation.ausschuettungen} beschreibung={t.seiten.ausschuettungen} />
 
       <Kacheln>

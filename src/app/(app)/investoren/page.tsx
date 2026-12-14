@@ -71,7 +71,8 @@ export default async function InvestorenSeite({ searchParams }: PageProps<"/inve
     <div className="max-w-6xl space-y-6">
       {investoren.length > 0 && (
         <ExportDaten
-          modell={exportInvestoren(
+          modell={() =>
+          exportInvestoren(
             {
               zeilen: zeilen.map(({ i, netto, haupt, letzter, wv }) => ({
                 name: i.name,

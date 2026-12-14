@@ -102,7 +102,8 @@ export default async function BeleihungsreserveSeite({ searchParams }: PageProps
     <div className="max-w-7xl space-y-6">
       {reserven.length > 0 && (
         <ExportDaten
-          modell={exportBeleihungsreserve(
+          modell={() =>
+          exportBeleihungsreserve(
             {
               ziel,
               gruppen: gesellschaften

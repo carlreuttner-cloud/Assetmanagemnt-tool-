@@ -82,7 +82,8 @@ export default async function RueckstaendeSeite({ searchParams }: PageProps<"/ru
     <div className="space-y-6">
       {auswahl.length > 0 && (
         <ExportDaten
-          modell={exportRueckstaende(
+          modell={() =>
+          exportRueckstaende(
             {
               vergleichName,
               zeilen: auswahl.map((z) => ({ ...z, mieter: z.mieter.name, haus: z.einheit.haus, einheit: z.einheit.bezeichnung })),

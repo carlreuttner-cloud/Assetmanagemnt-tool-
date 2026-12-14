@@ -108,7 +108,8 @@ export async function SzenarioAnsicht({
   return (
     <div className="space-y-6">
       <ExportDaten
-        modell={exportSzenario(
+        modell={() =>
+          exportSzenario(
           { name, bereich, annahmen: kurzText(p, t, f), szenario, basis, luecken: lueckenTexte, startSalden },
           exportKopf(kontext),
           t,

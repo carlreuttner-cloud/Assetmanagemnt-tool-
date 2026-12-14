@@ -89,7 +89,8 @@ export default async function AuswertungenSeite({ searchParams }: PageProps<"/au
     <div className="max-w-7xl space-y-6">
       {ansicht === "verlauf" && a.haeuser.length > 0 && (
         <ExportDaten
-          modell={exportAuswertungVerlauf(
+          modell={() =>
+          exportAuswertungVerlauf(
             // dieselben Punkte wie VerlaufTeil (./teile.tsx)
             { ebene, punkte: verlauf(a.haeuser, a.kredite, a.referenzwerte, verlaufStichtage(a.stichtag, 5), a.haus ? "haus" : "gruppe").filter((p) => p.haeuser > 0), stichtag, filter: [] },
             exportKopf(kontext),

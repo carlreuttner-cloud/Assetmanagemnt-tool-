@@ -36,7 +36,8 @@ export default async function PortfoliosSeite() {
     <div className="space-y-6">
       {zeilen.some((g) => g.zeilen.length > 0) && (
         <ExportDaten
-          modell={exportPortfolios(
+          modell={() =>
+          exportPortfolios(
             zeilen.flatMap((g) =>
               g.zeilen.map((z) => ({ name: z.name, gruppe: { id: g.portfolio?.id ?? "ohne", name: g.portfolio?.name ?? tp.ohne }, k: z.k, extra: { kredite: z.kredite }, herleitung: z.rechtsform ?? "" })),
             ),

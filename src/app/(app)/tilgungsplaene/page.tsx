@@ -93,7 +93,8 @@ export default async function TilgungsplaeneSeite({ searchParams }: PageProps<"/
       {mitPlan.length > 0 && (
         <ExportDaten
           name={tl.planUebersicht}
-          modell={exportTilgungsplaene(
+          modell={() =>
+          exportTilgungsplaene(
             {
               plaene: mitPlan.map((k) => {
                 const p = k.tilgungsplaene[0];
@@ -124,7 +125,8 @@ export default async function TilgungsplaeneSeite({ searchParams }: PageProps<"/
       {gewaehlt && version && zeilen.length > 0 && (
         <ExportDaten
           name={tl.tilgungsplan}
-          modell={exportTilgungsplan(
+          modell={() =>
+          exportTilgungsplan(
             {
               kredit: gewaehlt.bezeichnung,
               gesellschaft: gewaehlt.gesellschaft.name,

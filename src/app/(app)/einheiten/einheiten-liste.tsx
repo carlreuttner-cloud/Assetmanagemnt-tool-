@@ -158,7 +158,8 @@ export async function EinheitenListe({
     <div className="space-y-4">
       {zeilen.length > 0 && (
         <ExportDaten
-          modell={exportEinheiten(
+          modell={() =>
+          exportEinheiten(
             {
               name: titel,
               zeilen: zeilen.map(({ e, aktiv, soll, leer }) => ({

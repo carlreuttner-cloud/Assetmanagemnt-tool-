@@ -53,7 +53,8 @@ export default async function BewertungSeite() {
     <div className="space-y-6">
       {haeuser.length > 0 && (
         <ExportDaten
-          modell={exportBewertung(
+          modell={() =>
+          exportBewertung(
             {
               haeuser: haeuser.map((h) => ({ haus: h.bezeichnung, gesellschaft: h.gesellschaft.name, b: bewerteHaus(h.gutachten, h.marktwerte) })),
               stand,
