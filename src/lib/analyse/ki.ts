@@ -113,7 +113,7 @@ export function pruefeAnalyseAntwort(json: unknown, fakten: readonly Fakt[], mod
  * Vorschau, Prüfung und Word auch ohne Schlüssel vollständig laufen.
  */
 export function demoAnalysetext(abschnitt: string, fakten: readonly Fakt[], t: Texte, jetzt: Date): AbschnittText {
-  if (abschnitt === "kompaktBlick" || abschnitt === "kompaktBrief") return demoKompakt(abschnitt, fakten, t, jetzt);
+  if (abschnitt.startsWith("kompakt")) return demoKompakt(abschnitt, fakten, t, jetzt);
   // Der Brief hat keine eigenen Werte: Beispieltext aus „Das Jahr in Zahlen“
   const quelle = abschnitt === "brief" ? "jahrInZahlen" : abschnitt;
   const eigene = fakten.filter((x) => x.abschnitt === quelle);
@@ -141,14 +141,16 @@ function wertSatz(x: Fakt, t: Texte): string {
  * Beispieltexte der Kompaktform im Format der Seite (kompakt-text.ts): fünf Sätze aus den Kacheln;
  * Brief mit Überschrift, erstem Satz und Absätzen aus denselben Werten.
  */
-function demoKompakt(abschnitt: "kompaktBlick" | "kompaktBrief", fakten: readonly Fakt[], t: Texte, jetzt: Date): AbschnittText {
+function demoKompakt(abschnitt: string, fakten: readonly Fakt[], t: Texte, jetzt: Date): AbschnittText {
   const tk = t.analysen.kompakt;
-  const eigene = fakten.filter((x) => x.abschnitt === "kompaktBlick");
+  const quelle = abschnitt === "kompaktBrief" ? "kompaktBlick" : abschnitt;
+  const eigene = fakten.filter((x) => x.abschnitt === quelle);
   const inVergleich = new Set(eigene.flatMap((x) => Object.values(x.vergleich ?? {})));
   const werte = eigene.filter((x) => x.art === "wert" && !inVergleich.has(x.id) && x.roh !== null);
   const saetze = werte.map((x) => wertSatz(x, t));
   let absaetzeListe: string[];
   if (abschnitt === "kompaktBlick") absaetzeListe = saetze.slice(0, 5);
+  else if (abschnitt !== "kompaktBrief") absaetzeListe = [t.analysen.abschnitte[abschnitt as keyof typeof t.analysen.abschnitte] ?? abschnitt, saetze.slice(0, 2).join(" ")].filter(Boolean);
   else {
     const rest = saetze.slice(1);
     absaetzeListe = [tk.demo.ueberschrift, saetze[0] ?? tk.demo.ersterSatz, ...[0, 3].map((i) => rest.slice(i, i + 3).join(" ")).filter(Boolean), tk.demo.dank];

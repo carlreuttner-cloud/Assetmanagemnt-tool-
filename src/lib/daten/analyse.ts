@@ -166,7 +166,7 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   if (mitJahr) {
     je = await ladeJahresEingabe(kontext, t, { angaben, ids: [...ids], haeuser, hausName, kredite, referenzwerte: grundlage.referenzwerte, ist, vor, vergleichStichtag, konten: kontenGewaehlt, rueckstand });
     if (kompakt) {
-      const ke = await ladeKompaktEingabe(kontext, je, { ids: [...ids], haeuser, kredite, alleHaeuser: grundlage.haeuser, alleKredite: grundlage.kredite, referenzwerte: grundlage.referenzwerte, covenants });
+      const ke = await ladeKompaktEingabe(kontext, je, { ids: [...ids], haeuser, kredite, alleHaeuser: grundlage.haeuser, alleKredite: grundlage.kredite, referenzwerte: grundlage.referenzwerte, covenants, hausName, risiken, termine, konten: kontenGewaehlt });
       const kb = baueKompakt(ke, gliederung as KompaktSeite[], s, t, f);
       for (const [id, a] of kb.abschnitte) alle.set(id, a);
       luecken.push(...kb.luecken);

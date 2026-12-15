@@ -57,6 +57,10 @@ export const VERFUEGBARE_ABSCHNITTE: ReadonlySet<string> = new Set([
   // Kompaktform (Prompt 11)
   "kompaktBlick",
   "kompaktBrief",
+  "kompaktVermietung",
+  "kompaktFinanzierung",
+  "kompaktErgebnis",
+  "kompaktKapital",
 ]);
 
 export interface AnalyseDefinition {
