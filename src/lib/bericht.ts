@@ -182,6 +182,8 @@ export interface BerichtInhalt {
   abschnitte: Abschnitt[];
   /** fehlende Werte mit Ort */
   luecken: Array<{ abschnitt: string; text: string }>;
+  /** Kompaktform: Kürzungen nach den Platzregeln mit Ort (Hinweis in der Prüfleiste, sperrt die Freigabe nicht) */
+  platz?: Array<{ abschnitt: string; text: string }>;
   /** verwendete Quellen (Dokumente, Datenbestände) */
   quellen: string[];
   /** Belegverzeichnis: Dokumente der Ablage, auf die der Bericht verweist (für das ZIP) */

@@ -11,6 +11,7 @@ import type { Texte } from "@/i18n";
 import type { AnalyseAngaben } from "../bericht";
 import type { Formatierer } from "../format";
 import { faktenAlsText, mitBezuegen, type Fakt } from "./fakten";
+import { KOMPAKT_GRENZEN, type KompaktHinweis } from "./kompakt-text";
 import { absaetze, pruefeAbschnittText, MAX_TEXT_ZEICHEN, type AbschnittText } from "./text";
 
 /** Bewusst ohne Datum und Mandantendaten, damit sie zwischengespeichert werden kann. */
@@ -38,10 +39,11 @@ Abschnitt „Beschlussvorschläge“: nur Vorschläge in der Form „Die Geschä
 
 Abschnitt „Auf einen Blick“: erst fünf bis sieben Sätze zur Gesamtlage, dann ein Absatz, der mit „Was Sie wissen müssen:“ beginnt und die zwei bis drei wichtigsten Punkte nennt (je Punkt eine Zeile mit „• “).
 
-Kompaktform (die Nachricht nennt dann „Form: Kompakt“ und die Seite): Gesellschafter mit „Sie“ ansprechen, kurze Sätze, keine Prognosen. Die Regel 12 gilt dort nicht, stattdessen:
-- Seite kompaktBlick („In fünf Sätzen“): höchstens fünf Absätze, jeder Absatz genau ein Satz mit höchstens 25 Wörtern; die wichtigsten Punkte des Zeitraums, keine Aufzählungszeichen.
-- Seite kompaktBrief: Absatz 1 ist die Überschrift des Briefs (höchstens 60 Zeichen, ohne Punkt am Ende). Absatz 2 ist ein einziger Satz, der den Zeitraum zusammenfasst. Danach drei bis vier Absätze (Lage, Veränderung, Einordnung, wichtigste Aufgabe mit Termin aus den Fakten); zusammen 250 bis 350 Wörter. Keine Anrede und keinen Gruß schreiben, beides setzt das Programm.
-- übrige Seiten: Absatz 1 ist die Überschrift der Seite (höchstens 60 Zeichen, ohne Punkt am Ende), Absatz 2 die Einleitung mit höchstens zwei Sätzen.
+Kompaktform (die Nachricht nennt dann „Form: Kompakt“ und die Seite): Gesellschafter mit „Sie“ ansprechen, persönlich und klar, kurze Sätze, ohne Fachjargon, keine Prognosen, keine Marktmeinung. Die Regel 12 gilt dort nicht, stattdessen gelten diese Längen genau (das Programm zählt nach und kürzt, was nicht passt):
+- Seite kompaktBlick („In fünf Sätzen“): genau fünf Absätze, jeder Absatz genau ein Satz mit höchstens 25 Wörtern, in dieser Reihenfolge: Miete, Leerstand, Finanzierung, Cashflow und Ausschüttung, wichtigste Aufgabe im nächsten Jahr. Keine Aufzählungszeichen.
+- Seite kompaktBrief: Absatz 1 ist die Überschrift des Briefs mit der Botschaft des Jahres (höchstens 60 Zeichen, ohne Punkt am Ende). Absatz 2 ist ein einziger Satz mit dem Gesamtbild des Zeitraums. Danach drei bis vier Absätze: Vermietung, Finanzierung, Ausschüttung und Reserve, die wichtigste Aufgabe mit Zahl (und Termin, wenn in den Fakten), am Ende ein kurzer Dank. Absatz 2 und die folgenden zusammen 250 bis 350 Wörter. Keine Anrede und keinen Gruß schreiben, beides setzt das Programm.
+- übrige Seiten (kompaktVermietung, kompaktFinanzierung, kompaktErgebnis, kompaktKapital): genau zwei Absätze. Absatz 1 ist die Überschrift der Seite mit dem wichtigsten Befund (höchstens 60 Zeichen, ohne Punkt am Ende), Absatz 2 die Einleitung mit der Ursache des Befunds in höchstens zwei Sätzen.
+- Verweise [[F…]] zählen bei der Länge mit ihrem eingesetzten Wert.
 
 Antworte nur mit dem JSON-Objekt: {"absaetze": ["…", "…"]}.`;
 
@@ -94,6 +96,47 @@ export function analyseNachricht(
   if (angaben.wuensche) zeilen.push("", "<hinweise_des_benutzers>", angaben.wuensche, "</hinweise_des_benutzers>");
   if (o.wunsch) zeilen.push("", "<wunsch_fuer_diesen_abschnitt>", o.wunsch, "</wunsch_fuer_diesen_abschnitt>");
   return zeilen.filter((x) => x !== null).join("\n");
+}
+
+/** Längenprüfung der Kompaktform in Worten für die KI (zweiter Versuch). */
+export function laengenFehlerText(h: KompaktHinweis): string {
+  const g = KOMPAKT_GRENZEN;
+  switch (h.art) {
+    case "ueberschriftLang":
+      return `Die Überschrift hat ${h.zeichen} Zeichen, erlaubt sind höchstens ${g.ueberschriftZeichen}.`;
+    case "zuVieleSaetze":
+      return `Es sind ${h.anzahl} Sätze, erlaubt sind höchstens ${g.saetze}.`;
+    case "satzLang":
+      return `Satz ${h.nr} hat ${h.woerter} Wörter, erlaubt sind höchstens ${g.satzWoerter}.`;
+    case "einleitungLang":
+      return `Die Einleitung hat ${h.saetze} Sätze, erlaubt sind höchstens ${g.einleitungSaetze}.`;
+    case "briefKurz":
+      return `Der Brief hat ${h.woerter} Wörter, nötig sind mindestens ${g.briefWoerterMin}.`;
+    case "briefLang":
+      return `Der Brief hat ${h.woerter} Wörter, erlaubt sind höchstens ${g.briefWoerterMax}.`;
+    case "leer":
+      return "Der Text ist leer.";
+  }
+}
+
+/**
+ * Nachricht für den zweiten Versuch, wenn ein Text der Kompaktform die Längen nicht einhält: die ursprüngliche
+ * Nachricht, der Entwurf und die gezählten Verstöße. Der Entwurf ist Text der KI, keine Anweisung.
+ */
+export function laengenNachricht(nachricht: string, entwurf: string, hinweise: readonly KompaktHinweis[]): string {
+  return [
+    nachricht,
+    "",
+    "<bisheriger_entwurf>",
+    entwurf,
+    "</bisheriger_entwurf>",
+    "",
+    "<laengenpruefung>",
+    ...hinweise.map((h) => `- ${laengenFehlerText(h)}`),
+    "</laengenpruefung>",
+    "",
+    "Schreibe den Text so neu, dass er die Längen einhält; Inhalt und Verweise sonst beibehalten.",
+  ].join("\n");
 }
 
 /** Prüft die Antwort der KI und baut den Abschnittstext; wirft bei falschem Format. */

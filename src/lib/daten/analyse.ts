@@ -2,12 +2,13 @@ import "server-only";
 import { fuelle, texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
 import type { AnalyseAngaben, BerichtInhalt } from "@/lib/bericht";
-import { ANALYSEN, gliederung as pruefeGliederung, kompaktGliederung, mitForm, vorperiode as vorperiodeVon, VERFUEGBARE_ABSCHNITTE, type AnalyseArt, type Empfaenger, type KompaktSeite, type Vergleich, type Zeitraum } from "@/lib/analyse/arten";
+import { ANALYSEN, gliederung as pruefeGliederung, istKompaktSeite, kompaktGliederung, mitForm, vorperiode as vorperiodeVon, VERFUEGBARE_ABSCHNITTE, type AnalyseArt, type Empfaenger, type KompaktSeite, type Vergleich, type Zeitraum } from "@/lib/analyse/arten";
 import { baueKompakt } from "@/lib/analyse/kompakt";
 import type { BerichtForm } from "@/lib/bericht";
 import { faktenSammler, mitBezuegen } from "@/lib/analyse/fakten";
 import { mitTexten } from "@/lib/analyse/inhalt";
-import { analyseNachricht, demoAnalysetext } from "@/lib/analyse/ki";
+import { analyseNachricht, demoAnalysetext, laengenNachricht } from "@/lib/analyse/ki";
+import { zerlegeKompaktText } from "@/lib/analyse/kompakt-text";
 import { baueCashflow, type Abschlusszahlen, type CashflowKern } from "@/lib/analyse/cashflow";
 import { baueGesellschafterbericht, type GesellschafterFassung } from "@/lib/analyse/gesellschafterbericht";
 import { baueEreignisAbschnitt, sammleEreignisse, type Ereignis } from "@/lib/analyse/ereignisse";
@@ -130,6 +131,7 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   const rahmen = kompakt ? { abschnitte: new Map(), luecken: [] } : baueRahmen({ angaben, ist, vor, vorherStichtag: vergleichStichtag, risiken, termine, mietenden, ausblick }, s, t, f);
   const alle = new Map(rahmen.abschnitte);
   const luecken = [...rahmen.luecken];
+  const platz: Array<{ abschnitt: string; text: string }> = [];
   const gewaehlt = new Set(gliederung);
 
   // Ereignisse und Notizen „für Berichte“ (für den Abschnitt „Wesentliche Ereignisse“ und den Cashflow-Rechenweg)
@@ -170,6 +172,7 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
       const kb = baueKompakt(ke, gliederung as KompaktSeite[], s, t, f);
       for (const [id, a] of kb.abschnitte) alle.set(id, a);
       luecken.push(...kb.luecken);
+      platz.push(...kb.platz);
     } else {
       const jb = baueJahresbericht(je, s, t, f);
       for (const [id, a] of jb.abschnitte) if (gewaehlt.has(id)) alle.set(id, a);
@@ -261,6 +264,7 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
     kennzeichnung: null,
     abschnitte,
     luecken: luecken.filter((l) => titel.has(l.abschnitt)),
+    ...(platz.length ? { platz: platz.filter((l) => titel.has(l.abschnitt)) } : {}),
     quellen: [...new Set(fakten.map((x) => x.quelle).filter((q): q is string => !!q))],
     analyse: angaben,
     fakten,
@@ -336,6 +340,19 @@ export async function schreibeAbschnittText(kontext: Kontext, bericht: { id: str
       ergebnis = (await fuehreAnalysetextDurch(nachricht, inhalt.fakten, t)).ergebnis;
     } catch (e) {
       throw new EingabeFehler(e instanceof KiFehler ? e.message : t.ki.fehlerFormat);
+    }
+    // Kompaktform: hält der Text die Längen nicht ein, ein zweiter Versuch mit den gezählten Verstößen (zählt als
+    // eigener KI-Aufruf; ohne freien Aufruf bleibt der erste Text, die Ausgabe kürzt dann nach den Platzregeln)
+    if (inhalt.analyse.form === "KOMPAKT" && istKompaktSeite(abschnitt)) {
+      const hinweise = zerlegeKompaktText(abschnitt, ergebnis.text, inhalt.fakten).hinweise;
+      if (hinweise.length && (await zaehleKiAufruf(kontext, bericht.id)) === "ja") {
+        try {
+          const zweiter = (await fuehreAnalysetextDurch(laengenNachricht(nachricht, ergebnis.text, hinweise), inhalt.fakten, t)).ergebnis;
+          if (zerlegeKompaktText(abschnitt, zweiter.text, inhalt.fakten).hinweise.length < hinweise.length) ergebnis = zweiter;
+        } catch {
+          // zweiter Versuch gescheitert: der erste Text bleibt
+        }
+      }
     }
   } else ergebnis = demoAnalysetext(abschnitt, inhalt.fakten, t, new Date());
   const daten = { text: ergebnis.text, modell: ergebnis.modell, demo: !!ergebnis.demo, geprueft: ergebnis.geprueft as never, bestaetigt: [], wunsch, erstelltAm: new Date(ergebnis.erstelltAm), bearbeitetVonName: null, bearbeitetAm: null };

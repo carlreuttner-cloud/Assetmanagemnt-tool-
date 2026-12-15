@@ -3,7 +3,9 @@ import { BlockAnsicht } from "@/components/bericht-ansicht";
 import { TextWerkzeug, TexteSchreiben, ZahlBestaetigen } from "@/components/analyse-texte";
 import { Karte, Tabelle, rechts } from "@/components/ui";
 import { fuelle, type Texte } from "@/i18n";
+import { istKompaktSeite } from "@/lib/analyse/arten";
 import { lueckePlatzhalter } from "@/lib/analyse/inhalt";
+import { kompaktHinweisText, zerlegeKompaktText } from "@/lib/analyse/kompakt-text";
 import { absaetze, ersetzeVerweise, offenePruefpunkte, MAX_TEXT_ZEICHEN } from "@/lib/analyse/text";
 import type { Fakt } from "@/lib/analyse/fakten";
 import { pruefstellen, type BerichtInhalt } from "@/lib/bericht";
@@ -65,6 +67,18 @@ export function AnalyseVorschau({
     const text = texte[a.id];
     return { a, text, offen: text ? offenePruefpunkte(text) : null };
   });
+  // Kompaktform: Längenprüfung der Texte (leer zeigt schon „ohne Text“) und Kürzungen der Tabellen und Diagramme
+  const tp = ta.kompakt.platz;
+  const platz = [
+    ...inhalt.abschnitte.flatMap((a) => {
+      const text = texte[a.id];
+      if (!text || !istKompaktSeite(a.id) || inhalt.analyse?.form !== "KOMPAKT") return [];
+      return zerlegeKompaktText(a.id, text.text, fakten)
+        .hinweise.filter((h) => h.art !== "leer")
+        .map((h) => ({ abschnitt: a.titel, text: kompaktHinweisText(h, t, f) }));
+    }),
+    ...(inhalt.platz ?? []),
+  ];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]" data-analyse-vorschau>
@@ -146,6 +160,19 @@ export function AnalyseVorschau({
                     ];
                   })}
                 </ul>
+              )}
+              {platz.length > 0 && (
+                <div data-platzregeln>
+                  <p className="font-medium">{tp.titel}</p>
+                  <p className="text-xs text-slate-500">{tp.hinweis}</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-amber-800">
+                    {platz.map((p, i) => (
+                      <li key={i}>
+                        <span className="font-medium">{p.abschnitt}:</span> {p.text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               {punkte.some((p) => p.text && (p.text.bestaetigt ?? []).length > 0) && (
                 <p className="text-xs text-slate-500">
