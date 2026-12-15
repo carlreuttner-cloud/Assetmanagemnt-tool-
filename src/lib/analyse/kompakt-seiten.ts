@@ -116,12 +116,18 @@ export function baueKompaktSeiten(
   f: Formatierer,
   zr: KompaktZeitraum,
   luecken: Luecken,
+  /** Kürzungen nach den Platzregeln (Hinweise für die Prüfleiste, sperren die Freigabe nicht) */
+  platz: Luecken = [],
 ): Map<string, Abschnitt> {
   const tk = t.analysen.kompakt;
   const tj = t.analysen.jahresbericht;
+  const tp = tk.platz;
   const u = t.analysen.fakten.unbekannt;
   const titel = t.analysen.abschnitte;
   const j = e.jahr;
+  const gekuerzt = (abschnitt: string, vorlage: string, gezeigt: number, gesamt: number, mehr: Record<string, string | number> = {}) => {
+    if (gesamt > gezeigt) platz.push({ abschnitt, text: fuelle(vorlage, { gezeigt, gesamt, rest: gesamt - gezeigt, ...mehr }) });
+  };
   const a = j.angaben;
   const { von, bis } = a.zeitraum;
   const zeitraumText = `${f.datum(von)} – ${f.datum(bis)}`;
@@ -174,6 +180,7 @@ export function baueKompaktSeiten(
     // Häuser: höchstens zehn Zeilen, Rest als „Weitere (n Häuser)“
     const hs = [...j.haeuser].sort((x, y) => (y.istJahr ?? NULL).comparedTo(x.istJahr ?? NULL));
     const k = kuerze(hs, KOMPAKT_MAX.haeuser);
+    gekuerzt(T, tp.haeuser, k.zeilen.length, hs.length);
     const quote = (l: Decimal | null) => (l === null ? { text: u, unbekannt: true } : { text: f.prozent(l, 1), typ: "prozent" as const, roh: l.toFixed(4) });
     const zeilen: Zelle[][] = k.zeilen.map((x) => [
       { text: x.name },
@@ -231,6 +238,7 @@ export function baueKompaktSeiten(
     }
     bloecke.push(rechts.length ? { art: "spalten", verhaeltnis: "halb", links: [tab], rechts } : tab);
     const leerSumme = z.leer.reduce((x, y) => x + y.anzahl, 0);
+    if (leerSumme > 0) gekuerzt(T, tp.leer, 4, z.leer.length);
     bloecke.push({
       art: "text",
       text: leerSumme === 0 ? tv.leerKeine : fuelle(tv.leerSatz, { anzahl: leerSumme, flaeche: `${f.zahl(ist.leerFlaeche, 0)} m²`, liste: z.leer.slice(0, 4).map((x) => fuelle(tv.leerEinheit, { haus: x.haus, anzahl: x.anzahl })).join(", ") + (z.leer.length > 4 ? " …" : "") }),
@@ -263,6 +271,7 @@ export function baueKompaktSeiten(
     const mitSumme = (l: Array<Decimal | null>) => (l.some((x) => x === null) ? null : summe(l as Decimal[]));
     if (zeilen.length > KOMPAKT_MAX.kredite) {
       const banken = [...new Set(zeilen.map((x) => x.bank))];
+      platz.push({ abschnitt: T, text: fuelle(tp.kredite, { gesamt: zeilen.length, zeilen: banken.length }) });
       zeilen = banken.map((b) => {
         const l = zeilen.filter((x) => x.bank === b);
         const bindungen = l.map((x) => x.bindung).filter((x): x is IsoDatum => !!x).sort();
@@ -299,8 +308,9 @@ export function baueKompaktSeiten(
     });
 
     // Bankauflagen als Balken mit Grenze und Puffer-Satz
-    const auflagen = e.covenants
-      .filter((c) => c.puffer && c.schwellenwert !== null)
+    const mitPuffer = e.covenants.filter((c) => c.puffer && c.schwellenwert !== null);
+    gekuerzt(T, tp.auflagen, 5, mitPuffer.length);
+    const auflagen = mitPuffer
       .slice(0, 5)
       .map((c) => {
         const p = c.puffer!;
@@ -349,7 +359,16 @@ export function baueKompaktSeiten(
 
     // Restschuld je Kredit bis zum letzten Ende der Zinsbindung (gestapelt; Jahre ohne Plan leer)
     if (z.planJahre.length >= 2 && z.kredite.some((k) => k.plan.slice(1).some((x) => x !== null))) {
-      const kr = z.kredite.slice(0, 6);
+      // höchstens sechs Kredite einzeln, die übrigen als eine Reihe „Weitere“ (Jahr mit Lücke = unbekannt)
+      const kr = z.kredite.length > 6 ? z.kredite.slice(0, 5) : z.kredite;
+      const rest = z.kredite.slice(kr.length);
+      gekuerzt(T, tp.restschuld, kr.length, z.kredite.length);
+      const reihen = kr.map((k) => ({ name: k.bank === k.name ? k.name : `${k.bank} · ${k.name}`, werte: k.plan.map((x) => (x === null ? null : x.toFixed(2))) }));
+      if (rest.length)
+        reihen.push({
+          name: fuelle(tk.weitere, { anzahl: rest.length }),
+          werte: z.planJahre.map((_, i) => (rest.some((k) => k.plan[i] === null || k.plan[i] === undefined) ? null : summe(rest.map((k) => k.plan[i]!)).toFixed(2))),
+        });
       bloecke.push({
         art: "diagramm",
         diagramm: {
@@ -359,8 +378,8 @@ export function baueKompaktSeiten(
           typ: "betrag",
           gestapelt: true,
           x: z.planJahre.map(String),
-          reihen: kr.map((k) => ({ name: k.bank === k.name ? k.name : `${k.bank} · ${k.name}`, werte: k.plan.map((x) => (x === null ? null : x.toFixed(2))) })),
-          reihenTon: kr.map((_, i) => (i === 0 ? "akzent" : i === 1 ? "dunkel" : i === 2 ? "grau" : null)),
+          reihen,
+          reihenTon: reihen.map((_, i) => (i === 0 ? "akzent" : i === 1 ? "dunkel" : i === 2 ? "grau" : null)),
           quelle: tf.quelleVerlauf,
           stand: bis,
         },
@@ -422,6 +441,9 @@ export function baueKompaktSeiten(
       }
       return letzteSumme;
     })();
+    const letzteSumme = posten.reduce((x, p, i) => (p.summe ? i : x), -1);
+    if (darstellbarBis < 2) platz.push({ abschnitt: T, text: tp.wasserfallOhne });
+    else if (darstellbarBis < letzteSumme) platz.push({ abschnitt: T, text: fuelle(tp.wasserfall, { bis: posten[darstellbarBis].name }) });
     if (darstellbarBis >= 2) {
       const teil = posten.slice(0, darstellbarBis + 1);
       bloecke.push({
@@ -459,11 +481,27 @@ export function baueKompaktSeiten(
       spalten: [{ titel: te.kostenart }, ...(vor ? [{ titel: te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }],
       zeilen: kostenFakten.map((x, i) => [{ text: ta[BEWIRTSCHAFTUNG_ARTEN[i]] }, ...(vor ? [x.vor ? h.betragZelle(x.vor) : { text: "–" }] : []), h.betragZelle(x.ist)]),
     };
+    // höchstens sechs Konten einzeln, die übrigen als „Weitere“; die Summe zeigt immer alle
+    const kontenZeilen = z.konten.length > 6 ? z.konten.slice(0, 5) : z.konten;
+    const kontenRest = z.konten.slice(kontenZeilen.length);
+    gekuerzt(T, tp.konten, kontenZeilen.length, z.konten.length);
+    const restWert = (w: (k: (typeof z.konten)[number]) => Decimal | null) => (kontenRest.some((k) => w(k) === null) ? null : summe(kontenRest.map((k) => w(k)!)));
     const konten: Block = {
       art: "tabelle",
       titel: te.konten,
       spalten: [{ titel: te.konto }, ...(j.vergleichStichtag ? [{ titel: te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }],
-      zeilen: z.konten.slice(0, 6).map((k) => [{ text: k.name }, ...(j.vergleichStichtag ? [k.vor === null ? { text: u, unbekannt: true } : { text: h.betrag(k.vor), typ: "betrag" as const }] : []), k.wert === null ? { text: u, unbekannt: true } : { text: h.betrag(k.wert), typ: "betrag", stichtag: k.stichtag ?? undefined }]),
+      zeilen: [
+        ...kontenZeilen.map((k): Zelle[] => [{ text: k.name }, ...(j.vergleichStichtag ? [k.vor === null ? { text: u, unbekannt: true } : { text: h.betrag(k.vor), typ: "betrag" as const }] : []), k.wert === null ? { text: u, unbekannt: true } : { text: h.betrag(k.wert), typ: "betrag", stichtag: k.stichtag ?? undefined }]),
+        ...(kontenRest.length
+          ? [
+              [
+                { text: fuelle(tk.weitere, { anzahl: kontenRest.length }) },
+                ...(j.vergleichStichtag ? [((v) => (v === null ? { text: u, unbekannt: true } : { text: h.betrag(v), typ: "betrag" as const }))(restWert((k) => k.vor))] : []),
+                ((v) => (v === null ? { text: u, unbekannt: true } : { text: h.betrag(v), typ: "betrag" as const }))(restWert((k) => k.wert)),
+              ] as Zelle[],
+            ]
+          : []),
+      ],
       ...(z.konten.length ? { summe: [{ text: tk.summe }, ...(j.vergleichStichtag ? [j.liquiditaet.vor === null ? { text: u, unbekannt: true } : { text: h.betrag(j.liquiditaet.vor), typ: "betrag" as const }] : []), j.liquiditaet.wert === null ? { text: u, unbekannt: true } : { text: h.betrag(j.liquiditaet.wert), typ: "betrag" }] } : {}),
     };
     bloecke.push(z.konten.length ? { art: "spalten", verhaeltnis: "halb", links: [kosten], rechts: [konten] } : kosten);
@@ -490,6 +528,7 @@ export function baueKompaktSeiten(
         return { name: g.name, anfang: anfang.saldo, einlagen: ende.einlagen.minus(anfang.einlagen), entnahmen: ende.ausschuettungen.plus(ende.rueckzahlungen).minus(anfang.ausschuettungen).minus(anfang.rueckzahlungen), ende: ende.saldo, ohneDatum: ende.ohneDatum };
       });
       const k = kuerze(zeilen, KOMPAKT_MAX.gesellschafter);
+      gekuerzt(T, tp.gesellschafter, k.zeilen.length, zeilen.length);
       const zelle = (d: Decimal, unvollst: boolean): Zelle => ({ text: `${h.betrag(d)}${unvollst ? "*" : ""}`, typ: "betrag", roh: d.toFixed(2) });
       const rest = k.rest.length ? [[{ text: fuelle(tk.weitere, { anzahl: k.rest.length }) }, zelle(summe(k.rest.map((x) => x.anfang)), false), zelle(summe(k.rest.map((x) => x.einlagen)), false), zelle(summe(k.rest.map((x) => x.entnahmen)), false), zelle(summe(k.rest.map((x) => x.ende)), false)]] : [];
       const gesamtEnde = s.wert(id, `${tc.konten}: ${tc.ende}`, summe(zeilen.map((x) => x.ende)), "betrag", { stichtag: bis, quelle: tj.quellen.kapital, herleitung: tj.herleitungen.ausschuettungen });
@@ -505,6 +544,7 @@ export function baueKompaktSeiten(
     }
     // Termine der nächsten zwölf Monate mit Monatsband
     const termine = [...z.termine].sort((x, y) => x.datum.localeCompare(y.datum)).filter((x) => monatImBand(bis, x.datum) !== null);
+    gekuerzt(T, tp.termine, KOMPAKT_MAX.termine, termine.length);
     if (termine.length) {
       for (const x of termine.slice(0, KOMPAKT_MAX.termine)) s.ereignis(id, `${x.art}: ${x.objekt}`, x.datum, x.grundlage);
       bloecke.push({
@@ -516,7 +556,10 @@ export function baueKompaktSeiten(
     }
     // Risiken (hoch zuerst) und Chancen (Verbesserungen der ersten Seite), je höchstens drei
     const risiken = [...z.risiken].sort((x, y) => (x.stufe === y.stufe ? 0 : x.stufe === "hoch" ? -1 : 1)).slice(0, KOMPAKT_MAX.risiken);
-    const chancen = zr.kacheln.filter((k) => k.delta?.ton === "gut").slice(0, KOMPAKT_MAX.chancen);
+    const alleChancen = zr.kacheln.filter((k) => k.delta?.ton === "gut");
+    const chancen = alleChancen.slice(0, KOMPAKT_MAX.chancen);
+    gekuerzt(T, tp.risiken, KOMPAKT_MAX.risiken, z.risiken.length);
+    gekuerzt(T, tp.chancen, KOMPAKT_MAX.chancen, alleChancen.length);
     bloecke.push({
       art: "spalten",
       verhaeltnis: "halb",
@@ -525,6 +568,7 @@ export function baueKompaktSeiten(
     });
     // Was im Tool noch fehlt: Datenlücken des ganzen Berichts, höchstens vier
     const alle = [...new Map(luecken.map((l) => [l.text, l])).values()];
+    gekuerzt(T, tp.luecken, KOMPAKT_MAX.luecken, alle.length);
     if (alle.length) {
       bloecke.push({
         art: "kasten",

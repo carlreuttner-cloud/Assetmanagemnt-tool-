@@ -11,6 +11,9 @@
  * mehr Sätze → die ersten, Brief → Absätze bis zur Höchstzahl Wörter); jede Kürzung ist ein Hinweis
  * für die Prüfleiste. Gezählt wird mit eingesetzten Werten. Reine Funktionen.
  */
+import { fuelle } from "@/i18n/fuelle";
+import type { Texte } from "@/i18n";
+import type { Formatierer } from "../format";
 import type { KompaktSeite } from "./arten";
 import type { Fakt } from "./fakten";
 import { absaetze, ersetzeVerweise } from "./text";
@@ -102,4 +105,27 @@ export function zerlegeKompaktText(seite: KompaktSeite, roh: string | null | und
   if (s.length > g.einleitungSaetze) aus.hinweise.push({ art: "einleitungLang", saetze: s.length });
   aus.einleitung = s.length ? s.slice(0, g.einleitungSaetze).join(" ") : null;
   return aus;
+}
+
+/** Hinweis der Längenprüfung (Kompaktform) als Satz. */
+export function kompaktHinweisText(h: KompaktHinweis, t: Texte, f: Formatierer): string {
+  const tt = t.analysen.kompakt.platz.text;
+  const g = KOMPAKT_GRENZEN;
+  const z = (n: number) => f.zahl(n, 0);
+  switch (h.art) {
+    case "ueberschriftLang":
+      return fuelle(tt.ueberschriftLang, { zeichen: z(h.zeichen), max: g.ueberschriftZeichen });
+    case "zuVieleSaetze":
+      return fuelle(tt.zuVieleSaetze, { anzahl: h.anzahl, max: g.saetze });
+    case "satzLang":
+      return fuelle(tt.satzLang, { nr: h.nr, woerter: h.woerter, max: g.satzWoerter });
+    case "einleitungLang":
+      return fuelle(tt.einleitungLang, { saetze: h.saetze, max: g.einleitungSaetze });
+    case "briefKurz":
+      return fuelle(tt.briefKurz, { woerter: z(h.woerter), min: g.briefWoerterMin });
+    case "briefLang":
+      return fuelle(tt.briefLang, { woerter: z(h.woerter), max: g.briefWoerterMax });
+    case "leer":
+      return tt.leer;
+  }
 }

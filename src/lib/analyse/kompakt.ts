@@ -149,7 +149,7 @@ export function kompaktHelfer(f: Formatierer, t: Texte) {
  * Baut die gewählten Seiten der Kompaktform. Fakten landen im Sammler (Kennungen über den ganzen
  * Bericht); zurück kommen die Seiten je ID und die Datenlücken.
  */
-export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], s: FaktenSammler, t: Texte, f: Formatierer): { abschnitte: Map<string, Abschnitt>; luecken: Luecken } {
+export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], s: FaktenSammler, t: Texte, f: Formatierer): { abschnitte: Map<string, Abschnitt>; luecken: Luecken; platz: Luecken } {
   const tk = t.analysen.kompakt;
   const tj = t.analysen.jahresbericht;
   const tr = t.analysen.rahmen;
@@ -162,6 +162,7 @@ export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], 
   const { zeile } = vergleichsHelfer(j, s, t, f);
   const h = kompaktHelfer(f, t);
   const luecken: Luecken = [];
+  const platz: Luecken = [];
   const abschnitte = new Map<string, Abschnitt>();
   const gewaehlt = new Set<string>(seiten);
   const unbekanntLuecke = (abschnitt: string, x: Fakt) => {
@@ -316,6 +317,7 @@ export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], 
     if (gs.length) {
       const sum = s.wert(id, tk.brief.ausschuettungSumme, summe(gs.map((x) => x.ausschuettungen)), "betrag", { zeitraum: `${f.datum(von)} – ${f.datum(bis)}`, quelle: tj.quellen.kapital, herleitung: tj.herleitungen.ausschuettungen });
       const mehrere = j.gesellschaften.length > 1;
+      if (gs.length > 8) platz.push({ abschnitt: T, text: fuelle(tk.platz.ausschuettung, { gezeigt: 8, gesamt: gs.length }) });
       rechts.push({
         art: "kasten",
         ton: "seite",
@@ -358,10 +360,10 @@ export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], 
 
   // ── Seiten 3–6 ────────────────────────────────────────────────────────
   if (e.zusatz) {
-    const r = baueKompaktSeiten(e, e.zusatz, seiten, s, t, f, { cashflow, cashflowVor, ausschuettung: ausschuettung({ von, bis }), ausschuettungVor: vp ? ausschuettung(vp) : null, kacheln: blickKacheln, vergleich: vergleichName("bestand") }, luecken);
+    const r = baueKompaktSeiten(e, e.zusatz, seiten, s, t, f, { cashflow, cashflowVor, ausschuettung: ausschuettung({ von, bis }), ausschuettungVor: vp ? ausschuettung(vp) : null, kacheln: blickKacheln, vergleich: vergleichName("bestand") }, luecken, platz);
     for (const [id, x] of r) abschnitte.set(id, x);
   }
-  return { abschnitte, luecken };
+  return { abschnitte, luecken, platz };
 }
 
 /** Strengste Grenze einer Kennzahl über alle Covenants (für die Ampel der Kachel). */

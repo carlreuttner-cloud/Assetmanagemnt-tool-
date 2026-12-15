@@ -9,8 +9,8 @@ import { faktenSammler } from "@/lib/analyse/fakten";
 import { baueKompakt, type KompaktEingabe, type KompaktZusatz } from "@/lib/analyse/kompakt";
 import { anschlussSzenarien, auflageBalken, bandMonate, gewerbeEnden, kuerze, monatImBand } from "@/lib/analyse/kompakt-seiten";
 import { covenantPuffer } from "@/lib/covenant";
-import { KOMPAKT_GRENZEN, zerlegeKompaktText } from "@/lib/analyse/kompakt-text";
-import { demoAnalysetext } from "@/lib/analyse/ki";
+import { KOMPAKT_GRENZEN, kompaktHinweisText, zerlegeKompaktText } from "@/lib/analyse/kompakt-text";
+import { demoAnalysetext, laengenNachricht } from "@/lib/analyse/ki";
 import { berichtForm, einfacheBloecke, type Block, type BerichtInhalt, type Kachel } from "@/lib/bericht";
 import { berichtDocx } from "@/lib/docx/bericht";
 import { aufgehellt, kompaktDocx } from "@/lib/docx/kompakt";
@@ -352,6 +352,31 @@ describe("Seiten 3–6", () => {
     expect(tab.zeilen.at(-1)![0].text).toBe("Weitere (1 Häuser)");
     // absteigend nach JNKM
     expect(tab.zeilen[0][0].text).toBe("Haus 11");
+    // Kürzung als Hinweis für die Prüfleiste
+    expect(r.platz).toContainEqual({ abschnitt: t.analysen.abschnitte.kompaktVermietung, text: "Häuser: 10 von 11 einzeln, die übrigen als „Weitere“." });
+  });
+
+  it("Platzregeln: ohne Kürzung keine Hinweise; über sechs Kredite im Restschuld-Diagramm eine Reihe „Weitere“", () => {
+    expect(bau().platz.filter((p) => p.abschnitt !== t.analysen.abschnitte.kompaktErgebnis)).toEqual([]);
+    const k0 = zusatz().kredite[0];
+    const kredite = Array.from({ length: 7 }, (_, i) => ({ ...k0, name: `Darlehen ${i + 1}`, plan: i === 6 ? [k0.plan[0], null, k0.plan[2]] : k0.plan }));
+    const r = bau(zusatz({ kredite }));
+    const d = alle(r.abschnitte.get("kompaktFinanzierung")!.bloecke).find((b) => b.art === "diagramm") as Extract<Block, { art: "diagramm" }>;
+    expect(d.diagramm.reihen).toHaveLength(6);
+    const weitere = d.diagramm.reihen.at(-1)!;
+    expect(weitere.name).toBe("Weitere (2)");
+    // Jahr mit Lücke in einem der zusammengefassten Kredite bleibt unbekannt, nie 0
+    expect(weitere.werte).toEqual(["3000000.00", null, "2900000.00"]);
+    expect(r.platz.map((p) => p.text)).toContain("Restschuld-Diagramm: 5 Kredite einzeln, 2 als „Weitere“.");
+  });
+
+  it("Längenprüfung als Satz für die Prüfleiste und als Nachricht für den zweiten KI-Versuch", () => {
+    expect(kompaktHinweisText({ art: "satzLang", nr: 2, woerter: 31 }, t, f)).toBe("Satz 2 hat 31 Wörter (höchstens 25).");
+    expect(kompaktHinweisText({ art: "briefKurz", woerter: 180 }, t, f)).toBe("Brief hat 180 Wörter (mindestens 250).");
+    const n = laengenNachricht("Abschnitt: X", "Entwurf [[F1]]", [{ art: "ueberschriftLang", zeichen: 72 }]);
+    expect(n.startsWith("Abschnitt: X")).toBe(true);
+    expect(n).toContain("<bisheriger_entwurf>\nEntwurf [[F1]]\n</bisheriger_entwurf>");
+    expect(n).toContain("Die Überschrift hat 72 Zeichen, erlaubt sind höchstens 60.");
   });
 
   it("Gewerbe: Vertragsenden nach Jahr, „ab …“ und unbefristet; nächstes Jahr in Warnfarbe", () => {
