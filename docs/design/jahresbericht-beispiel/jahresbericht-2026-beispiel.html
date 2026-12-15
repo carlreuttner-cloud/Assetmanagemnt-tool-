@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jahresbericht 2026 – Beispiel</title>
+<meta name="claude:search" content="Beispiel eines kompakten Jahresberichts 2026 für eine Immobiliengesellschaft auf drei A4-Seiten: Kennzahlen auf einen Blick mit Diagrammen, ein Brief an die Gesellschafter mit Terminen und Risiken, und ein Zahlenteil mit Häusern, Krediten und Ergebnisrechnung. Druckfertig gesetzt wie ein Factsheet mit Anlegerbrief.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#e7eaec,#0d1416);--ink:#16191d;--mut:#5f666d;--rule:#d8dcdf;--teal:#0b5d63;--tl:#e6f0f0;--red:#b3362a;--grn:#23794c;--amb:#c98a12}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);font:9.6pt/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.desk{overflow-x:auto;padding:24px 12px}
+.pg{width:210mm;height:297mm;margin:0 auto 24px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.18);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.in{padding:13mm 15mm 0;flex:1;display:flex;flex-direction:column;gap:5mm}
+.ft{display:flex;justify-content:space-between;padding:0 15mm 9mm;color:var(--mut);font-size:7.6pt;border-top:0}
+.ft span:first-child{border-top:1px solid var(--rule);padding-top:2.5mm;flex:1}
+.ft span:last-child{border-top:1px solid var(--rule);padding-top:2.5mm}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;margin:0;line-height:1.08}
+h1{font-size:27pt}
+h2{font-size:15pt}
+h3{font-size:10.5pt;font-family:Inter,sans-serif;font-weight:600;letter-spacing:0}
+p{margin:0}
+.mut{color:var(--mut)}
+/* Kopf Seite 1 */
+.band{background:var(--teal);color:#fff;padding:12mm 15mm 9mm;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6mm;align-items:end}
+.band .co{font-size:9pt;color:#cfe5e6;margin-bottom:3mm}
+.band .sub{font-size:10pt;color:#d9ecec;margin-top:2.5mm}
+.band .stamp{text-align:right;font-size:8pt;color:#cfe5e6;line-height:1.5}
+.band .stamp b{display:block;font:400 22pt/1 "Libre Caslon Text",serif;color:#fff}
+/* Kennzahlen */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1.5pt solid var(--ink)}
+.kpi{padding:3mm 3mm 3.2mm 0;border-bottom:1px solid var(--rule)}
+.kpi:nth-child(-n+4){border-bottom:1px solid var(--rule)}
+.kpi small{display:flex;align-items:center;gap:1.6mm;font-size:7.8pt;color:var(--mut)}
+.kpi b{display:block;font:400 19pt/1.1 "Libre Caslon Text",serif;margin:1.2mm 0 .8mm}
+.kpi i{font-style:normal;font-size:8pt;color:var(--mut)}
+.kpi em{font-style:normal;font-weight:600}
+.up{color:var(--grn)}.dn{color:var(--red)}
+.am{width:2.2mm;height:2.2mm;border-radius:50%;display:inline-block;flex:none}
+.g{background:var(--grn)}.y{background:var(--amb)}.r{background:var(--red)}
+/* Diagramme */
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7mm}
+.ch h3{margin-bottom:.6mm}
+.ch p{font-size:8pt;color:var(--mut);margin-bottom:1.5mm}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,sans-serif;font-size:7.4px;fill:#5f666d}
+svg .v{fill:#16191d;font-weight:600}
+.ch svg{margin-top:1mm}
+.five{background:var(--tl);padding:5mm 6mm;display:grid;grid-template-columns:30mm minmax(0,1fr);gap:5mm}
+.five h2{color:var(--teal);font-size:13pt}
+.five ol{margin:0;padding-left:4.2mm;display:grid;gap:1.4mm}
+.five li::marker{color:var(--teal);font-weight:700}
+/* Brief */
+.letter{display:grid;grid-template-columns:minmax(0,1fr) 54mm;gap:9mm;flex:1}
+.lt{font-family:"Libre Caslon Text",Georgia,serif;font-size:10.2pt;line-height:1.62;display:flex;flex-direction:column;gap:3.4mm}
+.lt .hi{font-size:13.5pt;line-height:1.35;color:var(--teal)}
+.sig{margin-top:3mm}
+.sig .s{font:italic 17pt/1 "Libre Caslon Text",serif;color:#33475b;margin:4mm 0 1.5mm}
+.side{border-left:1px solid var(--rule);padding-left:6mm;display:flex;flex-direction:column;gap:6mm}
+.side h3{font-size:9.5pt;margin-bottom:2.5mm}
+.tl{list-style:none;margin:0;padding:0;display:grid;gap:3mm}
+.tl li{display:grid;grid-template-columns:15mm minmax(0,1fr);gap:2mm;font-size:8.4pt;line-height:1.35}
+.tl b{font-weight:600;color:var(--teal)}
+.rk{list-style:none;margin:0;padding:0;display:grid;gap:3mm;font-size:8.4pt;line-height:1.35}
+.rk li{display:grid;grid-template-columns:3.4mm minmax(0,1fr);gap:1.6mm;align-items:baseline}
+.mini{border-top:1.5pt solid var(--ink);width:100%;border-collapse:collapse;font-size:8.4pt}
+.mini td{padding:1.4mm 0;border-bottom:1px solid var(--rule)}
+.mini td:last-child{text-align:right;font-weight:600}
+/* Zahlenteil */
+table.t{width:100%;border-collapse:collapse;font-size:8.6pt;font-variant-numeric:tabular-nums}
+.t th{font-weight:600;text-align:right;padding:1.5mm 2mm;border-bottom:1.2pt solid var(--ink);font-size:7.8pt;color:var(--mut);vertical-align:bottom}
+.t td{text-align:right;padding:1.45mm 2mm;border-bottom:1px solid var(--rule)}
+.t th:first-child,.t td:first-child{text-align:left;padding-left:0}
+.t th:last-child,.t td:last-child{padding-right:0}
+.t tr.sum td{font-weight:700;border-top:1.2pt solid var(--ink);border-bottom:0}
+.t tr.sub td{font-weight:600;background:#f4f7f7}
+.t td.c{color:var(--mut)}
+.sec{display:flex;flex-direction:column;gap:2.2mm}
+.sec .hd{display:flex;justify-content:space-between;align-items:baseline;gap:4mm}
+.sec .hd span{font-size:7.8pt;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8mm}
+.note{font-size:7.6pt;color:var(--mut);line-height:1.4}
+.bar{height:2.2mm;background:var(--teal);display:inline-block;vertical-align:middle;border-radius:.4mm}
+.sample{max-width:210mm;margin:0 auto 12px;font:13px/1.4 Inter,sans-serif;color:light-dark(#5f666d,#9aa7a9)}
+@page{size:A4;margin:0}
+@media print{body{background:#fff}.desk{padding:0;overflow:visible}.pg{margin:0;box-shadow:none;break-after:page}.sample{display:none}}
+.kick{font-size:8.4pt;color:var(--teal);font-weight:600;margin-bottom:2mm}
+.lede{font-size:10.5pt;color:#3c4248;margin-top:3mm;max-width:150mm;line-height:1.5}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.toc td:last-child{color:var(--teal)}
+.cov{display:flex;flex-direction:column;gap:1.6mm}
+.cov p{display:grid;grid-template-columns:11mm minmax(0,1fr) 11mm;gap:2.5mm;align-items:center;font-size:8.6pt}
+.cov em{font-style:normal;font-weight:700;text-align:right}
+.cov .cap{display:block;font-size:7.8pt;color:var(--mut);margin:0 0 2mm 13.5mm}
+.track{position:relative;height:3.4mm;background:#edf0f1;border-radius:.6mm}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--teal);border-radius:.6mm}
+.lim{position:absolute;top:-1mm;bottom:-1mm;width:.5mm;background:var(--red)}
+.time{display:grid;gap:0}
+.trow{display:grid;grid-template-columns:18mm minmax(0,1fr) 66mm;gap:4mm;align-items:center;padding:1.7mm 0;border-bottom:1px solid var(--rule);font-size:8.6pt}
+.trow b{color:var(--teal);font-weight:600}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:.5mm;height:3mm}
+.months i{background:#edf0f1}.months i.on{background:var(--teal)}
+.mhd{display:grid;grid-template-columns:repeat(12,1fr);gap:.5mm;font-size:6.8pt;color:var(--mut);text-align:center}
+.gaps{background:#fbf5e8;padding:3.5mm 5mm;border-left:2.5pt solid var(--amb)}
+.gaps p{font-size:8.4pt}
+</style>
+</head>
+<body>
+<div class="desk">
+<p class="sample">Beispiel mit erfundenen Zahlen. Sechs A4-Seiten: auf einen Blick, Brief der Geschäftsführung, Vermietung, Finanzierung, Ergebnis und Liquidität, Kapital und Ausblick.</p>
+
+<!-- Seite 1 -->
+<article class="pg">
+<div class="band">
+<div>
+<div class="co">Musterhaus GmbH &amp; Co. KG · 3 Häuser · 41 Einheiten · 6.480 m²</div>
+<h1>Das Jahr 2026 auf einen Blick</h1>
+<p class="sub">Jahresbericht für die Gesellschafter · Stichtag 31.12.2026</p>
+</div>
+<div class="stamp"><b>2026</b>Erstellt am 12.02.2027</div>
+</div>
+<div class="in">
+<div class="kpis">
+<div class="kpi"><small><span class="am g"></span>Jahresnettokaltmiete (Soll)</small><b>1,84 Mio €</b><i>Vorjahr 1,79 · <em class="up">+3,1 %</em></i></div>
+<div class="kpi"><small><span class="am g"></span>Leerstand nach Fläche</small><b>2,4 %</b><i>Vorjahr 3,2 % · <em class="up">−0,8 Pp</em></i></div>
+<div class="kpi"><small><span class="am y"></span>Beleihungsauslauf (LTV)</small><b>54 %</b><i>Vorjahr 57 % · <em class="up">−3 Pp</em></i></div>
+<div class="kpi"><small><span class="am g"></span>Schuldendienstdeckung (DSCR)</small><b>1,51</b><i>Vorjahr 1,48 · <em class="up">+0,03</em></i></div>
+<div class="kpi"><small>Verkehrswert</small><b>31,2 Mio €</b><i>Vorjahr 30,7 · <em class="up">+1,6 %</em></i></div>
+<div class="kpi"><small>Restschuld</small><b>16,9 Mio €</b><i>Vorjahr 17,6 · <em class="up">−0,7 Mio</em></i></div>
+<div class="kpi"><small>Cashflow nach Kapitaldienst</small><b>280 T€</b><i>Vorjahr 250 · <em class="up">+12 %</em></i></div>
+<div class="kpi"><small>Ausschüttung</small><b>200 T€</b><i>Vorjahr 180 · <em class="up">+11 %</em></i></div>
+</div>
+
+<div class="charts">
+<div class="ch">
+<h3>Die Miete wächst seit fünf Jahren</h3>
+<p>Jahresnettokaltmiete (Soll) in Mio €</p>
+<svg viewBox="0 0 300 160" role="img" aria-label="Jahresnettokaltmiete 2022 bis 2026">
+<line x1="0" y1="142" x2="300" y2="142" stroke="#16191d" stroke-width=".8"/>
+<g id="mb"></g>
+</svg>
+</div>
+<div class="ch">
+<h3>Der Abstand zwischen Wert und Schuld wächst</h3>
+<p>Verkehrswert und Restschuld in Mio €, LTV in %</p>
+<svg viewBox="0 0 300 160" role="img" aria-label="Verkehrswert und Restschuld 2022 bis 2026">
+<line x1="0" y1="142" x2="300" y2="142" stroke="#16191d" stroke-width=".8"/>
+<g id="vr"></g>
+</svg>
+</div>
+</div>
+
+<div class="five">
+<h2>In fünf Sätzen</h2>
+<ol>
+<li>Die Sollmiete stieg um 3,1 % auf 1,84 Mio €, getragen von Indexanpassungen bei den Gewerbemietern Am Markt 12.</li>
+<li>Der Leerstand sank auf 2,4 %, weil zwei Wohnungen in der Lindenstraße 4 nach der Sanierung neu vermietet wurden.</li>
+<li>Durch planmäßige Tilgung von 0,7 Mio € und leicht höhere Verkehrswerte fiel der LTV von 57 % auf 54 %.</li>
+<li>Nach Zins und Tilgung blieben 280 T€; davon wurden 200 T€ ausgeschüttet, die Liquidität stieg auf 620 T€.</li>
+<li>Wichtigste Aufgabe 2027: die Anschlussfinanzierung für den Sparkassen-Kredit, dessen Zinsbindung im März 2028 endet.</li>
+</ol>
+</div>
+</div>
+<div class="ft"><span>Musterhaus GmbH &amp; Co. KG · Jahresbericht 2026</span><span>1 / 6</span></div>
+</article>
+
+<!-- Seite 2: Brief -->
+<article class="pg">
+<div class="in" style="padding-top:15mm">
+<div>
+<p class="kick">Brief der Geschäftsführung</p>
+<h1 style="font-size:23pt">Ein ruhiges Jahr, das uns Spielraum verschafft</h1>
+</div>
+<div class="letter">
+<div class="lt">
+<p>Liebe Gesellschafterinnen und Gesellschafter,</p>
+<p class="hi">2026 war für unsere drei Häuser ein gutes, unaufgeregtes Jahr: mehr Miete, weniger Schulden und eine Ausschüttung über dem Vorjahr.</p>
+<p>Die Sollmiete ist um 3,1 % auf 1,84 Mio € gestiegen. Den größten Teil haben die vereinbarten Indexanpassungen bei unseren Gewerbemietern Am Markt 12 beigetragen. In der Lindenstraße 4 haben wir zwei Wohnungen nach der Sanierung im Frühjahr neu vermietet, der Leerstand liegt damit nur noch bei 2,4 % der Fläche.</p>
+<p>Auf der Finanzierungsseite haben wir planmäßig 0,7 Mio € getilgt. Zusammen mit leicht gestiegenen Verkehrswerten liegt der Beleihungsauslauf jetzt bei 54 %. Nach Zins und Tilgung sind 280 T€ übrig geblieben. Wir haben davon 200 T€ an Sie ausgeschüttet und 80 T€ als Reserve für die anstehende Dachsanierung behalten.</p>
+<p>Unsere wichtigste Aufgabe für 2027 ist die Anschlussfinanzierung für den Sparkassen-Kredit über 7,2 Mio €. Die Zinsbindung zu 1,9 % endet im März 2028. Beim heutigen Zinsniveau rechnen wir mit rund 120 T€ mehr Zins im Jahr. Wir sprechen deshalb schon ab dem zweiten Quartal mit drei Banken und prüfen eine Sondertilgung aus der Reserve.</p>
+<p>Für Ihr Vertrauen danken wir Ihnen herzlich. Für Fragen sind wir jederzeit für Sie da.</p>
+<div class="sig">
+<p>Mit herzlichen Grüßen</p>
+<p class="s">Ihre Geschäftsführung</p>
+<p class="mut" style="font-family:Inter,sans-serif;font-size:8pt">Musterhaus Verwaltungs-GmbH, Komplementärin</p>
+</div>
+</div>
+<aside class="side">
+<div>
+<h3>Ihre Ausschüttung 2026</h3>
+<table class="mini">
+<tr><td>Gesellschafter A (60 %)</td><td>120 T€</td></tr>
+<tr><td>Gesellschafter B (40 %)</td><td>80 T€</td></tr>
+<tr><td>Summe</td><td>200 T€</td></tr>
+</table>
+</div>
+<div>
+<h3>Bankauflagen</h3>
+<ul class="rk">
+<li><span class="am g"></span><span>LTV 54 %, erlaubt bis 65 %</span></li>
+<li><span class="am g"></span><span>DSCR 1,51, mindestens 1,20</span></li>
+</ul>
+</div>
+<div>
+<h3>In diesem Bericht</h3>
+<table class="mini toc">
+<tr><td>Auf einen Blick</td><td>1</td></tr>
+<tr><td>Brief der Geschäftsführung</td><td>2</td></tr>
+<tr><td>Vermietung</td><td>3</td></tr>
+<tr><td>Finanzierung</td><td>4</td></tr>
+<tr><td>Ergebnis und Liquidität</td><td>5</td></tr>
+<tr><td>Kapital und Ausblick</td><td>6</td></tr>
+</table>
+</div>
+</aside>
+</div>
+</div>
+<div class="ft"><span>Musterhaus GmbH &amp; Co. KG · Jahresbericht 2026</span><span>2 / 6</span></div>
+</article>
+
+<!-- Seite 3: Vermietung -->
+<article class="pg">
+<div class="in" style="padding-top:15mm;gap:6.5mm">
+<div>
+<p class="kick">1 · Vermietung</p>
+<h1 style="font-size:23pt">Mehr Miete, weniger Leerstand</h1>
+<p class="lede">Die Sollmiete stieg um 55 T€. Zwei Drittel davon kommen aus Indexanpassungen Am Markt 12, der Rest aus Neuvermietungen in der Lindenstraße 4.</p>
+</div>
+<div class="kpis k3">
+<div class="kpi"><small>Leerstand</small><b>157 m²</b><i>2,4 % der Fläche · Vorjahr 207 m²</i></div>
+<div class="kpi"><small>WALT Gewerbe</small><b>4,1 Jahre</b><i>Vorjahr 4,3 Jahre</i></div>
+<div class="kpi"><small><span class="am g"></span>Mietrückstände</small><b>12 T€</b><i>0,7 % der Jahresmiete · Vorjahr 9 T€</i></div>
+</div>
+<div class="sec">
+<div class="hd"><h3>Häuser</h3><span>Miete in T€, Wert in Mio €</span></div>
+<table class="t">
+<tr><th>Haus</th><th>Einheiten</th><th>Fläche m²</th><th>Soll-JNKM</th><th>Δ Vorjahr</th><th>Leerstand</th><th>Verkehrswert</th><th>Gutachten</th></tr>
+<tr><td>Lindenstraße 4</td><td>18</td><td>1.920</td><td>612</td><td class="up">+2,0 %</td><td>0,0 %</td><td>10,8</td><td class="c">06/2026</td></tr>
+<tr><td>Am Markt 12</td><td>9</td><td>2.640</td><td>748</td><td class="up">+4,9 %</td><td>4,5 %</td><td>12,6</td><td class="c">11/2025</td></tr>
+<tr><td>Parkweg 7</td><td>14</td><td>1.920</td><td>480</td><td class="up">+1,9 %</td><td>2,0 %</td><td>7,8</td><td class="c">06/2026</td></tr>
+<tr class="sum"><td>Gesamt</td><td>41</td><td>6.480</td><td>1.840</td><td class="up">+3,1 %</td><td>2,4 %</td><td>31,2</td><td></td></tr>
+</table>
+</div>
+<div class="two">
+<div class="sec">
+<div class="hd"><h3>Wann Gewerbemietverträge enden</h3><span>Anteil der Gewerbemiete</span></div>
+<svg viewBox="0 0 300 130" role="img" aria-label="Mietauslaufprofil Gewerbe"><line x1="0" y1="108" x2="300" y2="108" stroke="#16191d" stroke-width=".8"/><g id="wa"></g></svg>
+</div>
+<div class="sec">
+<div class="hd"><h3>Größte Mieter</h3><span>Miete in T€</span></div>
+<table class="t">
+<tr><th>Mieter</th><th>Miete</th><th>Anteil</th><th>Ende</th></tr>
+<tr><td>Supermarkt</td><td>386</td><td>21,0 %</td><td>12/2031</td></tr>
+<tr><td>Drogerie</td><td>152</td><td>8,3 %</td><td>09/2029</td></tr>
+<tr><td>Arztpraxis</td><td>78</td><td>4,2 %</td><td><span class="am y"></span> 06/2027</td></tr>
+<tr class="sum"><td>Top 3</td><td>616</td><td>33,5 %</td><td></td></tr>
+</table>
+<p class="note">Supermarkt und Drogerie Am Markt 12, Arztpraxis Parkweg 7. Leer stehen eine Gewerbefläche Am Markt 12 (119 m², seit 08/2026) und eine Wohnung im Parkweg 7 (38 m², Mieterwechsel im Januar).</p>
+</div>
+</div>
+</div>
+<div class="ft"><span>Musterhaus GmbH &amp; Co. KG · Jahresbericht 2026</span><span>3 / 6</span></div>
+</article>
+
+<!-- Seite 4: Finanzierung -->
+<article class="pg">
+<div class="in" style="padding-top:15mm;gap:6.5mm">
+<div>
+<p class="kick">2 · Finanzierung</p>
+<h1 style="font-size:23pt">0,7 Mio € getilgt, Zinsbindung endet 2028</h1>
+<p class="lede">Beide Kredite liefen planmäßig. Die Bankauflagen sind mit Abstand eingehalten. Das größte Risiko der nächsten Jahre ist der Zins für die Anschlussfinanzierung bei der Sparkasse.</p>
+</div>
+<div class="sec">
+<div class="hd"><h3>Kredite</h3><span>Beträge in Mio €</span></div>
+<table class="t">
+<tr><th>Bank</th><th>Sicherheit</th><th>Zins</th><th>Zinsbindung</th><th>Tilgung 2026</th><th>Rest 31.12.25</th><th>Rest 31.12.26</th></tr>
+<tr><td>Sparkasse</td><td>Lindenstraße 4, Parkweg 7</td><td>1,90 %</td><td><span class="am r"></span> 03/2028</td><td>0,3</td><td>7,5</td><td>7,2</td></tr>
+<tr><td>Volksbank</td><td>Am Markt 12</td><td>3,50 %</td><td><span class="am g"></span> 11/2033</td><td>0,4</td><td>10,1</td><td>9,7</td></tr>
+<tr class="sum"><td>Gesamt</td><td></td><td>Ø 2,82 %</td><td></td><td>0,7</td><td>17,6</td><td>16,9</td></tr>
+</table>
+</div>
+<div class="two">
+<div class="sec">
+<div class="hd"><h3>Bankauflagen</h3><span>Stand 31.12.2026</span></div>
+<div class="cov">
+<p><b>LTV</b><span class="track"><span class="fill" style="width:54%"></span><span class="lim" style="left:65%"></span></span><em>54 %</em></p>
+<p class="cap">Grenze 65 %. Der Wert der Häuser dürfte um 17 % fallen, bevor sie verletzt wäre.</p>
+<p><b>DSCR</b><span class="track"><span class="fill" style="width:75.5%"></span><span class="lim" style="left:60%"></span></span><em>1,51</em></p>
+<p class="cap">Mindestens 1,20. Die Miete dürfte um 20 % sinken, bevor sie verletzt wäre.</p>
+</div>
+</div>
+<div class="sec">
+<div class="hd"><h3>Was die Anschlussfinanzierung kostet</h3><span>Sparkasse, ca. 6,85 Mio € ab 03/2028</span></div>
+<table class="t">
+<tr><th>Neuer Zins</th><th>Mehrzins pro Jahr</th><th>DSCR danach</th></tr>
+<tr><td>3,0 %</td><td>+75 T€</td><td><span class="am g"></span> 1,42</td></tr>
+<tr><td>3,6 % (heutiges Niveau)</td><td>+116 T€</td><td><span class="am g"></span> 1,38</td></tr>
+<tr><td>4,2 %</td><td>+158 T€</td><td><span class="am y"></span> 1,33</td></tr>
+</table>
+</div>
+</div>
+<div class="sec">
+<div class="hd"><h3>Restschuld und Zinsbindungen bis 2033</h3><span>Mio €, bei gleichbleibender Tilgung</span></div>
+<svg viewBox="0 0 600 128" role="img" aria-label="Restschuld je Jahr bis 2033"><line x1="0" y1="100" x2="600" y2="100" stroke="#16191d" stroke-width=".8"/><g id="rp"></g></svg>
+</div>
+</div>
+<div class="ft"><span>Musterhaus GmbH &amp; Co. KG · Jahresbericht 2026</span><span>4 / 6</span></div>
+</article>
+
+<!-- Seite 5: Ergebnis und Liquidität -->
+<article class="pg">
+<div class="in" style="padding-top:15mm;gap:6.5mm">
+<div>
+<p class="kick">3 · Ergebnis und Liquidität</p>
+<h1 style="font-size:23pt">Von 1,84 Mio € Miete bleiben 280 T€ frei</h1>
+<p class="lede">Höhere Miete und weniger Leerstand haben die gestiegenen Kosten und die höhere Tilgung mehr als ausgeglichen.</p>
+</div>
+<div class="sec">
+<div class="hd"><h3>Vom Mietertrag zur Ausschüttung 2026</h3><span>in T€</span></div>
+<svg viewBox="0 0 600 170" role="img" aria-label="Wasserfall von der Miete zur Ausschüttung"><g id="wf"></g></svg>
+</div>
+<div class="sec">
+<table class="t">
+<tr><th>Position</th><th>2025</th><th>2026</th><th>Δ</th></tr>
+<tr><td>Jahresnettokaltmiete (Soll)</td><td>1.785</td><td>1.840</td><td class="up">+55</td></tr>
+<tr><td>− Leerstand und Mietausfall</td><td>(58)</td><td>(44)</td><td class="up">+14</td></tr>
+<tr class="sub"><td>Ist-Miete</td><td>1.727</td><td>1.796</td><td class="up">+69</td></tr>
+<tr><td>− Bewirtschaftungskosten</td><td>(312)</td><td>(326)</td><td class="dn">−14</td></tr>
+<tr class="sub"><td>Nettobetriebsergebnis (NOI)</td><td>1.415</td><td>1.470</td><td class="up">+55</td></tr>
+<tr><td>− Zinsen</td><td>(505)</td><td>(490)</td><td class="up">+15</td></tr>
+<tr><td>− Tilgung</td><td>(660)</td><td>(700)</td><td class="dn">−40</td></tr>
+<tr class="sub"><td>Cashflow nach Kapitaldienst</td><td>250</td><td>280</td><td class="up">+30</td></tr>
+<tr><td>− Ausschüttung</td><td>(180)</td><td>(200)</td><td class="c">−20</td></tr>
+<tr class="sum"><td>Veränderung der Liquidität</td><td>+70</td><td>+80</td><td class="up">+10</td></tr>
+</table>
+</div>
+<div class="two">
+<div class="sec">
+<div class="hd"><h3>Bewirtschaftungskosten</h3><span>in T€</span></div>
+<table class="t">
+<tr><th>Kostenart</th><th>2025</th><th>2026</th><th>€/m²</th></tr>
+<tr><td>Instandhaltung</td><td>139</td><td>148</td><td>22,8</td></tr>
+<tr><td>Nicht umlagefähige Nebenkosten</td><td>68</td><td>71</td><td>11,0</td></tr>
+<tr><td>Verwaltung</td><td>60</td><td>62</td><td>9,6</td></tr>
+<tr><td>Sonstiges</td><td>45</td><td>45</td><td>6,9</td></tr>
+<tr class="sum"><td>Gesamt</td><td>312</td><td>326</td><td>50,3</td></tr>
+</table>
+</div>
+<div class="sec">
+<div class="hd"><h3>Konten der Gesellschaft</h3><span>in T€</span></div>
+<table class="t">
+<tr><th>Konto</th><th>01.01.</th><th>31.12.</th></tr>
+<tr><td>Geschäftskonto</td><td>310</td><td>290</td></tr>
+<tr><td>Rücklage Instandhaltung</td><td>230</td><td>330</td></tr>
+<tr class="sum"><td>Liquidität gesamt</td><td>540</td><td>620</td></tr>
+</table>
+<p class="note">Die Rücklage ist für die Dachsanierung Lindenstraße 4 (Q3 2027, 180 T€) vorgesehen.</p>
+</div>
+</div>
+</div>
+<div class="ft"><span>Musterhaus GmbH &amp; Co. KG · Jahresbericht 2026</span><span>5 / 6</span></div>
+</article>
+
+<!-- Seite 6: Kapital und Ausblick -->
+<article class="pg">
+<div class="in" style="padding-top:15mm;gap:6.5mm">
+<div>
+<p class="kick">4 · Kapital und Ausblick</p>
+<h1 style="font-size:23pt">Was 2027 ansteht</h1>
+</div>
+<div class="sec">
+<div class="hd"><h3>Kapitalkonten</h3><span>in T€</span></div>
+<table class="t">
+<tr><th>Gesellschafter</th><th>Anteil</th><th>01.01.2026</th><th>Einlagen</th><th>Ausschüttung</th><th>31.12.2026</th></tr>
+<tr><td>Gesellschafter A</td><td>60 %</td><td>4.320</td><td>–</td><td>(120)</td><td>4.200</td></tr>
+<tr><td>Gesellschafter B</td><td>40 %</td><td>2.880</td><td>–</td><td>(80)</td><td>2.800</td></tr>
+<tr class="sum"><td>Gesamt</td><td>100 %</td><td>7.200</td><td>–</td><td>(200)</td><td>7.000</td></tr>
+</table>
+</div>
+<div class="sec">
+<div class="hd"><h3>Termine der nächsten 12 Monate</h3><span>aus Krediten, Mietverträgen und Maßnahmen im Tool</span></div>
+<div class="time" id="tm"></div>
+</div>
+<div class="two">
+<div class="sec">
+<h3>Risiken</h3>
+<ul class="rk">
+<li><span class="am r"></span><span><b>Zinsbindung Sparkasse</b> endet 03/2028. Bei 3,6 % rund 116 T€ mehr Zins im Jahr (Seite 4).</span></li>
+<li><span class="am y"></span><span><b>Mieterkonzentration:</b> der Supermarkt bringt 21 % der Miete. Vertrag bis 12/2031.</span></li>
+<li><span class="am y"></span><span><b>Arztpraxis Parkweg 7:</b> Vertrag endet 06/2027, Verlängerung noch nicht unterschrieben.</span></li>
+</ul>
+</div>
+<div class="sec">
+<h3>Chancen</h3>
+<ul class="rk">
+<li><span class="am g"></span><span><b>Leerstand Am Markt 12:</b> Vermietung der 119 m² brächte rund 26 T€ Jahresmiete.</span></li>
+<li><span class="am g"></span><span><b>Indexmieten:</b> fünf Gewerbeverträge passen sich 2027 an, ca. +18 T€.</span></li>
+<li><span class="am g"></span><span><b>Sondertilgung</b> aus der Rücklage senkt den Betrag, der 2028 neu finanziert werden muss.</span></li>
+</ul>
+</div>
+</div>
+<div class="sec gaps">
+<h3>Was im Tool noch fehlt</h3>
+<p>Gutachten Am Markt 12 ist älter als 12 Monate (11/2025) · Nebenkostenabrechnung 2025 Parkweg 7 nicht hinterlegt</p>
+</div>
+<p class="note" style="margin-top:auto">Alle Zahlen stammen aus dem Asset-Tool (Stand 31.12.2026). Klammern bedeuten Abzüge. DSCR = Ist-Miete ÷ Kapitaldienst. LTV = Restschuld ÷ Verkehrswert. Wie jede Zahl berechnet ist und woher sie kommt, steht im Anhang „Herleitung und Quellen“, der auf Wunsch als eigene Datei mitkommt.</p>
+</div>
+<div class="ft"><span>Musterhaus GmbH &amp; Co. KG · Jahresbericht 2026</span><span>6 / 6</span></div>
+</article>
+</div>
+
+<script>
+{
+const ns='http://www.w3.org/2000/svg';
+const el=(t,a,txt)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
+const yrs=['2022','2023','2024','2025','2026'];
+// Miete
+const m=[1.62,1.68,1.73,1.785,1.84],mb=document.getElementById('mb'),bw=36,gap=24,x0=14,top=14,h=124,max=2.0;
+m.forEach((v,i)=>{const x=x0+i*(bw+gap),bh=v/max*h,y=142-bh;
+mb.append(el('rect',{x,y,width:bw,height:bh,fill:i==4?'#0b5d63':'#9fb9bb'}));
+mb.append(el('text',{x:x+bw/2,y:y-3,'text-anchor':'middle',class:'v'},v.toFixed(2).replace('.',',')));
+mb.append(el('text',{x:x+bw/2,y:152,'text-anchor':'middle'},yrs[i]))});
+// Wert vs Schuld
+const vw=[29.8,30.4,30.2,30.7,31.2],rs=[19.0,18.6,18.2,17.6,16.9],vr=document.getElementById('vr'),mx=36,X=i=>24+i*60,Y=v=>142-v/mx*130;
+const area=vw.map((v,i)=>X(i)+','+Y(v)).join(' ')+' '+rs.map((v,i)=>X(4-i)+','+Y(rs[4-i])).join(' ');
+vr.append(el('polygon',{points:area,fill:'#e6f0f0'}));
+vr.append(el('polyline',{points:vw.map((v,i)=>X(i)+','+Y(v)).join(' '),fill:'none',stroke:'#0b5d63','stroke-width':2}));
+vr.append(el('polyline',{points:rs.map((v,i)=>X(i)+','+Y(v)).join(' '),fill:'none',stroke:'#16191d','stroke-width':2}));
+vw.forEach((v,i)=>{vr.append(el('circle',{cx:X(i),cy:Y(v),r:2.2,fill:'#0b5d63'}));vr.append(el('circle',{cx:X(i),cy:Y(rs[i]),r:2.2,fill:'#16191d'}));
+vr.append(el('text',{x:X(i),y:152,'text-anchor':'middle'},yrs[i]));
+vr.append(el('text',{x:X(i),y:(Y(v)+Y(rs[i]))/2+3,'text-anchor':'middle',style:'fill:#0b5d63;font-weight:600'},Math.round(rs[i]/v*100)+' %'))});
+vr.append(el('text',{x:X(4)+6,y:Y(vw[4])-5,'text-anchor':'end',class:'v',style:'fill:#0b5d63'},'Verkehrswert 31,2'));
+vr.append(el('text',{x:X(4)+6,y:Y(rs[4])+12,'text-anchor':'end',class:'v'},'Restschuld 16,9'));
+// Mietauslauf
+{const d=[['2027',9],['2028',14],['2029',22],['2030',10],['ab 2031',45]],g=document.getElementById('wa');
+d.forEach(([l,v],i)=>{const x=10+i*58,bh=v/50*90,y=108-bh;g.append(el('rect',{x,y,width:40,height:bh,fill:i==0?'#c98a12':'#0b5d63'}));g.append(el('text',{x:x+20,y:y-3,'text-anchor':'middle',class:'v'},v+' %'));g.append(el('text',{x:x+20,y:119,'text-anchor':'middle'},l))})}
+// Restschuld-Profil
+{const g=document.getElementById('rp'),ys=[2026,2027,2028,2029,2030,2031,2032,2033];
+ys.forEach((y,i)=>{const s=7.2-0.3*i,v=9.7-0.4*i,x=20+i*72,k=80/17;
+g.append(el('rect',{x,y:100-v*k,width:44,height:v*k,fill:'#9fb9bb'}));
+g.append(el('rect',{x,y:100-(v+s)*k,width:44,height:s*k,fill:y==2028?'#b3362a':'#0b5d63'}));
+g.append(el('text',{x:x+22,y:100-(v+s)*k-3,'text-anchor':'middle',class:'v'},(s+v).toFixed(1).replace('.',',')));
+g.append(el('text',{x:x+22,y:111,'text-anchor':'middle',style:y==2028||y==2033?'fill:#b3362a;font-weight:600':''},y));if(y==2028||y==2033)g.append(el('text',{x:x+22,y:122,'text-anchor':'middle',style:'fill:#b3362a'},y==2028?'Zinsbindung Sparkasse':'Zinsbindung Volksbank'))});
+g.append(el('text',{x:596,y:10,'text-anchor':'end'},'oben Sparkasse, unten Volksbank'))}
+// Wasserfall
+{const g=document.getElementById('wf'),s=[['Soll-Miete',1840,1],['Leerstand',-44],['Ist-Miete',1796,1],['Kosten',-326],['NOI',1470,1],['Zinsen',-490],['Tilgung',-700],['Cashflow',280,1],['Ausschüttung',-200],['Rücklage',80,1]],k=125/1840;let run=0;
+s.forEach(([l,v,t],i)=>{const x=6+i*59,w=44;let y,hh,f;
+if(t){run=v;y=140-v*k;hh=v*k;f=l=='Rücklage'?'#23794c':'#0b5d63'}else{y=140-run*k;hh=-v*k;run+=v;f='#b3362a'}
+g.append(el('rect',{x,y,width:w,height:Math.max(hh,1),fill:f}));
+g.append(el('text',{x:x+w/2,y:y-3,'text-anchor':'middle',class:'v'},(t?'':'−')+Math.abs(v).toLocaleString('de-DE')));
+g.append(el('text',{x:x+w/2,y:152,'text-anchor':'middle'},l))});
+g.append(el('line',{x1:0,y1:140,x2:600,y2:140,stroke:'#16191d','stroke-width':.8}))}
+// Termine
+{const T=[['01.03.','Indexanpassung Gewerbe Am Markt 12, ca. +18 T€ Jahresmiete',[3]],['Q2','Bankgespräche Anschlussfinanzierung Sparkasse',[4,5,6]],['31.05.','Gesellschafterversammlung, Feststellung Jahresabschluss 2026',[5]],['30.06.','Mietvertrag Arztpraxis Parkweg 7 endet, Verlängerung in Verhandlung',[6]],['Q3','Dachsanierung Lindenstraße 4, Budget 180 T€',[7,8,9]]],tm=document.getElementById('tm');
+const mn='JFMAMJJASOND'.split('');
+tm.innerHTML='<div class="trow" style="padding:0 0 1mm"><span></span><span></span><div class="mhd">'+mn.map(x=>'<span>'+x+'</span>').join('')+'</div></div>'+T.map(([d,e,ms])=>'<div class="trow"><b>'+d+'</b><span>'+e+'</span><div class="months">'+mn.map((_,i)=>'<i'+(ms.includes(i+1)?' class="on"':'')+'></i>').join('')+'</div></div>').join('')}
+}
+</script>
+</body>
+</html>
