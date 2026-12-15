@@ -167,6 +167,8 @@ async function legePortfolioAn(mandantId: string, p: TestPortfolio) {
     data: p.gesellschaften.map((g) => ({
       id: gesellschaft.get(g.schluessel)!, mandantId, name: g.name, rechtsform: g.rechtsform,
       registernummer: g.registernummer, steuernummer: g.steuernummer,
+      // Absender im Brief der Geschäftsführung (Jahresbericht Kompakt)
+      vertretung: g.rechtsform.includes("KG") ? `${g.name.replace(/ GmbH & Co\. KG$/, "")} Verwaltungs-GmbH, Komplementärin` : `Geschäftsführung der ${g.name}`,
       portfolioId: g.portfolio ? portfolio.get(g.portfolio)! : null,
     })),
   });

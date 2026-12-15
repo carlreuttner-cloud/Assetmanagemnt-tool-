@@ -6,7 +6,7 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { ANALYSE_ARTEN, EMPFAENGER, standardGliederung, VERGLEICHE } from "@/lib/analyse/arten";
+import { ANALYSE_ARTEN, BERICHT_FORMEN, EMPFAENGER, kompaktSeiten, mitForm, standardGliederung, VERGLEICHE } from "@/lib/analyse/arten";
 import { vergleicheEndfassung } from "@/lib/analyse/endfassung";
 import { bearbeiteterText } from "@/lib/analyse/ki";
 import type { BerichtInhalt } from "@/lib/bericht";
@@ -57,21 +57,24 @@ export async function analyseErstellen(_v: AktionsErgebnis, fd: FormData): Promi
     if (!istIsoDatum(von) || !istIsoDatum(bis) || von > bis || bis > heute()) throw new EingabeFehler(tf.zeitraumFalsch);
     const vergleich = f.auswahl("vergleich", tf.vergleich, VERGLEICHE);
     const empfaenger = f.auswahl("empfaenger", tf.empfaenger, EMPFAENGER);
-    const erlaubt = new Set(standardGliederung(art));
+    // Jahres- und Halbjahresbericht: Form wählbar, ohne Angabe Kompakt (Standard)
+    const form = mitForm(art) ? (BERICHT_FORMEN.find((x) => x === f.text("form")) ?? "KOMPAKT") : "AUSFUEHRLICH";
+    const erlaubt = new Set<string>(form === "KOMPAKT" ? kompaktSeiten(art) : standardGliederung(art));
     const gliederung = [...new Set(f.alle("gliederung").filter((x) => erlaubt.has(x)))];
-    if (gliederung.length === 0) throw new EingabeFehler(tf.keinAbschnitt);
+    if (gliederung.length === 0 && form !== "KOMPAKT") throw new EingabeFehler(tf.keinAbschnitt);
     const wordVorlageId = f.text("wordVorlageId");
     if (wordVorlageId) {
       const v = await db.berichtsvorlage.findFirst({ where: { id: wordVorlageId, format: "DOCX", status: "AKTIV" }, select: { id: true } });
       if (!v) throw new EingabeFehler(t.vorlagen.fehler.nichtGefunden);
       await pruefeSichtbar(kontext, "berichtsvorlage", v.id);
     }
-    // Gewählte Abschnitte und ihre Reihenfolge je Mandant und Art merken
-    await db.analysevorgabe.upsert({
-      where: { mandantId_art: { mandantId: kontext.mandant.id, art } },
-      create: { art, gliederung } as never,
-      update: { gliederung },
-    });
+    // Gewählte Abschnitte und ihre Reihenfolge je Mandant und Art merken (nur die ausführliche Form; die Kompaktform hat einen festen Seitenplan)
+    if (form !== "KOMPAKT")
+      await db.analysevorgabe.upsert({
+        where: { mandantId_art: { mandantId: kontext.mandant.id, art } },
+        create: { art, gliederung } as never,
+        update: { gliederung },
+      });
 
     const inhalt = await baueAnalyse(kontext, {
       art,
@@ -83,6 +86,8 @@ export async function analyseErstellen(_v: AktionsErgebnis, fd: FormData): Promi
       wuensche: (f.text("wuensche") ?? "").slice(0, 2000) || null,
       mieternamen: f.text("mieternamen") === "ja",
       wordVorlageId,
+      form,
+      herleitungAnhang: form === "KOMPAKT" && f.text("herleitungAnhang") === "ja",
     });
     const b = await db.bericht.create({
       data: {

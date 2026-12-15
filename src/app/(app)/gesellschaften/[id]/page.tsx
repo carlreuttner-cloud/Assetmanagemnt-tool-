@@ -381,6 +381,7 @@ export default async function GesellschaftSeite({ params }: PageProps<"/gesellsc
             [t.gesellschaften.rechtsform, <Bearbeitbar key="rf" {...gb} feld="rechtsform" wert={g.rechtsform} />],
             [t.gesellschaften.registernummer, <Bearbeitbar key="rn" {...gb} feld="registernummer" wert={g.registernummer} />],
             [t.gesellschaften.steuernummer, <Bearbeitbar key="sn" {...gb} feld="steuernummer" wert={g.steuernummer} />],
+            [t.gesellschaften.vertretung, <Bearbeitbar key="vt" {...gb} feld="vertretung" wert={g.vertretung} />],
             [t.allgemein.notiz, <Bearbeitbar key="nz" {...gb} feld="notiz" wert={g.notiz} />],
           ]}
         />

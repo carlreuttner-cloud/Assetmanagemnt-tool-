@@ -19,8 +19,8 @@ export type DiagrammReihe = {
   gestrichelt?: boolean;
   /** Unsichtbar (Basis des Wasserfalls) */
   unsichtbar?: boolean;
-  /** Farben je Punkt (Ring) */
-  punktFarben?: string[];
+  /** Farben je Punkt (Ring; bei Säulen z. B. aktuelles Jahr hervorgehoben) */
+  punktFarben?: Array<string | null>;
 };
 
 export type DiagrammTeil = {
@@ -43,6 +43,12 @@ export type DiagrammTeil = {
   cache?: { kategorien: string[]; namen: string[]; werte: Array<Array<string | null>> };
   /** Relation der eingebetteten Arbeitsmappe (Word, c:externalData) */
   extern?: string;
+  /** Werte an Säulen bzw. Punkten beschriften (Zahlenformat) */
+  werteZeigen?: { format: string };
+  /** ohne Legende */
+  ohneLegende?: boolean;
+  /** ohne Titel (die Überschrift steht im Text darüber) */
+  ohneTitel?: boolean;
 };
 
 /** 1 cm in EMU (English Metric Units) */
@@ -68,7 +74,22 @@ const reihenName = (r: DiagrammReihe, i: number, cache?: DiagrammTeil["cache"]) 
 const kategorienXml = (kategorien: string, cache?: DiagrammTeil["cache"]) => `<c:cat><c:strRef><c:f>${xml(kategorien)}</c:f>${cache ? strCache(cache.kategorien) : ""}</c:strRef></c:cat>`;
 const werteXml = (r: DiagrammReihe, i: number, cache?: DiagrammTeil["cache"]) => `<c:val><c:numRef><c:f>${xml(r.werte)}</c:f>${cache ? numCache(cache.werte[i] ?? []) : ""}</c:numRef></c:val>`;
 
-function reiheXml(r: DiagrammReihe, i: number, kategorien: string, cache?: DiagrammTeil["cache"]): string {
+/** Farben einzelner Säulen (dPt); Punkte ohne Farbe behalten die Reihenfarbe */
+const punktXml = (r: DiagrammReihe) =>
+  r.art === "saeulen" && r.punktFarben && !r.unsichtbar
+    ? r.punktFarben
+        .map((f, i) => (f ? `<c:dPt><c:idx val="${i}"/><c:invertIfNegative val="0"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="${f}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:dPt>` : ""))
+        .join("")
+    : "";
+
+/** Datenbeschriftungen einer Reihe (nur sichtbare Reihen) */
+const beschriftungXml = (r: DiagrammReihe, d?: DiagrammTeil) => {
+  if (!d?.werteZeigen || r.unsichtbar) return "";
+  const lage = r.art === "linie" ? "t" : d.gestapelt ? "ctr" : "outEnd";
+  return `<c:dLbls><c:numFmt formatCode="${xml(d.werteZeigen.format)}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${textEigenschaften(7)}<c:dLblPos val="${lage}"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`;
+};
+
+function reiheXml(r: DiagrammReihe, i: number, kategorien: string, cache?: DiagrammTeil["cache"], d?: DiagrammTeil): string {
   const tx = reihenName(r, i, cache);
   const strich = r.gestrichelt ? `<a:prstDash val="dash"/>` : "";
   const spPr =
@@ -79,7 +100,7 @@ function reiheXml(r: DiagrammReihe, i: number, kategorien: string, cache?: Diagr
         : `<c:spPr><a:solidFill><a:srgbClr val="${r.farbe}"/></a:solidFill>${r.gestrichelt ? `<a:ln w="12700"><a:solidFill><a:srgbClr val="${r.farbe}"/></a:solidFill><a:prstDash val="dash"/></a:ln>` : "<a:ln><a:noFill/></a:ln>"}</c:spPr>`;
   const marker = r.art === "linie" ? `<c:marker><c:symbol val="none"/></c:marker>` : `<c:invertIfNegative val="0"/>`;
   const ende = r.art === "linie" ? `<c:smooth val="0"/>` : "";
-  return `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>${tx}${spPr}${marker}${kategorienXml(kategorien, cache)}${werteXml(r, i, cache)}${ende}</c:ser>`;
+  return `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>${tx}${spPr}${marker}${punktXml(r)}${beschriftungXml(r, d)}${kategorienXml(kategorien, cache)}${werteXml(r, i, cache)}${ende}</c:ser>`;
 }
 
 /** Einzige Reihe eines Rings, Farben je Punkt */
@@ -99,11 +120,11 @@ export function diagrammXml(d: DiagrammTeil): string {
   const achsen = `<c:axId val="${KAT}"/><c:axId val="${WERT}"/>`;
   const balken = saeulen.length
     ? `<c:barChart><c:barDir val="${d.richtung}"/><c:grouping val="${d.gestapelt ? "stacked" : "clustered"}"/><c:varyColors val="0"/>${saeulen
-        .map((x) => reiheXml(x.r, x.i, d.kategorien, d.cache))
+        .map((x) => reiheXml(x.r, x.i, d.kategorien, d.cache, d))
         .join("")}<c:gapWidth val="60"/>${d.gestapelt ? `<c:overlap val="100"/>` : ""}${achsen}</c:barChart>`
     : "";
   const linienXml = linien.length
-    ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${linien.map((x) => reiheXml(x.r, x.i, d.kategorien, d.cache)).join("")}<c:marker val="1"/>${achsen}</c:lineChart>`
+    ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${linien.map((x) => reiheXml(x.r, x.i, d.kategorien, d.cache, d)).join("")}<c:marker val="1"/>${achsen}</c:lineChart>`
     : "";
   const waagerecht = d.richtung === "bar" && saeulen.length > 0;
   const katAchse = `<c:catAx><c:axId val="${KAT}"/><c:scaling><c:orientation val="${waagerecht ? "maxMin" : "minMax"}"/></c:scaling><c:delete val="0"/><c:axPos val="${waagerecht ? "l" : "b"}"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr>${linie("94A3B8")}</c:spPr>${textEigenschaften(8)}<c:crossAx val="${WERT}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`;
@@ -119,8 +140,8 @@ export function diagrammXml(d: DiagrammTeil): string {
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<c:chartSpace xmlns:c="${NS_C}" xmlns:a="${NS_A}" xmlns:r="${NS_R}">` +
     `<c:date1904 val="0"/><c:lang val="de-DE"/><c:roundedCorners val="0"/>` +
-    `<c:chart>${titel}<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>${flaeche}<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>` +
-    `<c:legend><c:legendPos val="b"/>${versteckt}<c:overlay val="0"/>${textEigenschaften(8)}</c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>` +
+    `<c:chart>${d.ohneTitel ? "" : titel}<c:autoTitleDeleted val="${d.ohneTitel ? 1 : 0}"/><c:plotArea><c:layout/>${flaeche}<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>` +
+    `${d.ohneLegende ? "" : `<c:legend><c:legendPos val="b"/>${versteckt}<c:overlay val="0"/>${textEigenschaften(8)}</c:legend>`}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>` +
     `<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>${textEigenschaften(9)}` +
     `${d.extern ? `<c:externalData r:id="${d.extern}"><c:autoUpdate val="0"/></c:externalData>` : ""}` +
     `</c:chartSpace>`

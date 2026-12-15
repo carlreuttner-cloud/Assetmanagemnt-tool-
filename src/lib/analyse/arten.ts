@@ -54,6 +54,9 @@ export const VERFUEGBARE_ABSCHNITTE: ReadonlySet<string> = new Set([
   "ausblick",
   "datenluecken",
   "anhang",
+  // Kompaktform (Prompt 11)
+  "kompaktBlick",
+  "kompaktBrief",
 ]);
 
 export interface AnalyseDefinition {
@@ -101,6 +104,31 @@ export const ANALYSEN: Record<AnalyseArt, AnalyseDefinition> = {
     prio: 1,
   },
 };
+
+/** Form von Jahres- und Halbjahresbericht (Prompt 11): Kompakt (ca. 6 Seiten, Standard) oder ausführlich (Prompt 10). */
+export const BERICHT_FORMEN = ["KOMPAKT", "AUSFUEHRLICH"] as const;
+
+/** Seitenplan der Kompaktform: jede Seite ein Abschnitt, feste Reihenfolge, Seite 1 Pflicht. */
+export const JAHRESBERICHT_KOMPAKT_SEITEN = ["kompaktBlick", "kompaktBrief", "kompaktVermietung", "kompaktFinanzierung", "kompaktErgebnis", "kompaktKapital"] as const;
+export type KompaktSeite = (typeof JAHRESBERICHT_KOMPAKT_SEITEN)[number];
+/** Halbjahresbericht kompakt: ohne Brief der Geschäftsführung (ca. 5 Seiten). */
+export const HALBJAHRESBERICHT_KOMPAKT_SEITEN: readonly KompaktSeite[] = JAHRESBERICHT_KOMPAKT_SEITEN.filter((x) => x !== "kompaktBrief");
+
+/** Arten mit Wahl der Form */
+export const mitForm = (art: AnalyseArt) => art === "JAHRESBERICHT" || art === "HALBJAHRESBERICHT";
+
+export const kompaktSeiten = (art: AnalyseArt): readonly KompaktSeite[] => (art === "HALBJAHRESBERICHT" ? HALBJAHRESBERICHT_KOMPAKT_SEITEN : JAHRESBERICHT_KOMPAKT_SEITEN);
+
+export const istKompaktSeite = (id: string): id is KompaktSeite => (JAHRESBERICHT_KOMPAKT_SEITEN as readonly string[]).includes(id);
+
+/**
+ * Gewählte Seiten der Kompaktform: feste Reihenfolge des Seitenplans, nur Seiten der Art, Seite 1
+ * („Auf einen Blick“) ist immer dabei. Ohne Wahl alle Seiten.
+ */
+export function kompaktGliederung(art: AnalyseArt, wahl: readonly string[] | null | undefined): KompaktSeite[] {
+  const gewaehlt = new Set(wahl ?? kompaktSeiten(art));
+  return kompaktSeiten(art).filter((id) => id === "kompaktBlick" || gewaehlt.has(id));
+}
 
 /** Standardgliederung einer Art: Rahmen vorne, fachliche Abschnitte, Rahmen hinten. */
 export function standardGliederung(art: AnalyseArt): string[] {

@@ -38,6 +38,11 @@ Abschnitt „Beschlussvorschläge“: nur Vorschläge in der Form „Die Geschä
 
 Abschnitt „Auf einen Blick“: erst fünf bis sieben Sätze zur Gesamtlage, dann ein Absatz, der mit „Was Sie wissen müssen:“ beginnt und die zwei bis drei wichtigsten Punkte nennt (je Punkt eine Zeile mit „• “).
 
+Kompaktform (die Nachricht nennt dann „Form: Kompakt“ und die Seite): Gesellschafter mit „Sie“ ansprechen, kurze Sätze, keine Prognosen. Die Regel 12 gilt dort nicht, stattdessen:
+- Seite kompaktBlick („In fünf Sätzen“): höchstens fünf Absätze, jeder Absatz genau ein Satz mit höchstens 25 Wörtern; die wichtigsten Punkte des Zeitraums, keine Aufzählungszeichen.
+- Seite kompaktBrief: Absatz 1 ist die Überschrift des Briefs (höchstens 60 Zeichen, ohne Punkt am Ende). Absatz 2 ist ein einziger Satz, der den Zeitraum zusammenfasst. Danach drei bis vier Absätze (Lage, Veränderung, Einordnung, wichtigste Aufgabe mit Termin aus den Fakten); zusammen 250 bis 350 Wörter. Keine Anrede und keinen Gruß schreiben, beides setzt das Programm.
+- übrige Seiten: Absatz 1 ist die Überschrift der Seite (höchstens 60 Zeichen, ohne Punkt am Ende), Absatz 2 die Einleitung mit höchstens zwei Sätzen.
+
 Antworte nur mit dem JSON-Objekt: {"absaetze": ["…", "…"]}.`;
 
 export const ANALYSE_TEXT_SCHEMA = {
@@ -48,7 +53,7 @@ export const ANALYSE_TEXT_SCHEMA = {
 } as const;
 
 /** Abschnitte, die den ganzen Bericht zusammenfassen und deshalb alle Fakten sehen. */
-const ZUSAMMENFASSUNGEN: ReadonlySet<string> = new Set(["aufEinenBlick", "brief"]);
+const ZUSAMMENFASSUNGEN: ReadonlySet<string> = new Set(["aufEinenBlick", "brief", "kompaktBlick", "kompaktBrief"]);
 
 /** Fakten, die ein Abschnitt sieht: eigene; „Auf einen Blick“ und der Brief der Geschäftsführung sehen alle. */
 export function faktenFuer(abschnitt: string, fakten: readonly Fakt[]): Fakt[] {
@@ -75,6 +80,7 @@ export function analyseNachricht(
     `Bericht: ${ta.arten[angaben.art].name}`,
     `Empfänger: ${ta.empfaenger[angaben.empfaenger]}`,
     `Abschnitt: ${ta.abschnitte[abschnitt as keyof typeof ta.abschnitte] ?? abschnitt}`,
+    angaben.form === "KOMPAKT" ? `Form: Kompakt (Seite ${abschnitt})` : null,
     `Zeitraum: ${f.datum(z.von)} – ${f.datum(z.bis)}`,
     angaben.vorperiode ? `Vorperiode: ${f.datum(angaben.vorperiode.von)} – ${f.datum(angaben.vorperiode.bis)}` : null,
     `Vergleich: ${ta.vergleich[angaben.vergleich]}`,
@@ -107,6 +113,7 @@ export function pruefeAnalyseAntwort(json: unknown, fakten: readonly Fakt[], mod
  * Vorschau, Prüfung und Word auch ohne Schlüssel vollständig laufen.
  */
 export function demoAnalysetext(abschnitt: string, fakten: readonly Fakt[], t: Texte, jetzt: Date): AbschnittText {
+  if (abschnitt === "kompaktBlick" || abschnitt === "kompaktBrief") return demoKompakt(abschnitt, fakten, t, jetzt);
   // Der Brief hat keine eigenen Werte: Beispieltext aus „Das Jahr in Zahlen“
   const quelle = abschnitt === "brief" ? "jahrInZahlen" : abschnitt;
   const eigene = fakten.filter((x) => x.abschnitt === quelle);
@@ -120,6 +127,33 @@ export function demoAnalysetext(abschnitt: string, fakten: readonly Fakt[], t: T
   };
   const liste = [werte.map(satz).join(" "), ereignisse.length ? ereignisse.map((x) => `[[${x.id}]]`).join("; ") + "." : ""].filter(Boolean);
   const text = liste.join("\n\n") || t.analysen.vorschau.keinText;
+  return { text, modell: t.analysen.word.beispieltext, demo: true, erstelltAm: jetzt.toISOString(), geprueft: pruefeAbschnittText(text, fakten) };
+}
+
+/** Satz zu einem Wert mit Vorperiode und Δ (Beispieltexte) */
+function wertSatz(x: Fakt, t: Texte): string {
+  const v = x.vergleich ?? {};
+  const teile = [v.vorperiode ? `${t.analysen.fakten.vorperiode} [[${v.vorperiode}]]` : null, v.delta ? `${t.analysen.fakten.delta} [[${v.delta}]]` : null].filter(Boolean);
+  return `${x.bezeichnung}: [[${x.id}]]${teile.length ? ` (${teile.join(", ")})` : ""}.`;
+}
+
+/**
+ * Beispieltexte der Kompaktform im Format der Seite (kompakt-text.ts): fünf Sätze aus den Kacheln;
+ * Brief mit Überschrift, erstem Satz und Absätzen aus denselben Werten.
+ */
+function demoKompakt(abschnitt: "kompaktBlick" | "kompaktBrief", fakten: readonly Fakt[], t: Texte, jetzt: Date): AbschnittText {
+  const tk = t.analysen.kompakt;
+  const eigene = fakten.filter((x) => x.abschnitt === "kompaktBlick");
+  const inVergleich = new Set(eigene.flatMap((x) => Object.values(x.vergleich ?? {})));
+  const werte = eigene.filter((x) => x.art === "wert" && !inVergleich.has(x.id) && x.roh !== null);
+  const saetze = werte.map((x) => wertSatz(x, t));
+  let absaetzeListe: string[];
+  if (abschnitt === "kompaktBlick") absaetzeListe = saetze.slice(0, 5);
+  else {
+    const rest = saetze.slice(1);
+    absaetzeListe = [tk.demo.ueberschrift, saetze[0] ?? tk.demo.ersterSatz, ...[0, 3].map((i) => rest.slice(i, i + 3).join(" ")).filter(Boolean), tk.demo.dank];
+  }
+  const text = absaetzeListe.join("\n\n") || t.analysen.vorschau.keinText;
   return { text, modell: t.analysen.word.beispieltext, demo: true, erstelltAm: jetzt.toISOString(), geprueft: pruefeAbschnittText(text, fakten) };
 }
 

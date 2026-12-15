@@ -711,4 +711,10 @@ export const WORD_ANALYSE = {
   gut: "047857",
   wasserzeichen: "C0C0C0",
   diagramm: DESIGN_PALETTE.KLASSISCH.diagramm.map((f) => f.replace("#", "").toUpperCase()),
+  /** Kompaktform: Vorjahre im Diagramm, Kopf der Tabellen, Flächen der Kästen */
+  diagrammGrau: "A8B3BF",
+  kopfGrau: "64748B",
+  linieDunkel: "1E293B",
+  flaecheGrau: "EDF0F2",
+  lueckeFlaeche: "FBF5E8",
 } as const;

@@ -17,7 +17,7 @@
  */
 import "server-only";
 import { fuelle, type Texte } from "@/i18n";
-import type { BerichtInhalt, BerichtStatusAngabe, Block, Zelle } from "@/lib/bericht";
+import { einfacheBloecke, type BerichtInhalt, type BerichtStatusAngabe, type EinfacherBlock, type Zelle } from "@/lib/bericht";
 import type { Formatierer } from "@/lib/format";
 import { WORD_ANALYSE } from "@/lib/farben";
 import { absaetze, ersetzeVerweise, type AbschnittText } from "@/lib/analyse/text";
@@ -37,12 +37,14 @@ export interface WordOptionen {
   /** entpackte Word-Vorlage des Mandanten (Formatvorlagen, Schriften, Design) */
   vorlage?: Map<string, Uint8Array> | null;
   marke?: WordMarke | null;
+  /** nur Datenlücken und Anhang „Herleitung und Quellen“ (zweite Datei der Kompaktform) */
+  nurAnhang?: { titel: string; untertitel: string } | null;
 }
 
-const NS =
+export const NS =
   'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"';
-const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const XML_KOPF = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+export const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+export const XML_KOPF = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
 /** A4 in Twips, Ränder 2,5 cm */
 const SEITE = { breite: 11906, hoehe: 16838, rand: 1417 };
@@ -52,7 +54,7 @@ export const MAX_SPALTEN_HOCH = 7;
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 
-interface LaufArt {
+export interface LaufArt {
   fett?: boolean;
   kursiv?: boolean;
   farbe?: string;
@@ -62,18 +64,18 @@ interface LaufArt {
   marker?: boolean;
 }
 
-function lauf(text: string, o: LaufArt = {}): string {
+export function lauf(text: string, o: LaufArt = {}): string {
   const rPr = `${o.stil ? `<w:rStyle w:val="${o.stil}"/>` : ""}${o.fett ? "<w:b/>" : ""}${o.kursiv ? "<w:i/>" : ""}${o.farbe ? `<w:color w:val="${o.farbe}"/>` : ""}${o.marker ? '<w:highlight w:val="yellow"/>' : ""}${o.hoch ? '<w:vertAlign w:val="superscript"/>' : ""}`;
   // Zeilenumbrüche im Text als <w:br/>
   const stuecke = text.split("\n");
   return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ""}${stuecke.map((s, i) => `${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${esc(s)}</w:t>`).join("")}</w:r>`;
 }
 
-const absatz = (inhalt: string, pPr = "") => `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ""}${inhalt}</w:p>`;
+export const absatz = (inhalt: string, pPr = "") => `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ""}${inhalt}</w:p>`;
 const stil = (id: string) => `<w:pStyle w:val="${id}"/>`;
 const seitenumbruch = () => '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
 
-function feld(befehl: string, ergebnis: string): string {
+export function feld(befehl: string, ergebnis: string): string {
   return `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${befehl} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${lauf(ergebnis)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
 }
 
@@ -94,9 +96,9 @@ export function bildGroesse(daten: Uint8Array): { breite: number; hoehe: number 
   return null;
 }
 
-const EMU_CM = 360000;
+export const EMU_CM = 360000;
 
-function bild(rId: string, id: number, name: string, groesse: { breite: number; hoehe: number }, hoeheCm: number, maxBreiteCm: number): string {
+export function bild(rId: string, id: number, name: string, groesse: { breite: number; hoehe: number }, hoeheCm: number, maxBreiteCm: number): string {
   let cy = Math.round(hoeheCm * EMU_CM);
   let cx = Math.round((cy * groesse.breite) / Math.max(1, groesse.hoehe));
   if (cx > maxBreiteCm * EMU_CM) {
@@ -112,7 +114,7 @@ function bild(rId: string, id: number, name: string, groesse: { breite: number; 
 }
 
 /** Wasserzeichen „ENTWURF“ (VML wie das eingebaute Word-Wasserzeichen) */
-function wasserzeichen(text: string): string {
+export function wasserzeichen(text: string): string {
   const formeln = ["sum #0 0 10800", "prod #0 2 1", "sum 21600 0 @1", "sum 0 0 @2", "sum 21600 0 @3", "if @0 @3 0", "if @0 21600 @1", "if @0 0 @2", "if @0 @4 21600", "mid @5 @6", "mid @8 @5", "mid @7 @8", "mid @6 @7", "sum @6 0 @5"]
     .map((f) => `<v:f eqn="${f}"/>`)
     .join("");
@@ -270,7 +272,7 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
     d.teile.push(absatz("", stil(k.standard)));
   };
 
-  const block = (bl: Block) => {
+  const block = (bl: EinfacherBlock) => {
     if (bl.art === "diagramm") {
       d.ausrichten(abschnittAusrichtung);
       const dg = bl.diagramm;
@@ -344,13 +346,13 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
   };
 
   // ── Inhalt ─────────────────────────────────────────────────────────────
-  for (const a of inhalt.abschnitte) {
+  for (const a of o.nurAnhang ? [] : inhalt.abschnitte) {
     abschnittAusrichtung = a.bloecke.some((b) => b.art === "tabelle" && b.spalten.length > MAX_SPALTEN_HOCH) ? "quer" : "hoch";
     d.ausrichten(abschnittAusrichtung);
     d.ueberschrift(1, a.titel);
     const text = inhalt.texte?.[a.id];
     if (text) abschnittText(text);
-    for (const bl of a.bloecke) block(bl);
+    for (const bl of einfacheBloecke(a.bloecke)) block(bl);
   }
 
   abschnittAusrichtung = "hoch";
@@ -415,8 +417,8 @@ export async function analyseDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
   const vorne: string[] = [];
   if (mitLogo) vorne.push(absatz(bild("rIdLogo", 1, "Logo", logo!.groesse!, 1.8, 6), stil(k.standard)));
   vorne.push(absatz(lauf(marke?.name ?? inhalt.mandant, { farbe: WORD_ANALYSE.grau }), stil(k.standard)));
-  vorne.push(absatz(lauf(inhalt.titel), stil(k.titel)));
-  vorne.push(absatz(lauf(inhalt.umfang), stil(k.untertitel)));
+  vorne.push(absatz(lauf(o.nurAnhang?.titel ?? inhalt.titel), stil(k.titel)));
+  vorne.push(absatz(lauf(o.nurAnhang?.untertitel ?? inhalt.umfang), stil(k.untertitel)));
   const angaben: Array<[string, string]> = [
     [tword.mandant, inhalt.mandant],
     [tword.gesellschaften, inhalt.analyse ? inhalt.analyse.gesellschaften.map((g) => g.name).join(", ") || inhalt.umfang : inhalt.umfang],

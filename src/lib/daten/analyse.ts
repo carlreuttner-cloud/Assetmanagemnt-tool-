@@ -2,7 +2,9 @@ import "server-only";
 import { fuelle, texte } from "@/i18n";
 import type { Kontext } from "@/lib/auth/kontext";
 import type { AnalyseAngaben, BerichtInhalt } from "@/lib/bericht";
-import { ANALYSEN, gliederung as pruefeGliederung, vorperiode as vorperiodeVon, VERFUEGBARE_ABSCHNITTE, type AnalyseArt, type Empfaenger, type Vergleich, type Zeitraum } from "@/lib/analyse/arten";
+import { ANALYSEN, gliederung as pruefeGliederung, kompaktGliederung, mitForm, vorperiode as vorperiodeVon, VERFUEGBARE_ABSCHNITTE, type AnalyseArt, type Empfaenger, type KompaktSeite, type Vergleich, type Zeitraum } from "@/lib/analyse/arten";
+import { baueKompakt } from "@/lib/analyse/kompakt";
+import type { BerichtForm } from "@/lib/bericht";
 import { faktenSammler, mitBezuegen } from "@/lib/analyse/fakten";
 import { mitTexten } from "@/lib/analyse/inhalt";
 import { analyseNachricht, demoAnalysetext } from "@/lib/analyse/ki";
@@ -22,6 +24,7 @@ import { ermittleWarnungen } from "@/lib/warnungen";
 import { EingabeFehler } from "@/lib/formular";
 import { ladeFristEingabe } from "./fristen";
 import { ladeJahresEingabe } from "./analyse-jahr";
+import { ladeKompaktEingabe } from "./analyse-kompakt";
 import { ladeGesellschaftsKonten } from "./monatsende";
 import { ladeRechengrundlage } from "./portfolio";
 import { warnungText } from "./warnungen";
@@ -41,6 +44,10 @@ export interface AnalyseWahl {
   wuensche: string | null;
   mieternamen: boolean;
   wordVorlageId: string | null;
+  /** Jahres- und Halbjahresbericht: Kompakt oder ausführlich (andere Arten: ausführlich) */
+  form?: BerichtForm;
+  /** Kompaktform: Herleitung und Quellen als eigene Word-Datei */
+  herleitungAnhang?: boolean;
 }
 
 /** Höchstzahl der KI-Aufrufe je Bericht und je Mandant und Tag (über die Umgebung änderbar). */
@@ -102,7 +109,8 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   const termine: TerminEintrag[] = imZeitraum.filter((x) => finanzierung.has(x.art)).map((x) => ({ datum: x.datum, art: t.fristen.arten[x.art], objekt: x.titel, grundlage: x.grundlage }));
   const mietenden = imZeitraum.filter((x) => x.art === "mietende").length;
 
-  const gliederung = pruefeGliederung(w.art, w.gliederung).filter((id) => VERFUEGBARE_ABSCHNITTE.has(id));
+  const kompakt = mitForm(w.art) && w.form === "KOMPAKT";
+  const gliederung = (kompakt ? kompaktGliederung(w.art, w.gliederung) : pruefeGliederung(w.art, w.gliederung)).filter((id) => VERFUEGBARE_ABSCHNITTE.has(id));
   const angaben: AnalyseAngaben = {
     art: w.art,
     empfaenger: w.empfaenger,
@@ -114,9 +122,12 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
     wuensche: w.wuensche,
     mieternamen: w.mieternamen,
     wordVorlageId: w.wordVorlageId,
+    ...(mitForm(w.art) ? { form: kompakt ? ("KOMPAKT" as const) : ("AUSFUEHRLICH" as const) } : {}),
+    ...(kompakt ? { herleitungAnhang: !!w.herleitungAnhang } : {}),
   };
   const s = faktenSammler(f, t.analysen.fakten);
-  const rahmen = baueRahmen({ angaben, ist, vor, vorherStichtag: vergleichStichtag, risiken, termine, mietenden, ausblick }, s, t, f);
+  // Kompaktform: keine Rahmenabschnitte (Kennzahlen, Risiken und Termine stehen auf den Seiten selbst)
+  const rahmen = kompakt ? { abschnitte: new Map(), luecken: [] } : baueRahmen({ angaben, ist, vor, vorherStichtag: vergleichStichtag, risiken, termine, mietenden, ausblick }, s, t, f);
   const alle = new Map(rahmen.abschnitte);
   const luecken = [...rahmen.luecken];
   const gewaehlt = new Set(gliederung);
@@ -147,16 +158,23 @@ export async function baueAnalyse(kontext: Kontext, w: AnalyseWahl): Promise<Ber
   const tc = t.analysen.cashflow;
   const rueckstand = !details ? { wert: null, fehlt: tc.fehlt.rueckstandRecht } : stichtag >= plusTage(heute(), -45) ? { wert: ist.rueckstand, fehlt: null } : { wert: null, fehlt: tc.fehlt.rueckstandAlt };
   const mitGesellschafter = gliederung.some((id) => GESELLSCHAFTER_ABSCHNITTE.has(id));
-  const mitJahr = mitGesellschafter || gliederung.some((id) => JAHRES_ABSCHNITTE.has(id));
+  const mitJahr = kompakt || mitGesellschafter || gliederung.some((id) => JAHRES_ABSCHNITTE.has(id));
   const konten = mitCashflow || mitJahr ? await ladeGesellschaftsKonten(kontext, {}, grundlage) : null;
   const kontenGewaehlt = konten ? konten.liste.filter((g) => ids.has(g.id)) : [];
 
   let je: Awaited<ReturnType<typeof ladeJahresEingabe>> | null = null;
   if (mitJahr) {
     je = await ladeJahresEingabe(kontext, t, { angaben, ids: [...ids], haeuser, hausName, kredite, referenzwerte: grundlage.referenzwerte, ist, vor, vergleichStichtag, konten: kontenGewaehlt, rueckstand });
-    const jb = baueJahresbericht(je, s, t, f);
-    for (const [id, a] of jb.abschnitte) if (gewaehlt.has(id)) alle.set(id, a);
-    luecken.push(...jb.luecken);
+    if (kompakt) {
+      const ke = await ladeKompaktEingabe(kontext, je, { ids: [...ids], haeuser, kredite, alleHaeuser: grundlage.haeuser, alleKredite: grundlage.kredite, referenzwerte: grundlage.referenzwerte, covenants });
+      const kb = baueKompakt(ke, gliederung as KompaktSeite[], s, t, f);
+      for (const [id, a] of kb.abschnitte) alle.set(id, a);
+      luecken.push(...kb.luecken);
+    } else {
+      const jb = baueJahresbericht(je, s, t, f);
+      for (const [id, a] of jb.abschnitte) if (gewaehlt.has(id)) alle.set(id, a);
+      luecken.push(...jb.luecken);
+    }
   }
 
   let kern: CashflowKern | null = null;
