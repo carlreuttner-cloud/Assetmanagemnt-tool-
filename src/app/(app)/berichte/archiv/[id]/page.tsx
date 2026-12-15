@@ -7,7 +7,7 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { exportErlaubt, freigabeMoeglich, type BerichtInhalt } from "@/lib/bericht";
+import { berichtForm, exportErlaubt, freigabeMoeglich, type BerichtInhalt } from "@/lib/bericht";
 import { TEXT_ARTEN, type GeprueftesTextErgebnis } from "@/lib/berichtstext";
 import { archivFilter } from "@/lib/daten/quartalsbericht";
 import { formatierer } from "@/lib/format";
@@ -45,6 +45,8 @@ export default async function ArchivBerichtSeite({ params, searchParams }: PageP
   const tgf = t.analysen.gesellschafterbericht.fassungen;
   const gesFassungen = inhalt.gesellschafterFassungen ?? [];
   const fassungLaden = b.status !== "VERWORFEN" && (exportiert || schreiben);
+  // Kompaktform mit Herleitungsanhang: zweite Word-Datei
+  const herleitungLink = berichtForm(inhalt.analyse) === "KOMPAKT" && inhalt.analyse?.herleitungAnhang ? `/api/berichte/${b.id}/herleitung` : null;
   const textErlaubt = schreiben && b.status === "ENTWURF" && (b.art === "JAHRESABSCHLUSS" || !!inhalt.vorlage);
 
   return (
@@ -57,6 +59,7 @@ export default async function ArchivBerichtSeite({ params, searchParams }: PageP
             <div className="flex gap-2">
               {endfassungLink && <KnopfLink href={endfassungLink} art="primaer">{fuelle(tv.endfassungHerunterladen, { version: fassungen[0].version })}</KnopfLink>}
               <KnopfLink href={`/api/berichte/${b.id}/word`}>{tw.word}</KnopfLink>
+              {herleitungLink && <KnopfLink href={herleitungLink}>{t.analysen.kompakt.herleitungDatei}</KnopfLink>}
               <KnopfLink href={`/api/berichte/${b.id}/pdf`}>{tw.pdf}</KnopfLink>
               <KnopfLink href={`/api/berichte/${b.id}/excel`}>{tw.excel}</KnopfLink>
               {inhalt.vorlage && inhalt.vorlage.format !== "PDF" && <KnopfLink href={`/api/berichte/${b.id}/vorlage`}>{fuelle(t.vorlagen.imFormat, { format: inhalt.vorlage.format === "DOCX" ? "Word" : "Excel" })}</KnopfLink>}
@@ -69,6 +72,7 @@ export default async function ArchivBerichtSeite({ params, searchParams }: PageP
                   {tw.wordEntwurf}
                 </KnopfLink>
               )}
+              {schreiben && b.status === "ENTWURF" && herleitungLink && <KnopfLink href={herleitungLink}>{t.analysen.kompakt.herleitungDatei}</KnopfLink>}
               {schreiben && b.status === "ENTWURF" && endfassungLink && <KnopfLink href={endfassungLink}>{fuelle(tv.endfassungHerunterladen, { version: fassungen[0].version })}</KnopfLink>}
               <span className="text-sm text-slate-500" data-export-gesperrt>
                 {tw.exportGesperrt}

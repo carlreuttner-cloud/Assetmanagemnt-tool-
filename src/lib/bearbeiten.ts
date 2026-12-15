@@ -123,6 +123,7 @@ export const BEARBEITBAR = {
       rechtsform: { typ: "text", label: (t) => t.gesellschaften.rechtsform },
       registernummer: { typ: "text", label: (t) => t.gesellschaften.registernummer },
       steuernummer: { typ: "text", label: (t) => t.gesellschaften.steuernummer },
+      vertretung: { typ: "text", label: (t) => t.gesellschaften.vertretung },
       mindestliquiditaet: { typ: "betrag", label: (t) => t.liquiditaet.mindestliquiditaet },
       zuflussJeQuartal: { typ: "betrag", label: (t) => t.monatsende.zuflussLabel },
       notiz: { typ: "text", label: (t) => t.bearbeiten.felder.notiz },

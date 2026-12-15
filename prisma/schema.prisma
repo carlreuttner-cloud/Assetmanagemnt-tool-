@@ -349,6 +349,8 @@ model Gesellschaft {
   rechtsform         String?
   registernummer     String?
   steuernummer       String?
+  /// Komplementärin bzw. Geschäftsführung (Gruß im Brief der Geschäftsführung, Jahresbericht kompakt)
+  vertretung         String?
   notiz              String?
   /// Portfolio, zu dem die Gesellschaft gehört; leer = "Ohne Portfolio"
   portfolioId        String?

@@ -11,6 +11,8 @@ export interface AuswahlArt {
   bis: string;
   /** Abschnitte in gemerkter bzw. Standardreihenfolge; Pflichtabschnitte (Datenlücken, Anhang) fehlen hier */
   abschnitte: Array<{ id: string; titel: string; verfuegbar: boolean; gewaehlt: boolean }>;
+  /** Seiten der Kompaktform (nur Jahres- und Halbjahresbericht); die erste ist Pflicht */
+  kompakt: Array<{ id: string; titel: string; verfuegbar: boolean }> | null;
 }
 
 export interface AuswahlTexte {
@@ -39,6 +41,14 @@ export interface AuswahlTexte {
   wordVorlage: string;
   wordVorlageOhne: string;
   wordVorlageHinweis: string;
+  form: string;
+  formHinweis: string;
+  formen: { KOMPAKT: string; AUSFUEHRLICH: string };
+  seiten: string;
+  seitenHinweis: string;
+  seitePflicht: string;
+  herleitung: string;
+  herleitungHinweis: string;
 }
 
 /**
@@ -74,6 +84,9 @@ export function AnalyseAuswahl({
   const [zeitraum, setZeitraum] = useState({ von: def.von, bis: def.bis });
   const [empf, setEmpf] = useState(def.empfaenger);
   const [gezogen, setGezogen] = useState<number | null>(null);
+  const [form, setForm] = useState<"KOMPAKT" | "AUSFUEHRLICH">("KOMPAKT");
+  const [ohneSeiten, setOhneSeiten] = useState<Set<string>>(new Set());
+  const kompakt = def.kompakt !== null && form === "KOMPAKT";
 
   const waehleArt = (neu: string) => {
     const d = arten.find((a) => a.art === neu)!;
@@ -81,6 +94,7 @@ export function AnalyseAuswahl({
     setAbschnitte(d.abschnitte);
     setZeitraum({ von: d.von, bis: d.bis });
     setEmpf(d.empfaenger);
+    setOhneSeiten(new Set());
   };
   const verschiebe = (von: number, nach: number) => {
     if (nach < 0 || nach >= abschnitte.length || von === nach) return;
@@ -179,7 +193,65 @@ export function AnalyseAuswahl({
       </div>
       <p className="-mt-4 text-xs text-slate-500">{tx.zeitraumHinweis}</p>
 
-      <fieldset>
+      {def.kompakt !== null && (
+        <fieldset data-form-wahl>
+          <legend className="text-sm font-medium text-slate-700">{tx.form}</legend>
+          <div className="mt-2 flex flex-wrap gap-4">
+            {(["KOMPAKT", "AUSFUEHRLICH"] as const).map((x) => (
+              <label key={x} className="flex items-center gap-2 text-sm">
+                <input type="radio" name="form" value={x} checked={form === x} onChange={() => setForm(x)} />
+                {tx.formen[x]}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-slate-500">{tx.formHinweis}</p>
+        </fieldset>
+      )}
+
+      {kompakt && def.kompakt && (
+        <fieldset data-kompakt-seiten>
+          <legend className="text-sm font-medium text-slate-700">{tx.seiten}</legend>
+          <p className="text-xs text-slate-500">{tx.seitenHinweis}</p>
+          <ol className="mt-2 max-w-xl space-y-1">
+            {def.kompakt.map((s, i) => {
+              const pflicht = i === 0;
+              const an = pflicht || (s.verfuegbar && !ohneSeiten.has(s.id));
+              return (
+                <li key={s.id} className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm ${s.verfuegbar ? "border-slate-200 bg-white" : "border-dashed border-slate-200 bg-slate-50 text-slate-500"}`} data-seite={s.id}>
+                  <span className="w-5 text-right text-slate-500 tabular-nums">{i + 1}</span>
+                  <input
+                    type="checkbox"
+                    aria-label={s.titel}
+                    checked={an}
+                    disabled={pflicht || !s.verfuegbar}
+                    onChange={(e) => {
+                      const neu = new Set(ohneSeiten);
+                      if (e.target.checked) neu.delete(s.id);
+                      else neu.add(s.id);
+                      setOhneSeiten(neu);
+                    }}
+                  />
+                  {an && <input type="hidden" name="gliederung" value={s.id} />}
+                  <span className="flex-1">
+                    {s.titel}
+                    {pflicht && <span className="ml-2 text-xs text-slate-500">({tx.seitePflicht})</span>}
+                    {!s.verfuegbar && <span className="ml-2 text-xs">({tx.folgt})</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <label className="mt-3 flex items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" name="herleitungAnhang" value="ja" className="mt-1" />
+            <span>
+              {tx.herleitung}
+              <span className="block text-xs text-slate-500">{tx.herleitungHinweis}</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
+
+      <fieldset hidden={kompakt}>
         <legend className="text-sm font-medium text-slate-700">{tx.abschnitte}</legend>
         <p className="text-xs text-slate-500">{tx.abschnitteHinweis}</p>
         <ol className="mt-2 max-w-xl space-y-1" data-abschnitte>
@@ -205,7 +277,7 @@ export function AnalyseAuswahl({
                 disabled={!a.verfuegbar}
                 onChange={(e) => setAbschnitte(abschnitte.map((x) => (x.id === a.id ? { ...x, gewaehlt: e.target.checked } : x)))}
               />
-              {a.gewaehlt && a.verfuegbar && <input type="hidden" name="gliederung" value={a.id} />}
+              {a.gewaehlt && a.verfuegbar && !kompakt && <input type="hidden" name="gliederung" value={a.id} />}
               <span className="flex-1">
                 {a.titel}
                 {!a.verfuegbar && <span className="ml-2 text-xs">({tx.folgt})</span>}

@@ -7,7 +7,7 @@ import { fuelle, texte } from "@/i18n";
 import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { ANALYSE_ARTEN, ANALYSEN, EMPFAENGER, gliederung, standardGliederung, standardZeitraum, VERFUEGBARE_ABSCHNITTE, VERGLEICHE, type AnalyseArt } from "@/lib/analyse/arten";
+import { ANALYSE_ARTEN, ANALYSEN, EMPFAENGER, gliederung, kompaktSeiten, mitForm, standardGliederung, standardZeitraum, VERFUEGBARE_ABSCHNITTE, VERGLEICHE, type AnalyseArt } from "@/lib/analyse/arten";
 import { heute } from "@/lib/datum";
 import { erlaubt } from "@/lib/daten/portfolio";
 import { archivFilter } from "@/lib/daten/quartalsbericht";
@@ -62,6 +62,7 @@ export default async function AnalysenSeite({ searchParams }: PageProps<"/analys
       von: z.von,
       bis: z.bis,
       abschnitte: [...gewaehlt, ...rest].map((id) => ({ id, titel: ta.abschnitte[id as keyof typeof ta.abschnitte], verfuegbar: VERFUEGBARE_ABSCHNITTE.has(id), gewaehlt: gewaehlt.includes(id) })),
+      kompakt: mitForm(art) ? kompaktSeiten(art).map((id) => ({ id, titel: ta.abschnitte[id], verfuegbar: VERFUEGBARE_ABSCHNITTE.has(id) })) : null,
     };
   });
   const startArt: AnalyseArt = ANALYSE_ARTEN.find((a) => a === sp.art) ?? "JAHRESBERICHT";
@@ -116,6 +117,14 @@ export default async function AnalysenSeite({ searchParams }: PageProps<"/analys
                 wordVorlage: tf.wordVorlage,
                 wordVorlageOhne: tf.wordVorlageOhne,
                 wordVorlageHinweis: tf.wordVorlageHinweis,
+                form: ta.kompakt.form,
+                formHinweis: ta.kompakt.formHinweis,
+                formen: ta.kompakt.formen,
+                seiten: ta.kompakt.seiten,
+                seitenHinweis: ta.kompakt.seitenHinweis,
+                seitePflicht: ta.kompakt.seitePflicht,
+                herleitung: ta.kompakt.herleitung,
+                herleitungHinweis: ta.kompakt.herleitungHinweis,
               }}
             />
           </Formular>

@@ -46,6 +46,7 @@ export async function gesellschaftSpeichern(id: string | null, _v: AktionsErgebn
       rechtsform: f.text("rechtsform"),
       registernummer: f.text("registernummer"),
       steuernummer: f.text("steuernummer"),
+      vertretung: f.text("vertretung"),
       notiz: f.text("notiz"),
       portfolioId: f.text("portfolioId"),
     };

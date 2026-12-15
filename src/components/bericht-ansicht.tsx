@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Karte, Tabelle, rechts } from "@/components/ui";
 import { fuelle, type Texte } from "@/i18n";
-import { diagrammAlsTabelle, pruefstellen, type BerichtInhalt, type Block, type Zelle, type ZellTyp } from "@/lib/bericht";
+import { diagrammAlsTabelle, einfacheBloecke, istEinfacherBlock, pruefstellen, type BerichtInhalt, type Block, type Zelle, type ZellTyp } from "@/lib/bericht";
 import type { Formatierer } from "@/lib/format";
 
 const FARBE = { gut: "text-emerald-700", schlecht: "text-red-700", warnung: "text-amber-700" } as const;
@@ -25,6 +25,15 @@ function sortwert(z: Zelle): string | undefined {
 
 export function BlockAnsicht({ b, t, f }: { b: Block; t: Texte; f: Formatierer }) {
   const tw = t.berichtswesen;
+  // Bausteine der Kompaktform als einfache Blöcke (die seitenweise Vorschau folgt mit der Kompakt-PDF)
+  if (!istEinfacherBlock(b))
+    return (
+      <>
+        {einfacheBloecke([b]).map((x, i) => (
+          <BlockAnsicht key={i} b={x} t={t} f={f} />
+        ))}
+      </>
+    );
   if (b.art === "diagramm") return <BlockAnsicht b={diagrammAlsTabelle(b.diagramm, f, tw.unbekanntWert)} t={t} f={f} />;
   if (b.art === "text") return <p className={`text-sm ${b.ton === "warnung" ? "text-amber-700" : "text-slate-600"}`}>{b.text}</p>;
   if (b.art === "angaben")

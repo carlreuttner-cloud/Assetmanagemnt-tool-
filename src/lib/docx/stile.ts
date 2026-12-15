@@ -33,6 +33,33 @@ export const STIL_NAMEN = {
 } as const;
 export type StilRolle = keyof typeof STIL_NAMEN;
 
+/** Zusätzliche Formatvorlagen der Kompaktform (Prompt 11): Titel serif, Text serifenlos. */
+export const KOMPAKT_STIL_NAMEN = {
+  kTitel: "Kompakt Titel",
+  kKicker: "Kompakt Kicker",
+  kEinleitung: "Kompakt Einleitung",
+  kZwischentitel: "Kompakt Zwischentitel",
+  kText: "Kompakt Text",
+  kBrief: "Kompakt Brief",
+  kBriefHervorhebung: "Kompakt Brief Hervorhebung",
+  kKachelTitel: "Kompakt Kachel Titel",
+  kKachelWert: "Kompakt Kachel Wert",
+  kKachelZusatz: "Kompakt Kachel Zusatz",
+  kKastenTitel: "Kompakt Kasten Titel",
+  kBandZeile: "Kompakt Band Zeile",
+  kBandTitel: "Kompakt Band Titel",
+  kBandGross: "Kompakt Band Jahr",
+  kTabText: "Kompakt Tabellentext",
+  kTabKopf: "Kompakt Tabellenkopf",
+  kVerzeichnis: "Kompakt Verzeichnis",
+  kFussnote: "Kompakt Fußnote",
+  kTabelle: "Kompakt-Tabelle",
+  kRaster: "Kompakt-Raster",
+} as const;
+export type KompaktRolle = keyof typeof KOMPAKT_STIL_NAMEN;
+export type KompaktKennungen = Record<StilRolle | KompaktRolle, string>;
+const ALLE_NAMEN: Record<StilRolle | KompaktRolle, string> = { ...STIL_NAMEN, ...KOMPAKT_STIL_NAMEN };
+
 /** Rolle → styleId in der fertigen styles.xml */
 export type StilKennungen = Record<StilRolle, string>;
 
@@ -51,11 +78,11 @@ export function stilKennung(styles: string, name: string): string | null {
   return null;
 }
 
-interface Definition {
-  rolle: StilRolle;
+interface Definition<R extends string = StilRolle> {
+  rolle: R;
   id: string;
   typ: "paragraph" | "character" | "table";
-  xml: (k: (r: StilRolle) => string) => string;
+  xml: (k: (r: R) => string) => string;
 }
 
 const halbpunkte = (pt: number) => Math.round(pt * 2);
@@ -128,8 +155,17 @@ const TABELLE_NORMAL = `<w:style w:type="table" w:default="1" w:styleId="TableNo
  * vorhandene Formatvorlagen gleichen Namens verwendet und fehlende ergänzt werden.
  */
 export function baueStile(akzent: string, vorlage?: string | null): { xml: string; k: StilKennungen } {
-  const defs = definitionen(akzent);
-  const k = {} as StilKennungen;
+  return zusammenbauen<StilRolle>(definitionen(akzent), vorlage);
+}
+
+/** styles.xml der Kompaktform: alle Formatvorlagen des Berichts und die der Kompaktform (Ausführlich bleibt unverändert). */
+export function baueKompaktStile(akzent: string, vorlage?: string | null): { xml: string; k: KompaktKennungen } {
+  const defs: Definition<StilRolle | KompaktRolle>[] = [...(definitionen(akzent) as Definition<StilRolle | KompaktRolle>[]), ...kompaktDefinitionen(akzent)];
+  return zusammenbauen<StilRolle | KompaktRolle>(defs, vorlage);
+}
+
+function zusammenbauen<R extends StilRolle | KompaktRolle>(defs: Definition<R>[], vorlage?: string | null): { xml: string; k: Record<R, string> } {
+  const k = {} as Record<R, string>;
   if (!vorlage) {
     for (const d of defs) k[d.rolle] = d.id;
     const kopf = `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="de-DE" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120"/></w:pPr></w:pPrDefault></w:docDefaults>`;
@@ -138,9 +174,9 @@ export function baueStile(akzent: string, vorlage?: string | null): { xml: strin
   }
   // Vorlage: vorhandene Kennungen nach Namen übernehmen, freie Kennungen für fehlende wählen
   const vergeben = new Set([...vorlage.matchAll(/w:styleId="([^"]+)"/g)].map((m) => m[1]));
-  const fehlend: Definition[] = [];
+  const fehlend: Definition<R>[] = [];
   for (const d of defs) {
-    const vorhanden = stilKennung(vorlage, STIL_NAMEN[d.rolle]);
+    const vorhanden = stilKennung(vorlage, ALLE_NAMEN[d.rolle]);
     if (vorhanden) k[d.rolle] = vorhanden;
     else {
       let id = d.id;
@@ -152,9 +188,68 @@ export function baueStile(akzent: string, vorlage?: string | null): { xml: strin
   }
   let ergaenzt = fehlend.map((d) => d.xml((r) => k[r])).join("");
   // Tabellenvorlage braucht „TableNormal“ als Basis
-  if (fehlend.some((d) => d.rolle === "tabelle") && !vergeben.has("TableNormal")) ergaenzt = TABELLE_NORMAL + ergaenzt;
+  if (fehlend.some((d) => d.typ === "table") && !vergeben.has("TableNormal")) ergaenzt = TABELLE_NORMAL + ergaenzt;
   const xml = vorlage.replace(/<\/w:styles>\s*$/, `${ergaenzt}</w:styles>`);
   return { xml, k };
+}
+
+/**
+ * Formatvorlagen der Kompaktform: Titel in Georgia (serif), Text Calibri; Tabellen ohne senkrechte
+ * Linien, dünne waagrechte Linien, Kopf grau und klein. Kästen und Kacheln sind randlose Tabellen
+ * („Kompakt-Raster“), ihre Flächen und Linien setzt der Renderer je Zelle.
+ */
+function kompaktDefinitionen(akzent: string): Definition<StilRolle | KompaktRolle>[] {
+  const f = WORD_ANALYSE;
+  type R = StilRolle | KompaktRolle;
+  const farbe = (c: string) => `<w:color w:val="${c}"/>`;
+  const groesse = (pt: number) => `<w:sz w:val="${halbpunkte(pt)}"/><w:szCs w:val="${halbpunkte(pt)}"/>`;
+  const serif = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>';
+  const abs = (r: KompaktRolle, id: string, inhalt: string, basis: R = "standard"): Definition<R> => ({
+    rolle: r,
+    id,
+    typ: "paragraph",
+    xml: (k) => `<w:style w:type="paragraph" w:customStyle="1" w:styleId="${k(r)}"><w:name w:val="${esc(KOMPAKT_STIL_NAMEN[r])}"/><w:basedOn w:val="${k(basis)}"/><w:qFormat/>${inhalt}</w:style>`,
+  });
+  const rand = (seite: string, sz = 4, c: string = f.linie) => `<w:${seite} w:val="single" w:sz="${sz}" w:space="0" w:color="${c}"/>`;
+  const ohne = (seite: string) => `<w:${seite} w:val="nil"/>`;
+  const zellRand = '<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>';
+  return [
+    abs("kText", "KompaktText", `<w:pPr><w:spacing w:after="80" w:line="252" w:lineRule="auto"/></w:pPr><w:rPr>${groesse(9.5)}</w:rPr>`),
+    abs("kTitel", "KompaktTitel", `<w:pPr><w:keepNext/><w:spacing w:before="0" w:after="80" w:line="240" w:lineRule="auto"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr>${serif}${farbe(f.text)}${groesse(19)}</w:rPr>`),
+    abs("kKicker", "KompaktKicker", `<w:pPr><w:keepNext/><w:spacing w:after="40"/></w:pPr><w:rPr><w:b/><w:caps/><w:spacing w:val="20"/>${farbe(akzent)}${groesse(7.5)}</w:rPr>`),
+    abs("kEinleitung", "KompaktEinleitung", `<w:pPr><w:spacing w:after="200" w:line="264" w:lineRule="auto"/></w:pPr><w:rPr>${farbe(f.grau)}${groesse(10.5)}</w:rPr>`),
+    abs("kZwischentitel", "KompaktZwischentitel", `<w:pPr><w:keepNext/><w:tabs><w:tab w:val="right" w:pos="10206"/></w:tabs><w:spacing w:before="160" w:after="60"/></w:pPr><w:rPr>${serif}${farbe(f.text)}${groesse(11.5)}</w:rPr>`),
+    abs("kBrief", "KompaktBrief", `<w:pPr><w:spacing w:after="140" w:line="288" w:lineRule="auto"/></w:pPr><w:rPr>${serif}${groesse(10.5)}</w:rPr>`),
+    abs("kBriefHervorhebung", "KompaktBriefHervorhebung", `<w:rPr>${farbe(akzent)}${groesse(12)}</w:rPr>`, "kBrief"),
+    abs("kKachelTitel", "KompaktKachelTitel", `<w:pPr><w:spacing w:before="60" w:after="20"/></w:pPr><w:rPr><w:caps/>${farbe(f.grau)}${groesse(7)}</w:rPr>`),
+    abs("kKachelWert", "KompaktKachelWert", `<w:pPr><w:spacing w:after="20" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>${serif}${farbe(f.text)}${groesse(16)}</w:rPr>`),
+    abs("kKachelZusatz", "KompaktKachelZusatz", `<w:pPr><w:spacing w:after="60"/></w:pPr><w:rPr>${farbe(f.grau)}${groesse(7.5)}</w:rPr>`),
+    abs("kKastenTitel", "KompaktKastenTitel", `<w:pPr><w:keepNext/><w:spacing w:after="60"/></w:pPr><w:rPr><w:b/><w:caps/><w:spacing w:val="20"/>${farbe(akzent)}${groesse(7.5)}</w:rPr>`),
+    abs("kBandZeile", "KompaktBandZeile", `<w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr>${farbe("FFFFFF")}${groesse(8)}</w:rPr>`),
+    abs("kBandTitel", "KompaktBandTitel", `<w:pPr><w:spacing w:after="60" w:line="240" w:lineRule="auto"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr>${serif}${farbe("FFFFFF")}${groesse(22)}</w:rPr>`),
+    abs("kBandGross", "KompaktBandJahr", `<w:pPr><w:jc w:val="right"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>${serif}${farbe("FFFFFF")}${groesse(30)}</w:rPr>`),
+    abs("kTabText", "KompaktTabellentext", `<w:pPr><w:spacing w:before="30" w:after="30" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>${groesse(8.5)}</w:rPr>`),
+    abs("kTabKopf", "KompaktTabellenkopf", `<w:pPr><w:keepNext/></w:pPr><w:rPr><w:caps/>${farbe(f.kopfGrau)}${groesse(7)}</w:rPr>`, "kTabText"),
+    abs("kVerzeichnis", "KompaktVerzeichnis", `<w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="3000"/></w:tabs><w:spacing w:after="40"/></w:pPr><w:rPr>${groesse(8.5)}</w:rPr>`),
+    abs("kFussnote", "KompaktFussnote", `<w:pPr><w:spacing w:before="60" w:after="0"/></w:pPr><w:rPr>${farbe(f.grau)}${groesse(7)}</w:rPr>`),
+    {
+      rolle: "kTabelle",
+      id: "KompaktTabelle",
+      typ: "table",
+      xml: (k) =>
+        `<w:style w:type="table" w:customStyle="1" w:styleId="${k("kTabelle")}"><w:name w:val="${esc(KOMPAKT_STIL_NAMEN.kTabelle)}"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="40"/><w:pPr><w:spacing w:after="0"/></w:pPr><w:rPr>${groesse(8.5)}</w:rPr>` +
+        `<w:tblPr><w:tblBorders>${ohne("top")}${ohne("left")}${rand("bottom")}${ohne("right")}${rand("insideH")}${ohne("insideV")}</w:tblBorders><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="57" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
+        `<w:tblStylePr w:type="firstRow"><w:rPr><w:caps/>${farbe(f.kopfGrau)}${groesse(7)}</w:rPr><w:tblPr/><w:tcPr><w:tcBorders>${rand("bottom", 6, f.linieDunkel)}</w:tcBorders></w:tcPr></w:tblStylePr></w:style>`,
+    },
+    {
+      rolle: "kRaster",
+      id: "KompaktRaster",
+      typ: "table",
+      xml: (k) =>
+        `<w:style w:type="table" w:customStyle="1" w:styleId="${k("kRaster")}"><w:name w:val="${esc(KOMPAKT_STIL_NAMEN.kRaster)}"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="41"/><w:pPr><w:spacing w:after="0"/></w:pPr>` +
+        `<w:tblPr><w:tblBorders>${ohne("top")}${ohne("left")}${ohne("bottom")}${ohne("right")}${ohne("insideH")}${ohne("insideV")}</w:tblBorders>${zellRand}</w:tblPr></w:style>`,
+    },
+  ];
 }
 
 /**

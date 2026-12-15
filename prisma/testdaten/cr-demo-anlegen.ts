@@ -81,6 +81,8 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
   await db.gesellschaft.createMany({
     data: d.gesellschaften.map((g) => ({
       id: gesellschaft.get(g.schluessel)!, mandantId, name: g.name, rechtsform: g.rechtsform, registernummer: g.registernummer,
+      // Absender im Brief der Geschäftsführung (Jahresbericht Kompakt)
+      vertretung: g.rechtsform.includes("KG") ? `${g.name.replace(/ GmbH & Co\. KG$/, "")} Verwaltungs-GmbH, Komplementärin` : `Geschäftsführung der ${g.name}`,
       portfolioId: portfolio.get(g.portfolio)!, notiz: g.notiz, mindestliquiditaet: geldOder(h.mindestliquiditaet.get(g.schluessel) ?? null),
     })),
   });

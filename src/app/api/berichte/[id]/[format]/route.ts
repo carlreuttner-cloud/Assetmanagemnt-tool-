@@ -3,11 +3,11 @@ import { pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { lese } from "@/lib/dateispeicher";
 import { sichererName } from "@/lib/datenraum";
-import { berichtDocx } from "@/lib/docx/bericht";
+import { berichtDocx, herleitungDocx } from "@/lib/docx/bericht";
 import { fuelleExcelVorlage } from "@/lib/excel/vorlage";
 import { entpackeZip, zipPuffer, type ZipEintrag } from "@/lib/zip";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
-import { exportErlaubt, type BerichtInhalt } from "@/lib/bericht";
+import { berichtForm, exportErlaubt, type BerichtInhalt } from "@/lib/bericht";
 import { ladeMarke } from "@/lib/daten/branding";
 import { archivFilter } from "@/lib/daten/quartalsbericht";
 import { berichtExcel } from "@/lib/excel/bericht";
@@ -23,7 +23,7 @@ import { ladeMitTexten } from "@/lib/daten/analyse";
  */
 export async function GET(_anfrage: Request, { params }: RouteContext<"/api/berichte/[id]/[format]">) {
   const { id, format } = await params;
-  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word" && format !== "endfassung") return new Response(null, { status: 404 });
+  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word" && format !== "herleitung" && format !== "endfassung") return new Response(null, { status: 404 });
   const kontext = await pruefeZugriff("berichte");
   const sicht = await sichtbarkeit(kontext);
   const b = await kontext.db.bericht.findFirst({ where: { id, ...archivFilter(kontext.rolle, sicht.gesellschaftIds) } });
@@ -32,7 +32,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
   const f = formatierer(kontext.mandant);
   // Analysen: Texte je Abschnitt aus eigener Tabelle; PDF und Excel bekommen sie als Textblöcke mit eingesetzten Werten
   const mitTexten = await ladeMitTexten(kontext, b.id, b.inhalt as unknown as BerichtInhalt);
-  const inhalt = format === "word" ? mitTexten : texteAlsBloecke(mitTexten, t);
+  const inhalt = format === "word" || format === "herleitung" ? mitTexten : texteAlsBloecke(mitTexten, t);
   const status = { status: b.status, freigegebenVon: b.freigegebenVonName, freigegebenAm: b.freigegebenAm };
   const kopf = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
@@ -56,6 +56,15 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
     const datei = await berichtDocx(inhalt, status, t, f, vorlage ? entpackeZip(new Uint8Array(await lese(vorlage.speicherPfad))) : null, marke);
     const wortName = dateiName(`${inhalt.titel} ${inhalt.umfang}${exportErlaubt(b.status) ? "" : ` ${t.berichtswesen.entwurf}`}`, inhalt.stichtag, "docx");
     return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(wortName)}` } });
+  }
+  if (format === "herleitung") {
+    // Kompaktform: Anhang „Herleitung und Quellen“ als zweite Word-Datei, gleiche Regeln wie Word
+    if (berichtForm(inhalt.analyse) !== "KOMPAKT" || !inhalt.analyse?.herleitungAnhang) return new Response(null, { status: 404 });
+    if (b.status === "VERWORFEN" || (!exportErlaubt(b.status) && !schreiben)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
+    const marke = await ladeMarke(kontext, true);
+    const datei = await herleitungDocx(inhalt, status, t, f, marke);
+    const herleitungName = dateiName(`${inhalt.titel} ${inhalt.umfang} ${t.analysen.kompakt.herleitungTitel}${exportErlaubt(b.status) ? "" : ` ${t.berichtswesen.entwurf}`}`, inhalt.stichtag, "docx");
+    return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(herleitungName)}` } });
   }
   if (!exportErlaubt(b.status)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
   const name = fuelle(t.berichtswesen.dateiname, { art: inhalt.titel, umfang: inhalt.umfang, datum: inhalt.stichtag }).replace(/[\\/:*?"<>|]/g, " ");
