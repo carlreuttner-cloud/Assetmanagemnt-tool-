@@ -25,6 +25,8 @@ import { ampelMitSchwelle, type AmpelStufe } from "../schwellen";
 import type { KompaktSeite } from "./arten";
 import type { Fakt, FaktenSammler } from "./fakten";
 import { vergleichsHelfer, type JahresEingabe } from "./jahresbericht";
+import { baueKompaktSeiten } from "./kompakt-seiten";
+import type { RisikoEintrag, TerminEintrag } from "./rahmen";
 
 const NULL = dezimal(0);
 const summe = (l: Decimal[]) => l.reduce((x, y) => x.plus(y), NULL);
@@ -51,6 +53,38 @@ export interface KompaktEingabe {
   covenants: KompaktCovenant[];
   /** Komplementärin bzw. Geschäftsführung aus den Stammdaten (Gruß im Brief); null = nicht erfasst */
   absender: string | null;
+  /** Grundlagen der Seiten 3–6; fehlt = Seiten 3–6 entfallen */
+  zusatz?: KompaktZusatz;
+}
+
+/** Grundlagen der Seiten 3–6 (daten/analyse-kompakt.ts). Restschulden nur belegt, Plan nur aus Tilgungsplänen. */
+export interface KompaktZusatz {
+  /** laufende Gewerbemietverträge zum Stichtag (ohne Namen) */
+  gewerbe: Array<{ haus: string; flaeche: Decimal; jnkm: Decimal; ende: IsoDatum | null }>;
+  /** WALT nur der Gewerbeverträge (Jahre); null ohne Gewerbe oder ohne befristete Verträge */
+  waltGewerbe: Decimal | null;
+  waltGewerbeVor: Decimal | null;
+  /** leere Einheiten (ohne Stellplätze) je Haus */
+  leer: Array<{ haus: string; anzahl: number }>;
+  kredite: Array<{
+    name: string;
+    bank: string;
+    sicherheit: string;
+    satz: Decimal | null;
+    zinsbindungBis: IsoDatum | null;
+    /** Tilgung und Sondertilgung im Zeitraum laut Buchungen */
+    tilgung: Decimal;
+    rest: { betrag: Decimal; stichtag: IsoDatum } | null;
+    restVor: { betrag: Decimal; stichtag: IsoDatum } | null;
+    /** nur, wenn die Zinsbindung in den 36 Monaten nach dem Stichtag endet */
+    anschluss: { bis: IsoDatum; restEnde: Decimal | null; referenz: { name: string; satz: Decimal; stichtag: IsoDatum } | null; marge: Decimal | null } | null;
+    /** Restschuld je Jahr in `planJahre` (erstes Jahr: belegter Saldo, danach Tilgungsplan; null = unbekannt) */
+    plan: Array<Decimal | null>;
+  }>;
+  planJahre: number[];
+  konten: Array<{ name: string; wert: Decimal | null; stichtag: IsoDatum | null; vor: Decimal | null }>;
+  risiken: RisikoEintrag[];
+  termine: TerminEintrag[];
 }
 
 type Luecken = Array<{ abschnitt: string; text: string }>;
@@ -152,6 +186,8 @@ export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], 
   const ausschuettung = (z: { von: IsoDatum; bis: IsoDatum }) =>
     j.gesellschafter.length === 0 ? null : summe(j.gesellschafter.flatMap((g) => g.bewegungen.filter((b) => b.datum !== null && b.datum >= z.von && b.datum <= z.bis && (b.art === "AUSSCHUETTUNG" || b.art === "RUECKZAHLUNG")).map((b) => b.betrag)));
 
+  // Kacheln der ersten Seite (Chancen auf Seite 6)
+  let blickKacheln: Kachel[] = [];
   // ── Seite 1 · Auf einen Blick ─────────────────────────────────────────
   if (gewaehlt.has("kompaktBlick")) {
     const id = "kompaktBlick";
@@ -197,6 +233,7 @@ export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], 
         ampel: d.ampel ?? null,
       };
     });
+    blickKacheln = kacheln;
     for (const d of defs) unbekanntLuecke(T, d.z.ist);
     if (mieteStern) luecken.push({ abschnitt: T, text: tj.mieteUnvollstaendig });
 
@@ -319,6 +356,11 @@ export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], 
     abschnitte.set(id, { id, titel: T, bloecke: [{ art: "spalten", verhaeltnis: "brief", links: [{ art: "textstelle", stelle: "brief", gruss }], rechts }] });
   }
 
+  // ── Seiten 3–6 ────────────────────────────────────────────────────────
+  if (e.zusatz) {
+    const r = baueKompaktSeiten(e, e.zusatz, seiten, s, t, f, { cashflow, cashflowVor, ausschuettung: ausschuettung({ von, bis }), ausschuettungVor: vp ? ausschuettung(vp) : null, kacheln: blickKacheln, vergleich: vergleichName("bestand") }, luecken);
+    for (const [id, x] of r) abschnitte.set(id, x);
+  }
   return { abschnitte, luecken };
 }
 

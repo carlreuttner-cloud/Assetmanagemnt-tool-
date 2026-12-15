@@ -1,12 +1,15 @@
 import "server-only";
 import type { Kontext } from "@/lib/auth/kontext";
 import type { JahresEingabe } from "@/lib/analyse/jahresbericht";
-import type { KompaktCovenant, KompaktEingabe } from "@/lib/analyse/kompakt";
+import type { KompaktCovenant, KompaktEingabe, KompaktZusatz } from "@/lib/analyse/kompakt";
+import type { RisikoEintrag, TerminEintrag } from "@/lib/analyse/rahmen";
+import type { Bankstand } from "@/lib/gesellschaftskonto";
 import { covenantPuffer } from "@/lib/covenant";
-import { heute, type IsoDatum } from "@/lib/datum";
+import { wale } from "@/lib/ertrag";
+import { heute, monateZwischen, type IsoDatum } from "@/lib/datum";
 import { dezimal } from "@/lib/geld";
 import { covenantKennzahlen, gruppenKennzahlen, type HausDaten } from "@/lib/kennzahlen";
-import type { KreditDaten, ReferenzWert } from "@/lib/kredit";
+import { planRestschuld, referenzzinsAm, type KreditDaten, type ReferenzWert } from "@/lib/kredit";
 import { fuelle, texte } from "@/i18n";
 
 /**
@@ -27,6 +30,10 @@ export async function ladeKompaktEingabe(
     alleKredite: KreditDaten[];
     referenzwerte: ReferenzWert[];
     covenants: Array<{ kreditId: string; kennzahl: string; vergleich: "HOECHSTENS" | "MINDESTENS" | null; schwellenwert: { toString(): string } | null }>;
+    hausName: Map<string, string>;
+    risiken: RisikoEintrag[];
+    termine: TerminEintrag[];
+    konten: Array<{ name: string; staende: Bankstand[] }>;
   },
 ): Promise<KompaktEingabe> {
   const t = texte(kontext.mandant.sprache);
@@ -58,5 +65,59 @@ export async function ladeKompaktEingabe(
   });
 
   const absender = [...new Set(gesellschaften.map((x) => x.vertretung?.trim()).filter((x): x is string => !!x))].join(", ") || null;
-  return { jahr, erstelltAm: heute(), verlauf, covenants, absender };
+  return { jahr, erstelltAm: heute(), verlauf, covenants, absender, zusatz: kompaktZusatz(jahr, g, bank) };
+}
+
+/** Grundlagen der Seiten 3–6: Gewerbeverträge, Leerstand je Haus, Kredite mit Anschluss und Plan, Konten, Risiken, Termine. */
+function kompaktZusatz(
+  jahr: JahresEingabe,
+  g: { haeuser: HausDaten[]; kredite: KreditDaten[]; referenzwerte: ReferenzWert[]; hausName: Map<string, string>; risiken: RisikoEintrag[]; termine: TerminEintrag[]; konten: Array<{ name: string; staende: Bankstand[] }> },
+  bank: Map<string, string | null>,
+): KompaktZusatz {
+  const { bis } = jahr.angaben.zeitraum;
+  const vs = jahr.vergleichStichtag;
+  const laeuft = (m: { beginn: IsoDatum; ende: IsoDatum | null }) => m.beginn <= bis && (!m.ende || m.ende >= bis);
+  const gewerbe = g.haeuser.flatMap((h) =>
+    h.einheiten
+      .filter((e) => e.art === "GEWERBE")
+      .flatMap((e) => e.mietverhaeltnisse.filter((m) => laeuft(m) && !m.mieteUnbekannt).map((m) => ({ haus: g.hausName.get(h.id) ?? "", flaeche: e.flaeche, jnkm: m.sollMiete.times(12), ende: m.ende }))),
+  );
+  const leer = g.haeuser
+    .map((h) => ({ haus: g.hausName.get(h.id) ?? "", anzahl: h.einheiten.filter((e) => e.art !== "STELLPLATZ" && !e.mietverhaeltnisse.some(laeuft)).length }))
+    .filter((x) => x.anzahl > 0);
+  // Plan bis zum letzten Ende der Zinsbindung (höchstens zehn Jahre)
+  const start = Number(bis.slice(0, 4));
+  const letzte = Math.max(start, ...g.kredite.map((k) => (k.zinsbindungBis && k.zinsbindungBis > bis ? Number(k.zinsbindungBis.slice(0, 4)) : start)));
+  const planJahre = Array.from({ length: Math.min(10, letzte - start) + 1 }, (_, i) => start + i);
+  const kredite = g.kredite.map((k, i) => {
+    const jk = jahr.kredite[i];
+    const ref = k.referenzzins ? referenzzinsAm(g.referenzwerte, k.referenzzins, bis) : null;
+    const haeuser = k.haeuser.map((x) => g.hausName.get(x.hausId) ?? "").filter(Boolean);
+    const bindungBald = !!k.zinsbindungBis && k.zinsbindungBis > bis && monateZwischen(bis, k.zinsbindungBis) <= 36;
+    return {
+      name: k.bezeichnung,
+      bank: bank.get(k.id) || k.bezeichnung,
+      sicherheit: haeuser.length > 2 ? `${haeuser.slice(0, 2).join(", ")} +${haeuser.length - 2}` : haeuser.join(", "),
+      satz: jk?.zinssatz ?? null,
+      zinsbindungBis: k.zinsbindungBis,
+      tilgung: jk ? jk.tilgung.plus(jk.sondertilgung) : dezimal(0),
+      rest: jk?.restschuld && jk.restschuld.herkunft !== "nichtAusgezahlt" ? { betrag: jk.restschuld.betrag, stichtag: jk.restschuld.stichtag } : null,
+      restVor: vs && jk?.restschuldVor && jk.restschuldVor.herkunft !== "nichtAusgezahlt" ? { betrag: jk.restschuldVor.betrag, stichtag: jk.restschuldVor.stichtag } : null,
+      anschluss: bindungBald ? { bis: k.zinsbindungBis!, restEnde: planRestschuld(k, k.zinsbindungBis!), referenz: ref && k.referenzzins ? { name: k.referenzzins, satz: ref.satz, stichtag: ref.stichtag } : null, marge: k.marge } : null,
+      plan: planJahre.map((j, n) => (n === 0 ? (jk?.restschuld && jk.restschuld.herkunft !== "nichtAusgezahlt" ? jk.restschuld.betrag : null) : k.zinsbindungBis && `${j}-01-01` > k.zinsbindungBis ? null : planRestschuld(k, `${j}-12-31`))),
+    };
+  });
+  // Konten: jüngster belegter Stand je Konto zum Stichtag und zum Vergleichsstichtag
+  const konten = g.konten.flatMap((gk) => {
+    const namen = [...new Set(gk.staende.map((x) => x.konto))];
+    return namen.map((konto) => {
+      const am = (tag: IsoDatum | null) => (tag ? gk.staende.filter((x) => x.konto === konto && x.stichtag <= tag).sort((a, b) => b.stichtag.localeCompare(a.stichtag))[0] : undefined);
+      const jetzt = am(bis);
+      const vor = am(vs);
+      return { name: g.konten.length > 1 ? `${gk.name} · ${konto}` : konto, wert: jetzt?.betrag ?? null, stichtag: jetzt?.stichtag ?? null, vor: vor?.betrag ?? null };
+    });
+  });
+  const waltGewerbe = gewerbe.length ? wale(g.haeuser, bis, "GEWERBE").walt : null;
+  const waltGewerbeVor = vs && gewerbe.length ? wale(g.haeuser, vs, "GEWERBE").walt : null;
+  return { gewerbe, waltGewerbe, waltGewerbeVor, leer, kredite, planJahre, konten, risiken: g.risiken, termine: g.termine };
 }

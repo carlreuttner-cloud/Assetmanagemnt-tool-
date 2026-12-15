@@ -13,7 +13,7 @@
  */
 import "server-only";
 import { fuelle, type Texte } from "@/i18n";
-import { einfacheBloecke, type Ampel, type BerichtDiagramm, type BerichtInhalt, type BerichtStatusAngabe, type Block, type EinfacherBlock, type Kachel, type Zelle } from "@/lib/bericht";
+import { type Ampel, type BerichtDiagramm, type BerichtInhalt, type BerichtStatusAngabe, type Block, type EinfacherBlock, type Kachel, type Zelle } from "@/lib/bericht";
 import type { Formatierer } from "@/lib/format";
 import { WORD_ANALYSE } from "@/lib/farben";
 import { ersetzeVerweise } from "@/lib/analyse/text";
@@ -196,6 +196,54 @@ export async function kompaktDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
     return raster([lb, abstand, rb], [zeile]) + p("", "kText", '<w:spacing w:after="120"/>');
   };
 
+  /** Bankauflagen: Name und Ist links, Balken mit roter Grenzlinie in der Mitte, Puffer-Satz rechts */
+  const auflagen = (bl: Extract<Block, { art: "auflagen" }>, w: number): string => {
+    const b1 = Math.round(w * 0.3);
+    const b2 = Math.round(w * 0.36);
+    const b3 = w - b1 - b2;
+    const balken = (ist: number, grenze: number, ampel: Ampel | null) => {
+      // Abschnitte bis zur kleineren und zur größeren Marke; gefüllt bis Ist, rote Linie an der Grenze
+      const marken = [...new Set([ist, grenze].map((x) => Math.max(0.01, Math.min(0.99, x))))].sort((x, y) => x - y);
+      const grenzen = [0, ...marken, 1];
+      const breiten = grenzen.slice(1).map((x, i) => Math.max(20, Math.round((x - grenzen[i]) * (b2 - 120))));
+      const zellen = breiten.map((bw, i) => {
+        const ende = grenzen[i + 1];
+        const voll = ende <= Math.max(0.01, Math.min(0.99, ist)) + 1e-9;
+        const rand = Math.abs(ende - Math.max(0.01, Math.min(0.99, grenze))) < 1e-9 ? linie("right", 18, WORD_ANALYSE.unbekannt) : "";
+        return tc(bw, "", { fuellung: voll ? (ampel ? ampelFarbe(ampel) : akzent) : WORD_ANALYSE.flaecheGrau, rand });
+      });
+      return raster(breiten, [`<w:tr><w:trPr><w:trHeight w:val="170" w:hRule="exact"/></w:trPr>${zellen.join("")}</w:tr>`]);
+    };
+    const zeilen = bl.zeilen.map(
+      (z) =>
+        `<w:tr><w:trPr><w:cantSplit/></w:trPr>${tc(b1, p(punkt(z.ampel) + lauf(z.name, { fett: true }), "kTabText") + p(zellLauf(z.ist) + lauf(` · ${tk.finanzierung.grenze} ${z.grenze.text}`, { farbe: WORD_ANALYSE.grau }), "kTabText"), { rand: linie("bottom", 4, WORD_ANALYSE.linie), mar: [60, 0, 60, 100] })}` +
+        `${tc(b2, balken(z.balkenIst, z.balkenGrenze, z.ampel), { rand: linie("bottom", 4, WORD_ANALYSE.linie), mar: [120, 60, 60, 60], vAlign: "center" })}${tc(b3, p(lauf(z.satz), "kTabText"), { rand: linie("bottom", 4, WORD_ANALYSE.linie), mar: [60, 100, 60, 0], vAlign: "center" })}</w:tr>`,
+    );
+    return (bl.titel ? zwischentitel(bl.titel, w) : "") + raster([b1, b2, b3], zeilen) + p("", "kText", '<w:spacing w:after="80"/>');
+  };
+
+  /** Termine mit Monatsband: Datum, Text, zwölf Felder (betroffene Monate in Akzentfarbe) */
+  const termine = (bl: Extract<Block, { art: "termine" }>, w: number): string => {
+    const b1 = 1100;
+    const feldB = 150;
+    const b3 = feldB * 12;
+    const b2 = w - b1 - b3;
+    const band = (monate: number[] | null) =>
+      raster(
+        Array(12).fill(feldB),
+        [
+          `<w:tr><w:trPr><w:trHeight w:val="${monate ? 150 : 200}" w:hRule="exact"/></w:trPr>${Array.from({ length: 12 }, (_, i) =>
+            monate ? tc(feldB, "", { fuellung: monate.includes(i + 1) ? akzent : WORD_ANALYSE.flaecheGrau, rand: linie("right", 8, "FFFFFF") }) : tc(feldB, p(lauf(bl.monate[i] ?? ""), "kKachelZusatz", '<w:jc w:val="center"/><w:spacing w:after="0"/>')),
+          ).join("")}</w:tr>`,
+        ],
+      );
+    const zeilen = [
+      `<w:tr>${tc(b1, "")}${tc(b2, "")}${tc(b3, band(null))}</w:tr>`,
+      ...bl.zeilen.map((z) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${tc(b1, p(lauf(z.wann, { fett: true, farbe: akzent }), "kTabText"), { rand: linie("bottom", 4, WORD_ANALYSE.linie), vAlign: "center" })}${tc(b2, p(lauf(z.text), "kTabText"), { rand: linie("bottom", 4, WORD_ANALYSE.linie), mar: [0, 80, 0, 80], vAlign: "center" })}${tc(b3, band(z.monate), { rand: linie("bottom", 4, WORD_ANALYSE.linie), vAlign: "center" })}</w:tr>`),
+    ];
+    return (bl.titel ? zwischentitel(bl.titel, w) : "") + raster([b1, b2, b3], zeilen) + p("", "kText", '<w:spacing w:after="80"/>');
+  };
+
   const punkte = (bl: Extract<Block, { art: "punkte" }>) =>
     (bl.titel ? p(lauf(bl.titel, { fett: true }), "kText") : "") +
     bl.punkte.map((x) => p(punkt(x.ampel) + (x.fett ? lauf(`${x.fett}: `, { fett: true }) : "") + lauf(x.text), "kTabText", '<w:spacing w:after="60"/><w:ind w:left="200" w:hanging="200"/>')).join("");
@@ -254,6 +302,10 @@ export async function kompaktDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
         return verzeichnis(bl, w, ctx);
       case "fussnote":
         return p(lauf(bl.text), "kFussnote");
+      case "auflagen":
+        return auflagen(bl, w);
+      case "termine":
+        return termine(bl, w);
       case "diagramm":
         return diagramm(bl.diagramm, w, w < TB * 0.6 ? 5.2 : 6.5);
       case "tabelle":
@@ -262,11 +314,6 @@ export async function kompaktDocx(inhalt: BerichtInhalt, status: BerichtStatusAn
         return p(lauf(bl.text, bl.ton === "warnung" ? { farbe: WORD_ANALYSE.unbekannt } : bl.ton === "hinweis" ? { kursiv: true, farbe: WORD_ANALYSE.grau } : {}), "kText");
       case "angaben":
         return tabelle({ art: "tabelle", spalten: [{ titel: "" }, { titel: "" }], zeilen: bl.zeilen.map((z) => [{ text: z.label }, z.wert]) }, w);
-      default:
-        // Bausteine späterer Seiten (Auflagen, Termine) bis zur eigenen Gestaltung als einfache Blöcke
-        return einfacheBloecke([bl])
-          .map((x) => block(x, w, ctx, seite))
-          .join("");
     }
   };
   let aktuelleSeite = "";

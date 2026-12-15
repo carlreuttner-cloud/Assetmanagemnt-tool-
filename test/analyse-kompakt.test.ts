@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import { texte } from "@/i18n";
 import { JAHRESBERICHT_KOMPAKT_SEITEN, kompaktGliederung, type KompaktSeite } from "@/lib/analyse/arten";
 import { faktenSammler } from "@/lib/analyse/fakten";
-import { baueKompakt, type KompaktEingabe } from "@/lib/analyse/kompakt";
+import { baueKompakt, type KompaktEingabe, type KompaktZusatz } from "@/lib/analyse/kompakt";
+import { anschlussSzenarien, auflageBalken, bandMonate, gewerbeEnden, kuerze, monatImBand } from "@/lib/analyse/kompakt-seiten";
+import { covenantPuffer } from "@/lib/covenant";
 import { KOMPAKT_GRENZEN, zerlegeKompaktText } from "@/lib/analyse/kompakt-text";
 import { demoAnalysetext } from "@/lib/analyse/ki";
 import { berichtForm, einfacheBloecke, type Block, type BerichtInhalt, type Kachel } from "@/lib/bericht";
@@ -297,4 +299,141 @@ describe("Word der Kompaktform", () => {
     expect(aufgehellt("000000", 0.5)).toBe("808080");
     expect(aufgehellt("0B5D63", 1)).toBe("FFFFFF");
   });
+});
+
+describe("Seiten 3–6", () => {
+  const zusatz = (o: Partial<KompaktZusatz> = {}): KompaktZusatz => ({
+    gewerbe: [
+      { haus: "Haus A", flaeche: dezimal(300), jnkm: dezimal(60000), ende: "2026-09-30" },
+      { haus: "Haus A", flaeche: dezimal(200), jnkm: dezimal(40000), ende: "2031-12-31" },
+      { haus: "Haus A", flaeche: dezimal(100), jnkm: dezimal(20000), ende: null },
+    ],
+    waltGewerbe: dezimal("3.2"),
+    waltGewerbeVor: dezimal("3.9"),
+    leer: [{ haus: "Haus A", anzahl: 1 }],
+    kredite: [
+      {
+        name: "Darlehen 1",
+        bank: "Sparkasse",
+        sicherheit: "Haus A",
+        satz: dezimal("1.9"),
+        zinsbindungBis: "2027-03-31",
+        tilgung: dezimal(30000),
+        rest: { betrag: dezimal(1_500_000), stichtag: "2025-12-31" },
+        restVor: { betrag: dezimal(1_530_000), stichtag: "2024-12-31" },
+        anschluss: { bis: "2027-03-31", restEnde: dezimal(1_450_000), referenz: { name: "10J-Swap", satz: dezimal("2.5"), stichtag: "2025-12-31" }, marge: dezimal("1.2") },
+        plan: [dezimal(1_500_000), dezimal(1_470_000), dezimal(1_450_000)],
+      },
+    ],
+    planJahre: [2025, 2026, 2027],
+    konten: [{ name: "Geschäftskonto", wert: dezimal(100000), stichtag: "2025-12-31", vor: dezimal(80000) }],
+    risiken: [
+      { stufe: "mittel", art: "Leerstand", objekt: "Haus A", text: "Leerstand über 5 %" },
+      { stufe: "hoch", art: "Zinsbindung", objekt: "Darlehen 1", text: "endet in 15 Monaten" },
+    ],
+    termine: [
+      { datum: "2026-03-31", art: "Zinsbindung", objekt: "Darlehen 1", grundlage: "Kreditvertrag" },
+      { datum: "2027-06-30", art: "Kreditende", objekt: "Darlehen 1", grundlage: "Kreditvertrag" },
+    ],
+    ...o,
+  });
+  const seiten: KompaktSeite[] = [...JAHRESBERICHT_KOMPAKT_SEITEN];
+  const bau = (z: KompaktZusatz = zusatz(), jahr = eingabe()) => {
+    const s = faktenSammler(f, t.analysen.fakten);
+    return baueKompakt({ ...kompaktEingabe(), jahr, zusatz: z, covenants: [{ kredit: "Sparkasse", kennzahl: "LTV", vergleich: "HOECHSTENS", schwellenwert: dezimal(60), puffer: covenantPuffer({ kennzahl: "LTV", vergleich: "HOECHSTENS", schwellenwert: dezimal(60) }, k(10000))! }] }, seiten, s, t, f);
+  };
+
+  it("Kürzung: 11 Häuser → 10 Zeilen + „Weitere (1 Häuser)“", () => {
+    expect(kuerze(Array.from({ length: 11 }, (_, i) => i), 10)).toEqual({ zeilen: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], rest: [10] });
+    const haus = eingabe().haeuser[0];
+    const r = bau(zusatz(), eingabe({ haeuser: Array.from({ length: 11 }, (_, i) => ({ ...haus, name: `Haus ${i + 1}`, istJahr: dezimal(1000 * (i + 1)) })) }));
+    const tab = alle(r.abschnitte.get("kompaktVermietung")!.bloecke).find((b) => b.art === "tabelle" && b.titel === t.analysen.kompakt.vermietung.haeuser) as Extract<Block, { art: "tabelle" }>;
+    expect(tab.zeilen).toHaveLength(11);
+    expect(tab.zeilen.at(-1)![0].text).toBe("Weitere (1 Häuser)");
+    // absteigend nach JNKM
+    expect(tab.zeilen[0][0].text).toBe("Haus 11");
+  });
+
+  it("Gewerbe: Vertragsenden nach Jahr, „ab …“ und unbefristet; nächstes Jahr in Warnfarbe", () => {
+    const g = gewerbeEnden(zusatz().gewerbe, "2025-12-31");
+    expect(g.jahre).toEqual([2026, 2027, 2028, 2029]);
+    expect(g.werte.map((x) => x.toNumber())).toEqual([60000, 0, 0, 0]);
+    expect(g.ab.toNumber()).toBe(40000);
+    expect(g.unbefristet.toNumber()).toBe(20000);
+    const d = alle(bau().abschnitte.get("kompaktVermietung")!.bloecke).find((b) => b.art === "diagramm") as Extract<Block, { art: "diagramm" }>;
+    expect(d.diagramm.x).toEqual(["2026", "2027", "2028", "2029", "ab 2030", "unbefristet"]);
+    expect(d.diagramm.punktTon?.[0]).toBe("warnung");
+  });
+
+  it("Covenant-Puffer in Prozent als Satz und Balken mit Grenze", () => {
+    const p = covenantPuffer({ kennzahl: "LTV", vergleich: "HOECHSTENS", schwellenwert: dezimal(60) }, k(10000))!;
+    expect(p.spielraum.find((x) => x.art === "verkehrswertRueckgang")?.prozent.toFixed(1)).toBe("16.7");
+    const a = alle(bau().abschnitte.get("kompaktFinanzierung")!.bloecke).find((b) => b.art === "auflagen") as Extract<Block, { art: "auflagen" }>;
+    expect(a.zeilen[0].satz).toContain(f.prozent(dezimal("16.6667"), 0));
+    expect(a.zeilen[0].balkenIst).toBeLessThan(a.zeilen[0].balkenGrenze);
+    expect(auflageBalken(dezimal(50), dezimal(60))).toEqual({ ist: 50 / 75, grenze: 60 / 75 });
+  });
+
+  it("Anschlussfinanzierung: drei Szenarien, Mehrzins und DSCR danach; ohne Referenz nur Hinweis", () => {
+    const ist = { istJahr: dezimal(120000), kapitaldienstJahr: dezimal(75000) };
+    const sz = anschlussSzenarien(zusatz().kredite, ist);
+    // heute: 2,5 + 1,2 = 3,7 %; Mehrzins 1.450.000 × (3,7 − 1,9) % = 26.100 €
+    expect(sz.map((x) => x.saetze[0]!.toFixed(1))).toEqual(["3.1", "3.7", "4.3"]);
+    expect(sz[1].mehrzins!.toFixed(0)).toBe("26100");
+    expect(sz[1].dscr!.toFixed(2)).toBe(dezimal(120000).dividedBy(101100).toFixed(2));
+    const ohne = zusatz({ kredite: [{ ...zusatz().kredite[0], anschluss: { ...zusatz().kredite[0].anschluss!, referenz: null } }] });
+    expect(anschlussSzenarien(ohne.kredite, ist)[1].mehrzins).toBeNull();
+    const bl = alle(bau(ohne).abschnitte.get("kompaktFinanzierung")!.bloecke);
+    expect(bl.some((b) => b.art === "tabelle" && b.titel === t.analysen.kompakt.finanzierung.anschluss)).toBe(false);
+    expect(bl.some((b) => b.art === "text" && b.text.includes("Darlehen 1"))).toBe(true);
+    // Zinsbindung unter 24 Monaten rot
+    const tab = bau().abschnitte.get("kompaktFinanzierung")!.bloecke[0] as Extract<Block, { art: "tabelle" }>;
+    expect(tab.zeilen[0][3].ton).toBe("schlecht");
+  });
+
+  it("Monatsband: Monate 1–12 nach dem Stichtag; Termine außerhalb entfallen", () => {
+    expect(monatImBand("2025-12-31", "2026-01-15")).toBe(1);
+    expect(monatImBand("2025-12-31", "2026-12-31")).toBe(12);
+    expect(monatImBand("2025-12-31", "2027-01-01")).toBeNull();
+    expect(monatImBand("2025-12-31", "2025-12-31")).toBeNull();
+    expect(bandMonate("2025-06-30", t.analysen.kompakt.monate)[0]).toBe("J");
+    const termine = alle(bau().abschnitte.get("kompaktKapital")!.bloecke).find((b) => b.art === "termine") as Extract<Block, { art: "termine" }>;
+    expect(termine.zeilen).toHaveLength(1);
+    expect(termine.zeilen[0].monate).toEqual([3]);
+  });
+
+  it("Ergebnis: Wasserfall bis zum letzten darstellbaren Zwischenergebnis, Tabelle mit allen Posten; Risiken hoch zuerst; Lückenkasten", () => {
+    const r = bau(zusatz(), eingabe({ liquiditaet: { wert: dezimal(100000), stichtag: "2025-12-31", vor: dezimal(80000), vorStichtag: "2024-12-31", fehlen: [] } }));
+    const bl = r.abschnitte.get("kompaktErgebnis")!.bloecke;
+    const w = bl.find((b) => b.art === "diagramm") as Extract<Block, { art: "diagramm" }> | undefined;
+    if (w) {
+      expect(w.diagramm.art).toBe("wasserfall");
+      expect(w.diagramm.summen?.[0]).toBe(0);
+    }
+    const tab = bl.find((b) => b.art === "tabelle") as Extract<Block, { art: "tabelle" }>;
+    expect(tab.zeilen.map((z) => z[0].text)).toContain(t.analysen.kompakt.ergebnis.liquiditaet);
+    const kap = alle(r.abschnitte.get("kompaktKapital")!.bloecke);
+    const risiken = kap.find((b) => b.art === "punkte" && b.titel === t.analysen.kompakt.kapital.risiken) as Extract<Block, { art: "punkte" }>;
+    expect(risiken.punkte[0].ampel).toBe("rot");
+    expect(kap.some((b) => b.art === "fussnote")).toBe(true);
+  });
+
+  it("Word: sechs Seiten, sechs Abschnitte, Bankauflagen mit roter Grenzlinie", async () => {
+    const r = bau();
+    const inhalt = { ...inhaltKompakt(), abschnitte: seiten.map((x) => r.abschnitte.get(x)!), fakten: undefined, texte: {} } as BerichtInhalt;
+    const datei = await kompaktDocx(inhalt, ENTWURF, t, f);
+    const { teile, fehler } = pruefeDocxStruktur(datei);
+    expect(fehler).toEqual([]);
+    for (const [p, d] of teile) if (p.endsWith(".xml") || p.endsWith(".rels")) expect(xmlFehler(d), p).toBeNull();
+    const dok = dec.decode(teile.get("word/document.xml")!);
+    expect(dok.match(/<w:sectPr>/g)).toHaveLength(6);
+    expect(dok).toContain(`w:right w:val="single" w:sz="18"`);
+    if (hatLibreOffice()) {
+      const ordner = mkdtempSync(join(tmpdir(), "kompakt6-"));
+      const pfad = join(ordner, "k.docx");
+      writeFileSync(pfad, datei);
+      execFileSync("soffice", ["--headless", `-env:UserInstallation=file://${ordner}/profil`, "--convert-to", "pdf", "--outdir", ordner, pfad], { stdio: "ignore", timeout: 120000 });
+      expect(readFileSync(join(ordner, "k.pdf")).toString("latin1").match(/\/Type\s*\/Page[^s]/g)).toHaveLength(6);
+    }
+  }, 150000);
 });
