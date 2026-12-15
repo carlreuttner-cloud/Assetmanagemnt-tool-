@@ -39,6 +39,7 @@ export function AnalyseVorschau({
   bearbeiten,
   kiModus,
   auto,
+  seiten = null,
   t,
   f,
 }: {
@@ -48,6 +49,8 @@ export function AnalyseVorschau({
   bearbeiten: boolean;
   kiModus: "claude" | "demo" | "aus";
   auto: boolean;
+  /** Kompaktform: Adresse der Seitenansicht (Kompakt-PDF), null = keine */
+  seiten?: string | null;
   t: Texte;
   f: Formatierer;
 }) {
@@ -69,6 +72,13 @@ export function AnalyseVorschau({
   });
   // Kompaktform: Längenprüfung der Texte (leer zeigt schon „ohne Text“) und Kürzungen der Tabellen und Diagramme
   const tp = ta.kompakt.platz;
+  const ts = ta.kompakt.seitenansicht;
+  // Stand der Texte: ändert sich ein Text, lädt die Seitenansicht neu
+  const textStand = Object.values(texte)
+    .map((x) => x.bearbeitetAm ?? x.erstelltAm)
+    .sort()
+    .at(-1);
+  const seitenUrl = seiten ? `${seiten}${textStand ? `?stand=${encodeURIComponent(textStand)}` : ""}` : null;
   const platz = [
     ...inhalt.abschnitte.flatMap((a) => {
       const text = texte[a.id];
@@ -104,6 +114,13 @@ export function AnalyseVorschau({
             </a>
           </li>
         </ol>
+        {seitenUrl && (
+          <p className="mt-3 text-sm">
+            <a href="#seitenansicht" className="text-teal-700 hover:underline">
+              {ts.titel}
+            </a>
+          </p>
+        )}
         <p className="mt-3 text-sm">
           <a href="#pruefleiste" className="text-amber-800 hover:underline">
             {tv.pruefleiste}
@@ -125,6 +142,22 @@ export function AnalyseVorschau({
           </Karte>
         )}
         {bearbeiten && !kiMoeglich && <p className="text-sm text-slate-600">{ta.fenster.kiAus}</p>}
+
+        {seitenUrl && (
+          <section id="seitenansicht" className="scroll-mt-20" data-seitenansicht>
+            <Karte
+              titel={ts.titel}
+              aktionen={
+                <a href={seitenUrl} target="_blank" rel="noopener" className="text-sm text-teal-700 hover:underline">
+                  {ts.oeffnen}
+                </a>
+              }
+            >
+              <p className="mb-2 text-xs text-slate-500">{ts.hinweis}</p>
+              <iframe key={seitenUrl} src={seitenUrl} title={ts.titel} className="h-[80vh] min-h-[32rem] w-full rounded border border-slate-200 bg-slate-100" />
+            </Karte>
+          </section>
+        )}
 
         <section id="pruefleiste" className="scroll-mt-20">
           <Karte titel={tv.pruefleiste}>

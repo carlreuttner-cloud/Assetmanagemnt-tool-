@@ -25,7 +25,7 @@ function sortwert(z: Zelle): string | undefined {
 
 export function BlockAnsicht({ b, t, f }: { b: Block; t: Texte; f: Formatierer }) {
   const tw = t.berichtswesen;
-  // Bausteine der Kompaktform als einfache Blöcke (die seitenweise Vorschau folgt mit der Kompakt-PDF)
+  // Bausteine der Kompaktform als einfache Blöcke (die Seitenansicht zeigt sie als Kompakt-PDF)
   if (!istEinfacherBlock(b))
     return (
       <>

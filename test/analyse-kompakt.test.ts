@@ -15,6 +15,8 @@ import { berichtForm, einfacheBloecke, type Block, type BerichtInhalt, type Kach
 import { berichtDocx } from "@/lib/docx/bericht";
 import { aufgehellt, kompaktDocx } from "@/lib/docx/kompakt";
 import { pruefeDocxStruktur } from "@/lib/docx/pruefen";
+import { berichtPdf } from "@/lib/pdf/bericht";
+import { PDFDocument } from "pdf-lib";
 import { formatierer } from "@/lib/format";
 import { dezimal } from "@/lib/geld";
 import { eingabe, k } from "./hilfen/jahres-eingabe";
@@ -340,7 +342,8 @@ describe("Seiten 3–6", () => {
   const seiten: KompaktSeite[] = [...JAHRESBERICHT_KOMPAKT_SEITEN];
   const bau = (z: KompaktZusatz = zusatz(), jahr = eingabe()) => {
     const s = faktenSammler(f, t.analysen.fakten);
-    return baueKompakt({ ...kompaktEingabe(), jahr, zusatz: z, covenants: [{ kredit: "Sparkasse", kennzahl: "LTV", vergleich: "HOECHSTENS", schwellenwert: dezimal(60), puffer: covenantPuffer({ kennzahl: "LTV", vergleich: "HOECHSTENS", schwellenwert: dezimal(60) }, k(10000))! }] }, seiten, s, t, f);
+    const r = baueKompakt({ ...kompaktEingabe(), jahr, zusatz: z, covenants: [{ kredit: "Sparkasse", kennzahl: "LTV", vergleich: "HOECHSTENS", schwellenwert: dezimal(60), puffer: covenantPuffer({ kennzahl: "LTV", vergleich: "HOECHSTENS", schwellenwert: dezimal(60) }, k(10000))! }] }, seiten, s, t, f);
+    return { ...r, fakten: s.liste };
   };
 
   it("Kürzung: 11 Häuser → 10 Zeilen + „Weitere (1 Häuser)“", () => {
@@ -461,4 +464,34 @@ describe("Seiten 3–6", () => {
       expect(readFileSync(join(ordner, "k.pdf")).toString("latin1").match(/\/Type\s*\/Page[^s]/g)).toHaveLength(6);
     }
   }, 150000);
+
+  it("PDF: gleicher Seitenplan wie Word (sechs Seiten, Halbjahr ohne Brief fünf), Wasserzeichen nur im Entwurf", async () => {
+    const r = bau();
+    const texte = Object.fromEntries(seiten.map((x) => [x, demoAnalysetext(x, r.fakten, t, new Date("2026-02-12"))]));
+    const inhalt = { ...inhaltKompakt(), abschnitte: seiten.map((x) => r.abschnitte.get(x)!), fakten: r.fakten, texte } as BerichtInhalt;
+    const pdf = await berichtPdf(inhalt, ENTWURF, t, f);
+    if (process.env.KOMPAKT_PDF) writeFileSync(process.env.KOMPAKT_PDF, pdf);
+    const d = await PDFDocument.load(pdf);
+    expect(d.getPageCount()).toBe(6);
+    const roh = Buffer.from(pdf).toString("latin1");
+    const frei = Buffer.from(await berichtPdf(inhalt, { status: "FREIGEGEBEN", freigegebenVon: "Max", freigegebenAm: new Date() }, t, f)).toString("latin1");
+    // Das Wasserzeichen ist eine zusätzliche gedrehte Textzeile je Seite
+    expect(roh.length).toBeGreaterThan(frei.length);
+    const ohneBrief = { ...inhalt, abschnitte: inhalt.abschnitte.filter((a) => a.id !== "kompaktBrief") } as BerichtInhalt;
+    expect((await PDFDocument.load(await berichtPdf(ohneBrief, ENTWURF, t, f))).getPageCount()).toBe(5);
+  });
+
+  it("Halbjahr: ohne Brief, Zeitraumgrößen gegen 1. Hj. des Vorjahres, Bestände gegen 31.12. des Vorjahres; PDF mit fünf Seiten", async () => {
+    const plan = kompaktGliederung("HALBJAHRESBERICHT", [...JAHRESBERICHT_KOMPAKT_SEITEN]);
+    expect(plan).not.toContain("kompaktBrief");
+    const s = faktenSammler(f, t.analysen.fakten);
+    const r = baueKompakt({ ...kompaktEingabe(), jahr: eingabe({ art: "HALBJAHRESBERICHT" }), zusatz: zusatz() }, plan as KompaktSeite[], s, t, f);
+    expect(r.abschnitte.has("kompaktBrief")).toBe(false);
+    const erg = r.abschnitte.get("kompaktErgebnis")!.bloecke.find((b) => b.art === "tabelle") as Extract<Block, { art: "tabelle" }>;
+    expect(erg.spalten[1].titel).toBe("1. Hj. 2024");
+    const kredite = r.abschnitte.get("kompaktFinanzierung")!.bloecke[0] as Extract<Block, { art: "tabelle" }>;
+    expect(kredite.spalten.map((x) => x.titel)).toContain(`${t.analysen.kompakt.finanzierung.rest} ${f.datum("2024-12-31")}`);
+    const inhalt = { ...inhaltKompakt(), art: "HALBJAHRESBERICHT", analyse: { ...inhaltKompakt().analyse!, art: "HALBJAHRESBERICHT" }, abschnitte: plan.map((x) => r.abschnitte.get(x)!).filter(Boolean), fakten: s.liste, texte: {} } as BerichtInhalt;
+    expect((await PDFDocument.load(await berichtPdf(inhalt, ENTWURF, t, f))).getPageCount()).toBe(5);
+  });
 });

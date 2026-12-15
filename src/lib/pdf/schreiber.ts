@@ -21,6 +21,7 @@ export function pdfText(text: string): string {
   return text
     .replace(/[   ]/g, " ")
     .replace(/−/g, "-")
+    .replace(/Δ/g, "+/-")
     .replace(/≤/g, "<=")
     .replace(/≥/g, ">=")
     .replace(/[^\n\x20-\x7e\xa0-\xff€–—‘’‚“”„†‡•…‰‹›ŒœŠšŸŽžƒˆ˜™]/g, "?");

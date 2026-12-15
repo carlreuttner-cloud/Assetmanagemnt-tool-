@@ -238,7 +238,16 @@ export default async function ArchivBerichtSeite({ params, searchParams }: PageP
       )}
 
       {analyse ? (
-        <AnalyseVorschau id={b.id} inhalt={inhalt} bearbeiten={schreiben && b.status === "ENTWURF"} kiModus={kiModus()} auto={sp.texte === "neu"} t={t} f={f} />
+        <AnalyseVorschau
+          id={b.id}
+          inhalt={inhalt}
+          bearbeiten={schreiben && b.status === "ENTWURF"}
+          kiModus={kiModus()}
+          auto={sp.texte === "neu"}
+          seiten={berichtForm(inhalt.analyse) === "KOMPAKT" && b.status !== "VERWORFEN" && (schreiben || exportErlaubt(b.status)) ? `/api/berichte/${b.id}/seiten` : null}
+          t={t}
+          f={f}
+        />
       ) : (
         <BerichtAnsicht inhalt={inhalt} t={t} f={f} mitPruefstellen={b.status === "ENTWURF"} />
       )}
