@@ -10832,6 +10832,11 @@ export const de = {
       herleitung: "Herleitung als Anhang",
       herleitungHinweis: "Der Anhang „Herleitung und Quellen“ kommt als eigene zweite Word-Datei mit, nicht in den sechs Seiten.",
       herleitungDatei: "Herleitung und Quellen (Word)",
+      seitenansicht: {
+        titel: "Seitenansicht",
+        hinweis: "So sehen die Seiten als PDF aus; Word hat denselben Aufbau. Im Entwurf mit Wasserzeichen. Nach dem Ändern eines Texts lädt die Ansicht neu.",
+        oeffnen: "In neuem Fenster öffnen",
+      },
       platz: {
         titel: "Platzregeln und Textlängen",
         hinweis: "Damit der Bericht bei sechs Seiten bleibt, wird gekürzt statt umbrochen, und die Texte werden nachgezählt. Das sperrt die Freigabe nicht; die vollständigen Zahlen stehen in der Herleitung.",

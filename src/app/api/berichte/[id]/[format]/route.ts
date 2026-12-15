@@ -23,7 +23,7 @@ import { ladeMitTexten } from "@/lib/daten/analyse";
  */
 export async function GET(_anfrage: Request, { params }: RouteContext<"/api/berichte/[id]/[format]">) {
   const { id, format } = await params;
-  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word" && format !== "herleitung" && format !== "endfassung") return new Response(null, { status: 404 });
+  if (format !== "pdf" && format !== "excel" && format !== "zip" && format !== "vorlage" && format !== "word" && format !== "herleitung" && format !== "endfassung" && format !== "seiten") return new Response(null, { status: 404 });
   const kontext = await pruefeZugriff("berichte");
   const sicht = await sichtbarkeit(kontext);
   const b = await kontext.db.bericht.findFirst({ where: { id, ...archivFilter(kontext.rolle, sicht.gesellschaftIds) } });
@@ -32,7 +32,10 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
   const f = formatierer(kontext.mandant);
   // Analysen: Texte je Abschnitt aus eigener Tabelle; PDF und Excel bekommen sie als Textblöcke mit eingesetzten Werten
   const mitTexten = await ladeMitTexten(kontext, b.id, b.inhalt as unknown as BerichtInhalt);
-  const inhalt = format === "word" || format === "herleitung" ? mitTexten : texteAlsBloecke(mitTexten, t);
+  const kompakt = berichtForm(mitTexten.analyse) === "KOMPAKT";
+  const inhalt = format === "word" || format === "herleitung" || format === "seiten" ? mitTexten : texteAlsBloecke(mitTexten, t);
+  // Die Kompakt-PDF setzt die Texte selbst an ihre Stelle (wie Word)
+  const pdfInhalt = kompakt ? mitTexten : inhalt;
   const status = { status: b.status, freigegebenVon: b.freigegebenVonName, freigegebenAm: b.freigegebenAm };
   const kopf = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
   const schreiben = darf(kontext.rechte, "berichte", "schreiben");
@@ -57,6 +60,14 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
     const wortName = dateiName(`${inhalt.titel} ${inhalt.umfang}${exportErlaubt(b.status) ? "" : ` ${t.berichtswesen.entwurf}`}`, inhalt.stichtag, "docx");
     return new Response(new Uint8Array(datei), { headers: { ...kopf, "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(wortName)}` } });
   }
+  if (format === "seiten") {
+    // Seitenansicht der Kompaktform (Vorschau im Fenster): die Kompakt-PDF, im Entwurf mit Wasserzeichen und nur mit
+    // Schreibrecht (wie Word), nach der Freigabe für alle, die den Bericht sehen
+    if (!kompakt) return new Response(null, { status: 404 });
+    if (b.status === "VERWORFEN" || (!exportErlaubt(b.status) && !schreiben)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
+    const pdf = await berichtPdf(inhalt, status, t, f, await ladeMarke(kontext, true));
+    return new Response(new Uint8Array(pdf), { headers: { ...kopf, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(dateiName(`${inhalt.titel} ${inhalt.umfang}${exportErlaubt(b.status) ? "" : ` ${t.berichtswesen.entwurf}`}`, inhalt.stichtag, "pdf"))}` } });
+  }
   if (format === "herleitung") {
     // Kompaktform: Anhang „Herleitung und Quellen“ als zweite Word-Datei, gleiche Regeln wie Word
     if (berichtForm(inhalt.analyse) !== "KOMPAKT" || !inhalt.analyse?.herleitungAnhang) return new Response(null, { status: 404 });
@@ -69,7 +80,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
   if (!exportErlaubt(b.status)) return new Response(t.berichtswesen.exportGesperrt, { status: 403 });
   const name = fuelle(t.berichtswesen.dateiname, { art: inhalt.titel, umfang: inhalt.umfang, datum: inhalt.stichtag }).replace(/[\\/:*?"<>|]/g, " ");
   if (format === "pdf") {
-    const pdf = await berichtPdf(inhalt, status, t, f, await ladeMarke(kontext, true));
+    const pdf = await berichtPdf(pdfInhalt, status, t, f, await ladeMarke(kontext, true));
     return new Response(new Uint8Array(pdf), { headers: { ...kopf, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(`${name}.pdf`)}` } });
   }
   if (format === "vorlage") {
@@ -94,7 +105,7 @@ export async function GET(_anfrage: Request, { params }: RouteContext<"/api/beri
     const jeId = new Map(dokumente.map((d) => [d.id, d]));
     const jetzt = new Date();
     const eintraege: ZipEintrag[] = [
-      { pfad: `${sichererName(name)}.pdf`, datum: jetzt, komprimieren: false, inhalt: async () => berichtPdf(inhalt, status, t, f, marke) },
+      { pfad: `${sichererName(name)}.pdf`, datum: jetzt, komprimieren: false, inhalt: async () => berichtPdf(pdfInhalt, status, t, f, marke) },
       { pfad: `${sichererName(name)}.xlsx`, datum: jetzt, komprimieren: false, inhalt: async () => berichtExcel(inhalt, status, t, f, kontext.design?.art) },
       ...inhalt.belege.flatMap((b) => {
         const d = jeId.get(b.id);

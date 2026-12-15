@@ -105,6 +105,8 @@ export interface KompaktZeitraum {
   kacheln: Kachel[];
   /** „Vorjahr“ bzw. Vergleichsstichtag */
   vergleich: string;
+  /** Bezeichnung des Vergleichs für Zeitraumgrößen („Vorjahr“ bzw. „1. Hj. 2025“) */
+  vergleichZeitraum?: string;
 }
 
 export function baueKompaktSeiten(
@@ -292,7 +294,7 @@ export function baueKompaktSeiten(
         { titel: tf.zins, typ: "prozent" },
         { titel: tf.zinsbindung, typ: "datum" },
         { titel: tf.tilgung, typ: "betrag" },
-        ...(mitVor ? [{ titel: tf.restVor, typ: "betrag" as const }] : []),
+        ...(mitVor ? [{ titel: j.halbjahr ? `${tf.rest} ${zr.vergleich}` : tf.restVor, typ: "betrag" as const }] : []),
         { titel: tf.rest, typ: "betrag" },
       ],
       zeilen: zeilen.map((x) => [{ text: x.bank }, { text: x.sicherheit }, satzZ(x.satz), bindungZ(x.bindung), betragZ(x.tilgung), ...(mitVor ? [betragZ(x.restVor)] : []), betragZ(x.rest)]),
@@ -466,7 +468,7 @@ export function baueKompaktSeiten(
     }
     bloecke.push({
       art: "tabelle",
-      spalten: [{ titel: te.posten }, ...(mitVor ? [{ titel: te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }, ...(mitVor ? [{ titel: te.delta, typ: "betrag" as const }] : [])],
+      spalten: [{ titel: te.posten }, ...(mitVor ? [{ titel: zr.vergleichZeitraum ?? te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }, ...(mitVor ? [{ titel: te.delta, typ: "betrag" as const }] : [])],
       zeilen: fakten.map((x, i) => [{ text: posten[i].name, ...(posten[i].summe ? { fett: true } : {}) }, ...(mitVor ? [x.vor ? h.betragZelle(x.vor) : { text: "–" }] : []), h.betragZelle(x.ist, posten[i].summe ? { fett: true } : {}), ...(mitVor ? [x.delta ? h.betragZelle(x.delta) : { text: "–" }] : [])]),
       zeilenArt: posten.map((p) => (p.summe ? "zwischensumme" : null)),
     });
@@ -478,7 +480,7 @@ export function baueKompaktSeiten(
     const kosten: Block = {
       art: "tabelle",
       titel: te.kosten,
-      spalten: [{ titel: te.kostenart }, ...(vor ? [{ titel: te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }],
+      spalten: [{ titel: te.kostenart }, ...(vor ? [{ titel: j.halbjahr ? zr.vergleich : te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }],
       zeilen: kostenFakten.map((x, i) => [{ text: ta[BEWIRTSCHAFTUNG_ARTEN[i]] }, ...(vor ? [x.vor ? h.betragZelle(x.vor) : { text: "–" }] : []), h.betragZelle(x.ist)]),
     };
     // höchstens sechs Konten einzeln, die übrigen als „Weitere“; die Summe zeigt immer alle
@@ -489,7 +491,7 @@ export function baueKompaktSeiten(
     const konten: Block = {
       art: "tabelle",
       titel: te.konten,
-      spalten: [{ titel: te.konto }, ...(j.vergleichStichtag ? [{ titel: te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }],
+      spalten: [{ titel: te.konto }, ...(j.vergleichStichtag ? [{ titel: j.halbjahr ? zr.vergleich : te.vorjahr, typ: "betrag" as const }] : []), { titel: te.ist, typ: "betrag" }],
       zeilen: [
         ...kontenZeilen.map((k): Zelle[] => [{ text: k.name }, ...(j.vergleichStichtag ? [k.vor === null ? { text: u, unbekannt: true } : { text: h.betrag(k.vor), typ: "betrag" as const }] : []), k.wert === null ? { text: u, unbekannt: true } : { text: h.betrag(k.wert), typ: "betrag", stichtag: k.stichtag ?? undefined }]),
         ...(kontenRest.length

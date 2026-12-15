@@ -6,9 +6,10 @@
 import "server-only";
 import { rgb } from "pdf-lib";
 import { fuelle, type Texte } from "@/i18n";
-import { ohneDiagramme, type BerichtInhalt, type BerichtStatusAngabe, type EinfacherBlock, type Zelle, type ZellTyp } from "@/lib/bericht";
+import { berichtForm, ohneDiagramme, type BerichtInhalt, type BerichtStatusAngabe, type EinfacherBlock, type Zelle, type ZellTyp } from "@/lib/bericht";
 import type { Marke } from "@/lib/daten/branding";
 import type { Formatierer } from "@/lib/format";
+import { kompaktPdf } from "./jahresbericht-kompakt";
 import { A4, DUNKEL, GRAU, GRUEN, RAND, ROT, fusszeilen, markenKopf, neuesPdf, pdfText, type Schreiber, type Spalte } from "./schreiber";
 
 const GELB = rgb(0.65, 0.4, 0);
@@ -48,6 +49,8 @@ function block(s: Schreiber, b: Exclude<EinfacherBlock, { art: "diagramm" }>, tw
 }
 
 export async function berichtPdf(inhalt: BerichtInhalt, status: BerichtStatusAngabe, t: Texte, f: Formatierer, marke?: Marke | null): Promise<Uint8Array> {
+  // Kompaktform (Prompt 11): eigener Renderer im Seitenplan von Word
+  if (berichtForm(inhalt.analyse) === "KOMPAKT") return kompaktPdf(inhalt, status, t, f, marke);
   const tw = t.berichtswesen;
   const { doc, s, normal } = await neuesPdf(`${inhalt.titel} ${inhalt.umfang} ${f.datum(inhalt.stichtag)}`, new Date(inhalt.erstelltAm));
 

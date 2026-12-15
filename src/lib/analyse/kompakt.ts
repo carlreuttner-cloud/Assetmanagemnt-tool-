@@ -360,7 +360,7 @@ export function baueKompakt(e: KompaktEingabe, seiten: readonly KompaktSeite[], 
 
   // ── Seiten 3–6 ────────────────────────────────────────────────────────
   if (e.zusatz) {
-    const r = baueKompaktSeiten(e, e.zusatz, seiten, s, t, f, { cashflow, cashflowVor, ausschuettung: ausschuettung({ von, bis }), ausschuettungVor: vp ? ausschuettung(vp) : null, kacheln: blickKacheln, vergleich: vergleichName("bestand") }, luecken, platz);
+    const r = baueKompaktSeiten(e, e.zusatz, seiten, s, t, f, { cashflow, cashflowVor, ausschuettung: ausschuettung({ von, bis }), ausschuettungVor: vp ? ausschuettung(vp) : null, kacheln: blickKacheln, vergleich: vergleichName("bestand"), vergleichZeitraum: halbjahr ? vergleichName("zeitraum") : undefined }, luecken, platz);
     for (const [id, x] of r) abschnitte.set(id, x);
   }
   return { abschnitte, luecken, platz };
