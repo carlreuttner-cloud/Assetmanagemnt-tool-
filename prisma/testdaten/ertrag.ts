@@ -1,10 +1,14 @@
 /**
  * Demo-Daten für NOI, NIY, WALT und Mietauslauf (beide Demo-Mandanten), alles frei erfunden:
  *
- * - Bewirtschaftungskosten (nicht umlagefähig) für die meisten Häuser: die zwei letzten
- *   Kalenderjahre vor „heute“, alle vier Kostenarten, Quelle „HV-Jahresabrechnung …“. Bei etwa
- *   jedem 16. Haus fehlen sie ganz (NOI bleibt unbekannt), bei einem Haus fehlt im letzten Jahr
- *   eine Art (dann zählt das Vorjahr).
+ * - Bewirtschaftungskosten (nicht umlagefähig) für alle Häuser mit Miete: je Kalenderjahr seit dem
+ *   Kauf (höchstens sieben Jahre zurück) bis zum Vorjahr von „heute“, alle vier Kostenarten, Quelle
+ *   „HV-Jahresabrechnung …“; ältere Jahre mit etwa 2,5 % Preissteigerung zurückgerechnet, Instandhaltung
+ *   mit einzelnen größeren Jahren. Im Vorjahr gekaufte Häuser haben nur dieses Jahr, im laufenden Jahr
+ *   gekaufte nur den Wirtschaftsplan des laufenden Jahres (kurze Historie, aber aktueller Wert).
+ *   Lücken bei etwa 5 % der Häuser: Bei jedem 23. Haus fehlt die letzte Jahresabrechnung ganz, bei
+ *   einem Haus im letzten Jahr eine Art; dort zählt das Vorjahr (NOI mit älterem Stichtag). Kein Haus
+ *   bleibt ganz ohne Kosten, damit Gesellschaft, Portfolio und Übersicht immer einen NOI zeigen.
  * - Kaufnebenkosten für etwa die Hälfte der Häuser (Grunderwerbsteuer, Notar, Grundbuch, teils Makler).
  * - Gewerbemieter mit gestaffeltem Mietende (einer läuft in 8 Monaten aus, einige bleiben
  *   unbefristet), zwei davon mit Verlängerungsoption.
@@ -62,14 +66,61 @@ export function demoGewerbeEnden(vertraege: { schluessel: string; name: string }
   return ergebnis;
 }
 
-/** Bewirtschaftungskosten der zwei letzten Kalenderjahre vor „heute“ (nur neue Zeilen) und Gewerbe-Mietenden. */
-export async function ergaenzeErtrag(db: PrismaClient, mandantId: string, heute: string) {
+export interface DemoKostenZeile {
+  jahr: number;
+  art: (typeof ARTEN)[number];
+  betrag: string;
+  quelle: string;
+  stichtag: Date;
+}
+
+/**
+ * Bewirtschaftungskosten eines Hauses (Index i in der nach Bezeichnung sortierten Liste). Die beiden
+ * letzten Vorjahre rechnen wie bisher (gleiche Beträge), ältere Jahre davon mit 2,5 % Preissteigerung
+ * zurück. Leer, wenn das Haus keine Soll-Miete hat.
+ */
+export function demoBewirtschaftung(i: number, sollJahr: number, kaufdatum: string | null, heute: string): DemoKostenZeile[] {
+  if (sollJahr <= 0) return [];
   const jahr = Number(heute.slice(0, 4));
+  const kaufjahr = kaufdatum ? Number(kaufdatum.slice(0, 4)) : null;
+  const kaufmonat = kaufdatum ? Number(kaufdatum.slice(5, 7)) : 1;
+  // erstes Bewirtschaftungsjahr: Kaufjahr, bei Kauf ab Juli das Folgejahr (aber spätestens das Vorjahr,
+  // damit auch die Ansicht „Stand zum 31.12. des Vorjahres“ Kosten hat); Kauf im laufenden Jahr: nur Plan
+  const ab = kaufjahr === null ? jahr - 7 : kaufmonat >= 7 ? kaufjahr + 1 : kaufjahr;
+  const erstes = kaufjahr !== null && kaufjahr >= jahr ? jahr : Math.min(Math.max(ab, jahr - 7), jahr - 1);
+  const betrag = (j: number, art: (typeof ARTEN)[number]) => {
+    const schwankung = 1 + (((i * 7 + j + art.length) % 9) - 4) / 50;
+    const preis = j >= jahr - 2 ? 1 : Math.pow(1 / 1.025, jahr - 2 - j);
+    // Instandhaltung: alle paar Jahre eine größere Maßnahme (Dach, Fassade, Leitungen)
+    const gross = art === "INSTANDHALTUNG" && j < jahr - 2 && (i + j) % 4 === 0 ? 1.6 : 1;
+    return rund((sollJahr * ANTEIL[art] * schwankung * preis * gross) / 1000, 10).toFixed(2);
+  };
+  if (erstes > jahr - 1) {
+    // kürzlich gekauft: Wirtschaftsplan des laufenden Jahres
+    const stichtag = kaufdatum && kaufdatum.slice(0, 4) === String(jahr) ? kaufdatum : `${jahr}-01-15`;
+    return ARTEN.map((art) => ({ jahr, art, betrag: betrag(jahr - 1, art), quelle: `Wirtschaftsplan ${jahr} der Hausverwaltung (Demo)`, stichtag: tag(stichtag) }));
+  }
+  const zeilen: DemoKostenZeile[] = [];
+  for (let j = erstes; j <= jahr - 1; j++) {
+    // Lücke: bei jedem 23. Haus fehlt die letzte Jahresabrechnung (nur wenn es ein Vorjahr gibt)
+    if (i % 23 === 5 && j === jahr - 1 && erstes < jahr - 1) continue;
+    for (const art of ARTEN) {
+      // ein Haus: im letzten Jahr fehlt „Sonstiges“ (Abrechnung noch offen)
+      if (i === 3 && j === jahr - 1 && erstes < jahr - 1 && art === "SONSTIGES") continue;
+      zeilen.push({ jahr: j, art, betrag: betrag(j, art), quelle: `HV-Jahresabrechnung ${j} (Demo)`, stichtag: tag(`${j + 1}-04-30`) });
+    }
+  }
+  return zeilen;
+}
+
+/** Bewirtschaftungskosten je Haus seit dem Kauf (nur neue Zeilen) und Gewerbe-Mietenden. */
+export async function ergaenzeErtrag(db: PrismaClient, mandantId: string, heute: string) {
   const haeuser = await db.haus.findMany({
     where: { mandantId },
     orderBy: { bezeichnung: "asc" },
     select: {
       id: true,
+      kaufdatum: true,
       einheiten: { select: { art: true, mietverhaeltnisse: { select: { id: true, beginn: true, ende: true, sollMiete: true } } } },
     },
   });
@@ -79,25 +130,9 @@ export async function ergaenzeErtrag(db: PrismaClient, mandantId: string, heute:
       .flatMap((e) => e.mietverhaeltnisse)
       .filter((m) => iso(m.beginn) <= heute && (!m.ende || iso(m.ende) >= heute))
       .reduce((s, m) => s + Number(m.sollMiete) * 12, 0);
-    if (i % 16 === 5 || sollJahr === 0) continue;
-    const daten = [];
-    for (const j of [jahr - 2, jahr - 1]) {
-      for (const art of ARTEN) {
-        // ein Haus: im letzten Jahr fehlt „Sonstiges“ (Abrechnung noch offen)
-        if (i === 3 && j === jahr - 1 && art === "SONSTIGES") continue;
-        const schwankung = 1 + (((i * 7 + j + art.length) % 9) - 4) / 50;
-        daten.push({
-          mandantId,
-          hausId: h.id,
-          jahr: j,
-          art,
-          betrag: rund((sollJahr * ANTEIL[art] * schwankung) / 1000, 10).toFixed(2),
-          quelle: `HV-Jahresabrechnung ${j} (Demo)`,
-          stichtag: tag(`${j + 1}-04-30`),
-        });
-      }
-    }
-    await db.bewirtschaftungskosten.createMany({ data: daten });
+    const zeilen = demoBewirtschaftung(i, sollJahr, h.kaufdatum ? iso(h.kaufdatum) : null, heute);
+    if (zeilen.length === 0) continue;
+    await db.bewirtschaftungskosten.createMany({ data: zeilen.map((z) => ({ mandantId, hausId: h.id, ...z })) });
     kosten++;
   }
 
