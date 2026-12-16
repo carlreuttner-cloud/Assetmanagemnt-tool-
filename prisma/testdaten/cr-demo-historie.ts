@@ -184,10 +184,15 @@ export interface CrHistorie {
 
 const aktiv = (v: CrVertrag, stichtag: string) => v.beginn <= stichtag && (v.ende === null || v.ende >= stichtag);
 
-/** Soll-Miete am Stichtag: vor der letzten Mieterhöhung um deren Prozentsatz niedriger */
+/**
+ * Soll-Miete am Stichtag: von der heutigen Miete aus jede spätere Mietstufe zurückgerechnet
+ * (Erhöhung um p % → vorher Miete × 100 ÷ (100 + p); Senkung entsprechend höher).
+ */
 export function sollAm(v: CrVertrag, stichtag: string): Decimal {
-  if (v.letzteMieterhoehung && v.erhoehungProzent && stichtag < v.letzteMieterhoehung) return aufCent(v.sollMiete.times(100).dividedBy(100 + v.erhoehungProzent));
-  return v.sollMiete;
+  const stufen = v.stufen ?? (v.letzteMieterhoehung && v.erhoehungProzent ? [{ ab: v.letzteMieterhoehung, prozent: v.erhoehungProzent }] : []);
+  const spaeter = stufen.filter((s) => stichtag < s.ab);
+  if (spaeter.length === 0) return v.sollMiete;
+  return aufCent(spaeter.reduce((m, s) => m.times(100).dividedBy(100 + s.prozent), v.sollMiete));
 }
 
 /**

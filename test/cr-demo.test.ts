@@ -45,7 +45,8 @@ describe("Demo-Mandant CR Demo Immobilien", () => {
     expect(e.filter((x) => x.art === "STELLPLATZ")).toHaveLength(240);
     // Leerstand nach Fläche (ohne Stellplätze) insgesamt 4 bis 4,5 %, verteilt auf viele Häuser
     const flaechig = e.filter((x) => x.art !== "STELLPLATZ");
-    const istLeer = (x: (typeof e)[number]) => !x.vertraege.some((v) => v.ende === null);
+    // leer = heute kein laufender Vertrag (gekündigte Verträge mit Auszug nach heute zählen noch als vermietet)
+    const istLeer = (x: (typeof e)[number]) => !x.vertraege.some((v) => v.ende === null || v.ende >= CR_HEUTE);
     const flaeche = flaechig.reduce((s, x) => s.plus(x.flaeche), dezimal(0));
     const leer = flaechig.filter(istLeer).reduce((s, x) => s.plus(x.flaeche), dezimal(0));
     const quote = leer.dividedBy(flaeche).times(100).toNumber();

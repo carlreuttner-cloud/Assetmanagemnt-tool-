@@ -14,6 +14,7 @@ import { ergaenzeCrDemo } from "./cr-demo-ergaenzung";
 import { ergaenzeCrKreditspiegel } from "./cr-demo-kreditspiegel";
 import { baueCrBerichte } from "./cr-demo-berichte";
 import { ergaenzeCrMinderungen } from "./cr-demo-minderungen";
+import { ergaenzeCrLuecken } from "./cr-demo-luecken";
 import { ergaenzeCrAuswertung } from "./cr-demo-auswertung";
 import { ergaenzeCrHvKonten } from "./cr-demo-hvkonten";
 import { ergaenzeCrDeckung } from "./cr-demo-deckung";
@@ -316,6 +317,8 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
   await baueCrBerichte(db, mandantId, admin);
   await ergaenzeCrAuswertung(db, mandantId, { id: admin.id, email: admin.email });
   await ergaenzeCrMinderungen(db, mandantId, { id: admin.id, name: admin.name });
+  // Mietänderungs-Entscheidungen, HV-Berichte der letzten zwölf Monate, Budgets 2023/2024
+  await ergaenzeCrLuecken(db, mandantId, d, vertrag, { id: admin.id, name: admin.name });
   // HV-Konten, Überweisungen der Hausverwaltungen, Leerstandsmeldungen, HV-Berichte
   await ergaenzeCrHvKonten(db, mandantId, { id: admin.id, name: admin.name });
   // Mindestbestand je HV-Konto (Deckung Zins & Tilgung)
