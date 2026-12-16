@@ -83,9 +83,10 @@ export const SEITEN: NavSeite[] = [
 
   // Häuser
   { ebene: "haeuser", bereich: "haeuser", pfad: "/haeuser", textSchluessel: "haeuser" },
+  { ebene: "haeuser", bereich: "haeuser", pfad: "/verkaufte-haeuser", textSchluessel: "verkaufteHaeuser" },
   { ebene: "haeuser", sammel: "bewertung", bereich: "bewertung", pfad: "/bewertung", textSchluessel: "bewertung" },
   { ebene: "haeuser", sammel: "bewertung", bereich: "szenarien", pfad: "/dcf", textSchluessel: "dcf" },
-  { ebene: "haeuser", bereich: "haeuser", pfad: "/marktvergleich", textSchluessel: "marktvergleich" },
+  { ebene: "haeuser", sammel: "bewertung", bereich: "haeuser", pfad: "/marktvergleich", textSchluessel: "marktvergleich" },
   { ebene: "haeuser", sammel: "investitionen", bereich: "haeuser", pfad: "/investitionen", textSchluessel: "investitionen" },
   { ebene: "haeuser", sammel: "investitionen", bereich: "haeuser", pfad: "/instandhaltung", textSchluessel: "instandhaltung" },
   { ebene: "haeuser", sammel: "investitionen", bereich: "gesellschaften", pfad: "/budget", textSchluessel: "budget" },
@@ -191,6 +192,7 @@ export const ARBEITSBEREICHE: Einteilung = [
       { pfade: ["/portfolios"] },
       { pfade: ["/gesellschaften"] },
       { pfade: ["/haeuser"] },
+      { pfade: ["/verkaufte-haeuser"] },
       { sammel: "flaechen", pfade: ["/einheiten", "/gewerbe", "/stellplaetze"] },
       { pfade: ["/mieter"] },
       { sammel: "partner", pfade: ["/beteiligte", "/hausverwaltungen"] },

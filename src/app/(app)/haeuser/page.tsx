@@ -5,7 +5,8 @@ import { AuswahlFilter, FilterZeile } from "@/components/auswahl-filter";
 import { Begriff, Kennzahl } from "@/components/herleitung";
 import { LeerstandZelle, NutzungsartPunkt } from "@/components/nutzungsart";
 import { KnopfLink, Leer, MieteZelle, Reiter, Seitenkopf, Tabelle, rechts } from "@/components/ui";
-import { texte, type Texte } from "@/i18n";
+import { fuelle, texte, type Texte } from "@/i18n";
+import { zaehleVerkaufte } from "@/lib/daten/verkaeufe";
 import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
 import { darf } from "@/lib/auth/rechte";
 import { ladeHausverwaltungen, ladeZuordnungen, passtZuHv, verwaltungJeHaus } from "@/lib/daten/hausverwaltung";
@@ -30,6 +31,7 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
   const filter = typeof gesellschaft === "string" && gesellschaft ? gesellschaft : undefined;
 
   const grundlage = await ladeRechengrundlage(kontext, { bereich: true });
+  const verkaufte = await zaehleVerkaufte(kontext, { gesellschaftId: filter });
   const [haeuser, gesellschaften, zuordnungen, verwaltungen] = await Promise.all([
     kontext.db.haus.findMany({
       where: { id: erlaubt(grundlage.sicht.hausIds), gesellschaftId: filter },
@@ -95,6 +97,14 @@ export default async function HaeuserSeite({ searchParams }: PageProps<"/haeuser
         beschreibung={t.seiten.haeuser}
         aktionen={schreiben && <KnopfLink href={`/haeuser/neu${filter ? `?gesellschaft=${filter}` : ""}`} art="primaer">{t.haeuser.neu}</KnopfLink>}
       />
+      {verkaufte > 0 && (
+        <p className="-mt-2 mb-4 text-sm text-slate-600" data-verkaufte-hinweis>
+          {verkaufte === 1 ? t.verkauf.hinweisListeEins : fuelle(t.verkauf.hinweisListe, { anzahl: verkaufte })}{" "}
+          <Link href={`/verkaufte-haeuser${filter ? `?g=${filter}` : ""}`} className="text-sky-700 underline">
+            {t.verkauf.anzeigen}
+          </Link>
+        </p>
+      )}
 
       {(gesellschaften.length > 1 || verwaltungen.length > 0) && (
         <FilterZeile>

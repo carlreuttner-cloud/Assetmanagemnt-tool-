@@ -18,7 +18,9 @@ import { ZinsbindungMarke } from "@/components/kredit-marken";
 import { Begriff, Glossar, Hinweismarke, Kennzahl, RestschuldWert, Unbekannt, ZinssatzWert } from "@/components/herleitung";
 import { Angaben, Auswahl, Feld, Felder, Kachel, Kacheln, Karte, KnopfLink, Leer, Marke, MieteZelle, Seitenkopf, Tabelle, knopfKlasse, rechts } from "@/components/ui";
 import { fuelle, texte } from "@/i18n";
-import { ansichtStichtag, pruefeZugriff } from "@/lib/auth/kontext";
+import { ansichtStichtag, kontextZum, pruefeZugriff } from "@/lib/auth/kontext";
+import { ladeVerkauf } from "@/lib/daten/verkaeufe";
+import { plusTage } from "@/lib/datum";
 import { imAusschnitt } from "@/lib/auth/sichtbarkeit";
 import { darf } from "@/lib/auth/rechte";
 import { MAX_BILD_MB } from "@/lib/dateispeicher";
@@ -57,7 +59,11 @@ import { BewirtschaftungKarte } from "./bewirtschaftung-karte";
 
 export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) {
   const { id } = await params;
-  const kontext = await pruefeZugriff("haeuser");
+  const zugriff = await pruefeZugriff("haeuser");
+  // Verkauftes Haus: letzter Stand vor dem Übergang von Nutzen und Lasten, nur lesend (src/lib/db/stand.ts)
+  const verkauf = await ladeVerkauf(zugriff, id);
+  const verkauft = verkauf && verkauf.verkaufsdatum <= ansichtStichtag(zugriff) ? verkauf : null;
+  const kontext = verkauft ? kontextZum(zugriff, plusTage(verkauft.verkaufsdatum, -1)) : zugriff;
   const t = texte(kontext.mandant.sprache);
   const f = formatierer(kontext.mandant);
   const stichtag = ansichtStichtag(kontext);
@@ -215,6 +221,26 @@ export default async function HausSeite({ params }: PageProps<"/haeuser/[id]">) 
       />
       {/* Übergeordnete Gesellschaft für die Vorauswahl auf Folgeseiten (Zurück-Knopf, src/lib/herkunft.ts) */}
       <span hidden data-herkunft-bezug={`gesellschaft:${haus.gesellschaft.id}`} />
+      {verkauft && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-verkauft>
+          {fuelle(t.verkauf.verkauftBanner, {
+            datum: f.datum(verkauft.verkaufsdatum),
+            kaeufer: verkauft.kaeufer ? fuelle(t.verkauf.anKaeufer, { kaeufer: verkauft.kaeufer }) : "",
+            stand: f.datum(stichtag),
+          })}{" "}
+          <Link href="/verkaufte-haeuser" className="underline">
+            {t.verkauf.zurListe}
+          </Link>
+          {darf(zugriff.rechte, "haeuser", "schreiben") && (
+            <>
+              {" · "}
+              <Link href={`/haeuser/${id}/bearbeiten#verkauf`} className="underline">
+                {t.verkauf.angaben}
+              </Link>
+            </>
+          )}
+        </div>
+      )}
       <Seitenkopf
         titel={<Bearbeitbar {...hb} feld="bezeichnung" wert={haus.bezeichnung} />}
         krume={haus.bezeichnung}

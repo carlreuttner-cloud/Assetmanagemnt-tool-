@@ -421,6 +421,20 @@ model Haus {
   kaufnebenkosten       Decimal?  @db.Decimal(14, 2)
   /// Beleg der Kaufnebenkosten, z. B. „Notarrechnung vom 12.03.2021, Grunderwerbsteuerbescheid“
   kaufnebenkostenQuelle String?
+  /// Verkauf: Übergang von Besitz, Nutzen und Lasten laut Kaufvertrag. Ab diesem Tag zählt das Haus nicht mehr zum
+  /// Bestand (src/lib/db/stand.ts); vorher (auch in der Stichtags-Ansicht) ganz normal. null = nicht verkauft
+  verkaufsdatum         DateTime? @db.Date
+  /// Verkaufspreis laut Kaufvertrag; null = unbekannt
+  verkaufspreis         Decimal?  @db.Decimal(14, 2)
+  /// Verkaufskosten des Verkäufers (Makler, Notar, Beratung) laut Beleg; null = unbekannt
+  verkaufskosten        Decimal?  @db.Decimal(14, 2)
+  /// Bei Verkauf abgelöste Darlehen (Restschuld laut Ablösebestätigung der Bank); null = unbekannt, 0 = lastenfrei
+  kreditabloese         Decimal?  @db.Decimal(14, 2)
+  /// Vorfälligkeitsentschädigung laut Bankabrechnung; null = unbekannt
+  vorfaelligkeit        Decimal?  @db.Decimal(14, 2)
+  kaeufer               String?
+  /// Beleg des Verkaufs, z. B. „Kaufvertrag UR-Nr. 123/2024 Notar Dr. Weber, Ablösebestätigung Sparkasse“
+  verkaufQuelle         String?
   notiz                 String?
   erstelltAm            DateTime  @default(now())
   geaendertAm           DateTime  @updatedAt
@@ -466,6 +480,7 @@ model Haus {
 
   @@index([mandantId])
   @@index([gesellschaftId])
+  @@index([mandantId, verkaufsdatum])
 }
 
 /// Verkehrswert mit Stichtag. Mehrere Einträge je Haus ergeben die Wertentwicklung.
