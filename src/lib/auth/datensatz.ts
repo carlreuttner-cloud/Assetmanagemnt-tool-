@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import type { Kontext } from "./kontext";
+import { dbMitVerkauften } from "./verkaufte";
 import { sichtbarkeit, type Sichtbarkeit } from "./sichtbarkeit";
 
 /**
@@ -66,7 +67,8 @@ const enthalten = (ids: string[] | "alle", id: string) => ids === "alle" || ids.
 /** true, wenn der Datensatz existiert und alle seine Bezüge sichtbar sind. */
 async function sichtbar(kontext: Kontext, s: Sichtbarkeit, modell: SichtModell, id: string): Promise<boolean> {
   if (modell === "gesellschaft") return enthalten(s.gesellschaftIds, id) && !!(await delegate(kontext, "gesellschaft").findFirst({ where: { id }, select: { id: true } }));
-  if (modell === "haus") return enthalten(s.hausIds, id) && !!(await delegate(kontext, "haus").findFirst({ where: { id }, select: { id: true } }));
+  // Verkaufte Häuser bleiben änderbar (z. B. Verkaufspreis nach Notarabrechnung berichtigen).
+  if (modell === "haus") return enthalten(s.hausIds, id) && !!(await (dbMitVerkauften(kontext) as unknown as Record<string, Delegate>).haus.findFirst({ where: { id }, select: { id: true } }));
   if (modell === "mieter") {
     // Ein Mieter ist sichtbar, wenn mindestens einer seiner Verträge in einem sichtbaren Haus liegt.
     const m = await delegate(kontext, "mieter").findFirst({ where: { id }, select: { mietverhaeltnisse: { select: { einheit: { select: { hausId: true } } } } } });

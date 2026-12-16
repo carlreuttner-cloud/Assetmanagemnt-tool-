@@ -21,6 +21,7 @@ import { ergaenzeCrDeckung } from "./cr-demo-deckung";
 import { ergaenzeCrKonten } from "./cr-demo-konten";
 import { ergaenzeCrVersicherungen } from "./cr-demo-versicherungen";
 import { demoKaufnebenkosten, ergaenzeErtrag } from "./ertrag";
+import { ergaenzeCrVerkaeufe } from "./cr-demo-verkaeufe";
 import { demoPdf } from "./demo-pdf";
 import { TEST_VORGABEN } from "./dokumente";
 import { euribor, monatsanfang, monatsNummer } from "./hilfen";
@@ -329,6 +330,9 @@ export async function fuelleCrDemo(db: PrismaClient, mandantId: string, admin: {
   // NOI, NIY, WALT: Bewirtschaftungskosten, Kaufnebenkosten, gestaffelte Gewerbe-Mietenden
   const ertrag = await ergaenzeErtrag(db, mandantId, CR_HEUTE);
   console.log(`CR Demo Ertrag: Bewirtschaftungskosten für ${ertrag.kosten} Häuser, Kaufnebenkosten für ${nebenkosten.size}, ${ertrag.befristet} befristete Gewerbemietverträge.`);
+  // Verkaufte Häuser (zuletzt, damit frühere Schritte dieselben Häuser wählen wie bisher)
+  const verkauft = await ergaenzeCrVerkaeufe(db, mandantId);
+  console.log(`CR Demo Verkäufe: ${verkauft} verkaufte Häuser.`);
 
   const summe = (p: "P1" | "P2") => d.haeuser.filter((x) => x.portfolio === p).reduce((s, x) => s.plus(x.marktwert), dezimal(0));
   const nachArt = (a: string) => einheiten.filter((e) => e.art === a).length;

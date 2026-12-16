@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { fuelle, texte } from "@/i18n";
-import { pruefeZugriff } from "@/lib/auth/kontext";
+import { dbMitVerkauften, pruefeZugriff } from "@/lib/auth/kontext";
 import { pruefeBezug, pruefeSichtbar } from "@/lib/auth/datensatz";
 import { sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { alsDbDatum } from "@/lib/datum";
@@ -59,11 +59,45 @@ export async function hausSpeichern(id: string | null, _v: AktionsErgebnis, fd: 
   redirect(`/haeuser/${ziel}`);
 }
 
+/**
+ * Verkauf eines Hauses speichern (nur Ausgangsdaten laut Kaufvertrag und Bankabrechnung). Ab dem Verkaufsdatum
+ * zählt das Haus nicht mehr zum Bestand; ohne Verkaufsdatum gelten die übrigen Angaben nicht (werden geleert).
+ */
+export async function hausVerkaufSpeichern(id: string, _v: AktionsErgebnis, fd: FormData): Promise<AktionsErgebnis> {
+  const ergebnis = await fuehreAus(async () => {
+    const { kontext, db, t, sprache } = await schreibKontext();
+    await pruefeSichtbar(kontext, "haus", id);
+    const f = formularLeser(fd, sprache);
+    const v = t.verkauf.felder;
+    const datum = f.datumOptional("verkaufsdatum", v.verkaufsdatum);
+    const haus = await dbMitVerkauften(kontext).haus.findFirst({ where: { id }, select: { kaufdatum: true } });
+    if (!haus) notFound();
+    if (datum && haus.kaufdatum && alsDbDatum(datum) <= haus.kaufdatum) throw new EingabeFehler(t.verkauf.fehlerVorKauf);
+    const betrag = (name: "verkaufspreis" | "verkaufskosten" | "kreditabloese" | "vorfaelligkeit") => (datum ? zuText(f.betragOptional(name, v[name])) : null);
+    await db.haus.update({
+      where: { id },
+      data: {
+        verkaufsdatum: datum ? alsDbDatum(datum) : null,
+        verkaufspreis: betrag("verkaufspreis"),
+        verkaufskosten: betrag("verkaufskosten"),
+        kreditabloese: betrag("kreditabloese"),
+        vorfaelligkeit: betrag("vorfaelligkeit"),
+        kaeufer: datum ? f.text("kaeufer") : null,
+        verkaufQuelle: datum ? f.text("verkaufQuelle") : null,
+      },
+    });
+  });
+  if (ergebnis.fehler) return ergebnis;
+  redirect(`/haeuser/${id}`);
+}
+
 export async function hausLoeschen(id: string): Promise<AktionsErgebnis> {
   const ergebnis = await fuehreAus(async () => {
     const { kontext, db, t } = await schreibKontext();
     await pruefeSichtbar(kontext, "haus", id);
-    const [einheiten, kredite] = await Promise.all([db.einheit.count({ where: { hausId: id } }), db.kreditHaus.count({ where: { hausId: id } })]);
+    // auch bei verkauften Häusern zählen (sonst blendet der Bestandsfilter die Einheiten aus)
+    const alle = dbMitVerkauften(kontext);
+    const [einheiten, kredite] = await Promise.all([alle.einheit.count({ where: { hausId: id } }), db.kreditHaus.count({ where: { hausId: id } })]);
     if (einheiten + kredite > 0) throw new EingabeFehler(t.haeuser.loeschenNichtMoeglich);
     const fotos = await db.foto.findMany({ where: { hausId: id }, select: { speicherPfad: true } });
     await db.gutachten.deleteMany({ where: { hausId: id } });

@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { fuelle, texte, type Texte } from "@/i18n";
-import { pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
+import { dbMitVerkauften, pruefeZugriff, type Kontext } from "@/lib/auth/kontext";
 import { sichtbarkeitFuer, type Sichtbarkeit } from "@/lib/auth/sichtbarkeit";
 import { investorFilter } from "@/lib/daten/investoren";
 import {
@@ -127,7 +127,8 @@ async function sichtbarerDatensatz(kontext: Kontext, sicht: Sichtbarkeit, tabell
   const where: Record<string, unknown> = { id: datensatzId };
   // Investoren: nur solche mit einer Beteiligung an einer sichtbaren Gesellschaft (wie /investoren)
   if (tabelle === "Investor") Object.assign(where, investorFilter(sicht.gesellschaftIds));
-  const d = await delegate(kontext.db, tabelle).findFirst({ where, select: { id: true, [feld]: true, ...BEZUG[tabelle] } });
+  // Verkaufte Häuser bleiben änderbar (Verkaufsangaben berichtigen).
+  const d = await delegate(tabelle === "Haus" ? dbMitVerkauften(kontext) : kontext.db, tabelle).findFirst({ where, select: { id: true, [feld]: true, ...BEZUG[tabelle] } });
   if (!d) return null;
   const hausId = (x: unknown) => (x as { hausId?: string } | undefined)?.hausId;
   const ges = (x: unknown) => (x as { gesellschaftId?: string } | undefined)?.gesellschaftId;

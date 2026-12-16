@@ -50,11 +50,59 @@ export function standBedingung(modell: string | undefined, stichtag: IsoDatum): 
 const mitBedingung = (where: unknown, bedingung: Daten): Daten => (where ? { AND: [where, bedingung] } : bedingung);
 
 /**
+ * Verkaufte Häuser: Ab dem Verkaufsdatum (Übergang Nutzen/Lasten) zählt ein Haus nicht mehr zum Bestand.
+ * Ausgeblendet werden das Haus selbst und die Daten, die den Bestand beschreiben (Einheiten, Mietverträge,
+ * Mieterlisten, Leerstandsmeldungen, HV-Konten, Versicherungen); Mieterlisten auch, damit Mieterlisten-
+ * Vergleiche, Leerstands- und Mietverläufe nur den Bestand zeigen. Verkehrswerte, Gutachten, Kosten und
+ * Dokumente hängen ohnehin am Haus und bleiben lesbar. `tag` ist der Stichtag der Ansicht (heute oder
+ * „Stand zum“); vor dem Verkauf ist das Haus ganz normal im Bestand.
+ */
+export const BESTAND_MODELLE = ["Haus", "Einheit", "Mietverhaeltnis", "Mieterstand", "MieterstandZeile", "Leerstandsmeldung", "HvKonto", "Versicherung"];
+
+/** Bedingung „Haus zum Tag nicht verkauft“. */
+export function hausImBestand(tag: IsoDatum): Daten {
+  return { OR: [{ verkaufsdatum: null }, { verkaufsdatum: { gt: standGrenze(tag) } }] };
+}
+
+/** Bestandsbedingung eines Modells; undefined, wenn das Modell nicht am Bestand hängt. */
+export function bestandBedingung(modell: string | undefined, tag: IsoDatum): Daten | undefined {
+  const h = hausImBestand(tag);
+  switch (modell) {
+    case "Haus":
+      return h;
+    case "Einheit":
+    case "HvKonto":
+    case "Mieterstand":
+      return { haus: h };
+    case "MieterstandZeile":
+      return { stand: { haus: h } };
+    case "Mietverhaeltnis":
+    case "Leerstandsmeldung":
+      return { einheit: { haus: h } };
+    case "Versicherung":
+      return { OR: [{ hausId: null }, { haus: h }] };
+    default:
+      return undefined;
+  }
+}
+
+/** Alle Lesebedingungen eines Modells: Stichtag („Stand zum“) und Bestand (ohne verkaufte Häuser). */
+export function leseBedingung(modell: string | undefined, o: { stand?: IsoDatum; bestandAm?: IsoDatum }): Daten | undefined {
+  const teile = [o.stand ? standBedingung(modell, o.stand) : undefined, o.bestandAm ? bestandBedingung(modell, o.bestandAm) : undefined].filter((x): x is Daten => !!x);
+  return teile.length === 0 ? undefined : teile.length === 1 ? teile[0] : { AND: teile };
+}
+
+/**
  * Setzt die Stichtags-Bedingung in alle mitgeladenen Listen-Relationen einer Abfrage auf `modell`
  * (beliebig tief, auch `_count`). Einzelbezüge (z. B. `einheit.haus`) lassen sich nicht filtern und
  * bleiben unverändert.
  */
 export function standInAuswahl(args: Daten, modell: string, stichtag: IsoDatum): Daten {
+  return bedingungInAuswahl(args, modell, (kind) => standBedingung(kind, stichtag));
+}
+
+/** Wie `standInAuswahl`, aber mit beliebiger Bedingung je Kind-Modell (z. B. `leseBedingung`). */
+export function bedingungInAuswahl(args: Daten, modell: string, bedingungFuer: (modell: string) => Daten | undefined): Daten {
   const ebene = (auswahl: unknown, eltern: string): unknown => {
     if (!auswahl || typeof auswahl !== "object") return auswahl;
     const felder = RELATIONEN_GRAPH[eltern] ?? {};
@@ -71,7 +119,7 @@ export function standInAuswahl(args: Daten, modell: string, stichtag: IsoDatum):
       }
       const liste = ziel.endsWith("[]");
       const kind = liste ? ziel.slice(0, -2) : ziel;
-      const bedingung = liste ? standBedingung(kind, stichtag) : undefined;
+      const bedingung = liste ? bedingungFuer(kind) : undefined;
       if (bedingung) {
         const o = v === true ? {} : gehe(v as Daten, kind);
         aus[k] = { ...o, where: mitBedingung(o.where, bedingung) };

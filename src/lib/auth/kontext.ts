@@ -47,7 +47,7 @@ export type Kontext = {
    */
   standZum?: IsoDatum | null;
   /** Datenbankzugriff zu einem anderen Stichtag (null = heute); siehe `kontextZum`. */
-  dbZum?: (stand: IsoDatum | null) => ReturnType<typeof mandantDb>;
+  dbZum?: (stand: IsoDatum | null, o?: { mitVerkauften?: boolean }) => ReturnType<typeof mandantDb>;
   /** Darstellung der Navigation: wirksame Art, eigene Wahl des Benutzers (null = Voreinstellung) und Voreinstellung des Mandanten. Fehlt außerhalb der Oberfläche (API, Tests) = „neu“. */
   navigation?: { art: Navigationsart; eigene: Navigationsart | null; voreinstellung: Navigationsart };
   /** Design der Oberfläche (nur Aussehen): wirksames Design, eigene Wahl (null = Voreinstellung) und Voreinstellung des Mandanten. Fehlt außerhalb der Oberfläche = „klassisch“. */
@@ -111,8 +111,9 @@ export const getKontext = cache(async (): Promise<Kontext> => {
   const geladen = await ladeRechte(mandant.id, wirksam.id, wirksam.rolle, ansichtAls !== null);
   const { freigaben, umfang, gruppen } = geladen;
   const rechte = standZum ? nurLesend(geladen.rechte) : geladen.rechte;
-  const dbZum = (stand: IsoDatum | null) =>
+  const dbZum = (stand: IsoDatum | null, o?: { mitVerkauften?: boolean }) =>
     mandantDb({
+      mitVerkauften: o?.mitVerkauften,
       mandantId: mandant.id,
       benutzerId: benutzer.id,
       ausblenden: ausblendenAus(rechte),
@@ -157,6 +158,8 @@ export function kontextZum(kontext: Kontext, stand: IsoDatum | null): Kontext {
 }
 
 export { ansichtStichtag } from "@/lib/stand";
+
+export { dbMitVerkauften } from "./verkaufte";
 
 /** Derselbe Kontext mit gemerktem Bereich (je Anfrage und Bereich ein Objekt). */
 const mitBereich = cache((kontext: Kontext, bereich: Bereich): Kontext => ({ ...kontext, bereich }));

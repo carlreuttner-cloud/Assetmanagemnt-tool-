@@ -1,5 +1,6 @@
 import type { IsoDatum } from "@/lib/datum";
-import { standBedingung, standInAuswahl } from "./stand";
+import { heute } from "@/lib/datum";
+import { bedingungInAuswahl, leseBedingung } from "./stand";
 import "server-only";
 import { istIntern, notizBedingung, type NotizLeser } from "@/lib/notizen";
 import { basisDb } from "./client";
@@ -46,6 +47,12 @@ export type DbKontext = {
    * Fehlt = heutiger Stand.
    */
   stand?: IsoDatum;
+  /**
+   * Verkaufte Häuser mitlesen (Reiter „Verkaufte Häuser“, Prüfungen vor dem Ändern). Fehlt = Häuser, die
+   * zum Stichtag (`stand`, sonst heute) verkauft sind, samt Einheiten, Mietverträgen usw. ausblenden
+   * (`bestandBedingung` in src/lib/db/stand.ts).
+   */
+  mitVerkauften?: boolean;
 };
 
 export type DbUmfang = { gesellschaftIds: string[] | "alle"; hausIds: string[] | "alle" };
@@ -382,10 +389,11 @@ export function mandantDb(ctx: DbKontext) {
             case "aggregate":
             case "groupBy": {
               a.where = mitRechten(model, mitMandant(a.where));
-              const zumStand = ctx.stand ? standBedingung(model, ctx.stand) : undefined;
+              const lesen = { stand: ctx.stand, bestandAm: ctx.mitVerkauften ? undefined : (ctx.stand ?? heute()) };
+              const zumStand = leseBedingung(model, lesen);
               if (zumStand) a.where = und(a.where as Daten, zumStand);
               const auswahl = ausschnittInAuswahl(a, auswahlBedingungen, model);
-              const ergebnis = await query((ctx.stand ? standInAuswahl(auswahl, model, ctx.stand) : auswahl) as typeof args);
+              const ergebnis = await query(bedingungInAuswahl(auswahl, model, (kind) => leseBedingung(kind, lesen)) as typeof args);
               return ausblenden?.mieter && operation !== "count" && operation !== "aggregate" ? maskiereMieter(ergebnis, model === "Mieter") : ergebnis;
             }
 
