@@ -22,6 +22,7 @@
  * Historien (Mieterlisten, Gutachten, Kapitalkonten, Abschlüsse, Dokumente …): cr-demo-historie.ts.
  */
 import { aufCent, dezimal, type Decimal } from "../../src/lib/geld";
+import { ergaenzeMietentwicklung, type CrMietstufe } from "./cr-demo-mietentwicklung";
 import { euribor, monatsende, monatsNummer, testIban, zufall, type Zufall } from "./hilfen";
 
 /** Heute in den Demo-Daten (letzter Mieterlisten-Stand, Rückstände, Buchungen) */
@@ -76,6 +77,8 @@ export interface CrVertrag {
   letzteMieterhoehung: string | null;
   /** Erhöhung bei `letzteMieterhoehung` in Prozent (für die Mieterlisten davor) */
   erhoehungProzent: number | null;
+  /** Mietstufen vor heute (Erhöhungen, Staffel, Index, Senkungen), siehe cr-demo-mietentwicklung.ts */
+  stufen?: CrMietstufe[];
   /** Ist-Miete gemindert ab (vorher Ist = Soll) */
   minderungAb: string | null;
   rueckstand: Decimal;
@@ -936,6 +939,9 @@ export function erzeugeCrDemo(): CrDemo {
     // jedes 15. Haus ohne Hausverwaltung (Selbstverwaltung)
     if (i % 15 !== 14) hv.haeuser.push({ haus: h.schluessel, von: h.kaufdatum });
   });
+
+  // Mietentwicklung vor heute (eigener Zufall je Vertrag, heutige Mieten bleiben gleich)
+  ergaenzeMietentwicklung(haeuser);
 
   return { portfolios, gesellschaften, haeuser, mieter, kredite, investoren, beteiligungen, hausverwaltungen };
 }

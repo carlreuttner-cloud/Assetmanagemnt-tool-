@@ -9,7 +9,7 @@
  *   Lücken bei etwa 5 % der Häuser: Bei jedem 23. Haus fehlt die letzte Jahresabrechnung ganz, bei
  *   einem Haus im letzten Jahr eine Art; dort zählt das Vorjahr (NOI mit älterem Stichtag). Kein Haus
  *   bleibt ganz ohne Kosten, damit Gesellschaft, Portfolio und Übersicht immer einen NOI zeigen.
- * - Kaufnebenkosten für etwa die Hälfte der Häuser (Grunderwerbsteuer, Notar, Grundbuch, teils Makler).
+ * - Kaufnebenkosten für alle Häuser bis auf jedes 23. (Grunderwerbsteuer, Notar, Grundbuch, teils Makler).
  * - Gewerbemieter mit gestaffeltem Mietende (einer läuft in 8 Monaten aus, einige bleiben
  *   unbefristet), zwei davon mit Verlängerungsoption.
  *
@@ -35,7 +35,7 @@ function plusMonate(isoDatum: string, monate: number): string {
 }
 
 /**
- * Kaufnebenkosten für jedes zweite Haus (nach Bezeichnung sortiert), 8–11 % des Kaufpreises.
+ * Kaufnebenkosten für alle Häuser bis auf jedes 23. (nach Bezeichnung sortiert, Lücke ca. 5 %), 8–11 % des Kaufpreises.
  * Wird beim Anlegen der Häuser gesetzt (kein späteres Update, damit die Reihenfolge der Zeilen bleibt).
  */
 export function demoKaufnebenkosten(haeuser: { bezeichnung: string; kaufpreis: unknown }[]): Map<string, { kaufnebenkosten: string; kaufnebenkostenQuelle: string }> {
@@ -43,7 +43,7 @@ export function demoKaufnebenkosten(haeuser: { bezeichnung: string; kaufpreis: u
   const ergebnis = new Map<string, { kaufnebenkosten: string; kaufnebenkostenQuelle: string }>();
   for (const [i, h] of sortiert.entries()) {
     const kaufpreis = Number(String(h.kaufpreis ?? 0));
-    if (!kaufpreis || i % 2 !== 0) continue;
+    if (!kaufpreis || i % 23 === 7) continue;
     ergebnis.set(h.bezeichnung, { kaufnebenkosten: rund((kaufpreis * (8 + (i % 4))) / 100, 100).toFixed(2), kaufnebenkostenQuelle: "Notarabrechnung und Grunderwerbsteuerbescheid (Demo)" });
   }
   return ergebnis;
