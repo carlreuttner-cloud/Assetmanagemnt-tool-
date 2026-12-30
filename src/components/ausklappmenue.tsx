@@ -37,7 +37,17 @@ export function Ausklappmenue({
 
   useEffect(() => {
     if (!offen) return;
-    const erste = tafel.current?.querySelector<HTMLElement>(rolle === "menu" ? '[role="menuitem"]' : "input, a, button, select");
+    // Auf schmalen Bildschirmen ins Fenster schieben, wenn der Knopf nicht am Rand steht
+    const lage = tafel.current?.getBoundingClientRect();
+    if (tafel.current && lage) {
+      const breite = document.documentElement.clientWidth;
+      const versatz = lage.left < 8 ? 8 - lage.left : lage.right > breite - 8 ? Math.max(breite - 8 - lage.right, 8 - lage.left) : 0;
+      if (versatz) tafel.current.style.transform = `translateX(${versatz}px)`;
+    }
+    // Fokus auf die gewählte Option (radiogroup), sonst auf das erste Element
+    const erste =
+      tafel.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ??
+      tafel.current?.querySelector<HTMLElement>(rolle === "menu" ? '[role="menuitem"]' : "input, a, button, select");
     erste?.focus();
     const weg = (e: PointerEvent) => {
       if (!rahmen.current?.contains(e.target as Node)) setOffen(false);
@@ -111,7 +121,9 @@ export function Ausklappmenue({
           id={id}
           role={rolle}
           aria-label={titel}
-          className={`absolute top-full z-40 mt-1 min-w-48 max-w-[calc(100vw-2rem)] rounded-md border border-slate-200 bg-white p-1 text-sm shadow-lg ${rechts ? "right-0" : "left-0"}`}
+          // fokussierbar, damit ein Klick auf freie Fläche im Menü es nicht schließt
+          tabIndex={-1}
+          className={`outline-none absolute top-full z-40 mt-1 min-w-48 max-w-[calc(100vw-2rem)] rounded-md border border-slate-200 bg-white p-1 text-sm shadow-lg ${rechts ? "right-0" : "left-0"}`}
           onClick={(e) => {
             // Nach Wahl eines Eintrags schließen (Links, Menüeinträge, Absende-Knöpfe); erst nach dem Klick,
             // damit ein Absende-Knopf beim Abschicken noch im Formular steht
