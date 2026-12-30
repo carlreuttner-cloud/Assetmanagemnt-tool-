@@ -2,9 +2,7 @@ import { cookies } from "next/headers";
 import { glossarKurz } from "@/lib/export/seiten/rahmen";
 import { Suspense } from "react";
 import { abmelden, designWaehlen, farbschemaWaehlen, mandantWechseln, navigationWaehlen, portfolioWaehlen, standWaehlen } from "@/app/aktionen";
-import { DesignSchalter } from "@/components/design-schalter";
-import { FarbschemaSchalter } from "@/components/farbschema-schalter";
-import { designVorschauTexte } from "@/components/design-vorschau-texte";
+import { ThemeSchalter } from "@/components/theme-schalter";
 import { HerleitungSteuerung } from "@/components/herleitung-steuerung";
 import { markenAkzente, markenCss } from "@/lib/design-marke";
 import { ladeMarke } from "@/lib/daten/branding";
@@ -327,7 +325,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               gewaehlt: kontext.standZum ? formatDatum(kontext.standZum, kontext.mandant.sprache) : undefined,
             }}
           />
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2 sm:justify-end">
             <div className="flex flex-wrap items-center gap-2" data-werkzeugleiste>
               {darf(kontext.rechte, "einspielen", "schreiben") && <EinspielenKnopf texte={{ knopf: t.einspielen.knopf, ...t.einspielen.seitenleiste }} />}
               <ExportLeiste
@@ -351,16 +349,28 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               {bearbeitenErlaubt && <BearbeitenSchalter />}
             </div>
             <PraesentationSchalter an={praesentationAn} texte={{ schalter: t.praesentation.schalter, starten: t.praesentation.starten, beenden: t.praesentation.beenden }} />
-            {/* Design und Farbschema bleiben zusammen (brechen gemeinsam um) */}
-            <div className="flex items-center gap-2" data-aussehen>
-              <DesignSchalter
-                design={design}
-                farbschema={farbschemaAttribut(farbschema)}
-                aktion={designWaehlen}
-                texte={{ schalter: t.design.schalter, hinweis: t.design.hinweis, KLASSISCH: t.design.KLASSISCH, WARM: t.design.WARM, MODERN: t.design.MODERN, vorschau: designVorschauTexte(t) }}
-              />
-              <FarbschemaSchalter farbschema={farbschema} aktion={farbschemaWaehlen} texte={{ schalter: t.farbschema.schalter, hinweis: t.farbschema.hinweis, tipp: t.farbschema.tipp }} />
-            </div>
+            <ThemeSchalter
+              design={design}
+              farbschema={farbschema}
+              designAktion={designWaehlen}
+              farbschemaAktion={farbschemaWaehlen}
+              texte={{
+                knopf: t.theme.knopf,
+                hinweis: t.theme.hinweis,
+                design: t.design.schalter,
+                designs: {
+                  KLASSISCH: { name: t.design.KLASSISCH, untertitel: t.design.untertitel.KLASSISCH },
+                  MODERN: { name: t.design.MODERN, untertitel: t.design.untertitel.MODERN },
+                  WARM: { name: t.design.WARM, untertitel: t.design.untertitel.WARM },
+                },
+                farbschema: t.farbschema.schalter,
+                farbschemata: {
+                  HELL: { name: t.farbschema.HELL, tipp: t.farbschema.tipp.HELL },
+                  DUNKEL: { name: t.farbschema.DUNKEL, tipp: t.farbschema.tipp.DUNKEL },
+                  AUTOMATISCH: { name: t.farbschema.kurzAutomatisch, tipp: t.farbschema.tipp.AUTOMATISCH },
+                },
+              }}
+            />
           </div>
         </div>
         {kontext.standZum && (

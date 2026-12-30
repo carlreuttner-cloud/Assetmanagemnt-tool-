@@ -123,7 +123,7 @@ export async function navigationWaehlen(art: string): Promise<void> {
 }
 
 /**
- * Schalter „Design: Klassisch / Modern / Warm“ oben rechts: merkt die Wahl je Benutzer und zeigt die Seite
+ * Design (Klassisch, Modern, Warm) im Menü „Theme“ oben rechts: merkt die Wahl je Benutzer und zeigt die Seite
  * sofort neu an. Ändert nur das Aussehen, keine Daten, Zahlen oder Adressen; jeder angemeldete Benutzer darf für sich umschalten.
  */
 export async function designWaehlen(art: string): Promise<void> {
@@ -135,7 +135,7 @@ export async function designWaehlen(art: string): Promise<void> {
 }
 
 /**
- * Schalter „Farbschema: hell / dunkel / automatisch“ oben rechts: merkt die Wahl je Benutzer und spiegelt
+ * Farbschema (hell, dunkel, automatisch) im Menü „Theme“ oben rechts: merkt die Wahl je Benutzer und spiegelt
  * sie im Cookie `farbschema` (damit <html> und die Anmeldeseite ohne Datenbank passend erscheinen).
  * Ändert nur das Aussehen, keine Daten oder Zahlen; jeder angemeldete Benutzer darf für sich umschalten.
  */

@@ -1,8 +1,7 @@
 /**
  * Kleine Vorschau eines Designs in seinen echten Farben und Formen: Mini-Kachel, Tabellenzeile und
  * Diagrammlinie. Funktioniert, weil `data-design` an der Karte die Variablen des Designs setzt
- * (designCss, globals.css). Ohne i18n-Import, damit sie auch im Design-Schalter (Client) läuft;
- * die Texte kommen als Props. Beispielwerte sind fest und erkennbar Muster (keine Daten des Mandanten).
+ * (designCss, globals.css). Die Texte kommen als Props. Beispielwerte sind fest und erkennbar Muster (keine Daten des Mandanten).
  */
 import { designAttribut, type Design } from "@/lib/farben";
 
@@ -12,18 +11,16 @@ export function DesignVorschau({
   design,
   texte,
   aktiv,
-  kompakt,
   farbschema,
 }: {
   design: Design;
   texte: DesignVorschauTexte;
   aktiv?: boolean;
-  kompakt?: boolean;
   /** Farbschema der Vorschau (Attribut `data-farbschema`: hell, dunkel, automatisch); ohne = hell */
   farbschema?: string;
 }) {
   return (
-    <div data-design={designAttribut(design)} data-farbschema={farbschema} data-design-vorschau className="overflow-hidden rounded-lg border border-slate-200 text-slate-900" aria-hidden={kompakt ? true : undefined}>
+    <div data-design={designAttribut(design)} data-farbschema={farbschema} data-design-vorschau className="overflow-hidden rounded-lg border border-slate-200 text-slate-900">
       <div className="flex gap-3 p-3">
         {/* Seitenleiste angedeutet */}
         <div className="w-3 shrink-0 rounded-sm bg-leiste" />
@@ -56,8 +53,7 @@ export function DesignVorschau({
           <span className="text-xs text-slate-500">{texte.untertitel}</span>
           {aktiv && texte.aktiv && <span className="ml-auto rounded bg-teal-50 px-1.5 text-[11px] font-medium text-teal-700">{texte.aktiv}</span>}
         </div>
-        {!kompakt && <p className="mt-1 text-xs text-slate-600">{texte.zielgruppe}</p>}
-        {kompakt && <p className="mt-1 text-[11px] leading-snug text-slate-600">{texte.zielgruppe}</p>}
+        <p className="mt-1 text-xs text-slate-600">{texte.zielgruppe}</p>
       </div>
     </div>
   );
